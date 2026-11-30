@@ -3631,3 +3631,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Migration `2026_11_28_000005` (run on MySQL; the new datetime columns have no ON UPDATE).
 - Files: database/migrations/2026_11_28_000005_*.php, app/Models/Inspection.php, app/Http/Controllers/{ReportController,InspectionVerifyController,NetworkIssueController,SchoolController}.php, resources/views/inspections/{pdf,verify,step}.blade.php, resources/views/reports/network/index.blade.php, tests/Feature/{DeclarationRefCodeTest,InspectionVerifyTest}.php, CLAUDE.md.
 - Verification: full suite 428 passed (new `DeclarationRefCodeTest`). Not yet checked in a browser or on paper.
+
+## 30-11-2026 · Email address required at registration
+- The registration form now requires an email address (was optional). It is still trimmed, stored in lower case and unique. Messages: "Please enter your email address." / "Please enter a valid email address, for example name@example.com." The label gets the red star from `required-star.js`; the help text reads "Used for password reset and official communication."
+- The admin user page keeps the email optional (older officers and the seeded State Admin may have none); the `users.email` column stays nullable.
+- Files: app/Http/Requests/RegisterRequest.php, app/Http/Controllers/Auth/RegisterController.php, resources/views/auth/register.blade.php, tests/Feature/{RegistrationV7Test,RegistrationAndLoginTest,OneOfficerPerClusterTest}.php, CLAUDE.md.
+- Verification: registration tests (blank, missing and invalid email refused; duplicate still refused); full suite 428 passed.

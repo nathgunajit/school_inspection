@@ -46,6 +46,7 @@ class RegistrationV7Test extends TestCase
             'block_id' => $cluster->block_id,
             'cluster_id' => $cluster->id,
             'mobile' => '9876543210',
+            'email' => 'officer'.($over['mobile'] ?? '9876543210').'@example.org',
             'password' => 'Strong@123',
             'password_confirmation' => 'Strong@123',
             'privacy' => '1',
@@ -89,7 +90,7 @@ class RegistrationV7Test extends TestCase
         Storage::disk('private')->assertExists($proof);
     }
 
-    /** 27-11-2026: an email address belongs to one user (case and spaces ignored); none is fine for many. */
+    /** 27-11-2026: an email address belongs to one user (case and spaces ignored); since 30-11-2026 it is required at registration. */
     public function test_email_address_is_not_duplicated(): void
     {
         $this->registers(['email' => ' Asha@X.org ']);
@@ -99,10 +100,16 @@ class RegistrationV7Test extends TestCase
         $this->post(route('register'), $this->payload(['mobile' => '8876543210', 'email' => 'ASHA@x.org']))
             ->assertSessionHasErrors(['email' => 'This email address is already registered.']);
 
-        // no email: any number of officers
+        // 30-11-2026: the email is required at registration
         $this->registers(['mobile' => '8876543210']);
-        $this->registers(['mobile' => '7876543210', 'email' => '']);
-        $this->assertSame(2, User::whereNull('email')->count());
+        $this->post(route('register'), $this->payload(['mobile' => '7876543210', 'email' => '  ']))
+            ->assertSessionHasErrors(['email' => 'Please enter your email address.']);
+        $this->post(route('register'), array_diff_key($this->payload(['mobile' => '7876543210']), ['email' => 1]))
+            ->assertSessionHasErrors(['email' => 'Please enter your email address.']);
+        $this->post(route('register'), $this->payload(['mobile' => '7876543210', 'email' => 'not-an-email']))
+            ->assertSessionHasErrors('email');
+        $this->assertFalse(User::where('mobile', '7876543210')->exists());
+        $this->assertMatchesRegularExpression('/<input[^>]*name="email"[^>]*required/', $this->get(route('register'))->getContent());
 
         // a rejected officer re-applies with their own address
         $user->update(['status' => UserStatus::Rejected]);

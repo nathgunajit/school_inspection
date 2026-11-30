@@ -78,7 +78,7 @@ class RegisterController extends Controller
                 'designation_other' => null,
                 'employee_id' => $data['employee_id'] ?? null,
                 'mobile' => $data['mobile'],
-                'email' => $data['email'] ?? null,
+                'email' => $data['email'],
                 'password' => $data['password'],
                 'level' => $level,
                 'status' => UserStatus::Pending,

@@ -30,6 +30,7 @@ class OneOfficerPerClusterTest extends TestCase
             'block_id' => $cluster->block_id,
             'cluster_id' => $cluster->id,
             'mobile' => '9876543210',
+            'email' => 'officer'.($over['mobile'] ?? '9876543210').'@example.org',
             'password' => 'Strong@123',
             'password_confirmation' => 'Strong@123',
             'privacy' => '1',

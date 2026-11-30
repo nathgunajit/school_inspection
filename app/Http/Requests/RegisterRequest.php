@@ -83,7 +83,7 @@ class RegisterRequest extends FormRequest
             'block_id' => [$level?->needsBlock() ? 'required' : 'nullable', 'integer'],
             'cluster_id' => [$level?->needsCluster() ? 'required' : 'nullable', 'integer'],
             'mobile' => ['required', 'digits:10', 'regex:/^[6-9]\d{9}$/', Rule::unique('users', 'mobile')->ignore($ignore)],
-            'email' => ['nullable', 'email:rfc', 'max:150', Rule::unique('users', 'email')->ignore($ignore)], // 27-11-2026: no duplicate
+            'email' => ['required', 'email:rfc', 'max:150', Rule::unique('users', 'email')->ignore($ignore)], // 27-11-2026: no duplicate; 30-11-2026: required
             'password' => ['required', 'confirmed', 'max:64', Password::min(8)->mixedCase()->numbers()->symbols()],
             'privacy' => ['accepted'],
         ];
@@ -101,6 +101,9 @@ class RegisterRequest extends FormRequest
             'mobile.unique' => 'This mobile number is already registered.',
             'employee_id.unique' => 'This Employee ID is already registered.',
             'email.unique' => 'This email address is already registered.',
+            'email.required' => 'Please enter your email address.',
+            'email.email' => 'Please enter a valid email address, for example name@example.com.',
+            'email.max' => 'The email address may have at most 150 characters.',
             'id_proof.max' => 'Identity proof must be '.FileSize::human(config('inspection.id_proof.max_kb')).' or smaller.',
             'photo.required' => 'Please upload your photograph.',
             'gender.required' => 'Please select your gender.',

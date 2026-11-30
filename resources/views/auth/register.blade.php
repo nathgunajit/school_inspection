@@ -216,9 +216,9 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label" for="email">Email address <span class="opt">(optional)</span></label>
-                            <input type="email" id="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" maxlength="150" autocomplete="email" placeholder="name@example.com">
-                            <div class="form-text">Used only for self-service password reset.</div>
+                            <label class="form-label" for="email">Email address</label>
+                            <input type="email" id="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" maxlength="150" required autocomplete="email" placeholder="name@example.com">
+                            <div class="form-text">Used for password reset and official communication.</div>
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-6">
