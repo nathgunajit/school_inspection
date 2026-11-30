@@ -22,7 +22,8 @@
                     <div class="text-sm text-secondary mt-4 border-top pt-3">
                         From <b class="text-body">{{ $notice->creator->name }}</b>, {{ $notice->creator->designation_label ?? $notice->creator->level->label() }}
                         <div class="text-xs">To: {{ $notice->audienceLabel() }}@if ($notice->expires_on) · shown until {{ \Carbon\Carbon::parse($notice->expires_on)->format('d M Y') }}@endif
-                            @if ($notice->isPinned()) · <span class="text-danger fw-semibold"><i class="bi bi-pin-angle-fill"></i> Latest Notification (top of the homepage)</span>
+                            @if (! config('inspection.dashboard_ticker')) {{-- 30-11-2026: homepage strip hidden --}}
+                            @elseif ($notice->isPinned()) · <span class="text-danger fw-semibold"><i class="bi bi-pin-angle-fill"></i> Latest Notification (top of the homepage)</span>
                             @elseif ($notice->show_on_home && ! $notice->isWithdrawn()) · <span class="text-danger"><i class="bi bi-broadcast"></i> on the homepage Latest Notice</span>@endif</div>
                     </div>
                 </div>
@@ -39,6 +40,7 @@
             </div>
             @if ($manage && ! $notice->isWithdrawn())
                 <div class="d-flex flex-wrap gap-2 mt-3">
+                    @if (config('inspection.dashboard_ticker')) {{-- 30-11-2026: hidden with the Dashboard strip --}}
                     {{-- 25-11-2026: homepage Latest Notice on / off --}}
                     <form method="POST" action="{{ route('notices.home', $notice) }}">@csrf
                         <input type="hidden" name="show_on_home" value="{{ $notice->show_on_home ? 0 : 1 }}">
@@ -50,6 +52,7 @@
                             <input type="hidden" name="pin" value="{{ $notice->pinned_at ? 0 : 1 }}">
                             <button class="btn {{ $notice->pinned_at ? 'btn-outline-secondary' : 'btn-danger' }}"><i class="bi {{ $notice->pinned_at ? 'bi-pin-angle' : 'bi-pin-angle-fill' }}"></i>{{ $notice->pinned_at ? 'Remove Latest Notification' : 'Set as Latest Notification' }}</button>
                         </form>
+                    @endif
                     @endif
                     <form method="POST" action="{{ route('notices.withdraw', $notice) }}" data-confirm="Withdraw this {{ strtolower($notice->typeLabel()) }}? Officers will no longer see it in their inbox.">
                         @csrf<button class="btn btn-outline-danger"><i class="bi bi-slash-circle"></i>Withdraw</button>

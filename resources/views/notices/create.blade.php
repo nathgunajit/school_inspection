@@ -26,6 +26,7 @@
                         <div class="col-sm-5"><label class="form-label" for="n-exp">Show until <span class="opt">optional</span></label>
                             <input id="n-exp" type="date" name="expires_on" value="{{ old('expires_on') }}" class="form-control @error('expires_on') is-invalid @enderror">
                             @error('expires_on')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                        @if (config('inspection.dashboard_ticker')) {{-- 30-11-2026: hidden with the Dashboard strip --}}
                         {{-- 25-11-2026: homepage (Dashboard) Latest Notice ticker --}}
                         <div class="col-12"><div class="form-check form-switch"><input type="hidden" name="show_on_home" value="0">
                             <input class="form-check-input" type="checkbox" role="switch" name="show_on_home" value="1" id="n-home" @checked(old('show_on_home', '1') === '1')>
@@ -36,6 +37,10 @@
                             <input class="form-check-input" type="checkbox" role="switch" name="pin_latest" value="1" id="n-pin" @checked(old('pin_latest') === '1')>
                             <label class="form-check-label fw-semibold" for="n-pin"><i class="bi bi-pin-angle-fill me-1 text-danger"></i>Set as Latest Notification (top of the homepage)</label></div>
                             <div class="form-text">Stays at the top of the Dashboard until you pin another notice or remove it. Replaces your current Latest Notification.</div></div>
+                        @else
+                            {{-- kept on, so the notice shows if the strip is turned back on --}}
+                            <input type="hidden" name="show_on_home" value="1"><input type="hidden" name="pin_latest" value="0">
+                        @endif
                     </div>
                 </div>
             </div>

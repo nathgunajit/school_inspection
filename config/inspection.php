@@ -143,6 +143,10 @@ return [
         'display' => (bool) env('RATING_DISPLAY', false),
     ],
 
+    // 30-11-2026: the red "Latest Notice" strip at the top of the Dashboard, and the notice options that feed it
+    // (Show on homepage, Set as Latest Notification), are hidden unless DASHBOARD_TICKER=true.
+    'dashboard_ticker' => (bool) env('DASHBOARD_TICKER', false),
+
     // Inspection Coverage Report: defaults used until the State Admin saves a coverage setting
     // (table coverage_settings). Bands colour the coverage % per area (minimum % => label, colour).
     'coverage' => [

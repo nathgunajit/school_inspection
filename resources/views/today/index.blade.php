@@ -47,8 +47,10 @@
         <div class="alert alert-info py-2 text-sm"><i class="bi bi-calendar-check me-1"></i>This list was made ahead for {{ $date->format('l, d M') }}. It may still change that morning: schools you visit before then come off it, and schools left pending or skipped are added at the top.</div>
     @endif
     @if ($locked)
-        {{-- V15 items 10–11 --}}
-        <div class="alert alert-warning py-2 text-sm today-lock"><i class="bi bi-lock-fill"></i><span><b>List locked</b> since {{ \Carbon\Carbon::parse($marker->locked_at)->format('h:i A') }}, when an inspection was started. It no longer changes by itself, and only the State Administrator can allow changes.</span></div>
+        {{-- V15 items 10–11; 30-11-2026: the note is for the State Administrator only (officers no longer see it) --}}
+        @if (auth()->user()->isStateAdmin())
+            <div class="alert alert-warning py-2 text-sm today-lock"><i class="bi bi-lock-fill"></i><span><b>List locked</b> since {{ \Carbon\Carbon::parse($marker->locked_at)->format('h:i A') }}, when an inspection was started. It no longer changes by itself, and only the State Administrator can allow changes.</span></div>
+        @endif
     @elseif ($marker && $marker->unlocked_at)
         <div class="alert alert-light border py-2 text-sm today-lock"><i class="bi bi-unlock"></i><span>Changes allowed by the State Administrator at {{ \Carbon\Carbon::parse($marker->unlocked_at)->format('h:i A') }}: {{ $marker->unlock_reason }}</span></div>
     @endif

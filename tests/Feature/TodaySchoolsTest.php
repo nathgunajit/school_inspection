@@ -190,7 +190,7 @@ class TodaySchoolsTest extends TestCase
         $this->startInspection($crcc, School::findOrFail($rows[1]->school_id));
         // V15: the start locked the list, so a settings change leaves it alone ...
         DailyDisplaySetting::state()->update(['daily_limit' => 1]);
-        $this->get(route('today.index'))->assertOk()->assertDontSee('List updated')->assertSee('List locked');
+        $this->get(route('today.index'))->assertOk()->assertDontSee('List updated')->assertDontSee('List locked'); // 30-11-2026: the lock note is for the State Admin only
         $this->assertCount(4, $this->todayRows($crcc));
         // ... until the State Administrator allows changes
         \Illuminate\Support\Facades\DB::table('daily_school_list_days')->where('officer_id', $crcc->id)->update(['unlocked_at' => now()]);

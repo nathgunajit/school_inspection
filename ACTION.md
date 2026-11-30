@@ -3637,3 +3637,13 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - The admin user page keeps the email optional (older officers and the seeded State Admin may have none); the `users.email` column stays nullable.
 - Files: app/Http/Requests/RegisterRequest.php, app/Http/Controllers/Auth/RegisterController.php, resources/views/auth/register.blade.php, tests/Feature/{RegistrationV7Test,RegistrationAndLoginTest,OneOfficerPerClusterTest}.php, CLAUDE.md.
 - Verification: registration tests (blank, missing and invalid email refused; duplicate still refused); full suite 428 passed.
+
+## 30-11-2026 · "Latest Notice" strip hidden on the dashboard
+- The red Latest Notice strip at the top of the Dashboard is hidden for everyone (user decision), behind the switch `DASHBOARD_TICKER` (`config('inspection.dashboard_ticker')`, default false). While it is off the dashboard skips the ticker query, and the notice pages hide the options that only fed the strip: the compose switches "Show in Latest Notice on the homepage" / "Set as Latest Notification", the Show on / Remove from homepage and Set as / Remove Latest Notification buttons, the homepage line on the notice page and the red "Latest" badge in the list. Compose still saves `show_on_home = true`, so notices appear again if the switch is turned on. The Notices card, inbox and counters are unchanged.
+- Files: config/inspection.php, .env.example, app/Http/Controllers/DashboardController.php, resources/views/notices/{create,show,index}.blade.php, tests/Feature/DashboardTickerTest.php, CLAUDE.md.
+- Verification: DashboardTickerTest (existing tests run with the switch on; new test for the default off), notice / dashboard / query budget tests; full suite 429 passed.
+
+## 30-11-2026 · Today's Schools: "List locked" note for the State Administrator only
+- The note "List locked since …, when an inspection was started. It no longer changes by itself, and only the State Administrator can allow changes." on `/today` is no longer shown to officers; only the State Administrator sees it. The lock itself is unchanged, and the assign page still shows the lock with the Allow changes form.
+- Files: resources/views/today/index.blade.php, tests/Feature/TodaySchoolsTest.php, CLAUDE.md.
+- Verification: TodaySchools tests (the officer page has no lock note, the list stays unchanged); full suite 429 passed.

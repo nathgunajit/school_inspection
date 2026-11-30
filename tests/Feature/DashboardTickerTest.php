@@ -12,6 +12,12 @@ use Tests\TestCase;
 /** 25-11-2026: "Latest notices" news ticker at the top of the dashboard. */
 class DashboardTickerTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['inspection.dashboard_ticker' => true]); // 30-11-2026: hidden by default; these tests cover the strip itself
+    }
+
     private function notice(User $sender, string $title, array $over = []): Notice
     {
         return Notice::create($over + [
@@ -171,5 +177,29 @@ class DashboardTickerTest extends TestCase
         $this->assertTrue($new->show_on_home);
         $this->assertNull($first->fresh()->pinned_at);
         $this->assertStringContainsString('Composed and pinned', $this->ticker($admin));
+    }
+
+    /** 30-11-2026: by default the strip and the options that feed it are hidden; new notices keep the homepage tick. */
+    public function test_strip_and_its_options_are_hidden_by_default(): void
+    {
+        config(['inspection.dashboard_ticker' => false]);
+        $admin = $this->admin();
+        $crcc = $this->officer(UserLevel::Cluster, Cluster::first());
+        $pinned = $this->notice($admin, 'Pinned order', ['pinned_at' => now()]);
+
+        $this->actingAs($crcc)->get(route('dashboard'))->assertOk()->assertDontSee('news-ticker', false);
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk()->assertDontSee('news-ticker', false);
+
+        $this->actingAs($admin)->get(route('notices.create'))->assertOk()
+            ->assertDontSee('Show in Latest Notice on the homepage')->assertDontSee('Set as Latest Notification');
+        $this->actingAs($admin)->get(route('notices.show', $pinned))->assertOk()
+            ->assertDontSee('Show on homepage')->assertDontSee('Remove from homepage')
+            ->assertDontSee('Latest Notification')->assertSee('Withdraw');
+
+        $this->actingAs($admin)->post(route('notices.store'), ['type' => 'order', 'title' => 'Composed while hidden', 'body' => 'Body of the order.',
+            'notice_date' => today()->toDateString(), 'levels' => ['cluster'], 'show_on_home' => '1', 'pin_latest' => '0'])->assertRedirect();
+        $new = Notice::where('title', 'Composed while hidden')->firstOrFail();
+        $this->assertTrue($new->show_on_home);
+        $this->assertNull($new->pinned_at);
     }
 }

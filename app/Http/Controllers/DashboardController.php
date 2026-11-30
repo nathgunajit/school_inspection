@@ -41,7 +41,8 @@ class DashboardController extends Controller
         $noticeUnread = app(\App\Services\NoticeService::class)->unreadCount($user); // cached 60 s
 
         // 25-11-2026: "Latest notices" news ticker at the top: only the newest live notice (published, not expired)
-        $ticker = ($noticesSent
+        // 30-11-2026: hidden unless DASHBOARD_TICKER=true (no query then)
+        $ticker = ! config('inspection.dashboard_ticker') ? collect() : ($noticesSent
             ? \App\Models\Notice::query()->where('status', 'published')
                 ->where(fn ($w) => $w->whereNull('expires_on')->orWhere('expires_on', '>=', today()->toDateString()))
             : \App\Models\Notice::query()->for($user)->with(['reads' => fn ($r) => $r->where('user_id', $user->id)]))
