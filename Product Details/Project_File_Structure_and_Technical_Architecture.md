@@ -148,11 +148,9 @@ SCHOOLINSPECTION/
 |---|---|
 | `otp_verifications`, `app/Services/Otp/*` | Ready for Phase 2, not used by any screen |
 | v1 question codes (`GOV_*`, `CON_*`, `ATT_*`, `CLS_*`, `FIN_*`), `InspectionAbsentTeacher::STATUSES`, fund `fund_category_id` / `amount_*` | Legacy, kept so that version 1 inspections stay readable. Must not be reused |
-| `@fontsource-variable/inter` (npm) | Installed but imported nowhere. The SCSS uses a system font stack (Segoe UI, Noto Sans, Roboto…). It can be removed |
 | `Documents/Document.docx` and `Documents/PRODUCT REQUIREMENTS DOCUMENT.docx` beside `School_Inspection_PRD.docx` | Several requirement documents; `School_Inspection_PRD.docx` v3.0 is the one cited in code |
 | `Documents/~$ODUCT REQUIREMENTS DOCUMENT.docx` | Office lock file (ignored by git) |
 | `public/KML/Assam` (17 MB) | Raw source for `map:boundaries`; it sits in the public web root although only the generated `public/geo` is needed at run time |
-| `laravel/sail` | Docker dev tool, not used on XAMPP |
 
 ---
 

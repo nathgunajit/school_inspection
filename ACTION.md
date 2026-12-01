@@ -3647,3 +3647,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - The note "List locked since …, when an inspection was started. It no longer changes by itself, and only the State Administrator can allow changes." on `/today` is no longer shown to officers; only the State Administrator sees it. The lock itself is unchanged, and the assign page still shows the lock with the Allow changes form.
 - Files: resources/views/today/index.blade.php, tests/Feature/TodaySchoolsTest.php, CLAUDE.md.
 - Verification: TodaySchools tests (the officer page has no lock note, the list stays unchanged); full suite 429 passed.
+
+## 01-12-2026 · Unused libraries removed
+- Checked every package in composer.json and package.json against the code. Removed the two unused ones: `@fontsource-variable/inter` (npm; nothing imported it, the theme uses system fonts) and `laravel/sail` (composer dev; Docker tool, the project runs on XAMPP; its dependency `symfony/yaml` went with it).
+- `mockery/mockery` was also listed as unused, but it is kept: Laravel's test runner needs it for `artisan()` calls in RefreshDatabase (all tests failed with `Class "Mockery" not found` without it). Every other package is in use (dompdf, php-qrcode, excel, mews/captcha on register, tinker / pail / concurrently for `composer dev`, popper for Bootstrap dropdowns and tooltips, node-forge as the HTTP fallback for password encryption, sortablejs, leaflet, flatpickr…).
+- Files: composer.json, composer.lock, package.json, package-lock.json, Product Details/{Installed_Packages_and_Libraries,Project_File_Structure_and_Technical_Architecture}.md, Product Details/School_Inspection_Product_Details.docx.
+- Verification: full suite 429 passed; `npm run build` OK.

@@ -21,8 +21,8 @@ This report lists every package and library installed in the School Inspection M
 | JavaScript packages installed (incl. dependencies) | 158 |
 | Documentation builder (`tools/docs`) | 2 (`docx`, `marked`), kept apart from the application |
 | Known vulnerabilities | **None.** `composer audit` found no advisories, and `npm audit` found 0 vulnerabilities |
-| Updates available | `laravel/framework` 12.72.0 → 12.74.0 (minor), `laravel/sail` 1.70 → 1.71, `laravel/tinker` 2.11 → 3.2 (major), `autoprefixer` 10.6.2 → 10.7.0, `node-forge` 1.4.3 → 1.4.4 (patch) |
-| Licences | All MIT / BSD, except `dompdf/dompdf`, `dompdf/php-font-lib` and `ezyang/htmlpurifier` (LGPL-2.1), `node-forge` (BSD-3 or GPL-2, BSD chosen) and `@fontsource-variable/inter` (OFL-1.1). All are compatible with a government web application |
+| Updates available | `laravel/framework` 12.72.0 → 12.74.0 (minor), `laravel/tinker` 2.11 → 3.2 (major), `autoprefixer` 10.6.2 → 10.7.0, `node-forge` 1.4.3 → 1.4.4 (patch) |
+| Licences | All MIT / BSD, except `dompdf/dompdf`, `dompdf/php-font-lib` and `ezyang/htmlpurifier` (LGPL-2.1) and `node-forge` (BSD-3 or GPL-2, BSD chosen). All are compatible with a government web application |
 
 ---
 
@@ -73,11 +73,10 @@ This report lists every package and library installed in the School Inspection M
 |---|---|---|---|
 | `phpunit/phpunit` | 11.5.58 | Automated tests (`php artisan test`) | `tests/Feature/*` (50 files, about 285 tests), `phpunit.xml` (SQLite in memory) |
 | `fakerphp/faker` | 1.24.1 | Fake names, numbers and similar values for test and demo data | `database/factories/UserFactory.php`, several feature tests |
-| `mockery/mockery` | 1.6.15 | Mock objects in tests | Installed by the Laravel skeleton. **The current tests do not use it** |
+| `mockery/mockery` | 1.6.15 | Mock objects in tests | Installed by the Laravel skeleton. No test calls it directly, but it is **required**: Laravel's test runner uses it for `artisan()` calls (RefreshDatabase). Kept |
 | `laravel/pint` | 1.30.4 | PHP code formatter (PSR-12 / Laravel style) | `vendor/bin/pint` before commits |
 | `laravel/pail` | 1.3.0 | Live log viewer in the terminal | `composer dev` script (`php artisan pail`) |
 | `nunomaduro/collision` | 8.9.6 | Readable error output in the console and tests | Automatic in the CLI |
-| `laravel/sail` | 1.70.0 | Docker development environment | **Not used** (the project runs on XAMPP) |
 
 ### 3.3 Important packages installed as dependencies (not declared directly)
 
@@ -116,7 +115,6 @@ Vite **bundles the browser libraries into `public/build`**, so the site needs no
 | `leaflet.markercluster` | 1.5.3 | MIT | Groups many school markers into counted school icons on the Map View; clustering stops at zoom 16 | `map.js` (needs the global `L` from `leaflet-global.js`) |
 | `sortablejs` | 1.15.7 | MIT | Drag-and-drop ordering of the schools in a day plan | `schedule-planner.js` |
 | `node-forge` | 1.4.3 | BSD-3 / GPL-2 | RSA-OAEP encryption of password fields **when Web Crypto is unavailable** (plain HTTP on a LAN address). Loaded only when needed | `password-encrypt.js` (`import('node-forge')`) |
-| `@fontsource-variable/inter` | 5.3.0 | OFL-1.1 | Inter web font. **Nothing imports it**: the theme uses system fonts (Segoe UI, Noto Sans, Roboto). It can be removed | — |
 
 ### 4.2 Build tools
 
@@ -194,7 +192,7 @@ The camera, geolocation and Web Crypto need **HTTPS** (or localhost).
 | 1 | Update Laravel 12.72 → 12.74 with `composer update laravel/framework`, then run the tests | Medium |
 | 2 | Apply the npm patch updates (`autoprefixer`, `node-forge`) with `npm update`, then `npm run build` | Low |
 | 3 | On production servers install with `composer install --no-dev --optimize-autoloader` and deploy only `public/build` (no `node_modules`) | High |
-| 4 | Remove the unused packages: `@fontsource-variable/inter` (npm), and `laravel/sail` and `mockery/mockery` (dev) | Low |
+| 4 | Done 01-12-2026: removed `@fontsource-variable/inter` (npm) and `laravel/sail` (dev). `mockery/mockery` is kept (Laravel's test runner needs it) | Done |
 | 5 | Plan `laravel/tinker` 3.x together with the next Laravel major upgrade (it is a developer tool only) | Low |
 | 6 | Run `composer audit` and `npm audit` monthly, or in CI | Medium |
 | 7 | Keep the DomPDF / HTMLPurifier (LGPL) and node-forge (BSD option) licence notices in the release documentation | Low |
