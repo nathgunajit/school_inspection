@@ -68,6 +68,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Schools & inspections
         Route::middleware('can:conduct_inspections')->group(function () {
             Route::get('/schools', [SchoolController::class, 'index'])->name('schools.index');
+            Route::get('/schools/nearby', [SchoolController::class, 'nearby'])->middleware('throttle:60,1')->name('schools.nearby'); // 01-12-2026: Find School map
             Route::get('/my-schools', [SchoolController::class, 'mine'])->name('schools.mine'); // 23-11-2026: own jurisdiction list
             Route::get('/my-schools/export', [SchoolController::class, 'mineExport'])->middleware(['can:export_excel', 'throttle:6,1'])->name('schools.mine.export');
             Route::get('/my-schools/export-pdf', [SchoolController::class, 'minePdf'])->middleware(['can:export_excel', 'throttle:6,1'])->name('schools.mine.export-pdf');

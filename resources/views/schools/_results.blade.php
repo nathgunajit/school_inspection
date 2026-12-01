@@ -20,7 +20,7 @@
     <div class="find-empty">
         <div class="ico"><i class="bi bi-search"></i></div>
         <h3>No school found{{ $q !== '' ? ' for “'.$q.'”' : '' }}</h3>
-        <p class="mb-0">Check the spelling or the UDISE Code, or clear the filters.<br>If the school is missing, please contact the State Administrator.</p>
+        <p class="mb-0">Check the spelling or the UDISE Code.<br>If the school is missing, please contact the State Administrator.</p>
     </div>
 @else
     <div class="find-meta">

@@ -180,4 +180,10 @@ return [
     // Excel uploads checked but never confirmed are removed after this many hours (exports:purge). Was
     // export_queue.keep_hours (EXPORT_KEEP_HOURS) until the background Downloads page was removed (01-12-2026).
     'import_keep_hours' => (int) env('IMPORT_KEEP_HOURS', env('EXPORT_KEEP_HOURS', 24)),
+
+    // 01-12-2026: Find School ("+ New inspection") map: schools within radius_km of the officer, at most max pins
+    'nearby' => [
+        'radius_km' => (float) env('NEARBY_RADIUS_KM', 10),
+        'max' => (int) env('NEARBY_MAX', 60),
+    ],
 ];

@@ -15,7 +15,7 @@
                     <div class="find-input">
                         <i class="bi bi-search"></i>
                         <input id="q" name="q" value="{{ $q }}" type="search" class="form-control" placeholder="School name or 11-digit UDISE Code"
-                               autocomplete="off" autofocus inputmode="search" maxlength="100" aria-describedby="find-tips">
+                               autocomplete="off" inputmode="search" maxlength="100" aria-describedby="find-tips">
                         <span class="find-actions">
                             <span class="spinner-border find-spin d-none" id="find-spin" role="status" aria-label="Searching"></span>
                             <button type="button" class="find-clear {{ $q === '' ? 'd-none' : '' }}" id="find-clear" aria-label="Clear search"><i class="bi bi-x-lg"></i></button>
@@ -28,29 +28,33 @@
                         <span><i class="bi bi-check2-circle"></i>Full 11-digit code + Enter opens the school</span>
                     </div>
                 </div>
-                @if ($districts->isNotEmpty() || $blocks->isNotEmpty() || $clusters->isNotEmpty())
-                    <div class="find-filters">
-                        @if ($districts->isNotEmpty())
-                            <select name="district_id" class="form-select" data-find-filter aria-label="District"><option value="">All districts</option>
-                                @foreach ($districts as $d)<option value="{{ $d->id }}" @selected(request('district_id') == $d->id)>{{ $d->label }}</option>@endforeach</select>
-                        @endif
-                        @if ($blocks->isNotEmpty())
-                            <select name="block_id" class="form-select" data-find-filter aria-label="Block"><option value="">All blocks</option>
-                                @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected(request('block_id') == $b->id)>{{ $b->label }}</option>@endforeach</select>
-                        @endif
-                        @if ($clusters->isNotEmpty())
-                            <select name="cluster_id" class="form-select" data-find-filter aria-label="Cluster"><option value="">All clusters</option>
-                                @foreach ($clusters as $c)<option value="{{ $c->id }}" @selected(request('cluster_id') == $c->id)>{{ $c->label }}</option>@endforeach</select>
-                        @endif
-                    </div>
-                @endif
             </form>
+
+            {{-- 01-12-2026: schools around the officer's current position (resources/js/near-schools.js) --}}
+            <section class="near-card" aria-labelledby="near-title">
+                <div class="near-head">
+                    <div class="min-w-0">
+                        <h2 class="near-title" id="near-title"><i class="bi bi-geo-alt-fill"></i>Schools near you</h2>
+                        <p class="near-status" id="nearStatus" aria-live="polite">Finding your location…</p>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
+                </div>
+                <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
+                <div class="near-legend" aria-hidden="true">
+                    <span><i class="dot st-pending"></i>Not inspected</span>
+                    <span><i class="dot st-inspected"></i>Inspected before</span>
+                    <span><i class="dot st-in_progress"></i>Your inspection today</span>
+                    <span><i class="dot st-available"></i>Taken by another officer</span>
+                </div>
+            </section>
 
             <div id="find-results" aria-live="polite">
                 @include('schools._results')
             </div>
         </div>
     </div>
+
+    @vite(['resources/js/near-schools.js'])
 
     @push('scripts')
     <script>
@@ -72,9 +76,8 @@
             async function search() {
                 const p = params();
                 const q = (p.get('q') || '').trim();
-                const hasFilter = [...p.keys()].some((k) => k !== 'q');
-                // wait for 2 letters (or 3 digits) unless a filter is chosen
-                if (q && q.length < (/^\d+$/.test(q) ? 3 : 2) && !hasFilter) return;
+                // wait for 2 letters (or 3 digits)
+                if (q && q.length < (/^\d+$/.test(q) ? 3 : 2)) return;
                 const qs = p.toString();
                 if (qs === last) return;
                 last = qs;
@@ -104,16 +107,6 @@
                 clearTimeout(timer);
                 timer = setTimeout(search, 300);
             });
-            form.querySelectorAll('[data-find-filter]').forEach((s) => s.addEventListener('change', () => {
-                // district / block change the lists below them: reload the page to refresh those lists
-                if (s.name === 'district_id' || s.name === 'block_id') {
-                    if (s.name === 'district_id') form.querySelector('[name="block_id"]')?.remove();
-                    form.querySelector('[name="cluster_id"]')?.remove();
-                    form.submit();
-                    return;
-                }
-                search();
-            }));
             clear.addEventListener('click', () => { input.value = ''; clear.classList.add('d-none'); input.focus(); search(); });
             // Enter = normal search (an exact 11-digit UDISE Code opens the school directly)
             form.addEventListener('submit', () => { ctrl?.abort(); });

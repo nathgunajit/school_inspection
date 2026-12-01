@@ -3665,3 +3665,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Sidebar order is now Dashboard, Today's Schools, Schools, **Map View**, Inspections, Reports, Notices & Orders, Inspection Schedules, Holiday Calendar (was after Reports). Gate unchanged (`view_reports`); the phone bottom nav is unchanged.
 - Files: resources/views/components/layouts/app.blade.php, tests/Feature/HolidayCalendarTest.php, FEATURE_NOTES.md.
 - Verification: HolidayCalendarTest (menu order), MapViewTest, QueryBudgetTest; full suite passed.
+
+## 01-12-2026 · "+ New inspection": map of nearby schools, name / UDISE search only
+- Find School (opened by **+ New inspection** and the phone FAB) now starts with a **"Schools near you"** map: the browser asks for the location, and the schools of the officer's jurisdiction within 10 km (at most 60) are shown nearest first. Hover a pin = name + distance; click / tap = popup with UDISE, area, distance, status tags, **Open & inspect** and **Directions**. Pin colours: red not inspected, green inspected before, orange my inspection today, grey taken by another officer.
+- New endpoint `schools.nearby` (`SchoolController::nearby()`, jurisdiction-scoped, throttle 60/min; the position is never stored). Settings `NEARBY_RADIUS_KM` / `NEARBY_MAX` (`config('inspection.nearby')`).
+- District / Block / Cluster filters removed from Find School (search by name or UDISE only); My Schools keeps them. Mobile: map `clamp(260px, 42vh, 380px)`, icon-only My location button, 44 px popup buttons, tap instead of hover, no search autofocus.
+- Files: app/Http/Controllers/SchoolController.php, routes/web.php, config/inspection.php, .env.example, resources/views/schools/{index,_results}.blade.php, resources/js/near-schools.js (new), vite.config.js, resources/scss/app.scss, tests/Feature/FindSchoolNearbyTest.php (new), FEATURE_NOTES.md.
+- Verification: FindSchoolNearbyTest (radius, nearest first, distance, other district excluded, closed / max, validation, no area filters, My Schools unchanged); full suite 423 passed; `npm run build` OK; on MySQL a KOKRAJHAR District officer gets 60 schools within 10 km in about 0.2 s.

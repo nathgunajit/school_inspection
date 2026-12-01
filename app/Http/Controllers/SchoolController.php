@@ -27,16 +27,9 @@ class SchoolController extends Controller
         $user = $request->user();
         $q = trim((string) $request->q);
         // 28-11-2026: every school of the officer's area is listed (paginated, not inspected first) even without a
-        // search; the search and the filters narrow it. Before, the page showed no school until something was typed.
-        $schools = $this->listQuery($user, $request)
+        // search; the search narrows it. 01-12-2026: name / UDISE search only (no District / Block / Cluster filters).
+        $schools = $this->withBadges($this->listQuery($user, $request, false), $user)
             ->with(['block', 'cluster', 'category', 'latestRatedInspection.rating']) // V6 Module 9: current rating
-            // badges in the result list: my inspection today, last submitted inspection
-            ->withExists(['inspections as mine_today' => fn ($w) => $w->where('officer_id', $user->id)
-                ->where('inspection_date', today()->toDateString())->where('status', '!=', InspectionStatus::Cancelled)])
-            // Modification V3: another officer's open draft / completed by another officer this month
-            ->withExists(['inspections as other_draft' => InspectionStartGuard::otherDraft($user)])
-            ->withExists(['inspections as other_this_month' => InspectionStartGuard::otherInWindow($user)])
-            ->withExists(['inspections as other_level_today' => InspectionStartGuard::otherLevelToday($user)]) // 26-11-2026
             ->paginate(config('inspection.per_page'))->withQueryString();
 
         // Live search (typing): return only the result list
@@ -52,7 +45,103 @@ class SchoolController extends Controller
             return redirect()->route('schools.show', $schools->first());
         }
 
-        return view('schools.index', ['schools' => $schools, 'q' => $q] + $this->filterOptions($user, $request));
+        // 01-12-2026: the "Schools near you" map above the list (resources/js/near-schools.js)
+        $nearConfig = [
+            'tiles' => config('inspection.map.tiles'), 'attribution' => config('inspection.map.attribution'),
+            'center' => config('inspection.map.center'), 'zoom' => config('inspection.map.zoom'),
+            'nearby' => route('schools.nearby'), 'radius' => $this->nearbyRadius(),
+            'routing' => config('inspection.map.routing'),
+        ];
+
+        return view('schools.index', ['schools' => $schools, 'q' => $q, 'nearConfig' => $nearConfig]);
+    }
+
+    /**
+     * 01-12-2026: the schools around the officer's current position for the Find School map (JSON). The position is
+     * used only to measure distances: it is never stored, and the schools stay inside the officer's jurisdiction.
+     */
+    public function nearby(Request $request)
+    {
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+        $user = $request->user();
+        $lat = (float) $data['lat'];
+        $lng = (float) $data['lng'];
+        $radius = $this->nearbyRadius();
+        $max = max(1, (int) config('inspection.nearby.max', 60));
+
+        // bounding box first (cheap, in SQL), then the exact distance in PHP
+        $dLat = $radius / 111.32;
+        $dLng = $radius / max(0.01, 111.32 * cos(deg2rad($lat)));
+
+        $rows = $this->withBadges($this->listQuery($user, new Request, false), $user)
+            ->where('schools.status', 'active')
+            ->whereBetween('schools.latitude', [$lat - $dLat, $lat + $dLat])
+            ->whereBetween('schools.longitude', [$lng - $dLng, $lng + $dLng])
+            ->with(['block:id,name,code', 'cluster:id,name,code'])
+            ->get();
+
+        $window = \App\Models\InspectionStartSetting::current()->windowLabel() ?? 'this month';
+        $schools = $rows->map(function (School $s) use ($lat, $lng) {
+            $s->setAttribute('km', $this->distanceKm($lat, $lng, (float) $s->latitude, (float) $s->longitude));
+
+            return $s;
+        })->filter(fn (School $s) => $s->km <= $radius)->sortBy('km')->take($max)->values()
+            ->map(function (School $s) use ($window) {
+                $blocked = $s->other_draft || $s->other_this_month || $s->other_level_today;
+                $tags = [];
+                if ($s->mine_today) { $tags[] = 'Your inspection today'; }
+                if ($s->other_draft) { $tags[] = 'Draft by another officer'; }
+                elseif ($s->other_this_month) { $tags[] = 'Inspected '.$window; }
+                elseif ($s->other_level_today) { $tags[] = 'Inspected today by another level'; }
+                $tags[] = $s->last_inspected_on
+                    ? 'Last inspected '.\Illuminate\Support\Carbon::parse($s->last_inspected_on)->format('d M Y')
+                    : 'Not inspected yet';
+
+                return [
+                    'key' => $s->getRouteKey(),
+                    'name' => $s->name,
+                    'udise' => $s->udise_code,
+                    'lat' => (float) $s->latitude,
+                    'lng' => (float) $s->longitude,
+                    'km' => round($s->km, 3),
+                    'area' => trim(($s->cluster?->label ?? '').', '.($s->block?->label ?? ''), ', '),
+                    'url' => route('schools.show', $s),
+                    // pin colour: orange = my inspection today, grey = another officer blocks it, green = inspected before, red = not yet
+                    'status' => $s->mine_today ? 'in_progress' : ($blocked ? 'available' : ($s->last_inspected_on ? 'inspected' : 'pending')),
+                    'blocked' => (bool) $blocked,
+                    'tags' => $tags,
+                ];
+            });
+
+        return response()->json(['radius_km' => $radius, 'total' => $schools->count(), 'schools' => $schools]);
+    }
+
+    private function nearbyRadius(): float
+    {
+        return max(1, min(100, (float) config('inspection.nearby.radius_km', 10)));
+    }
+
+    private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = fn ($d) => deg2rad($d);
+        $h = sin($r($lat2 - $lat1) / 2) ** 2 + cos($r($lat1)) * cos($r($lat2)) * sin($r($lng2 - $lng1) / 2) ** 2;
+
+        return 2 * 6371 * asin(min(1, sqrt($h)));
+    }
+
+    /** Find School badges: my inspection today, another officer's draft, window block, other level today. */
+    private function withBadges(Builder $query, User $user): Builder
+    {
+        return $query
+            ->withExists(['inspections as mine_today' => fn ($w) => $w->where('officer_id', $user->id)
+                ->where('inspection_date', today()->toDateString())->where('status', '!=', InspectionStatus::Cancelled)])
+            // Modification V3: another officer's open draft / completed by another officer this month
+            ->withExists(['inspections as other_draft' => InspectionStartGuard::otherDraft($user)])
+            ->withExists(['inspections as other_this_month' => InspectionStartGuard::otherInWindow($user)])
+            ->withExists(['inspections as other_level_today' => InspectionStartGuard::otherLevelToday($user)]); // 26-11-2026
     }
 
     /**
@@ -176,7 +265,7 @@ class SchoolController extends Controller
      * (23-11-2026: never inspected first, then the least visited, then the one visited longest ago; closed schools last).
      * Location filters only narrow the jurisdiction scope, so an ID outside it returns nothing (domain rule 1).
      */
-    private function listQuery(User $user, Request $request): Builder
+    private function listQuery(User $user, Request $request, bool $areaFilters = true): Builder
     {
         $q = trim((string) $request->q);
         $done = [InspectionStatus::Submitted, InspectionStatus::Unlocked];
@@ -191,9 +280,10 @@ class SchoolController extends Controller
             ->leftJoinSub($visits, 'sv', 'sv.school_id', '=', 'schools.id')
             ->select('schools.*', 'sv.last_inspected_on')->selectRaw('coalesce(sv.visits, 0) as visits')
             ->when($q !== '', fn ($w) => \App\Support\SchoolSearch::apply($w, $q, 'split')) // exact, "%" and "_" as typed
-            ->when($request->district_id, fn ($w, $v) => $w->where('district_id', $v))
-            ->when($request->block_id, fn ($w, $v) => $w->where('block_id', $v))
-            ->when($request->cluster_id, fn ($w, $v) => $w->where('cluster_id', $v))
+            // 01-12-2026: Find School has no area filters ($areaFilters false); My Schools keeps them
+            ->when($areaFilters && $request->district_id, fn ($w) => $w->where('district_id', $request->district_id))
+            ->when($areaFilters && $request->block_id, fn ($w) => $w->where('block_id', $request->block_id))
+            ->when($areaFilters && $request->cluster_id, fn ($w) => $w->where('cluster_id', $request->cluster_id))
             ->orderByRaw("status = 'active' desc")->orderBy('visits')->orderBy('last_inspected_on')->orderBy('name');
     }
 
