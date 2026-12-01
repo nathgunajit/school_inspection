@@ -3114,3 +3114,11 @@ $half-holiday: #0284c7;
     &.is-locked { background: rgba($warning, .16); color: #a35a05; } }
 .school-tag.today { background: rgba($primary, .12); color: $primary; font-weight: 600; }
 .near-pop-actions .btn.disabled { opacity: .55; pointer-events: none; }
+// 01-12-2026: school page: Start inspection greyed out outside the verification radius
+.start-gate { margin-top: .5rem; font-size: .78rem; font-weight: 600; padding: .45rem .6rem; border-radius: .5rem; line-height: 1.4;
+    &:empty { display: none; }
+    &.is-ok { background: rgba($success, .1); color: darken($success, 8%); }
+    &.is-locked { background: rgba($warning, .14); color: #a35a05; }
+    &.is-wait { background: #f1f5f9; color: #475569; font-weight: 500; }
+    .btn-link { font-size: inherit; font-weight: 700; } }
+#start-btn.is-gated:disabled { background: #94a3b8; border-color: #94a3b8; opacity: 1; }

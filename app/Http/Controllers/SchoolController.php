@@ -370,7 +370,13 @@ class SchoolController extends Controller
         // 28-11-2026: internet connectivity recorded against the school (all time, the viewer's visible inspections)
         $net = app(\App\Services\ConnectivitySurvey::class)->forSchools($request->user(), [$school->id])[$school->id] ?? null;
 
-        return view('schools.show', compact('school', 'today', 'history', 'start', 'mapConfig', 'net'));
+        // 01-12-2026: Start inspection is greyed out outside the verification radius (the server checks again, StartRadius)
+        $startGate = \App\Support\StartRadius::enabled() && ! in_array($school->id, \App\Support\StartRadius::todaySchoolIds($request->user()), true)
+            ? ['lat' => $school->latitude !== null ? (float) $school->latitude : null, 'lng' => $school->longitude !== null ? (float) $school->longitude : null,
+                'radius' => \App\Support\StartRadius::radiusFor($school->district_id)]
+            : null;
+
+        return view('schools.show', compact('school', 'today', 'history', 'start', 'mapConfig', 'net', 'startGate'));
     }
 
     /**

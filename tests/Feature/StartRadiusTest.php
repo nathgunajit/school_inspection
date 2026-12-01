@@ -69,7 +69,7 @@ class StartRadiusTest extends TestCase
         $this->assertSame(1, Inspection::where('school_id', $school->id)->count());
     }
 
-    public function test_todays_schools_and_schools_without_a_map_location_are_exempt(): void
+    public function test_todays_schools_are_exempt_and_schools_without_a_map_location_are_locked(): void
     {
         [$officer, $school] = $this->setup1();
         DailySchoolList::create(['officer_id' => $officer->id, 'list_date' => today()->toDateString(), 'school_id' => $school->id,
@@ -77,10 +77,32 @@ class StartRadiusTest extends TestCase
         $this->start($officer, $school, self::LAT + 1, self::LNG)->assertSessionMissing('warning');
         $this->assertSame(1, Inspection::where('school_id', $school->id)->count());
 
+        // 01-12-2026 (user decision): no map location = its distance cannot be checked = locked (unless on Today's Schools)
         $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
         $other->update(['latitude' => null, 'longitude' => null]);
+        $this->start($officer, $other, self::LAT, self::LNG)->assertSessionHas('warning', fn ($m) => str_contains($m, 'no map location'));
+        $this->assertSame(0, Inspection::where('school_id', $other->id)->count());
+        DailySchoolList::create(['officer_id' => $officer->id, 'list_date' => today()->toDateString(), 'school_id' => $other->id,
+            'position' => 2, 'reason' => 'manual', 'source' => 'manual', 'status' => 'pending']);
         $this->start($officer, $other, null, null)->assertSessionMissing('warning');
         $this->assertSame(1, Inspection::where('school_id', $other->id)->count());
+    }
+
+    public function test_the_school_page_greys_out_start_outside_the_radius(): void
+    {
+        [$officer, $school] = $this->setup1();
+        $this->actingAs($officer)->get(route('schools.show', $school))->assertOk()
+            ->assertSee('data-start-gate=', false)->assertSee('"radius":500', false)->assertSee('id="start-gate"', false);
+
+        // Today's Schools: no gate
+        DailySchoolList::create(['officer_id' => $officer->id, 'list_date' => today()->toDateString(), 'school_id' => $school->id,
+            'position' => 1, 'reason' => 'manual', 'source' => 'manual', 'status' => 'pending']);
+        $this->get(route('schools.show', $school))->assertOk()->assertDontSee('data-start-gate=', false);
+
+        // switch off: no gate
+        config(['inspection.start_radius_check' => false]);
+        $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
+        $this->get(route('schools.show', $other))->assertOk()->assertDontSee('data-start-gate=', false);
     }
 
     public function test_an_own_draft_reopens_from_anywhere_and_the_switch_turns_it_off(): void

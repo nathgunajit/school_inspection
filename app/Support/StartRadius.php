@@ -57,11 +57,16 @@ final class StartRadius
      */
     public static function check(User $user, School $school, ?float $lat, ?float $lng): ?array
     {
-        if (! self::enabled() || ! $school->hasCoordinates() || in_array($school->id, self::todaySchoolIds($user), true)) {
+        if (! self::enabled() || in_array($school->id, self::todaySchoolIds($user), true)) {
             return null;
         }
         $radius = self::radiusFor($school->district_id);
         $exempt = 'Schools on your Today\'s Schools list are not limited.';
+        // 01-12-2026 (user decision): a school without a map location can never be inside a radius, so it is locked too
+        if (! $school->hasCoordinates()) {
+            return ['message' => 'This school has no map location in the School Master, so its distance cannot be checked and an inspection cannot be started here. Ask the State Administrator to add its location. '.$exempt,
+                'distance_m' => null, 'radius_m' => $radius];
+        }
         if ($lat === null || $lng === null) {
             return ['message' => 'Your location is needed to start an inspection of this school. Allow location for this site, turn on GPS and try again. '.$exempt,
                 'distance_m' => null, 'radius_m' => $radius];

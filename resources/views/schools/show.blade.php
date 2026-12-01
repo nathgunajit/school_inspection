@@ -122,11 +122,12 @@
                     @else
                         <h3 class="h6 mb-1">Ready to inspect?</h3>
                         <p class="text-secondary text-sm">The date and time are recorded from the server. Your location is captured when you start, so allow location access when asked.</p>
-                        <form method="POST" action="{{ route('inspections.start', $school) }}" id="start-form">
+                        <form method="POST" action="{{ route('inspections.start', $school) }}" id="start-form" @if ($startGate) data-start-gate='@json($startGate)' @endif>
                             @csrf
                             <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy">
                             <button class="btn btn-primary btn-lg w-100" id="start-btn"><i class="bi bi-play-circle"></i>Start inspection</button>
                             <div class="text-xs text-secondary text-center mt-2" id="loc-status"><i class="bi bi-geo-alt"></i> Location will be captured on start</div>
+                            @if ($startGate)<div class="start-gate" id="start-gate" role="status" aria-live="polite"></div>@endif
                         </form>
                     @endif
                     @if ($school->isActive())
@@ -166,6 +167,50 @@
     @push('scripts')
     @if ($mapConfig) @vite(['resources/js/school-map.js']) @endif
     <script>
+        // 01-12-2026: outside the school's verification radius (Coverage settings) Start inspection is greyed out, with
+        // the distance; a school without a map location cannot be started here. The server checks again (StartRadius).
+        (function () {
+            const f = document.getElementById('start-form');
+            if (!f || !f.dataset.startGate) return;
+            const g = JSON.parse(f.dataset.startGate);
+            const btn = document.getElementById('start-btn');
+            const box = document.getElementById('start-gate');
+            const fmt = (m) => (m >= 1000 ? `${+(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+            const lock = (cls, html) => { btn.disabled = true; btn.classList.add('is-gated'); box.className = `start-gate ${cls}`; box.innerHTML = html; };
+            const open = (html) => { btn.disabled = false; btn.classList.remove('is-gated'); box.className = 'start-gate is-ok'; box.innerHTML = html; };
+            const retry = ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-gate-retry>Try again</button>';
+            if (g.lat === null || g.lng === null) {
+                lock('is-locked', '<i class="bi bi-lock"></i> This school has no map location in the School Master, so an inspection cannot be started here. Ask the State Administrator to add its location.');
+                return;
+            }
+            const dist = (lat, lng) => {
+                const r = (d) => d * Math.PI / 180;
+                const h = Math.sin(r(g.lat - lat) / 2) ** 2 + Math.cos(r(lat)) * Math.cos(r(g.lat)) * Math.sin(r(g.lng - lng) / 2) ** 2;
+                return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+            };
+            let watch = null;
+            function check() {
+                lock('is-wait', '<span class="spinner-border spinner-border-sm"></span> Checking your distance from the school…');
+                if (!window.isSecureContext || !navigator.geolocation) {
+                    lock('is-locked', '<i class="bi bi-lock"></i> Location works only over HTTPS (or on localhost), so your distance cannot be checked.');
+                    return;
+                }
+                if (watch !== null) navigator.geolocation.clearWatch(watch);
+                watch = navigator.geolocation.watchPosition((p) => {
+                    const d = dist(p.coords.latitude, p.coords.longitude);
+                    if (d <= g.radius) open(`<i class="bi bi-check-circle"></i> You are ${fmt(d)} from the school, within the ${fmt(g.radius)} radius.`);
+                    else lock('is-locked', `<i class="bi bi-lock"></i> Outside the ${fmt(g.radius)} radius · you are ${fmt(d)} from the school. Go to the school to start the inspection.`);
+                }, (err) => {
+                    navigator.geolocation.clearWatch(watch); watch = null;
+                    const why = err.code === 1 ? 'Location permission is blocked. Allow location for this site.'
+                        : err.code === 3 ? 'Getting your location took too long. Turn on GPS or move to open sky.'
+                            : 'Your location is not available. Turn on GPS / location services.';
+                    lock('is-locked', `<i class="bi bi-lock"></i> ${why} Start inspection needs your location.${retry}`);
+                }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
+            }
+            box.addEventListener('click', (e) => { if (e.target.closest('[data-gate-retry]')) check(); });
+            check();
+        })();
         document.getElementById('start-form')?.addEventListener('submit', function (e) {
             const f = this;
             if (f.dataset.located) return;

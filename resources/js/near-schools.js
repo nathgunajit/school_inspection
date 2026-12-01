@@ -168,7 +168,8 @@ if (el) {
     /*
      * 01-12-2026: the list below the map. Outside a school's verification radius (data-radius, Coverage settings) its
      * card does not open; before the location is known no card with a map location opens. Today's Schools
-     * (data-today) and schools without a map location always open. The server checks the start again (StartRadius).
+     * (data-today) always open; schools without a map location never do (no distance). The server checks the start
+     * again (StartRadius).
      */
     const results = document.getElementById('find-results');
     function gateCard(a, state, note) {
@@ -197,7 +198,7 @@ if (el) {
         const p = directions.position;
         results.querySelectorAll('[data-school-card]').forEach((a) => {
             if (a.dataset.today) { gateCard(a, 'ok', ''); return; }
-            if (!a.dataset.lat) { gateCard(a, 'ok', '<i class="bi bi-geo"></i> No map location'); return; }
+            if (!a.dataset.lat) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> No map location · cannot be checked'); return; } // locked too (user decision)
             if (!p) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> Turn on location to open'); return; }
             const d = haversineKm(p, [Number(a.dataset.lat), Number(a.dataset.lng)]);
             const r = Number(a.dataset.radius);
@@ -209,7 +210,9 @@ if (el) {
         const a = e.target.closest('[data-school-card].is-gated');
         if (!a) return;
         e.preventDefault();
-        window.toast?.(directions.position
+        window.toast?.(!a.dataset.lat
+            ? 'This school has no map location in the School Master, so it cannot be opened from here. Ask the State Administrator to add its location.'
+            : directions.position
             ? 'You are outside this school\'s verification radius. Go to the school to open it. Schools on your Today\'s Schools list are not limited.'
             : 'Turn on location first: a school opens only inside its verification radius. Schools on your Today\'s Schools list are not limited.', 'warning');
     });
