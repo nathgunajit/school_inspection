@@ -19,9 +19,19 @@ if (el) {
     const directions = createDirections(map, { ...cfg, meIcon: 'person' });
     const status = document.getElementById('nearStatus');
     const touch = window.matchMedia('(hover: none)').matches;
+    // 01-12-2026: the same pins and groups as the Map View (map.js): 24 px status pins; grouped schools = a school
+    // badge with the count, coloured by the main status
+    const PIN = 24; const GROUP = 30;
+    const clusterIcon = (children, count) => {
+        const n = {};
+        children.forEach((m) => { const k = m.options.siStatus || 'pending'; n[k] = (n[k] || 0) + 1; });
+        const cls = `st-${Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'pending'}`;
+        return L.divIcon({ className: '', iconSize: [GROUP, GROUP], iconAnchor: [GROUP / 2, GROUP / 2],
+            html: `<span class="si-cluster si-cluster-std ${cls}" title="${count} schools"><i class="bi bi-building"></i><b>${count.toLocaleString('en-IN')}</b></span>` });
+    };
     const layer = L.markerClusterGroup({
-        showCoverageOnHover: false, maxClusterRadius: 40, spiderfyOnMaxZoom: true, disableClusteringAtZoom: 15, chunkedLoading: true,
-        iconCreateFunction: (c) => L.divIcon({ html: `<span>${c.getChildCount()}</span>`, className: 'near-cluster', iconSize: [36, 36] }),
+        showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 16, chunkedLoading: true,
+        iconCreateFunction: (c) => clusterIcon(c.getAllChildMarkers(), c.getChildCount()),
     }).addTo(map);
     let fetchedAt = null; // position of the last load
     let markers = [];
@@ -60,7 +70,7 @@ if (el) {
         </div>
     </div>`;
     const icon = (s) => {
-        const i = schoolIcon(s.status, '', 28);
+        const i = schoolIcon(s.status, '', PIN);
         if (!inside(s)) i.options.html = i.options.html.replace('class="si-pin', 'class="si-pin is-outside');
         return i;
     };
@@ -68,8 +78,8 @@ if (el) {
     function draw(list) {
         layer.clearLayers();
         markers = list.map((s) => {
-            const m = L.marker([s.lat, s.lng], { icon: icon(s), title: s.name, keyboard: true, riseOnHover: true });
-            if (!touch) m.bindTooltip(() => tooltipHtml(s), { direction: 'top', offset: [0, -30], className: 'near-tip' });
+            const m = L.marker([s.lat, s.lng], { icon: icon(s), title: s.name, keyboard: true, riseOnHover: true, siStatus: s.status });
+            if (!touch) m.bindTooltip(() => tooltipHtml(s), { direction: 'top', offset: [0, -(PIN + 2)], className: 'si-area-label near-tip' });
             m.bindPopup(() => popupHtml(s), { maxWidth: 300, minWidth: 220, className: 'near-popup', autoPanPadding: [16, 16] });
             return { m, s };
         });

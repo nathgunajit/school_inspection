@@ -3686,3 +3686,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Without a location no school is shown: the map says why (location blocked, HTTPS needed, GPS off / timeout, no internet, too many requests, server error). `schools.nearby` requires `lat` / `lng` again; the area view, `NEARBY_RADIUS_KM` and `NEARBY_AREA_MAX` are gone (`NEARBY_MAX` 60 stays).
 - Files: resources/js/{map-common,near-schools}.js, app/Http/Controllers/SchoolController.php, config/inspection.php, .env.example, resources/views/schools/index.blade.php, resources/scss/{app,_icons}.scss, tests/Feature/FindSchoolNearbyTest.php, FEATURE_NOTES.md.
 - Verification: FindSchoolNearbyTest 6 tests (order, distance, inside / outside with the state radius and a district override, far away, search, closed / max, position required); full suite 425 passed; `npm run build` OK; MySQL District 0.02–0.17 s, State 0.95 s.
+
+## 01-12-2026 · "+ New inspection" map icons match the Map View
+- School pins use the Map View's standard 24 px status pin, grouped schools the same school badge with the count (coloured by the main status, `.si-cluster-std`, same grouping: radius 45, ungrouped from zoom 16), and the hover label the Map View label style (`si-area-label`). The custom `.near-cluster` circle is removed; grouped badges get a grey `st-available` (taken by another officer). The person badge, faded "outside the radius" pins and popups are unchanged.
+- Files: resources/js/near-schools.js, resources/scss/app.scss.
+- Verification: FindSchoolNearbyTest, MapViewTest, IconSubsetTest pass; `npm run build` OK.
