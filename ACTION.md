@@ -3660,3 +3660,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Kept: the queue-worker heartbeat (moved to `App\Support\QueueWorker`, used by Today's Schools, `AheadListRecheck`, `RunDueAlerts`, `cache:status`), the busy download links, background Excel imports. `exports:purge` now only removes unconfirmed uploads (`IMPORT_KEEP_HOURS`, falls back to `EXPORT_KEEP_HOURS`).
 - Files: app/Support/QueueWorker.php, app/Http/Middleware/AllowLongDownloads.php, bootstrap/app.php, app/Providers/AppServiceProvider.php, app/Http/Controllers/{TodaySchoolsController,Auth/LoginController}.php, app/Http/Middleware/RunDueAlerts.php, app/Console/Commands/CacheStatus.php, routes/{web,console}.php, config/inspection.php, .env.example, resources/views/components/layouts/app.blade.php, resources/js/{app,download-busy}.js, resources/scss/app.scss, tests/Feature/{DownloadBusyTest,TodaySchoolsV16Test}.php, the new migration, Product Details docs (+ Word file), CLAUDE.md, FEATURE_NOTES.md.
 - Verification: `php artisan migrate` on MySQL OK; full suite 419 passed (10 Downloads tests removed); `npm run build` OK; no `downloads.*` routes left; `exports:purge` runs.
+
+## 01-12-2026 · Map View moved right after Schools in the sidebar
+- Sidebar order is now Dashboard, Today's Schools, Schools, **Map View**, Inspections, Reports, Notices & Orders, Inspection Schedules, Holiday Calendar (was after Reports). Gate unchanged (`view_reports`); the phone bottom nav is unchanged.
+- Files: resources/views/components/layouts/app.blade.php, tests/Feature/HolidayCalendarTest.php, FEATURE_NOTES.md.
+- Verification: HolidayCalendarTest (menu order), MapViewTest, QueryBudgetTest; full suite passed.
