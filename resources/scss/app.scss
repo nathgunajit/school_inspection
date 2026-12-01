@@ -3091,3 +3091,18 @@ $half-holiday: #0284c7;
 .near-pop-dist.is-off { color: #64748b; font-weight: 500; }
 .near-cluster { display: grid; place-items: center; border-radius: 50%; background: rgba($primary, .9); color: #fff; font-weight: 700; font-size: .8rem;
     border: 3px solid rgba(255, 255, 255, .85); box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+// 01-12-2026: the officer (person badge), schools outside the verification radius, inside / outside notes, errors
+.si-me { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #1a73e8; color: #fff; font-size: 1.25rem;
+    border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+    &::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgba(26, 115, 232, .55); animation: si-me-pulse 2s ease-out infinite; } }
+@keyframes si-me-pulse { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .si-me::after { animation: none; opacity: .5; } }
+.si-pin.is-outside { opacity: .6; filter: saturate(.7); }
+.near-legend .dot.is-outside { background: $st-pending; opacity: .45; }
+.near-legend .near-me-key { color: #1a73e8; font-size: .95rem; }
+.near-tip-in, .near-tip-out { display: block; font-size: .72rem; font-weight: 600; }
+.near-tip-in { color: $success; } .near-tip-out { color: #c26a06; }
+.near-pop-note { font-size: .76rem; font-weight: 600; padding: .35rem .5rem; border-radius: .45rem; display: flex; gap: .35rem; align-items: flex-start;
+    &.is-in { background: rgba($success, .1); color: darken($success, 8%); }
+    &.is-out { background: rgba($warning, .14); color: #a35a05; } }
+.near-status { &.is-ok { color: #0f5132; } &.is-error { color: #b3261e; font-weight: 600; } i { margin-right: .2rem; } }

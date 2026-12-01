@@ -45,6 +45,8 @@
                     <span><i class="dot st-inspected"></i>Inspected before</span>
                     <span><i class="dot st-in_progress"></i>Your inspection today</span>
                     <span><i class="dot st-available"></i>Taken by another officer</span>
+                    <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
+                    <span><i class="bi bi-person-standing near-me-key"></i>You</span>
                 </div>
             </section>
 

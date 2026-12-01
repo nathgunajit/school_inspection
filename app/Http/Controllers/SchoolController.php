@@ -49,7 +49,7 @@ class SchoolController extends Controller
         $nearConfig = [
             'tiles' => config('inspection.map.tiles'), 'attribution' => config('inspection.map.attribution'),
             'center' => config('inspection.map.center'), 'zoom' => config('inspection.map.zoom'),
-            'nearby' => route('schools.nearby'), 'radius' => $this->nearbyRadius(),
+            'nearby' => route('schools.nearby'),
             'routing' => config('inspection.map.routing'),
         ];
 
@@ -57,49 +57,47 @@ class SchoolController extends Controller
     }
 
     /**
-     * 01-12-2026: the schools of the officer's jurisdiction for the Find School map (JSON), so the map always shows
-     * schools. With a position (`lat`, `lng`): the `nearby.max` nearest, nearest first, with the distance (no hard
-     * cut-off: an officer away from the area still sees the nearest ones). Without one: the area's schools, not
-     * inspected first, up to `nearby.area_max`. `q` narrows both to the name / UDISE search. The position is used
-     * only to measure distances: it is never stored, and the schools stay inside the officer's jurisdiction.
+     * 01-12-2026: the schools of the officer's jurisdiction nearest to their current position, for the Find School
+     * map (JSON): the `nearby.max` nearest, nearest first, with the distance. Each school says whether the officer is
+     * inside its visit verification radius (Coverage settings, CoverageSetting::forDistrict()->verify_radius_m: the
+     * admin setting, 500 m by default, a district may override it); schools outside are still listed. `q` narrows
+     * the list to the name / UDISE search. The position only measures distances: it is never stored, and the schools
+     * stay inside the officer's jurisdiction.
      */
     public function nearby(Request $request)
     {
         $data = $request->validate([
-            'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
-            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
             'q' => ['nullable', 'string', 'max:100'],
         ]);
         $user = $request->user();
-        $near = isset($data['lat'], $data['lng']);
-        $lat = (float) ($data['lat'] ?? 0);
-        $lng = (float) ($data['lng'] ?? 0);
+        $lat = (float) $data['lat'];
+        $lng = (float) $data['lng'];
         $q = trim((string) ($data['q'] ?? ''));
-        $radius = $this->nearbyRadius();
 
         $search = new Request(['q' => $q]);
-        // 1) pick the schools with a light query (ids only, no badge sub-queries), 2) load those with the badges
-        $pick = $this->listQuery($user, $search, false)
+        // 1) pick the nearest schools with a light query (ids only, no badge sub-queries): flat distance in SQL, so
+        //    it works on MySQL and SQLite; 2) load those with the badges; the exact distance is computed below
+        $k = cos(deg2rad($lat));
+        $ids = $this->listQuery($user, $search, false)
             ->select('schools.id', 'sv.last_inspected_on')->selectRaw('coalesce(sv.visits, 0) as visits')
-            ->where('schools.status', 'active')->whereNotNull('schools.latitude')->whereNotNull('schools.longitude');
-        if ($near) {
-            // nearest first by an approximate (flat) distance in SQL, so it works on MySQL and SQLite; exact km below
-            $k = cos(deg2rad($lat));
-            $pick->reorder()->orderByRaw('((schools.latitude - ?) * (schools.latitude - ?)) + ((schools.longitude - ?) * ?) * ((schools.longitude - ?) * ?)',
+            ->where('schools.status', 'active')->whereNotNull('schools.latitude')->whereNotNull('schools.longitude')
+            ->reorder()->orderByRaw('((schools.latitude - ?) * (schools.latitude - ?)) + ((schools.longitude - ?) * ?) * ((schools.longitude - ?) * ?)',
                 [$lat, $lat, $lng, $k, $lng, $k])->orderBy('schools.id')
-                ->limit(max(1, (int) config('inspection.nearby.max', 60)));
-        } else {
-            $pick->limit(max(1, (int) config('inspection.nearby.area_max', 500))); // list order: not inspected first
-        }
-        $ids = $pick->toBase()->pluck('id')->all();
+            ->limit(max(1, (int) config('inspection.nearby.max', 60)))
+            ->toBase()->pluck('id')->all();
 
         $window = \App\Models\InspectionStartSetting::current()->windowLabel() ?? 'this month';
-        $order = array_flip($ids);
-        $rows = $ids === [] ? collect() : $this->withBadges($this->listQuery($user, $search, false), $user)
-            ->whereIn('schools.id', $ids)->with(['block:id,name,code', 'cluster:id,name,code'])->get()
-            ->each(fn (School $s) => $s->setAttribute('km', $near
-                ? $this->distanceKm($lat, $lng, (float) $s->latitude, (float) $s->longitude) : null));
-        $rows = $near ? $rows->sortBy('km')->values() : $rows->sortBy(fn (School $s) => $order[$s->id])->values();
+        $radiusFor = fn (?int $districtId): int => (int) \App\Models\CoverageSetting::forDistrict($districtId)->verify_radius_m; // memoized per district
+        $rows = ($ids === [] ? collect() : $this->withBadges($this->listQuery($user, $search, false), $user)
+            ->whereIn('schools.id', $ids)->with(['block:id,name,code', 'cluster:id,name,code'])->get())
+            ->each(function (School $s) use ($lat, $lng, $radiusFor) {
+                $s->setAttribute('km', $this->distanceKm($lat, $lng, (float) $s->latitude, (float) $s->longitude));
+                $s->setAttribute('radius_m', $radiusFor($s->district_id));
+                $s->setAttribute('inside', $s->km * 1000 <= $s->radius_m);
+            })->sortBy('km')->values();
+
         $schools = $rows->map(function (School $s) use ($window) {
                 $blocked = $s->other_draft || $s->other_this_month || $s->other_level_today;
                 $tags = [];
@@ -117,7 +115,9 @@ class SchoolController extends Controller
                     'udise' => $s->udise_code,
                     'lat' => (float) $s->latitude,
                     'lng' => (float) $s->longitude,
-                    'km' => $s->km === null ? null : round($s->km, 3),
+                    'km' => round($s->km, 3),
+                    'radius_m' => $s->radius_m,
+                    'inside' => $s->inside,
                     'area' => trim(($s->cluster?->label ?? '').', '.($s->block?->label ?? ''), ', '),
                     'url' => route('schools.show', $s),
                     // pin colour: orange = my inspection today, grey = another officer blocks it, green = inspected before, red = not yet
@@ -128,19 +128,14 @@ class SchoolController extends Controller
             });
 
         return response()->json([
-            'mode' => $near ? 'near' : 'area',
             'q' => $q,
-            'radius_km' => $radius,
+            // the radius of the officer's own district (or the state default), for the status line
+            'radius_m' => $radiusFor($this->j->current($user)?->district_id),
             'total' => $schools->count(),
-            'within' => $near ? $rows->filter(fn (School $s) => $s->km <= $radius)->count() : null,
-            'nearest_km' => $near && $rows->isNotEmpty() ? round($rows->first()->km, 3) : null,
+            'within' => $rows->where('inside', true)->count(),
+            'nearest_km' => $rows->isNotEmpty() ? round($rows->first()->km, 3) : null,
             'schools' => $schools,
         ]);
-    }
-
-    private function nearbyRadius(): float
-    {
-        return max(1, min(100, (float) config('inspection.nearby.radius_km', 10)));
     }
 
     private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float

@@ -181,10 +181,9 @@ return [
     // export_queue.keep_hours (EXPORT_KEEP_HOURS) until the background Downloads page was removed (01-12-2026).
     'import_keep_hours' => (int) env('IMPORT_KEEP_HOURS', env('EXPORT_KEEP_HOURS', 24)),
 
-    // 01-12-2026: Find School ("+ New inspection") map: schools within radius_km of the officer, at most max pins
+    // 01-12-2026: Find School ("+ New inspection") map: the officer's nearest schools, at most max pins. The
+    // "inside / outside" distance is the visit verification radius of the Coverage settings (admin setting).
     'nearby' => [
-        'radius_km' => (float) env('NEARBY_RADIUS_KM', 10),
         'max' => (int) env('NEARBY_MAX', 60),
-        'area_max' => (int) env('NEARBY_AREA_MAX', 500), // without a position: the area's schools, at most this many
     ],
 ];

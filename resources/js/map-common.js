@@ -149,13 +149,22 @@ export function createDirections(map, cfg = {}) {
     let recentre = true;
     let btn = null;
     const listeners = [];
+    const errorListeners = [];
+    const fail = (code, err) => {
+        const message = locationError(err);
+        window.toast?.(message, 'warning');
+        errorListeners.forEach((fn) => fn({ code, message }));
+    };
 
     function update(p) {
         pos = [p.coords.latitude, p.coords.longitude];
         const acc = Math.min(p.coords.accuracy || 0, 5000);
         if (!dot) {
             ring = L.circle(pos, { radius: acc, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.1, interactive: false }).addTo(map);
-            dot = L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).bindTooltip('You are here').addTo(map);
+            // 01-12-2026: cfg.meIcon = 'person' draws a person badge (Find School map) instead of the blue dot
+            dot = (cfg.meIcon === 'person'
+                ? L.marker(pos, { icon: L.divIcon({ className: '', html: '<span class="si-me"><i class="bi bi-person-standing"></i></span>', iconSize: [36, 36], iconAnchor: [18, 18] }), zIndexOffset: 1000, keyboard: false })
+                : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })).bindTooltip('You are here').addTo(map);
         } else {
             dot.setLatLng(pos);
             ring.setLatLng(pos).setRadius(acc);
@@ -165,7 +174,7 @@ export function createDirections(map, cfg = {}) {
     }
 
     function start({ centre = true } = {}) {
-        if (!window.isSecureContext || !navigator.geolocation) { window.toast?.(locationError(), 'warning'); return; }
+        if (!window.isSecureContext || !navigator.geolocation) { fail(window.isSecureContext ? 'unsupported' : 'insecure'); return; }
         if (pos) { if (centre) map.setView(pos, Math.max(map.getZoom(), 13)); return; }
         if (watch !== null) return;
         recentre = centre;
@@ -178,7 +187,7 @@ export function createDirections(map, cfg = {}) {
             btn?.classList.remove('is-busy', 'is-on');
             navigator.geolocation.clearWatch(watch);
             watch = null;
-            window.toast?.(locationError(err), 'warning');
+            fail(err?.code ?? 'error', err);
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
     }
 
@@ -224,7 +233,7 @@ export function createDirections(map, cfg = {}) {
                     const line = L.geoJSON(route.geometry, { interactive: false, style: { color: '#1e9b4b', weight: 5, opacity: 0.95 } });
                     routeLayer = L.layerGroup([casing, line]).addTo(map);
                     line.bringToFront();
-                    dot?.bringToFront();
+                    dot?.bringToFront?.();
                     map.fitBounds(line.getBounds().extend(pos).extend(to), { padding: [40, 40], maxZoom: 16 });
                     return { km: route.distance / 1000, minutes: route.duration / 60, road: true };
                 }
@@ -242,6 +251,7 @@ export function createDirections(map, cfg = {}) {
         get position() { return pos; },
         distanceTo: (to) => (pos ? haversineKm(pos, to) : null),
         onChange: (fn) => listeners.push(fn),
+        onError: (fn) => errorListeners.push(fn), // 01-12-2026: { code, message } when the position fails
     };
 }
 
