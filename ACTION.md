@@ -3706,3 +3706,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - On the current MySQL data all 44,197 active schools have a map location, so no real school is affected by the no-location rule today.
 - Files: app/Support/StartRadius.php, app/Http/Controllers/SchoolController.php, resources/views/schools/show.blade.php, resources/js/near-schools.js, resources/scss/app.scss, tests/Feature/StartRadiusTest.php, FEATURE_NOTES.md.
 - Verification: StartRadiusTest 7 tests (incl. no-location school refused unless on Today's Schools; school page gate present, absent for Today's Schools and when switched off); full suite 432 passed; `npm run build` OK.
+
+## 01-12-2026 · "+ New inspection": Today's Schools locked too outside the radius
+- User decision: on the "+ New inspection" list and map, schools on the officer's Today's Schools list no longer open from anywhere; they follow the same verification-radius rule as every other school (the "Today's school" tag stays; the toast says they can be opened from Today's Schools). The Today's Schools page, the school page gate and the server start check keep their Today's Schools exemption, so that module still works from anywhere.
+- Files: resources/js/near-schools.js (`gateList()`, `canOpen()`, toast texts), FEATURE_NOTES.md.
+- Verification: `npm run build` OK; StartRadiusTest + FindSchoolNearbyTest pass (13 tests; client-only change).
