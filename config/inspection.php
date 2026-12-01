@@ -186,4 +186,8 @@ return [
     'nearby' => [
         'max' => (int) env('NEARBY_MAX', 60),
     ],
+
+    // 01-12-2026: an inspection starts (and a school opens from "+ New inspection") only inside the school's
+    // verification radius (Coverage settings); Today's Schools are exempt. App\Support\StartRadius. Off in phpunit.xml.
+    'start_radius_check' => (bool) env('START_RADIUS_CHECK', true),
 ];

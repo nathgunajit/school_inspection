@@ -63,6 +63,14 @@ class InspectionController extends Controller
                 return redirect()->route('schools.show', $school)->with('warning', $block['message']);
             }
 
+            // 01-12-2026: a new start only inside the school's verification radius (Today's Schools exempt); reopening
+            // an own draft (above) is never limited
+            if ($far = \App\Support\StartRadius::check($user, $school, isset($loc['lat']) ? (float) $loc['lat'] : null, isset($loc['lng']) ? (float) $loc['lng'] : null)) {
+                AuditLogger::log('inspection_start_blocked', $school, ['reason' => 'outside_radius', 'distance_m' => $far['distance_m'], 'radius_m' => $far['radius_m']]);
+
+                return redirect()->route('schools.show', $school)->with('warning', $far['message']);
+            }
+
             // One inspection per officer, per school, per day (PRD 8.2): a cancelled draft of today is reopened
             $existing = Inspection::where('officer_id', $user->id)->where('school_id', $school->id)
                 ->where('inspection_date', today()->toDateString())->first();

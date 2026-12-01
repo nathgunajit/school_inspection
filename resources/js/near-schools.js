@@ -54,6 +54,8 @@ if (el) {
         return p ? haversineKm(p, [s.lat, s.lng]) : s.km;
     };
     const inside = (s) => km(s) * 1000 <= s.radius_m;
+    // 01-12-2026: a school opens only inside its verification radius; Today's Schools from anywhere
+    const canOpen = (s) => !cfg.gate || s.today || inside(s);
     const tooltipHtml = (s) => `<b>${esc(s.name)}</b><span class="near-tip-dist">${esc(fmtKm(km(s)))} away</span>`
         + (inside(s) ? `<span class="near-tip-in">Within the ${esc(fmtM(s.radius_m))} radius</span>` : `<span class="near-tip-out">Outside the ${esc(fmtM(s.radius_m))} radius</span>`);
     const popupHtml = (s) => `<div class="near-pop">
@@ -63,9 +65,11 @@ if (el) {
         ${inside(s)
         ? `<div class="near-pop-note is-in"><i class="bi bi-check-circle-fill"></i> You are within the ${esc(fmtM(s.radius_m))} radius of this school.</div>`
         : `<div class="near-pop-note is-out"><i class="bi bi-exclamation-circle-fill"></i> You are outside the ${esc(fmtM(s.radius_m))} radius of this school (${esc(fmtKm(km(s)))} away).</div>`}
-        <div class="near-pop-tags">${s.tags.map((t) => `<span class="school-tag">${esc(t)}</span>`).join('')}</div>
+        <div class="near-pop-tags">${s.today ? '<span class="school-tag today">Today\'s school</span>' : ''}${s.tags.map((t) => `<span class="school-tag">${esc(t)}</span>`).join('')}</div>
         <div class="near-pop-actions">
-            <a class="btn btn-primary" href="${esc(s.url)}"><i class="bi bi-clipboard-check"></i>${s.blocked ? 'Open school' : 'Open &amp; inspect'}</a>
+            ${canOpen(s)
+        ? `<a class="btn btn-primary" href="${esc(s.url)}"><i class="bi bi-clipboard-check"></i>${s.blocked ? 'Open school' : 'Open &amp; inspect'}</a>`
+        : '<span class="btn btn-primary disabled" aria-disabled="true" title="Outside the verification radius"><i class="bi bi-lock"></i>Outside the radius</span>'}
             <a class="btn btn-outline-secondary" href="${esc(directionsUrl([s.lat, s.lng], directions.position))}" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right"></i>Directions</a>
         </div>
     </div>`;
@@ -160,6 +164,58 @@ if (el) {
             if (!directions.position) fail('Your location could not be found. Turn on GPS / location services and allow location for this site, then press My location.');
         }, 20000);
     };
+
+    /*
+     * 01-12-2026: the list below the map. Outside a school's verification radius (data-radius, Coverage settings) its
+     * card does not open; before the location is known no card with a map location opens. Today's Schools
+     * (data-today) and schools without a map location always open. The server checks the start again (StartRadius).
+     */
+    const results = document.getElementById('find-results');
+    function gateCard(a, state, note) {
+        const box = a.querySelector('[data-school-gate]');
+        if (state === 'locked') {
+            if (!a.dataset.href) a.dataset.href = a.getAttribute('href');
+            a.removeAttribute('href');
+            a.classList.add('is-gated');
+            a.setAttribute('aria-disabled', 'true');
+            a.setAttribute('role', 'link');
+            a.tabIndex = -1;
+        } else {
+            if (a.dataset.href) a.setAttribute('href', a.dataset.href);
+            a.classList.remove('is-gated');
+            a.removeAttribute('aria-disabled');
+            a.removeAttribute('tabindex');
+        }
+        if (box) {
+            box.hidden = !note;
+            box.className = `school-gate is-${state}`;
+            box.innerHTML = note || '';
+        }
+    }
+    function gateList() {
+        if (!cfg.gate || !results) return;
+        const p = directions.position;
+        results.querySelectorAll('[data-school-card]').forEach((a) => {
+            if (a.dataset.today) { gateCard(a, 'ok', ''); return; }
+            if (!a.dataset.lat) { gateCard(a, 'ok', '<i class="bi bi-geo"></i> No map location'); return; }
+            if (!p) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> Turn on location to open'); return; }
+            const d = haversineKm(p, [Number(a.dataset.lat), Number(a.dataset.lng)]);
+            const r = Number(a.dataset.radius);
+            if (d * 1000 <= r) gateCard(a, 'ok', `<i class="bi bi-check-circle"></i> ${esc(fmtKm(d))} away · within ${esc(fmtM(r))}`);
+            else gateCard(a, 'locked', `<i class="bi bi-lock"></i> Outside the ${esc(fmtM(r))} radius · ${esc(fmtKm(d))} away`);
+        });
+    }
+    results?.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-school-card].is-gated');
+        if (!a) return;
+        e.preventDefault();
+        window.toast?.(directions.position
+            ? 'You are outside this school\'s verification radius. Go to the school to open it. Schools on your Today\'s Schools list are not limited.'
+            : 'Turn on location first: a school opens only inside its verification radius. Schools on your Today\'s Schools list are not limited.', 'warning');
+    });
+    if (results) new MutationObserver(gateList).observe(results, { childList: true }); // live search and pages
+    directions.onChange(() => gateList());
+    gateList();
 
     // the Find School search (schools/index.blade.php) tells the map what is being searched
     document.addEventListener('find:search', (e) => {

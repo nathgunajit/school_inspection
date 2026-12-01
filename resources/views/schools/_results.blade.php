@@ -30,7 +30,11 @@
     </div>
     <div class="school-list">
         @foreach ($schools as $s)
-            <a href="{{ route('schools.show', $s) }}" class="school-card {{ $s->isActive() ? '' : 'is-closed' }}">
+            @php $isToday = in_array($s->id, $todayIds ?? [], true); @endphp
+            {{-- 01-12-2026: near-schools.js locks the card outside the verification radius (Today's Schools exempt) --}}
+            <a href="{{ route('schools.show', $s) }}" class="school-card {{ $s->isActive() ? '' : 'is-closed' }}" data-school-card
+               @if ($s->hasCoordinates()) data-lat="{{ $s->latitude }}" data-lng="{{ $s->longitude }}" data-radius="{{ \App\Support\StartRadius::radiusFor($s->district_id) }}" @endif
+               @if ($isToday) data-today="1" @endif>
                 <span class="school-badge"><i class="bi bi-building"></i></span>
                 <span class="flex-grow-1 min-w-0">
                     <span class="d-block school-name">{!! $hl($s->name) !!}</span>
@@ -39,6 +43,8 @@
                         <span><i class="bi bi-geo-alt"></i> {{ $s->cluster?->label }}{{ $s->block ? ', '.$s->block->label : '' }}</span>
                     </span>
                     <span class="school-tags">
+                        @if ($isToday)<span class="school-tag today"><i class="bi bi-signpost-2"></i> Today's school</span>@endif
+                        <span class="school-gate" data-school-gate hidden></span>
                         @if ($s->category)<span class="school-tag">{{ $s->category->label }}</span>@endif
                         @if ($r = $s->latestRating())<x-rating-badge :rating="$r" class="school-rating" title="Rating of the inspection on {{ $s->latestRatedInspection->inspection_date->format('d M Y') }}" />@endif
                         @if ($s->mine_today)<span class="school-tag warn"><i class="bi bi-pencil-square"></i> Your inspection today</span>@endif

@@ -35,7 +35,7 @@ class SchoolController extends Controller
         // Live search (typing): return only the result list
         if ($request->ajax()) {
             return response()->json([
-                'html' => view('schools._results', ['schools' => $schools, 'q' => $q])->render(),
+                'html' => view('schools._results', ['schools' => $schools, 'q' => $q, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)])->render(),
                 'total' => $schools?->total() ?? 0,
             ]);
         }
@@ -50,10 +50,11 @@ class SchoolController extends Controller
             'tiles' => config('inspection.map.tiles'), 'attribution' => config('inspection.map.attribution'),
             'center' => config('inspection.map.center'), 'zoom' => config('inspection.map.zoom'),
             'nearby' => route('schools.nearby'),
+            'gate' => \App\Support\StartRadius::enabled(), // 01-12-2026: Open only inside the verification radius
             'routing' => config('inspection.map.routing'),
         ];
 
-        return view('schools.index', ['schools' => $schools, 'q' => $q, 'nearConfig' => $nearConfig]);
+        return view('schools.index', ['schools' => $schools, 'q' => $q, 'nearConfig' => $nearConfig, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)]);
     }
 
     /**
@@ -89,16 +90,17 @@ class SchoolController extends Controller
             ->toBase()->pluck('id')->all();
 
         $window = \App\Models\InspectionStartSetting::current()->windowLabel() ?? 'this month';
-        $radiusFor = fn (?int $districtId): int => (int) \App\Models\CoverageSetting::forDistrict($districtId)->verify_radius_m; // memoized per district
+        $radiusFor = fn (?int $districtId): int => \App\Support\StartRadius::radiusFor($districtId); // memoized per district
+        $todayIds = \App\Support\StartRadius::todaySchoolIds($user);
         $rows = ($ids === [] ? collect() : $this->withBadges($this->listQuery($user, $search, false), $user)
             ->whereIn('schools.id', $ids)->with(['block:id,name,code', 'cluster:id,name,code'])->get())
             ->each(function (School $s) use ($lat, $lng, $radiusFor) {
-                $s->setAttribute('km', $this->distanceKm($lat, $lng, (float) $s->latitude, (float) $s->longitude));
+                $s->setAttribute('km', \App\Support\StartRadius::distanceM($lat, $lng, (float) $s->latitude, (float) $s->longitude) / 1000);
                 $s->setAttribute('radius_m', $radiusFor($s->district_id));
                 $s->setAttribute('inside', $s->km * 1000 <= $s->radius_m);
             })->sortBy('km')->values();
 
-        $schools = $rows->map(function (School $s) use ($window) {
+        $schools = $rows->map(function (School $s) use ($window, $todayIds) {
                 $blocked = $s->other_draft || $s->other_this_month || $s->other_level_today;
                 $tags = [];
                 if ($s->mine_today) { $tags[] = 'Your inspection today'; }
@@ -118,6 +120,7 @@ class SchoolController extends Controller
                     'km' => round($s->km, 3),
                     'radius_m' => $s->radius_m,
                     'inside' => $s->inside,
+                    'today' => in_array($s->id, $todayIds, true), // on Today's Schools: opens from anywhere
                     'area' => trim(($s->cluster?->label ?? '').', '.($s->block?->label ?? ''), ', '),
                     'url' => route('schools.show', $s),
                     // pin colour: orange = my inspection today, grey = another officer blocks it, green = inspected before, red = not yet
@@ -129,6 +132,7 @@ class SchoolController extends Controller
 
         return response()->json([
             'q' => $q,
+            'gate' => \App\Support\StartRadius::enabled(),
             // the radius of the officer's own district (or the state default), for the status line
             'radius_m' => $radiusFor($this->j->current($user)?->district_id),
             'total' => $schools->count(),
@@ -136,14 +140,6 @@ class SchoolController extends Controller
             'nearest_km' => $rows->isNotEmpty() ? round($rows->first()->km, 3) : null,
             'schools' => $schools,
         ]);
-    }
-
-    private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
-    {
-        $r = fn ($d) => deg2rad($d);
-        $h = sin($r($lat2 - $lat1) / 2) ** 2 + cos($r($lat1)) * cos($r($lat2)) * sin($r($lng2 - $lng1) / 2) ** 2;
-
-        return 2 * 6371 * asin(min(1, sqrt($h)));
     }
 
     /** Find School badges: my inspection today, another officer's draft, window block, other level today. */

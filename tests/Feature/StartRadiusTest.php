@@ -1,0 +1,114 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserLevel;
+use App\Models\AuditLog;
+use App\Models\Cluster;
+use App\Models\CoverageSetting;
+use App\Models\DailySchoolList;
+use App\Models\Inspection;
+use App\Models\School;
+use Tests\TestCase;
+
+/**
+ * 01-12-2026: a new inspection starts only inside the school's verification radius (Coverage settings, 500 m by
+ * default, district override); Today's Schools and schools without a map location are exempt (App\Support\StartRadius).
+ */
+class StartRadiusTest extends TestCase
+{
+    private const LAT = 26.4000;
+    private const LNG = 90.2700;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['inspection.start_radius_check' => true]);
+        CoverageSetting::state()->update(['verify_radius_m' => 500]);
+    }
+
+    private function setup1(): array
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $officer = $this->officer(UserLevel::Cluster, $cluster);
+        $school = $this->schoolIn($cluster);
+        $school->update(['latitude' => self::LAT, 'longitude' => self::LNG]);
+
+        return [$officer, $school];
+    }
+
+    private function start($officer, School $school, ?float $lat, ?float $lng)
+    {
+        return $this->actingAs($officer)->post(route('inspections.start', $school), array_filter(['lat' => $lat, 'lng' => $lng, 'accuracy' => 10], fn ($v) => $v !== null));
+    }
+
+    public function test_inside_the_radius_the_inspection_starts(): void
+    {
+        [$officer, $school] = $this->setup1();
+        $this->start($officer, $school, self::LAT + 0.002, self::LNG)->assertRedirect(); // about 220 m
+        $this->assertSame(1, Inspection::where('school_id', $school->id)->where('officer_id', $officer->id)->count());
+    }
+
+    public function test_outside_the_radius_or_without_a_position_the_start_is_refused(): void
+    {
+        [$officer, $school] = $this->setup1();
+        $this->start($officer, $school, self::LAT + 0.02, self::LNG) // about 2.2 km
+            ->assertRedirect(route('schools.show', $school))->assertSessionHas('warning', fn ($m) => str_contains($m, 'You are 2.2 km from this school') && str_contains($m, 'within 500 m'));
+        $this->start($officer, $school, null, null)
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'Your location is needed'));
+        $this->assertSame(0, Inspection::where('school_id', $school->id)->count());
+        $log = AuditLog::where('action', 'inspection_start_blocked')->latest('id')->first();
+        $this->assertSame('outside_radius', $log->meta['reason']);
+    }
+
+    public function test_a_district_radius_overrides_the_state_default(): void
+    {
+        [$officer, $school] = $this->setup1();
+        CoverageSetting::create(['district_id' => $school->district_id, 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_radius_m' => 3000]);
+        $this->start($officer, $school, self::LAT + 0.02, self::LNG)->assertSessionMissing('warning'); // 2.2 km < 3 km
+        $this->assertSame(1, Inspection::where('school_id', $school->id)->count());
+    }
+
+    public function test_todays_schools_and_schools_without_a_map_location_are_exempt(): void
+    {
+        [$officer, $school] = $this->setup1();
+        DailySchoolList::create(['officer_id' => $officer->id, 'list_date' => today()->toDateString(), 'school_id' => $school->id,
+            'position' => 1, 'reason' => 'manual', 'source' => 'manual', 'status' => 'pending']);
+        $this->start($officer, $school, self::LAT + 1, self::LNG)->assertSessionMissing('warning');
+        $this->assertSame(1, Inspection::where('school_id', $school->id)->count());
+
+        $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
+        $other->update(['latitude' => null, 'longitude' => null]);
+        $this->start($officer, $other, null, null)->assertSessionMissing('warning');
+        $this->assertSame(1, Inspection::where('school_id', $other->id)->count());
+    }
+
+    public function test_an_own_draft_reopens_from_anywhere_and_the_switch_turns_it_off(): void
+    {
+        [$officer, $school] = $this->setup1();
+        $this->start($officer, $school, self::LAT, self::LNG);
+        $draft = Inspection::where('school_id', $school->id)->sole();
+        $this->start($officer, $school, self::LAT + 1, self::LNG)->assertRedirect(route('inspections.step', [$draft, 1]));
+
+        config(['inspection.start_radius_check' => false]);
+        $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
+        $other->update(['latitude' => self::LAT, 'longitude' => self::LNG]);
+        $this->start($officer, $other, self::LAT + 1, self::LNG)->assertSessionMissing('warning');
+        $this->assertSame(1, Inspection::where('school_id', $other->id)->count());
+    }
+
+    public function test_find_school_cards_and_the_map_carry_the_radius_and_todays_schools(): void
+    {
+        [$officer, $school] = $this->setup1();
+        DailySchoolList::create(['officer_id' => $officer->id, 'list_date' => today()->toDateString(), 'school_id' => $school->id,
+            'position' => 1, 'reason' => 'manual', 'source' => 'manual', 'status' => 'pending']);
+
+        $this->actingAs($officer)->get(route('schools.index', ['q' => $school->name]))->assertOk()
+            ->assertSee('data-radius="500"', false)->assertSee('data-today="1"', false)->assertSee("Today's school", false)
+            ->assertSee('"gate":true', false);
+        $list = $this->getJson(route('schools.nearby', ['lat' => self::LAT + 1, 'lng' => self::LNG]))->assertOk()->assertJsonPath('gate', true)->json('schools');
+        $row = collect($list)->firstWhere('udise', $school->udise_code);
+        $this->assertTrue($row['today']);
+        $this->assertFalse($row['inside']);
+    }
+}
