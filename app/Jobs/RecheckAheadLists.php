@@ -31,6 +31,9 @@ class RecheckAheadLists implements ShouldQueue
 
     public function handle(DailySchoolListService $lists, HolidayCalendar $calendar): void
     {
+        if (! \App\Models\DailyDisplaySetting::moduleOn()) {
+            return; // 01-12-2026: module switched off
+        }
         // today's notice already went out (today:notify sets this flag), so a new next working day needs its notice now
         $noticeRan = Cache::has('today-notify:notice:'.today()->toDateString());
 

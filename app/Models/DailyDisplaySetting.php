@@ -22,11 +22,11 @@ class DailyDisplaySetting extends Model
 
     public const SELECTIONS = ['priority' => 'By priority (the options below)', 'random' => 'Random from the eligible schools'];
 
-    protected $fillable = ['district_id', 'enabled', 'levels', 'daily_limit', 'selection', 'prefer_not_inspected', 'prefer_low_rating', 'low_rating_below',
+    protected $fillable = ['district_id', 'enabled', 'module_enabled', 'levels', 'daily_limit', 'selection', 'prefer_not_inspected', 'prefer_low_rating', 'low_rating_below',
         'prefer_issues', 'prefer_less_visited', 'carry_forward', 'recent_days', 'weekly_off', 'skip_blocked', 'skip_window', 'max_distance_km', 'updated_by',
         'allow_skip', 'notify_enabled', 'notify_time', 'reminder_enabled', 'reminder_time'];
 
-    protected $casts = ['enabled' => 'boolean', 'levels' => 'array', 'weekly_off' => 'array', 'daily_limit' => 'integer', 'low_rating_below' => 'integer',
+    protected $casts = ['enabled' => 'boolean', 'module_enabled' => 'boolean', 'levels' => 'array', 'weekly_off' => 'array', 'daily_limit' => 'integer', 'low_rating_below' => 'integer',
         'prefer_not_inspected' => 'boolean', 'prefer_low_rating' => 'boolean', 'prefer_issues' => 'boolean', 'prefer_less_visited' => 'boolean',
         'carry_forward' => 'boolean', 'recent_days' => 'integer', 'skip_blocked' => 'boolean', 'max_distance_km' => 'integer',
         'allow_skip' => 'boolean', 'notify_enabled' => 'boolean', 'reminder_enabled' => 'boolean'];
@@ -40,6 +40,15 @@ class DailyDisplaySetting extends Model
             'prefer_low_rating' => true, 'low_rating_below' => 50, 'prefer_issues' => true, 'prefer_less_visited' => true, 'carry_forward' => true,
             'recent_days' => 30, 'weekly_off' => [0], 'skip_blocked' => true, 'skip_window' => 'month', 'max_distance_km' => null,
             'allow_skip' => true, 'notify_enabled' => true, 'notify_time' => '18:00', 'reminder_enabled' => true, 'reminder_time' => '14:00'];
+    }
+
+    /**
+     * 01-12-2026: the State Admin's master switch for the whole Today's Schools module (state row). Off = no menu item,
+     * dashboard card, page, lists, alerts or Today's-school exemption; the settings page stays for the State Admin.
+     */
+    public static function moduleOn(): bool
+    {
+        return (bool) (\App\Support\RequestMemo::remember('daily_display.module', fn () => static::whereNull('district_id')->value('module_enabled')) ?? true);
     }
 
     public static function state(): self

@@ -48,6 +48,9 @@ class DailySchoolListService
 
     public function appliesTo(User $officer, ?DailyDisplaySetting $setting = null): bool
     {
+        if (! DailyDisplaySetting::moduleOn()) {
+            return false; // 01-12-2026: the State Admin switched the module off
+        }
         $setting ??= $this->settingFor($officer);
 
         return $setting->enabled && in_array($officer->level->value, $setting->levels ?? [], true) && $officer->can('conduct_inspections');
@@ -330,6 +333,9 @@ class DailySchoolListService
     /** Submitting an inspection marks that school as visited on the officer's list (today's row, or a pending earlier one). */
     public function markVisited(Inspection $inspection): void
     {
+        if (! DailyDisplaySetting::moduleOn()) {
+            return;
+        }
         DailySchoolList::where('officer_id', $inspection->officer_id)->where('school_id', $inspection->school_id)
             ->where('status', 'pending')->where('list_date', '<=', $inspection->inspection_date->toDateString())
             ->update(['status' => 'visited', 'inspection_id' => $inspection->id, 'updated_at' => now()]);
@@ -445,6 +451,9 @@ class DailySchoolListService
     /** Starting an inspection locks that day's list of the officer (items 10–11). Called after a new draft is created. */
     public function lockOnStart(Inspection $inspection): void
     {
+        if (! DailyDisplaySetting::moduleOn()) {
+            return;
+        }
         DB::table('daily_school_list_days')->where('officer_id', $inspection->officer_id)->where('list_date', $inspection->inspection_date->toDateString())
             ->update(['locked_at' => now(), 'unlocked_at' => null, 'unlocked_by' => null, 'unlock_reason' => null, 'updated_at' => now()]);
     }

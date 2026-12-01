@@ -28,7 +28,7 @@
     $can = fn (...$p) => fn ($u) => collect($p)->contains(fn ($x) => $u->can($x));
     $nav = [
         ['Dashboard', 'dashboard', 'bi-grid-1x2', 'dashboard', null],
-        ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('conduct_inspections')], // V14 item 5
+        \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('conduct_inspections')] : null, // V14 item 5; 01-12-2026: hidden when the module is off
         ['Schools', 'schools.index', 'bi-buildings', ['schools.index', 'schools.show', 'schools.blank-form', 'schools.mine*'], $can('conduct_inspections')], // Find School | My Schools
         ['Map View', 'map.index', 'bi-map', 'map.*', $can('view_reports')], // right after Schools since 01-12-2026
         ['Inspections', $u->can('conduct_inspections') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], $can('conduct_inspections', 'view_reports')], // Mine | In My Area
@@ -37,6 +37,7 @@
         ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', $can('view_reports')],
         ['Holiday Calendar', 'holidays.index', 'bi-calendar-heart', 'holidays.*', null], // V14 (25-11-2026)
     ];
+    $nav = array_values(array_filter($nav)); // 01-12-2026: an item switched off (Today's Schools) is null
     $usersNav = array_values(array_filter([
         $u->can('approve_registrations') ? ['admin.approvals.index', 'admin.approvals.*', 'bi-person-check', 'Pending Approvals', 'pending'] : null,
         $u->can('manage_users') ? ['admin.users.index', 'admin.users.*', 'bi-people', 'User List', null] : null,

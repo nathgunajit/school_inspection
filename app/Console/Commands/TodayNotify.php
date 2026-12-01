@@ -35,6 +35,11 @@ class TodayNotify extends Command
         if ($this->option('now')) {
             Carbon::setTestNow(Carbon::parse($this->option('now')));
         }
+        if (! DailyDisplaySetting::moduleOn()) {
+            $this->line('Today\'s Schools module is off: nothing to send.'); // 01-12-2026
+
+            return self::SUCCESS;
+        }
         $state = DailyDisplaySetting::state();
         $time = now()->format('H:i');
         $force = (bool) $this->option('force');

@@ -31,6 +31,9 @@ class RefreshDailyLists implements ShouldQueue
 
     public function handle(DailySchoolListService $lists, HolidayCalendar $calendar): void
     {
+        if (! \App\Models\DailyDisplaySetting::moduleOn()) {
+            return; // 01-12-2026: module switched off
+        }
         $today = today()->toDateString();
         DB::table('daily_school_list_days')->where('list_date', '>=', $today)->orderBy('officer_id')->orderBy('list_date')
             ->get(['officer_id', 'list_date', 'locked_at', 'unlocked_at'])->groupBy('officer_id')

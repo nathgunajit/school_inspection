@@ -33,6 +33,9 @@ final class StartRadius
     /** Schools on the officer's Today's Schools list for today (not skipped, not carried to another day). */
     public static function todaySchoolIds(User $user): array
     {
+        if (! \App\Models\DailyDisplaySetting::moduleOn()) {
+            return []; // module off: no Today's-school exemption
+        }
         return RequestMemo::remember('start-radius.today.'.$user->id.'.'.today()->toDateString(), fn () => DailySchoolList::query()
             ->where('officer_id', $user->id)->where('list_date', today()->toDateString())
             ->whereNotIn('status', ['skipped', 'carried'])->pluck('school_id')->map(fn ($id) => (int) $id)->all());

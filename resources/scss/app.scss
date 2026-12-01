@@ -3122,3 +3122,8 @@ $half-holiday: #0284c7;
     &.is-wait { background: #f1f5f9; color: #475569; font-weight: 500; }
     .btn-link { font-size: inherit; font-weight: 700; } }
 #start-btn.is-gated:disabled { background: #94a3b8; border-color: #94a3b8; opacity: 1; }
+// 01-12-2026: Today's Schools master switch (settings page, State Admin)
+.today-module { border-left: 4px solid $success;
+    &.is-off { border-left-color: #94a3b8; background: #f8fafc; }
+    .today-module-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: .75rem; background: rgba($primary, .1); color: $primary; font-size: 1.3rem; flex: 0 0 auto; }
+    .form-switch .form-check-input { width: 2.6rem; height: 1.35rem; } }

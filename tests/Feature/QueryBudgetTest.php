@@ -26,7 +26,7 @@ class QueryBudgetTest extends TestCase
         'dashboard cluster' => 21,
         'dashboard district' => 17,
         'dashboard admin' => 17,
-        'find school' => 11, // 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map)
+        'find school' => 12, // 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map), +1 Today's Schools module switch (menu)
         'my schools' => 12,
         'my inspections' => 10,
         'area inspections' => 13,

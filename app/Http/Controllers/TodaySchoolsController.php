@@ -145,6 +145,18 @@ class TodaySchoolsController extends Controller
         ]);
     }
 
+    /** 01-12-2026: the State Admin turns the whole Today's Schools module on or off. */
+    public function module(Request $request)
+    {
+        $on = $request->boolean('module_enabled');
+        $state = DailyDisplaySetting::state();
+        $state->update(['module_enabled' => $on, 'updated_by' => $request->user()->id]);
+        AuditLogger::log('today_module_switched', $state, ['enabled' => $on]);
+
+        return back()->with('success', $on
+            ? 'Today\'s Schools is on: officers see the menu item, the dashboard card and their daily lists again.'
+            : 'Today\'s Schools is off: officers no longer see it, no lists are made and no alerts are sent.');
+    }
     public function updateSettings(Request $request)
     {
         $user = $request->user();

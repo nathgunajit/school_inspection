@@ -11,9 +11,33 @@
             'hint' => $own ? 'This district has its own setting.' : 'This district follows the state default. Save to set its own.', 'pick' => false];
     }
 @endphp
-<x-layouts.app title="Today's Schools Settings" :back="route('today.index')">
+@php $moduleOn = DS::moduleOn(); @endphp
+<x-layouts.app title="Today's Schools Settings" :back="$moduleOn ? route('today.index') : route('dashboard')">
     <div class="row g-4">
         <div class="col-xl-8">
+            {{-- 01-12-2026: the State Admin's master switch for the whole module --}}
+            @if ($isState)
+                <section class="card mb-4 today-module {{ $moduleOn ? 'is-on' : 'is-off' }}">
+                    <form method="POST" action="{{ route('today.module') }}" class="card-body d-flex flex-wrap align-items-center gap-3">
+                        @csrf @method('PUT')
+                        <span class="today-module-ico"><i class="bi bi-signpost-2"></i></span>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-bold">Today's Schools module</div>
+                            <div class="text-sm text-secondary">Off hides it for every officer: no menu item, no dashboard card, no daily lists, no next-day alert or reminder, and no Today's-school exemption from the start radius. Your settings below are kept.</div>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input type="hidden" name="module_enabled" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="module_enabled" value="1" id="module_enabled" @checked($moduleOn)>
+                            <label class="form-check-label fw-semibold" for="module_enabled">{{ $moduleOn ? 'On' : 'Off' }}</label>
+                        </div>
+                        <button class="btn btn-primary">Save</button>
+                    </form>
+                </section>
+            @endif
+            @unless ($moduleOn)
+                <div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-eye-slash mt-1"></i>
+                    <div><strong>The Today's Schools module is off.</strong> Officers do not see Today's Schools, and no lists or alerts are made. {{ $isState ? 'Turn it on above.' : 'Only the State Administrator can turn it on.' }}</div></div>
+            @endunless
             @foreach ($forms as $i => $fm)
                 @php $r = $fm['row']; @endphp
                 <section class="card mb-4">

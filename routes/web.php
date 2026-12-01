@@ -162,6 +162,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         /* ---------------- V14 item 5: Today's schools (daily school display) ---------------- */
         Route::prefix('today')->name('today.')->group(function () {
+            // 01-12-2026: the State Admin's master switch; off = every page but the settings answers 404
+            Route::put('/module', [TodaySchoolsController::class, 'module'])->middleware('can:state_admin')->name('module');
+            Route::get('/settings', [TodaySchoolsController::class, 'settings'])->middleware('can:manage_holidays')->name('settings');
+            Route::put('/settings', [TodaySchoolsController::class, 'updateSettings'])->middleware('can:manage_holidays')->name('settings.update');
+        });
+        Route::prefix('today')->name('today.')->middleware(\App\Http\Middleware\EnsureTodayModule::class)->group(function () {
             Route::get('/', [TodaySchoolsController::class, 'index'])->middleware('can:conduct_inspections')->name('index');
             Route::post('/rows/{row}/skip', [TodaySchoolsController::class, 'skip'])->name('skip');
             Route::delete('/rows/{row}', [TodaySchoolsController::class, 'remove'])->name('remove');
@@ -169,8 +175,6 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/unlock', [TodaySchoolsController::class, 'unlock'])->middleware('can:state_admin')->name('unlock');           // V15 item 11
             Route::get('/assign', [TodaySchoolsController::class, 'assign'])->middleware('can:view_reports')->name('assign');
             Route::post('/assign', [TodaySchoolsController::class, 'storeAssign'])->middleware(['can:view_reports', 'throttle:30,1'])->name('assign.store');
-            Route::get('/settings', [TodaySchoolsController::class, 'settings'])->middleware('can:manage_holidays')->name('settings');
-            Route::put('/settings', [TodaySchoolsController::class, 'updateSettings'])->middleware('can:manage_holidays')->name('settings.update');
         });
 
         /* ---------------- V15 (26-11-2026): in-app alerts (the bell) ---------------- */
