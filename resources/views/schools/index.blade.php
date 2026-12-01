@@ -81,6 +81,7 @@
                 const qs = p.toString();
                 if (qs === last) return;
                 last = qs;
+                document.dispatchEvent(new CustomEvent('find:search', { detail: { q } })); // 01-12-2026: the map follows the search
                 ctrl?.abort();
                 ctrl = new AbortController();
                 spin.classList.remove('d-none');

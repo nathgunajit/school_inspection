@@ -185,5 +185,6 @@ return [
     'nearby' => [
         'radius_km' => (float) env('NEARBY_RADIUS_KM', 10),
         'max' => (int) env('NEARBY_MAX', 60),
+        'area_max' => (int) env('NEARBY_AREA_MAX', 500), // without a position: the area's schools, at most this many
     ],
 ];

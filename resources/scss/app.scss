@@ -3088,3 +3088,6 @@ $half-holiday: #0284c7;
     .near-locate { min-width: 44px; justify-content: center; }
     .near-pop-actions .btn { min-height: 44px; }
 }
+.near-pop-dist.is-off { color: #64748b; font-weight: 500; }
+.near-cluster { display: grid; place-items: center; border-radius: 50%; background: rgba($primary, .9); color: #fff; font-weight: 700; font-size: .8rem;
+    border: 3px solid rgba(255, 255, 255, .85); box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
