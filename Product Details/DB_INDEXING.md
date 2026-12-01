@@ -189,7 +189,7 @@ Re-run the check on the server after the pilot with: `EXPLAIN select … from in
 | "govt lps" (count) | 50 ms | 19 ms (same 81 rows) |
 
 **New tables:**
-- `export_jobs` (index `(user_id, status, created_at)`, `created_at` for the purge).
+- ~~`export_jobs`~~: table dropped 01-12-2026 (background downloads removed).
 - `import_batches.status` (index `(status, created_at)` for the purge and History). History now reads `whereIn('status', ['done', 'failed'])`.
 
 **Fewer queries per request:**

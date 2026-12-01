@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Support\QueuedExports;
+use App\Support\QueueWorker;
 use App\Support\SchedulerHeartbeat;
 use Closure;
 use Illuminate\Http\Request;
@@ -34,7 +34,7 @@ class RunDueAlerts
             return;
         }
         try {
-            QueuedExports::allowLongRequest();
+            QueueWorker::allowLongRequest();
             Artisan::call('today:notify');
         } catch (\Throwable $e) {
             report($e);

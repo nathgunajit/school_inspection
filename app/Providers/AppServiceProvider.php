@@ -34,8 +34,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
-        // 27-11-2026: a running queue worker leaves a heartbeat, so downloads know whether to queue (QueuedExports::workerAlive())
-        Event::listen([\Illuminate\Queue\Events\Looping::class, \Illuminate\Queue\Events\JobProcessed::class], fn () => \App\Support\QueuedExports::beat());
+        // 27-11-2026: a running queue worker leaves a heartbeat, so Today's Schools knows whether to queue (QueueWorker::workerAlive())
+        Event::listen([\Illuminate\Queue\Events\Looping::class, \Illuminate\Queue\Events\JobProcessed::class], fn () => \App\Support\QueueWorker::beat());
 
         // V16: any scheduled task that starts shows the scheduler is running (SchedulerHeartbeat; else RunDueAlerts sends the alerts)
         Event::listen(\Illuminate\Console\Events\ScheduledTaskStarting::class, fn () => \App\Support\SchedulerHeartbeat::beat());

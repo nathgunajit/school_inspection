@@ -225,30 +225,9 @@ flowchart LR
 
 Long work runs on the queue worker, not inside a web request:
 
-- **Large downloads:** a click on a heavy Excel / PDF download first passes the route's own checks (sign-in, gates, throttle).
-  1. `QueueLargeExports` saves it as an `export_jobs` row and answers at once.
-  2. The worker (`GenerateExport`) replays the same request as the same officer through the same checks and controller, then stores the file.
-  3. The page shows "Preparing…" and the file downloads by itself when ready. It stays on the **Downloads** page for 24 hours.
+- **Large downloads** (not on the queue since 01-12-2026): a heavy Excel / PDF download is made directly in the request and returned as the file. `AllowLongDownloads` lifts the time limit and raises the memory limit for those routes. The background Downloads page was removed.
 - **Excel Upload:** the check and the save run as `ImportMasterFile` jobs. The `import_batches` row follows them (checking → checked → queued → importing → done), and the Upload page shows a progress card that refreshes itself.
-- **Clean-up:** `exports:purge` (hourly) removes old downloads and unconfirmed uploads, and marks work not finished in 3 hours as failed.
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant W as Web request
-    participant Q as jobs table
-    participant K as queue:work
-    B->>W: GET export (filters)
-    W->>W: route middleware (auth, gates, throttle)
-    W->>Q: ExportJob + GenerateExport
-    W-->>B: redirect back (export_job)
-    K->>Q: take job
-    K->>K: replay GET as the officer, same controller
-    K->>K: store file (private:exports/)
-    B->>W: poll downloads.status
-    W-->>B: done + file URL
-    B->>W: GET downloads.file (owner only)
-```
+- **Clean-up:** `exports:purge` (hourly) removes unconfirmed uploads, and marks work not finished in 3 hours as failed.
 
 ## 9. Deployment view (current and recommended)
 

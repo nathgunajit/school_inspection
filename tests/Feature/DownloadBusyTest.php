@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\UserLevel;
-use App\Models\ExportJob;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -33,19 +31,5 @@ class DownloadBusyTest extends TestCase
         // a page (not a file) gets no cookie
         $res = $this->get(route('schools.show', $school).'?_dl=abc12345xyz')->assertOk();
         $this->assertFalse(collect($res->headers->getCookies())->contains(fn ($c) => $c->getName() === 'si_dl'));
-    }
-
-    public function test_a_queued_export_does_not_keep_the_token_in_its_url(): void
-    {
-        config(['inspection.export_queue.enabled' => true]);
-        Storage::fake('private');
-
-        $this->actingAs($this->admin())->from(route('admin.schools.index'))
-            ->get(route('admin.schools.export-pdf', ['status' => 'active']).'&_dl=abc12345xyz')
-            ->assertRedirect(route('admin.schools.index'));
-
-        $url = ExportJob::sole()->url;
-        $this->assertStringNotContainsString('_dl', $url);
-        $this->assertStringContainsString('status=active', $url);
     }
 }

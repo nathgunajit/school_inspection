@@ -1065,7 +1065,7 @@ The updated `Documents/Modification of the ApplicationV14.docx` adds five items.
 
 ## Performance work (26-11-2026)
 
-- **Background downloads:** large Excel / PDF downloads are prepared by the queue worker. The officer keeps working, the file downloads by itself when ready, and it stays on the new **Downloads** page (sidebar) for 24 hours. Only its owner can open it.
+- **Background downloads:** large Excel / PDF downloads were prepared by the queue worker and collected from a **Downloads** page. **Removed 01-12-2026**: every download is now made directly in the request (no time limit for the heavy ones, `AllowLongDownloads`), and there is no Downloads page.
 - **Background Excel Upload:** checking and saving a School / Location Master file run in the background. The Upload page shows a progress card; the page need not stay open.
 - **Photo thumbnails:** report and wizard photo grids load small 360 px thumbnails; the viewer and downloads still use the full photo.
 - **Faster pages:**
@@ -1119,7 +1119,7 @@ Source: the first copy of `Documents/Modification of the ApplicationV16.docx`, w
 | 10 | Lock once an inspection starts | Done (V15) |
 | 11 | Exceptional changes only with State Admin authorization | Done (V15): Allow changes with a reason |
 
-- **Settings refresh without a worker (item 8):** `TodaySchoolsController::refreshLists()` queues `RefreshDailyLists` when a worker is running (`QueuedExports::workerAlive()`); otherwise the job runs right after the save page is sent (`dispatchAfterResponse`), so every list follows the change at once either way.
+- **Settings refresh without a worker (item 8):** `TodaySchoolsController::refreshLists()` queues `RefreshDailyLists` when a worker is running (`QueueWorker::workerAlive()`); otherwise the job runs right after the save page is sent (`dispatchAfterResponse`), so every list follows the change at once either way.
 - **Alerts without the scheduler (items 6–7):** each scheduled task that starts leaves a heartbeat (`App\Support\SchedulerHeartbeat`). When none is seen in 10 minutes, `App\Http\Middleware\RunDueAlerts` runs `today:notify` after a signed-in page view, at most once every 5 minutes for the whole site. The command sends each alert once, so nothing is sent twice if the scheduler is started later. Switch: `TODAY_ALERT_FALLBACK` (default on).
 - `php artisan cache:status` shows whether the queue worker and the scheduler are running.
 - **Tests:** `tests/Feature/TodaySchoolsV16Test.php` (4 tests).
@@ -1164,6 +1164,6 @@ A new tab under **Reports** (Coverage | Rating | Network Issues | **District Ran
 
 - Equal percentages share a rank (1, 2, 2, 4); ties are listed by schools inspected (coverage) or rated inspections (rating). Districts without schools or without a rated inspection come last without a rank ("Not rated").
 - The top three ranks have gold, silver and bronze badges. A district name opens its Coverage Report or Rating Report for the same period.
-- Downloads: Excel (sheets "Coverage ranking" and "Rating ranking") and PDF (both sections, with the period and cycle), made in the background like the other large downloads; audited `district_ranking_exported`.
+- Downloads: Excel (sheets "Coverage ranking" and "Rating ranking") and PDF (both sections, with the period and cycle), made in the request like the other large downloads; audited `district_ranking_exported`.
 - The figures come from the Coverage and Rating reports, so the three always agree.
 - District, Block and Cluster officers do not see the tab (403).

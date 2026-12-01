@@ -105,7 +105,7 @@ Status labels used in this document: **Implemented**, **Partial**, **Not impleme
 | 35 | `jobs` | Queue (`QUEUE_CONNECTION=database`) | `id` | — |
 | 36 | `job_batches` | Queue batches | `id` | — |
 | 37 | `failed_jobs` | Failed queue jobs | `id` | — |
-| 37a | `export_jobs` | 26-11-2026: a large download made by the queue worker: owner, route, replayed URL, title, status (queued / running / done / failed), file path / name / size, error, IP, browser, times. Kept `EXPORT_KEEP_HOURS` (24) | `id` | users (cascade) |
+| 37a | ~~`export_jobs`~~ | **Dropped 01-12-2026** (migration `2026_12_01_000001`): the background Downloads page was removed; downloads are made in the request | — | — |
 | 38 | `migrations` | Laravel migration history | `id` | — |
 
 ---

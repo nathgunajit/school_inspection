@@ -210,12 +210,12 @@ class TodaySchoolsController extends Controller
      */
     private function refreshLists(?int $districtId): void
     {
-        if (\App\Support\QueuedExports::workerAlive()) {
+        if (\App\Support\QueueWorker::workerAlive()) {
             \App\Jobs\RefreshDailyLists::dispatch($districtId);
 
             return;
         }
-        \App\Support\QueuedExports::allowLongRequest();
+        \App\Support\QueueWorker::allowLongRequest();
         \App\Jobs\RefreshDailyLists::dispatchAfterResponse($districtId);
     }
 

@@ -8,7 +8,7 @@ use App\Jobs\RefreshDailyLists;
 use App\Models\Cluster;
 use App\Models\DailyDisplaySetting;
 use App\Notifications\NextDaySchools;
-use App\Support\QueuedExports;
+use App\Support\QueueWorker;
 use App\Support\SchedulerHeartbeat;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
@@ -24,7 +24,7 @@ class TodaySchoolsV16Test extends TestCase
     {
         parent::setUp();
         DailyDisplaySetting::state()->update(['weekly_off' => []]);
-        Cache::forget(QueuedExports::HEARTBEAT);
+        Cache::forget(QueueWorker::HEARTBEAT);
         Cache::forget(SchedulerHeartbeat::KEY);
         Cache::forget(RunDueAlerts::LOCK);
     }
@@ -41,7 +41,7 @@ class TodaySchoolsV16Test extends TestCase
     public function test_settings_refresh_is_queued_when_a_worker_runs(): void
     {
         config(['queue.default' => 'database']);
-        QueuedExports::beat();
+        QueueWorker::beat();
         Bus::fake();
         $this->actingAs($this->admin())->put(route('today.settings.update'), self::PAYLOAD)->assertRedirect();
         Bus::assertDispatched(RefreshDailyLists::class);

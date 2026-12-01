@@ -1,6 +1,6 @@
 // 26-11-2026: PDF / Excel download links get the same processing look as submit buttons and cannot be clicked
 // again until the file arrives. The link is sent with `_dl=<token>`; App\Http\Middleware\MarkDownloadDone answers a
-// file with the cookie si_dl=<token>, which ends the busy state. A queued export redirects back, so the page reloads.
+// file with the cookie si_dl=<token>, which ends the busy state.
 import { setBusy, clearBusy } from './button-busy';
 
 const PARAM = '_dl';

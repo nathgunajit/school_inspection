@@ -30,31 +30,12 @@ Artisan::command('register:purge-tmp {--hours=24 : Remove kept files older than 
 
 Schedule::command('register:purge-tmp')->dailyAt('01:00');
 
-/* 26-11-2026 performance, module B: background downloads are kept EXPORT_KEEP_HOURS, then removed with their files. */
-Artisan::command('exports:purge {--hours= : Keep this many hours (default EXPORT_KEEP_HOURS)}', function () {
-    $hours = $this->option('hours') !== null ? max(0, (int) $this->option('hours')) : \App\Support\QueuedExports::keepHours();
+/* Excel uploads kept IMPORT_KEEP_HOURS. The background downloads this command also removed are gone since 01-12-2026
+   (downloads are made in the request); the name is kept so existing schedules keep working. */
+Artisan::command('exports:purge {--hours= : Keep this many hours (default IMPORT_KEEP_HOURS)}', function () {
+    $hours = $this->option('hours') !== null ? max(0, (int) $this->option('hours')) : max(1, (int) config('inspection.import_keep_hours', 24));
     $cutoff = now()->subHours($hours);
     $disk = \Illuminate\Support\Facades\Storage::disk('private');
-    // a job the worker never finished (stopped, crashed) is shown as failed after 3 hours
-    $stuck = \App\Models\ExportJob::whereIn('status', \App\Models\ExportJob::ACTIVE)->where('created_at', '<', now()->subHours(3))
-        ->update(['status' => 'failed', 'error' => 'The file was not made in time (is the queue worker running?). Please try again.', 'finished_at' => now()]);
-    $rows = 0;
-    \App\Models\ExportJob::where('created_at', '<', $cutoff)->chunkById(200, function ($jobs) use ($disk, &$rows) {
-        foreach ($jobs as $job) {
-            if ($job->file_path) {
-                $disk->delete($job->file_path);
-            }
-            $job->delete();
-            $rows++;
-        }
-    });
-    $files = 0; // files left behind (e.g. their officer was removed)
-    foreach ($disk->allFiles('exports') as $path) {
-        if ($disk->lastModified($path) < $cutoff->timestamp) {
-            $disk->delete($path);
-            $files++;
-        }
-    }
     // module C: uploads checked but never confirmed (or cancelled by closing the page) are dropped with their file,
     // and a check / save the worker never finished is marked failed
     $abandoned = 0;
@@ -72,8 +53,8 @@ Artisan::command('exports:purge {--hours= : Keep this many hours (default EXPORT
         $b->update(['status' => $b->status === 'checking' ? 'check_failed' : 'failed', 'pending_path' => null, 'finished_at' => now(),
             'error' => 'The upload was not finished in time (is the queue worker running?). Nothing was saved; please upload it again.']);
     });
-    $this->info("Removed {$rows} download(s) and {$files} leftover file(s) older than {$hours} hours; {$stuck} unfinished job(s) marked failed; {$abandoned} unconfirmed upload(s) removed.");
-})->purpose('Delete background downloads older than the keep time');
+    $this->info("Older than {$hours} hours: {$abandoned} unconfirmed upload(s) removed.");
+})->purpose('Delete Excel uploads checked but not confirmed within the keep time');
 
 Schedule::command('exports:purge')->hourly();
 

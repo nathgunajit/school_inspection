@@ -180,15 +180,6 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/read-all', [\App\Http\Controllers\AlertController::class, 'readAll'])->name('read-all');
         });
 
-        /* ---------------- 26-11-2026 performance: large downloads made in the background ---------------- */
-        Route::prefix('downloads')->name('downloads.')->group(function () {
-            Route::get('/', [\App\Http\Controllers\DownloadController::class, 'index'])->name('index');
-            Route::get('/status', [\App\Http\Controllers\DownloadController::class, 'status'])->middleware('throttle:120,1')->name('status');
-            Route::get('/{exportJob}/file', [\App\Http\Controllers\DownloadController::class, 'file'])->name('file');
-            Route::post('/{exportJob}/run', [\App\Http\Controllers\DownloadController::class, 'run'])->middleware('throttle:20,1')->name('run');
-            Route::delete('/{exportJob}', [\App\Http\Controllers\DownloadController::class, 'destroy'])->name('destroy');
-        });
-
         /* ---------------- V14 item 1: Instruction / Notification / Order letters ---------------- */
         Route::prefix('notices')->name('notices.')->group(function () {
             Route::get('/', [NoticeController::class, 'index'])->name('index');

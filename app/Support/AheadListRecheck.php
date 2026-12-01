@@ -43,7 +43,7 @@ final class AheadListRecheck
         $app->offsetUnset(self::KEY);
         $areas = array_key_exists('state', $pending) ? [null] : array_values($pending);
         foreach ($areas as $districtId) {
-            QueuedExports::workerAlive() ? RecheckAheadLists::dispatch($districtId) : RecheckAheadLists::dispatchSync($districtId);
+            QueueWorker::workerAlive() ? RecheckAheadLists::dispatch($districtId) : RecheckAheadLists::dispatchSync($districtId);
         }
     }
 }
