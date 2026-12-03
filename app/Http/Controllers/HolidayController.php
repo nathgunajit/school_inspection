@@ -53,6 +53,15 @@ class HolidayController extends Controller
         // 27-11-2026: withdrawals of state holidays for districts (the district in view, or all for the State Admin's state view)
         $withdrawals = $this->calendar->withdrawalsFor($district, $year);
         $withdrawnCounts = $district ? collect() : $withdrawals->groupBy('holiday_id')->map(fn ($g) => $g->map(fn ($w) => $w->district?->label)->filter()->values()->all());
+        // 03-12-2026: the state view lists one line per withdrawn day (all districts or N districts), not one per district
+        $activeDistricts = $district ? 0 : District::where('is_active', true)->count();
+        $withdrawnGroups = $district ? collect() : $withdrawals->groupBy('holiday_id')->map(fn ($g) => (object) [
+            'holiday' => $g->first()->holiday,
+            'items' => $g,
+            'labels' => $g->map(fn ($w) => $w->district?->label)->filter()->values()->all(),
+            'reasons' => $g->pluck('reason')->unique()->values()->all(),
+            'all' => $activeDistricts > 0 && $g->count() >= $activeDistricts,
+        ])->values();
         $stateNames = $editableDistricts->isNotEmpty()
             ? Holiday::whereNull('district_id')->whereIn('type', Holiday::OFF_TYPES)->whereBetween('date', ["$year-01-01", "$year-12-31"])
                 ->selectRaw('name, min(date) as first, max(date) as last, count(*) as days')->groupBy('name')->orderBy('first')->get()
@@ -73,6 +82,7 @@ class HolidayController extends Controller
             'showRestricted' => $showRestricted,
             'withdrawals' => $withdrawals,
             'withdrawnIn' => $withdrawnCounts,
+            'withdrawnGroups' => $withdrawnGroups,
             'stateNames' => $stateNames,
         ]);
     }
@@ -163,7 +173,8 @@ class HolidayController extends Controller
         try {
             $data = $request->validate([
                 'w_name' => ['required', 'string', 'max:150'],
-                'w_district_id' => ['required', 'integer', 'exists:districts,id'],
+                // 03-12-2026: 'all' = every active district (State Admin only)
+                'w_district_id' => ['required', fn ($a, $v, $fail) => $v === 'all' || (ctype_digit((string) $v) && District::whereKey((int) $v)->exists()) ? null : $fail('Pick the district.')],
                 'w_from' => ['nullable', 'date_format:Y-m-d'],
                 'w_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:w_from'],
                 'w_reason' => ['required', 'string', 'min:3', 'max:255'],
@@ -173,12 +184,18 @@ class HolidayController extends Controller
         } catch (ValidationException $e) {
             throw $e->errorBag('withdraw');
         }
+        $year = (int) ($data['year'] ?? substr($data['w_from'] ?? today()->toDateString(), 0, 4));
+        $stateDays = fn () => Holiday::whereNull('district_id')->where('name', $data['w_name'])->whereIn('type', Holiday::OFF_TYPES)
+            ->when($data['w_from'] ?? null, fn ($q, $v) => $q->where('date', '>=', $v), fn ($q) => $q->where('date', '>=', "$year-01-01"))
+            ->when($data['w_to'] ?? null, fn ($q, $v) => $q->where('date', '<=', $v), fn ($q) => $q->where('date', '<=', "$year-12-31"));
+        if ($data['w_district_id'] === 'all') {
+            abort_unless($request->user()->isStateAdmin(), 403);
+
+            return $this->withdrawEverywhere($request, $data, $stateDays()->orderBy('date')->get(['id', 'date', 'name']));
+        }
         $district = (int) $data['w_district_id'];
         abort_unless($this->calendar->canManage($request->user(), $district), 403);
-        $year = (int) ($data['year'] ?? substr($data['w_from'] ?? today()->toDateString(), 0, 4));
-        $days = Holiday::whereNull('district_id')->where('name', $data['w_name'])->whereIn('type', Holiday::OFF_TYPES)
-            ->when($data['w_from'] ?? null, fn ($q, $v) => $q->where('date', '>=', $v), fn ($q) => $q->where('date', '>=', "$year-01-01"))
-            ->when($data['w_to'] ?? null, fn ($q, $v) => $q->where('date', '<=', $v), fn ($q) => $q->where('date', '<=', "$year-12-31"))
+        $days = $stateDays()
             ->whereDoesntHave('withdrawals', fn ($w) => $w->where('district_id', $district))
             ->orderBy('date')->get(['id', 'date', 'name']);
         if ($days->isEmpty()) {
@@ -210,6 +227,65 @@ class HolidayController extends Controller
         $withdrawal->delete();
 
         return back()->with('success', ($withdrawal->holiday?->name ?? 'The holiday').' on '.Carbon::parse($withdrawal->holiday?->date)->format('d M Y').' is a holiday again in '.$withdrawal->district?->label.'.');
+    }
+
+    /**
+     * 03-12-2026: withdraw a state holiday in every active district at once (State Admin). Pairs already withdrawn
+     * are skipped. Saved without model events, then one cache flush and one state-wide recheck per day.
+     */
+    private function withdrawEverywhere(Request $request, array $data, Collection $days)
+    {
+        $districts = $this->calendar->editableDistricts($request->user())->pluck('id');
+        $have = HolidayWithdrawal::whereIn('holiday_id', $days->pluck('id'))->get(['holiday_id', 'district_id'])
+            ->map(fn ($w) => $w->holiday_id.'|'.$w->district_id)->flip();
+        $reason = trim($data['w_reason']);
+        $userId = $request->user()->id;
+        $now = now();
+        $rows = [];
+        $touched = collect();
+        foreach ($days as $h) {
+            foreach ($districts as $d) {
+                if (! $have->has($h->id.'|'.$d)) {
+                    $rows[] = ['holiday_id' => $h->id, 'district_id' => $d, 'reason' => $reason, 'created_by' => $userId, 'created_at' => $now, 'updated_at' => $now];
+                    $touched[$h->id] = $h;
+                }
+            }
+        }
+        if (! $rows) {
+            throw ValidationException::withMessages(['w_name' => 'No day of this state holiday falls in that range (or every day is already withdrawn in every district).'])->errorBag('withdraw');
+        }
+        DB::transaction(function () use ($rows) {
+            foreach (array_chunk($rows, 500) as $chunk) {
+                HolidayWithdrawal::insert($chunk);
+            }
+        });
+        HolidayCalendar::flush();
+        $touched->each(fn ($h) => \App\Support\AheadListRecheck::touch(substr((string) $h->date, 0, 10), null));
+        $touched = $touched->sortBy('date')->values();
+        AuditLogger::log('holiday_withdrawn', null, ['name' => $data['w_name'], 'district_id' => null, 'all_districts' => true, 'districts' => $districts->count(),
+            'rows' => count($rows), 'dates' => $touched->pluck('date')->all(), 'days' => $touched->count(), 'reason' => $reason]);
+        $from = Carbon::parse($touched->first()->date);
+        $to = Carbon::parse($touched->last()->date);
+
+        return redirect()->route('holidays.index', ['month' => $from->format('Y-m')])
+            ->with('success', $data['w_name'].' withdrawn for all districts on '.$touched->count().' day'.($touched->count() > 1 ? 's' : '')
+                .' ('.($from->isSameDay($to) ? $from->format('d M Y') : $from->format('d M').' – '.$to->format('d M Y')).'). Offices everywhere work on those days.');
+    }
+
+    /** 03-12-2026: restore a withdrawn state holiday day in every district that has it withdrawn (State Admin). */
+    public function restoreAll(Request $request, Holiday $holiday)
+    {
+        abort_unless($request->user()->isStateAdmin() && $holiday->district_id === null, 403);
+        $count = HolidayWithdrawal::where('holiday_id', $holiday->id)->count();
+        if ($count === 0) {
+            return back()->with('error', 'This holiday is not withdrawn in any district.');
+        }
+        HolidayWithdrawal::where('holiday_id', $holiday->id)->delete(); // a query delete: no model events per row
+        HolidayCalendar::flush();
+        \App\Support\AheadListRecheck::touch(substr((string) $holiday->date, 0, 10), null);
+        AuditLogger::log('holiday_withdrawal_restored', $holiday, ['name' => $holiday->name, 'date' => $holiday->date, 'all_districts' => true, 'districts' => $count]);
+
+        return back()->with('success', $holiday->name.' on '.Carbon::parse($holiday->date)->format('d M Y').' is a holiday again in every district ('.$count.').');
     }
 
     /** Excel template: date, name, type, district_code (blank = state holiday), plus value lists; ?fill=assam-2026 = the Assam list 2026. */

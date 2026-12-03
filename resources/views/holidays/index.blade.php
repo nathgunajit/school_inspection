@@ -130,11 +130,11 @@
 
                 {{-- 27-11-2026: withdraw a state holiday for one district (e.g. a shorter summer vacation); that district works those days --}}
                 @if ($editableDistricts->isNotEmpty() && $stateNames->isNotEmpty())
-                    @php $we = $errors->withdraw; @endphp
+                    @php $we = $errors->withdraw; $wAll = auth()->user()->isStateAdmin(); @endphp
                     <div class="card card-elevated mb-3">
-                        <div class="card-header"><i class="bi bi-calendar-x me-2 text-danger"></i>Withdraw a state holiday for a district</div>
+                        <div class="card-header"><i class="bi bi-calendar-x me-2 text-danger"></i>Withdraw a state holiday for {{ $wAll ? 'a district or all districts' : 'a district' }}</div>
                         <div class="card-body">
-                            <form method="POST" action="{{ route('holidays.withdraw') }}" data-confirm="Withdraw this state holiday for the district? Offices there will work on those days.">
+                            <form method="POST" action="{{ route('holidays.withdraw') }}" data-confirm="Withdraw this state holiday for the chosen district(s)? Offices there will work on those days.">
                                 @csrf
                                 <input type="hidden" name="year" value="{{ $year }}">
                                 <label class="form-label" for="w-name">State holiday</label>
@@ -147,9 +147,12 @@
                                 </select>
                                 @if ($we->has('w_name'))<div class="invalid-feedback d-block mt-n2 mb-2">{{ $we->first('w_name') }}</div>@endif
                                 <label class="form-label" for="w-district">District</label>
-                                <select id="w-district" name="w_district_id" class="form-select mb-3" required>
+                                <select id="w-district" name="w_district_id" class="form-select mb-3 {{ $we->has('w_district_id') ? 'is-invalid' : '' }}" required>
+                                    {{-- 03-12-2026: State Admin: every active district at once --}}
+                                    @if ($wAll)<option value="all" @selected(old('w_district_id') === 'all')>All districts</option>@endif
                                     @foreach ($editableDistricts as $d)<option value="{{ $d->id }}" @selected((int) old('w_district_id', $district) === $d->id)>{{ $d->label }}</option>@endforeach
                                 </select>
+                                @if ($we->has('w_district_id'))<div class="invalid-feedback d-block mt-n2 mb-2">{{ $we->first('w_district_id') }}</div>@endif
                                 <div class="row g-2">
                                     <div class="col-6"><label class="form-label" for="w-from">From <span class="text-secondary fw-normal">(optional)</span></label>
                                         <input type="date" id="w-from" name="w_from" value="{{ old('w_from') }}" class="form-control"></div>
@@ -161,7 +164,7 @@
                                 <label class="form-label" for="w-reason">Reason</label>
                                 <input id="w-reason" name="w_reason" value="{{ old('w_reason') }}" maxlength="255" class="form-control mb-3 {{ $we->has('w_reason') ? 'is-invalid' : '' }}" placeholder="e.g. Durga Puja holidays given instead (order no.)" required>
                                 @if ($we->has('w_reason'))<div class="invalid-feedback d-block mt-n2 mb-2">{{ $we->first('w_reason') }}</div>@endif
-                                <button class="btn btn-soft-danger w-100"><i class="bi bi-calendar-x"></i>Withdraw for the district</button>
+                                <button class="btn btn-soft-danger w-100"><i class="bi bi-calendar-x"></i>Withdraw</button>
                             </form>
                         </div>
                     </div>
@@ -171,8 +174,32 @@
             {{-- 27-11-2026: state holiday days withdrawn (in the district in view, or every district in the State Admin's state view) --}}
             @if ($withdrawals->isNotEmpty())
                 <div class="card mb-3">
-                    <div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-calendar-x me-2 text-danger"></i>Withdrawn {{ $district ? 'in this district' : 'for districts' }} · {{ $year }}</span><span class="badge text-bg-light">{{ $withdrawals->count() }}</span></div>
+                    <div class="card-header d-flex justify-content-between align-items-center"><span><i class="bi bi-calendar-x me-2 text-danger"></i>Withdrawn {{ $district ? 'in this district' : 'for districts' }} · {{ $year }}</span><span class="badge text-bg-light">{{ $district ? $withdrawals->count() : $withdrawnGroups->count() }}</span></div>
                     <ul class="list-group list-group-flush holiday-list">
+                        @if (! $district)
+                            {{-- 03-12-2026: state view: one line per withdrawn day (all districts / N districts) --}}
+                            @foreach ($withdrawnGroups as $g)
+                                @php $hd = \Carbon\Carbon::parse($g->holiday->date); $one = $g->items->count() === 1 ? $g->items->first() : null; @endphp
+                                <li class="list-group-item d-flex gap-2 align-items-center">
+                                    <span class="holiday-date"><b>{{ $hd->format('d') }}</b>{{ $hd->format('M') }}</span>
+                                    <div class="flex-grow-1 min-w-0">
+                                        <div class="fw-semibold text-truncate"><s class="text-secondary">{{ $g->holiday->name }}</s> · working day</div>
+                                        <div class="text-xs text-secondary text-truncate" title="{{ implode(', ', $g->labels) }}">{{ $g->all ? 'All districts' : ($one ? $one->district?->label : count($g->labels).' districts') }} · {{ implode(' / ', $g->reasons) }}</div>
+                                    </div>
+                                    @if ($one && $calendar->canManage(auth()->user(), $one->district_id))
+                                        <form method="POST" action="{{ route('holidays.withdraw.destroy', $one) }}" data-confirm="Make {{ $g->holiday->name }} on {{ $hd->format('d M') }} a holiday again in {{ $one->district?->label }}?">
+                                            @csrf @method('DELETE')
+                                            <button class="btn btn-sm btn-light btn-icon" aria-label="Restore the holiday" title="Restore the holiday"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                        </form>
+                                    @elseif (! $one && auth()->user()->isStateAdmin())
+                                        <form method="POST" action="{{ route('holidays.withdraw.restore-all', $g->holiday) }}" data-confirm="Make {{ $g->holiday->name }} on {{ $hd->format('d M') }} a holiday again in all {{ count($g->labels) }} districts?">
+                                            @csrf @method('DELETE')
+                                            <button class="btn btn-sm btn-light btn-icon" aria-label="Restore everywhere" title="Restore everywhere"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                        </form>
+                                    @endif
+                                </li>
+                            @endforeach
+                        @else
                         @foreach ($withdrawals as $w)
                             <li class="list-group-item d-flex gap-2 align-items-center">
                                 <span class="holiday-date"><b>{{ \Carbon\Carbon::parse($w->holiday->date)->format('d') }}</b>{{ \Carbon\Carbon::parse($w->holiday->date)->format('M') }}</span>
@@ -188,6 +215,7 @@
                                 @endif
                             </li>
                         @endforeach
+                        @endif
                     </ul>
                 </div>
             @endif

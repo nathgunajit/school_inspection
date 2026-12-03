@@ -176,6 +176,60 @@ class HolidayCalendarTest extends TestCase
         $this->assertSame(0, \App\Models\HolidayWithdrawal::where('holiday_id', $day4->id)->count());
     }
 
+    /** 03-12-2026: the State Admin withdraws a state holiday in every district at once, and restores it everywhere. */
+    public function test_the_state_admin_can_withdraw_a_state_holiday_for_all_districts(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $a = $cluster->block->district_id;
+        $b = $this->otherCluster($cluster)->block->district_id;
+        config(['inspection.holidays.weekly_off' => []]);
+        $start = today()->addMonths(2)->startOfMonth()->addDays(2);
+        $d = fn (int $n) => $start->copy()->addDays($n)->toDateString();
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('holidays.store'), ['date' => $d(0), 'date_to' => $d(1), 'name' => 'Winter break'])->assertSessionHasNoErrors();
+        $districts = \App\Models\District::where('is_active', true)->pluck('id');
+        $this->assertGreaterThan(1, $districts->count());
+
+        // one district already withdrawn on day 0: skipped, not duplicated
+        $this->post(route('holidays.withdraw'), ['w_name' => 'Winter break', 'w_district_id' => $a, 'w_from' => $d(0), 'w_to' => $d(0), 'w_reason' => 'Local order', 'year' => $start->year])
+            ->assertSessionHasNoErrors();
+
+        // the form offers All districts to the State Admin
+        $this->get(route('holidays.index', ['month' => substr($d(0), 0, 7)]))->assertOk()->assertSee('<option value="all"', false);
+
+        $before = AuditLog::where('action', 'holiday_withdrawn')->count();
+        $this->post(route('holidays.withdraw'), ['w_name' => 'Winter break', 'w_district_id' => 'all', 'w_reason' => 'Exams moved', 'year' => $start->year])
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertSame($districts->count() * 2, \App\Models\HolidayWithdrawal::count());
+        $this->assertSame($before + 1, AuditLog::where('action', 'holiday_withdrawn')->count());
+        $calendar = app(HolidayCalendar::class);
+        foreach ($districts as $id) {
+            $this->assertTrue($calendar->isWorkingDay($d(0), $id), "day 0 withdrawn in $id");
+            $this->assertTrue($calendar->isWorkingDay($d(1), $id), "day 1 withdrawn in $id");
+        }
+        $this->assertFalse($calendar->isWorkingDay($d(0), null), 'the state calendar keeps it');
+
+        // nothing left to withdraw; the state view shows one line per day
+        $this->post(route('holidays.withdraw'), ['w_name' => 'Winter break', 'w_district_id' => 'all', 'w_reason' => 'Again', 'year' => $start->year])
+            ->assertSessionHasErrors('w_name', null, 'withdraw');
+        $this->get(route('holidays.index', ['month' => substr($d(0), 0, 7)]))->assertOk()->assertSee('All districts')->assertSee('Restore everywhere');
+
+        // only the State Admin may use All districts or Restore everywhere
+        $dp = $this->districtProgrammer($this->otherCluster($cluster));
+        $this->actingAs($dp)->post(route('holidays.withdraw'), ['w_name' => 'Winter break', 'w_district_id' => 'all', 'w_reason' => 'x y z', 'year' => $start->year])->assertForbidden();
+        $day0 = Holiday::whereNull('district_id')->where('date', $d(0))->firstOrFail();
+        $this->delete(route('holidays.withdraw.restore-all', $day0))->assertForbidden();
+
+        // Restore everywhere makes day 0 a holiday again in every district; day 1 stays withdrawn
+        $this->actingAs($admin)->delete(route('holidays.withdraw.restore-all', $day0))->assertRedirect()->assertSessionHas('success');
+        $calendar = app(HolidayCalendar::class);
+        $this->assertFalse($calendar->isWorkingDay($d(0), $a));
+        $this->assertFalse($calendar->isWorkingDay($d(0), $b));
+        $this->assertTrue($calendar->isWorkingDay($d(1), $b));
+        $this->assertSame($districts->count(), \App\Models\HolidayWithdrawal::count());
+        $this->assertTrue(AuditLog::where('action', 'holiday_withdrawal_restored')->exists());
+    }
+
     public function test_import_checks_every_row_before_saving(): void
     {
         $admin = $this->admin();

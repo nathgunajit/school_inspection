@@ -155,6 +155,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 // 27-11-2026: a state holiday withdrawn for one district (that district works those days), and restore
                 Route::post('/withdraw', [HolidayController::class, 'withdraw'])->middleware('throttle:30,1')->name('withdraw');
                 Route::delete('/withdraw/{withdrawal}', [HolidayController::class, 'restoreWithdrawal'])->name('withdraw.destroy');
+                // 03-12-2026: restore a withdrawn state holiday day in every district (State Admin)
+                Route::delete('/{holiday}/withdrawals', [HolidayController::class, 'restoreAll'])->name('withdraw.restore-all');
                 Route::put('/{holiday}', [HolidayController::class, 'update'])->name('update');
                 Route::delete('/{holiday}', [HolidayController::class, 'destroy'])->name('destroy');
             });
