@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Enums\InspectionStatus;
 use App\Enums\UserLevel;
+use App\Models\AuditLog;
 use App\Models\Inspection;
 use App\Models\InspectionStartSetting;
 use App\Models\School;
+use App\Models\SchoolDisplaySetting;
 use App\Models\User;
 use App\Services\InspectionStartGuard;
 use App\Services\ScheduleService;
+use App\Support\StartRadius;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -190,5 +193,47 @@ class InspectionRuleSettingsTest extends TestCase
         $this->assertSame(['week', false, $admin->id], [$s->repeat_window, $s->cross_level, $s->updated_by]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'inspection_rules_updated', 'user_id' => $admin->id]);
         $this->get(route('dashboard'))->assertSee(route('admin.inspection-rules'), false);
+    }
+
+    /**
+     * 03-12-2026: the near-the-school rule (was School Display Settings) is on Inspection Rules, saved with the rest;
+     * every rule is listed point by point with Now / Default; no env override.
+     */
+    public function test_near_school_rule_and_the_rules_list_on_the_same_page(): void
+    {
+        $admin = $this->admin();
+        $page = $this->actingAs($admin)->get(route('admin.inspection-rules'))->assertOk()
+            ->assertSee('Open schools and start inspections near the school')->assertSee('name="radius_m"', false)
+            ->assertSee('All inspection rules')->assertSee('Default: This calendar month')->assertSee('Default: 500 m')
+            ->assertSee('One inspection per officer, per school, per day')->assertSee('Old drafts expire');
+        $this->assertCount(14, $page->viewData('rules'));
+        // TestCase turns the rule off for tests: shown as changed from the default
+        $this->assertStringContainsString('Now: Off', $page->getContent());
+        $this->get(route('dashboard'))->assertDontSee('School Display Settings');
+        $this->get('/admin/school-display')->assertRedirect(route('admin.inspection-rules'));
+
+        // one Save stores all four; one audit entry with old / new
+        $this->put(route('admin.inspection-rules.update'), ['repeat_window' => 'day', 'cross_level' => 1, 'radius_check' => 1, 'radius_m' => 800])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'within 800 m'));
+        $d = SchoolDisplaySetting::current()->fresh();
+        $this->assertSame([true, 800, $admin->id], [$d->radius_check, $d->radius_m, $d->updated_by]);
+        $this->assertTrue(StartRadius::enabled());
+        $this->assertSame(800, StartRadius::radiusFor(null));
+        $log = AuditLog::where('action', 'inspection_rules_updated')->latest('id')->first();
+        $this->assertSame([false, 500], [$log->meta['old']['radius_check'], $log->meta['old']['radius_m']]);
+        $this->assertSame(['day', true, true, 800], [$log->meta['new']['repeat_window'], $log->meta['new']['cross_level'], $log->meta['new']['radius_check'], $log->meta['new']['radius_m']]);
+        $this->get(route('admin.inspection-rules'))->assertSee('Now: 800 m')->assertSee('Now: On');
+
+        // the switch unticked turns it off; the radius is kept when not sent; nothing in config overrides it
+        $this->put(route('admin.inspection-rules.update'), ['repeat_window' => 'day', 'cross_level' => 1])->assertSessionHasNoErrors();
+        $this->assertFalse(StartRadius::enabled());
+        $this->assertSame(800, SchoolDisplaySetting::current()->fresh()->radius_m);
+        $this->assertNull(config('inspection.start_radius_check'));
+
+        // validation
+        foreach ([10, 99999, 'x'] as $bad) {
+            $this->put(route('admin.inspection-rules.update'), ['repeat_window' => 'day', 'radius_check' => 1, 'radius_m' => $bad])->assertSessionHasErrors('radius_m');
+        }
+        $this->assertSame(800, SchoolDisplaySetting::current()->fresh()->radius_m);
     }
 }

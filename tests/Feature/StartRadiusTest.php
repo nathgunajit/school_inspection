@@ -25,7 +25,7 @@ class StartRadiusTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['inspection.start_radius_check' => true]);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => true]);
         SchoolDisplaySetting::current()->update(['radius_check' => true, 'radius_m' => 500]);
     }
 
@@ -120,7 +120,7 @@ class StartRadiusTest extends TestCase
         $this->get(route('schools.show', $school))->assertOk()->assertDontSee('data-start-gate=', false);
 
         // switch off: no gate
-        config(['inspection.start_radius_check' => false]);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => false]);
         $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
         $this->get(route('schools.show', $other))->assertOk()->assertDontSee('data-start-gate=', false);
     }
@@ -132,7 +132,7 @@ class StartRadiusTest extends TestCase
         $draft = Inspection::where('school_id', $school->id)->sole();
         $this->start($officer, $school, self::LAT + 1, self::LNG)->assertRedirect(route('inspections.step', [$draft, 1]));
 
-        config(['inspection.start_radius_check' => false]);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => false]);
         $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
         $other->update(['latitude' => self::LAT, 'longitude' => self::LNG]);
         $this->start($officer, $other, self::LAT + 1, self::LNG)->assertSessionMissing('warning');

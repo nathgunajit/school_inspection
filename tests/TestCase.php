@@ -40,6 +40,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         $this->seed([RolePermissionSeeder::class, MasterValueSeeder::class, DemoLocationSchoolSeeder::class]);
+        // 03-12-2026: the near-the-school rule (Inspection Rules) starts off in tests, so start tests keep their fixed
+        // test position; tests of the rule turn it on (StartRadiusTest). Was the START_RADIUS_CHECK env switch.
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => false]);
     }
 
     /**

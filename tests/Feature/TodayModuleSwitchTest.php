@@ -63,7 +63,7 @@ class TodayModuleSwitchTest extends TestCase
         Notification::assertNothingSent();
 
         // a school on today's list is no longer exempt from the start radius
-        config(['inspection.start_radius_check' => true]);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => true]);
         $school = $this->schoolIn($cluster);
         $school->update(['latitude' => 26.4, 'longitude' => 90.27]);
         DailySchoolList::create(['officer_id' => $crcc->id, 'list_date' => today()->toDateString(), 'school_id' => $school->id,

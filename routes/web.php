@@ -261,9 +261,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 // 26-11-2026: inspection start rules (repeat block window, different levels on the same day)
                 Route::get('/inspection-rules', [Admin\InspectionRuleController::class, 'edit'])->name('inspection-rules');
                 Route::put('/inspection-rules', [Admin\InspectionRuleController::class, 'update'])->name('inspection-rules.update');
-                // 03-12-2026: open schools / start inspections only near the school (On / Off and the radius)
-                Route::get('/school-display', [Admin\SchoolDisplaySettingController::class, 'edit'])->name('school-display');
-                Route::put('/school-display', [Admin\SchoolDisplaySettingController::class, 'update'])->name('school-display.update');
+                // 03-12-2026: the old School Display Settings address (merged into Inspection Rules)
+                Route::get('/school-display', fn () => redirect()->route('admin.inspection-rules'));
             });
 
             // V16 item 1 (27-11-2026): the Location and School Master lists and downloads, also for District Programmers / Block MIS (own area, read-only)

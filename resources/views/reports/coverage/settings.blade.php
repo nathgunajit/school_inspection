@@ -19,7 +19,7 @@
                            class="form-control mb-1 @error('verify_radius_m') is-invalid @enderror" @disabled($anyDist) @required(! $anyDist)>
                     @error('verify_radius_m')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="form-text mb-3">How close the officer must be to the school for a visit to count in the coverage report: the start or submit location, or a photo location, must be within this distance. 500 m suits most schools; raise it where GPS is weak. With <b>Any distance</b> every started inspection counts, even without a location.
-                        <br><i class="bi bi-info-circle"></i> Used only for the coverage report. Opening schools and starting inspections near the school is set in <a href="{{ route('admin.school-display') }}">School Display Settings</a>.</div>
+                        <br><i class="bi bi-info-circle"></i> Used only for the coverage report. Opening schools and starting inspections near the school is set in <a href="{{ route('admin.inspection-rules') }}">Inspection Rules</a>.</div>
 
                     <div class="cov-preview mb-3" data-cov-preview aria-live="polite"></div>
 
