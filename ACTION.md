@@ -3793,3 +3793,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - QueryBudgetTest: "area inspections" 13 → 14, reason: the cards' one aggregate query.
 - Files: app/Http/Controllers/ReportController.php, resources/views/inspections/index.blade.php, resources/scss/app.scss, tests/Feature/{InspectionsAreaCardsTest (new),QueryBudgetTest}.php, FEATURE_NOTES.md.
 - Verification: `npm run build` OK; full suite 446 passed.
+## 03-12-2026 · Inspections in My Area: one single line of cards
+- User request: only one single line of cards; "Inspections submitted" and "Schools inspected" are the same in this project.
+- The page now shows one line of five cards: Schools, Inspected (the From–To dates), Today, This week, This month (the last three link to their dates). The old Schools in jurisdiction / Schools inspected / Inspections submitted tiles are gone (one query fewer). Desktop: 5 equal columns; phones / tablets: the line scrolls sideways. My Inspections keeps its own tiles.
+- QueryBudgetTest: "area inspections" back to 13 (the removed distinct count offsets the cards' query).
+- Files: resources/views/inspections/index.blade.php, app/Http/Controllers/ReportController.php, resources/scss/app.scss, tests/Feature/{InspectionsAreaCardsTest,QueryBudgetTest}.php, FEATURE_NOTES.md.
+- Verification: `npm run build` OK; full suite 446 passed.

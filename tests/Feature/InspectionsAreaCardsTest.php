@@ -55,6 +55,17 @@ class InspectionsAreaCardsTest extends TestCase
         $this->assertTrue($cards['month']['active'], 'the page opens on this month');
         $this->assertFalse($cards['today']['active']);
 
+        // one single line of five cards; "Schools inspected" / "Inspections submitted" (the same figure) are gone
+        $html = $res->getContent();
+        $this->assertSame(1, substr_count($html, 'class="stats-line'));
+        $line = substr($html, strpos($html, 'class="stats-line'), 6000);
+        foreach (['data-stat="schools"', 'data-stat="inspected"', 'data-recent="today"', 'data-recent="week"', 'data-recent="month"'] as $card) {
+            $this->assertStringContainsString($card, $line);
+        }
+        $res->assertDontSee('Schools inspected')->assertDontSee('Inspections submitted')->assertDontSee('Schools in jurisdiction');
+        $this->assertSame(3, $res->viewData('counts')['submitted'], 'Inspected = submitted in the From–To dates (this month)');
+        $res->assertSeeInOrder(['Inspected', '01 Nov – 20 Nov 2026'], false);
+
         // a card opens its dates and becomes the active one; the list follows
         $this->assertStringContainsString('from=2026-11-16', $cards['week']['url']);
         $week = $this->get($cards['week']['url'])->assertOk();

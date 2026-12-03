@@ -63,7 +63,7 @@ class ReportController extends Controller
             'inspections' => $query->clone()->with(['school', 'officer', 'rating'])->latest('submitted_at')->paginate(config('inspection.per_page'))->withQueryString(),
             'counts' => [
                 'schools' => $schoolsQ->count(),
-                'inspected' => $query->clone()->distinct('school_id')->count('school_id'),
+                // 03-12-2026: "Schools inspected" dropped: in practice the same figure as the inspections submitted
                 'submitted' => $query->clone()->count(),
             ],
             'period' => [$from, $to],

@@ -3213,3 +3213,12 @@ $recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b);
     .recent-icon { width: 34px; height: 34px; font-size: 1rem; }
     .recent-count { font-size: 1.35rem; }
 }
+// 03-12-2026: Inspections in My Area: all the cards on one single line (5 equal columns; on phones it scrolls sideways)
+.stats-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; }
+.recent-card.is-static { cursor: default; &:hover { box-shadow: none; transform: none; } }
+.recent-card.tone-slate .recent-icon { background: rgba(#64748b, .1); color: #475569; }
+@include media-breakpoint-down(lg) {
+    .stats-line { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .6rem; padding-bottom: .15rem;
+        scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+        > .recent-card { flex: 0 0 auto; min-width: 9.5rem; scroll-snap-align: start; } }
+}

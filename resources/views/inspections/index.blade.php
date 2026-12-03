@@ -10,31 +10,44 @@
     </x-slot:actions>
     <x-page-tabs group="inspections" />
 
-    <div id="flt-stats" class="row g-3 mb-3" data-filter-region>
-        @if ($area)
-            {{-- 03-12-2026: submitted inspections Today / This week / This month (the other filters apply); a card opens its dates --}}
+    @if ($area)
+        {{-- 03-12-2026: one single line of cards: Schools, Inspected (the From–To dates), then Today / This week / This month
+             (submitted inspections; the other filters apply; a card opens its dates). "Schools inspected" and "Inspections
+             submitted" were the same figure here, so only Inspected stays. On phones the line scrolls sideways. --}}
+        @php
+            $fmtRange = function ($a, $b) {
+                $a = \Illuminate\Support\Carbon::parse($a); $b = \Illuminate\Support\Carbon::parse($b);
+                return $a->isSameDay($b) ? $a->format('d M Y') : $a->format('d M').' – '.$b->format('d M Y');
+            };
+        @endphp
+        <div id="flt-stats" class="stats-line mb-3" data-filter-region>
+            <div class="recent-card is-static tone-slate" data-stat="schools">
+                <span class="recent-icon"><i class="bi bi-building"></i></span>
+                <span class="recent-body"><span class="recent-label">Schools</span><b class="recent-count">{{ number_format($counts['schools']) }}</b><span class="recent-dates">in your area</span></span>
+            </div>
+            <div class="recent-card is-static tone-primary" data-stat="inspected">
+                <span class="recent-icon"><i class="bi bi-check2-circle"></i></span>
+                <span class="recent-body"><span class="recent-label">Inspected</span><b class="recent-count">{{ number_format($counts['submitted']) }}</b><span class="recent-dates">{{ $fmtRange($period[0], $period[1]) }}</span></span>
+            </div>
             @foreach ($recent as $key => $c)
-                <div class="col-4">
-                    <a href="{{ $c['url'] }}" class="recent-card tone-{{ $c['tone'] }} {{ $c['active'] ? 'is-active' : '' }}" data-recent="{{ $key }}" @if ($c['active']) aria-current="true" @endif
-                       title="Show the inspections submitted {{ strtolower($c['label']) }} ({{ $c['dates'] }})">
-                        <span class="recent-icon"><i class="bi {{ $c['icon'] }}"></i></span>
-                        <span class="recent-body">
-                            <span class="recent-label">{{ $c['label'] }}</span>
-                            <b class="recent-count">{{ number_format($c['count']) }}</b>
-                            <span class="recent-dates">{{ $c['dates'] }}</span>
-                        </span>
-                    </a>
-                </div>
+                <a href="{{ $c['url'] }}" class="recent-card tone-{{ $c['tone'] }} {{ $c['active'] ? 'is-active' : '' }}" data-recent="{{ $key }}" @if ($c['active']) aria-current="true" @endif
+                   title="Show the inspections submitted {{ strtolower($c['label']) }} ({{ $c['dates'] }})">
+                    <span class="recent-icon"><i class="bi {{ $c['icon'] }}"></i></span>
+                    <span class="recent-body">
+                        <span class="recent-label">{{ $c['label'] }}</span>
+                        <b class="recent-count">{{ number_format($c['count']) }}</b>
+                        <span class="recent-dates">{{ $c['dates'] }}</span>
+                    </span>
+                </a>
             @endforeach
-            <div class="col-4"><x-stat-card label="Schools in jurisdiction" :value="number_format($counts['schools'])" icon="bi-building" tone="primary" /></div>
-            <div class="col-4"><x-stat-card label="Schools inspected" :value="number_format($counts['inspected'])" icon="bi-check2-circle" tone="accent" /></div>
-            <div class="col-4"><x-stat-card label="Inspections submitted" :value="number_format($counts['submitted'])" icon="bi-send-check" tone="success" /></div>
-        @else
+        </div>
+    @else
+        <div id="flt-stats" class="row g-3 mb-3" data-filter-region>
             <div class="col-4"><x-stat-card label="Drafts" :value="$counts['draft']" icon="bi-pencil-square" tone="warning" :href="route('inspections.mine', ['status' => 'draft'])" /></div>
             <div class="col-4"><x-stat-card label="Submitted" :value="$counts['submitted']" icon="bi-send-check" tone="success" :href="route('inspections.mine', ['status' => 'submitted'])" /></div>
             <div class="col-4"><x-stat-card label="This month" :value="$counts['month']" icon="bi-calendar-check" tone="primary" /></div>
-        @endif
-    </div>
+        </div>
+    @endif
 
     <form method="GET" class="filter-bar filter-sm mb-3" id="flt-form" data-filter data-filter-region data-loader-text="Loading inspections…">
         <div class="row g-2">
