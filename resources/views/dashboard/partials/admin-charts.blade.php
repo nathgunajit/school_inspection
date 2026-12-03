@@ -86,22 +86,25 @@
                         <div class="min-w-0"><h3 class="chart-title">Top 10 clusters</h3><p class="chart-sub">highest coverage this month · tap a cluster for its schools</p></div>
                     </header>
                     @if ($cl['top'])
-                        <ol class="cluster-top">
+                        {{-- 03-12-2026 (later): one aligned table (was a two-column list with chips that overflowed and left half the card empty) --}}
+                        <table class="top-clusters">
+                            <colgroup><col class="tc-rank"><col class="tc-name"><col class="tc-place"><col class="tc-cov"><col class="tc-n"></colgroup>
+                            <thead><tr><th>#</th><th>Cluster</th><th>Block / District</th><th>Coverage</th><th class="text-end">Schools</th></tr></thead>
+                            <tbody>
                             @foreach ($cl['top'] as $i => $c)
-                                <li>
-                                    <span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span>
-                                    <span class="cluster-top-body">
-                                        <a href="{{ $c['url'] }}" class="cluster-top-name">{{ $c['name'] }}</a>
-                                        <span class="cluster-top-place">
-                                            <span class="cl-chip"><em>Block</em>{{ $c['block'] ?: '—' }}</span>
-                                            <span class="cl-chip"><em>District</em>{{ $c['district'] ?: '—' }}</span>
-                                        </span>
-                                        <span class="chart-track band-{{ $c['tone'] }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $c['name'] }} · {{ $pct($c['pct']) }} · {{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }} schools inspected"><i style="width: {{ min(100, $c['pct'] ?? 0) }}%"></i></span>
-                                    </span>
-                                    <span class="cluster-figure"><b>{{ $pct($c['pct']) }}</b><small>{{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }}</small></span>
-                                </li>
+                                <tr>
+                                    <td class="tc-rank"><span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span></td>
+                                    <td class="tc-name" data-label="Cluster"><a href="{{ $c['url'] }}" title="{{ $c['name'] }}">{{ $c['name'] }}</a></td>
+                                    {{-- 03-12-2026 (later, user request): Block and District in one column, Block above District --}}
+                                    <td class="tc-place" data-label="Block / District" title="{{ $c['block'] }} · {{ $c['district'] }}"><span>{{ $c['block'] ?: '—' }}</span><small>{{ $c['district'] ?: '—' }}</small></td>
+                                    <td class="tc-cov" data-label="Coverage">
+                                        <span class="tc-cov-in"><span class="chart-track band-{{ $c['tone'] }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $c['name'] }} · {{ $pct($c['pct']) }} · {{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }} schools inspected"><i style="width: {{ min(100, $c['pct'] ?? 0) }}%"></i></span><b>{{ $pct($c['pct']) }}</b></span>
+                                    </td>
+                                    <td class="tc-n text-end" data-label="Schools">{{ number_format($c['inspected']) }}<small> of {{ number_format($c['schools']) }}</small></td>
+                                </tr>
                             @endforeach
-                        </ol>
+                            </tbody>
+                        </table>
                     @else
                         <div class="dash-empty"><i class="bi bi-trophy"></i>No cluster has an inspection this month yet.</div>
                     @endif

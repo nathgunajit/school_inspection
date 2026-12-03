@@ -135,7 +135,10 @@ class StateAdminDashboardChartsTest extends TestCase
             ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertDontSee('Not inspected')
             ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"', 'Officers'], false)
             ->assertSee('How often schools were inspected')->assertSee('Top 10 clusters')
-            ->assertSeeInOrder([$cluster->label, 'Block', $cluster->block->label, 'District', $cluster->block->district->label]);
+            ->assertSee('class="top-clusters"', false)
+            ->assertSeeInOrder(['<th>Cluster</th><th>Block / District</th><th>Coverage</th>', $cluster->label, $cluster->block->label, $cluster->block->district->label], false)
+            // 03-12-2026 (later): no "Good morning / afternoon / evening" banner on the State Admin dashboard
+            ->assertDontSee('class="dash-hero"', false)->assertDontSee('Good afternoon');
 
         $ch = $res->viewData('charts');
         $sc = $ch['schools'];
@@ -163,7 +166,8 @@ class StateAdminDashboardChartsTest extends TestCase
 
         $crcc = $this->officer(UserLevel::Cluster, Cluster::orderBy('id')->first());
         $res = $this->actingAs($crcc)->get(route('dashboard'))->assertOk()
-            ->assertSee('Recent submissions')->assertSee('Continue where you left off')->assertDontSee('data-admin-charts', false);
+            ->assertSee('Recent submissions')->assertSee('Continue where you left off')->assertDontSee('data-admin-charts', false)
+            ->assertSee('class="dash-hero"', false); // officers keep the welcome banner
         $this->assertNull($res->viewData('charts'));
     }
 }

@@ -53,7 +53,8 @@
         @include('dashboard.partials.ticker')
     @endif
 
-    {{-- Welcome banner --}}
+    {{-- Welcome banner; 03-12-2026 (later, user request): hidden on the State Admin dashboard (officers keep it: Start inspection, quick links) --}}
+    @unless ($charts)
     <section class="dash-hero">
         <div class="dash-hero-pattern" aria-hidden="true"><i class="bi bi-mortarboard"></i><i class="bi bi-book"></i><i class="bi bi-building"></i></div>
         <div class="dash-hero-body">
@@ -72,6 +73,7 @@
             @endcan
         </div>
     </section>
+    @endunless
 
     {{-- Key figures --}}
     <div class="row g-3 mb-4">
