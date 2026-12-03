@@ -136,12 +136,18 @@ class TodaySchoolsController extends Controller
         $isState = $user->isStateAdmin();
         $district = $isState ? null : District::find($this->calendar->districtOf($user));
         abort_unless($isState || $district, 403);
+        // 03-12-2026: the State Admin has one form; "Apply to" (?district=) picks All districts (state default) or one district
+        $districts = $isState ? District::where('is_active', true)->orderBy('code')->get(['id', 'name', 'code']) : collect();
+        $picked = $isState && ctype_digit((string) $request->query('district')) ? $districts->firstWhere('id', (int) $request->query('district')) : null;
 
         return view('today.settings', [
             'isState' => $isState, 'district' => $district,
             'state' => DailyDisplaySetting::state()->load('updater:id,name'),
             'own' => $district ? DailyDisplaySetting::where('district_id', $district->id)->with('updater:id,name')->first() : null,
             'overrides' => $isState ? DailyDisplaySetting::whereNotNull('district_id')->with('district:id,name,code', 'updater:id,name')->get() : collect(),
+            'districts' => $districts,
+            'picked' => $picked,
+            'pickedRow' => $picked ? DailyDisplaySetting::where('district_id', $picked->id)->with('updater:id,name')->first() : null,
         ]);
     }
 

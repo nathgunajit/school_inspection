@@ -3,13 +3,16 @@
     $days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     $levelNames = ['cluster' => 'Cluster (CRCC)', 'block' => 'Block', 'district' => 'District', 'state' => 'State'];
     $forms = [];
-    if ($isState) {
-        $forms[] = ['row' => $state, 'scope' => 'state', 'districtId' => null, 'title' => 'State default', 'hint' => 'Applies to every district without its own setting.', 'pick' => false];
-        $forms[] = ['row' => $state, 'scope' => 'district', 'districtId' => null, 'title' => 'Set a district of its own', 'hint' => 'Pick the district; it starts from the state default.', 'pick' => true];
+    // 03-12-2026: one form; the State Admin picks "Apply to" (All districts = state default, or one district) above it
+    if ($isState && ! $picked) {
+        $forms[] = ['row' => $state, 'scope' => 'state', 'districtId' => null, 'title' => 'All districts (state default)', 'hint' => 'Applies to every district without its own setting.', 'hasOwn' => false];
     } else {
-        $forms[] = ['row' => $own ?? $state, 'scope' => 'district', 'districtId' => $district->id, 'title' => $district->label,
-            'hint' => $own ? 'This district has its own setting.' : 'This district follows the state default. Save to set its own.', 'pick' => false];
+        $fd = $isState ? $picked : $district;
+        $fo = $isState ? $pickedRow : $own;
+        $forms[] = ['row' => $fo ?? $state, 'scope' => 'district', 'districtId' => $fd->id, 'title' => $fd->label, 'hasOwn' => (bool) $fo,
+            'hint' => $fo ? 'This district has its own setting.' : 'This district follows the state default. Save to set its own.'];
     }
+    $ownIds = $overrides->pluck('district_id')->all();
 @endphp
 @php $moduleOn = DS::moduleOn(); @endphp
 <x-layouts.app title="Today's Schools Settings" :back="$moduleOn ? route('today.index') : route('dashboard')">
@@ -42,16 +45,22 @@
                 @php $r = $fm['row']; @endphp
                 <section class="card mb-4">
                     <div class="card-header d-flex flex-wrap justify-content-between gap-2"><span><i class="bi bi-sliders me-2 text-primary"></i>{{ $fm['title'] }}</span><span class="text-xs text-secondary">{{ $fm['hint'] }}</span></div>
+                    @if ($isState)
+                        {{-- 03-12-2026: Apply to: reloads the form with that district's setting (or the state default) --}}
+                        <form method="GET" action="{{ route('today.settings') }}" class="card-body pb-0">
+                            <label class="form-label" for="apply-to">Apply to</label>
+                            <select id="apply-to" name="district" class="form-select" data-autosubmit>
+                                <option value="">All districts (state default)</option>
+                                @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($picked?->id === $d->id)>{{ $d->label }}{{ in_array($d->id, $ownIds, true) ? ' · own setting' : '' }}</option>@endforeach
+                            </select>
+                            <div class="form-text">Pick a district only when it needs a different setting; the others follow All districts.</div>
+                            <noscript><button class="btn btn-light mt-2">Open</button></noscript>
+                        </form>
+                    @endif
                     <form method="POST" action="{{ route('today.settings.update') }}" class="card-body">
                         @csrf @method('PUT')
                         <input type="hidden" name="scope" value="{{ $fm['scope'] }}">
-                        @if ($fm['pick'])
-                            <label class="form-label">District</label>
-                            <select name="district_id" class="form-select mb-3" required>
-                                <option value="">Pick a district</option>
-                                @foreach (\App\Models\District::where('is_active', true)->orderBy('code')->get(['id', 'name', 'code']) as $d)<option value="{{ $d->id }}">{{ $d->label }}</option>@endforeach
-                            </select>
-                        @elseif ($fm['districtId'])<input type="hidden" name="district_id" value="{{ $fm['districtId'] }}">@endif
+                        @if ($fm['districtId'])<input type="hidden" name="district_id" value="{{ $fm['districtId'] }}">@endif
 
                         <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" name="enabled" value="1" id="en{{ $i }}" @checked($r->enabled)>
                             <label class="form-check-label fw-semibold" for="en{{ $i }}">Show Today's schools</label></div>
@@ -129,11 +138,11 @@
 
                         <div class="d-flex flex-wrap gap-2 mt-3">
                             <button class="btn btn-primary"><i class="bi bi-check2"></i>Save</button>
-                            @if (! $isState && $own)
+                            @if ($fm['hasOwn'])
                                 <button class="btn btn-light" name="reset" value="1" onclick="return confirm(this.dataset.msg)" data-msg="Use the state default for {{ $fm['title'] }}?"><i class="bi bi-arrow-counterclockwise"></i>Use state default</button>
                             @endif
                         </div>
-                        @if (! $fm['pick'] && $r->updater)<div class="text-xs text-secondary mt-2">Last changed by {{ $r->updater->name }} on {{ $r->updated_at->format('d M Y, h:i A') }}</div>@endif
+                        @if (($fm['scope'] === 'state' || $fm['hasOwn']) && $r->updater)<div class="text-xs text-secondary mt-2">Last changed by {{ $r->updater->name }} on {{ $r->updated_at->format('d M Y, h:i A') }}</div>@endif
                     </form>
                 </section>
             @endforeach
@@ -144,7 +153,7 @@
                     <div class="card-header"><i class="bi bi-diagram-3 me-2 text-primary"></i>Districts with their own setting</div>
                     @forelse ($overrides as $o)
                         <div class="d-flex gap-2 align-items-center px-3 py-2 border-bottom">
-                            <span class="flex-grow-1 min-w-0"><span class="d-block text-sm fw-semibold">{{ $o->district?->label }}</span>
+                            <span class="flex-grow-1 min-w-0"><a href="{{ route('today.settings', ['district' => $o->district_id]) }}" class="d-block text-sm fw-semibold" title="Edit this district's setting">{{ $o->district?->label }}</a>
                                 <span class="d-block text-xs text-secondary">{{ $o->enabled ? 'On' : 'Off' }} · {{ $o->daily_limit }} a day · {{ $o->selection === 'random' ? 'random' : 'priority' }}</span></span>
                             <form method="POST" action="{{ route('today.settings.update') }}" data-confirm="Use the state default for {{ $o->district?->label }}?">@csrf @method('PUT')
                                 <input type="hidden" name="scope" value="district"><input type="hidden" name="district_id" value="{{ $o->district_id }}"><input type="hidden" name="reset" value="1">

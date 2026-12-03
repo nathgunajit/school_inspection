@@ -291,7 +291,7 @@ class TodaySchoolsTest extends TestCase
         $admin = $this->admin();
         $payload = ['enabled' => 1, 'levels' => ['cluster', 'block'], 'daily_limit' => 3, 'selection' => 'priority', 'low_rating_below' => 60,
             'recent_days' => 15, 'weekly_off' => [0, 6], 'prefer_not_inspected' => 1, 'carry_forward' => 1];
-        $this->actingAs($admin)->get(route('today.settings'))->assertOk()->assertSee('State default');
+        $this->actingAs($admin)->get(route('today.settings'))->assertOk()->assertSee('All districts (state default)');
         $this->put(route('today.settings.update'), ['scope' => 'state'] + $payload)->assertRedirect();
         $state = DailyDisplaySetting::state()->fresh();
         $this->assertSame([3, ['cluster', 'block'], [0, 6], false], [$state->daily_limit, $state->levels, $state->weekly_off, $state->prefer_issues]);
@@ -309,6 +309,38 @@ class TodaySchoolsTest extends TestCase
         $this->assertSame(3, DailyDisplaySetting::forDistrict($districtId)->daily_limit);
 
         $this->actingAs($this->crcc())->get(route('today.settings'))->assertForbidden();
+    }
+
+    /** 03-12-2026: the State Admin has one settings form; "Apply to" picks All districts or one district. */
+    public function test_state_admin_settings_apply_to_all_districts_or_one(): void
+    {
+        $admin = $this->admin();
+        $district = $this->cluster->block->district;
+        $payload = ['enabled' => 1, 'levels' => ['cluster', 'block'], 'daily_limit' => 2, 'selection' => 'priority', 'low_rating_below' => 50, 'recent_days' => 30, 'weekly_off' => [0]];
+
+        // All districts: one form (no second "Set a district of its own" form), alerts editable
+        $html = $this->actingAs($admin)->get(route('today.settings'))->assertOk()->assertSee('id="apply-to"', false)
+            ->assertSee('All districts (state default)')->assertSee('name="_alerts"', false)->assertDontSee('Set a district of its own')->getContent();
+        $this->assertSame(1, substr_count($html, 'action="'.route('today.settings.update').'" class="card-body"'));
+
+        // one district: its title, follows the state default, picked in the select, alerts read-only
+        $page = fn () => $this->get(route('today.settings', ['district' => $district->id]))->assertOk();
+        $page()->assertSee($district->label)->assertSee('follows the state default')
+            ->assertSee('<option value="'.$district->id.'" selected', false)->assertDontSee('name="_alerts"', false)
+            ->assertSee('name="district_id" value="'.$district->id.'"', false)->assertDontSee('Use state default');
+
+        // save a district setting: marked "own setting", its values in the form, Use state default offered
+        $this->put(route('today.settings.update'), ['scope' => 'district', 'district_id' => $district->id] + array_merge($payload, ['daily_limit' => 5]))->assertRedirect();
+        $page()->assertSee($district->label.' · own setting')->assertSee('name="daily_limit" min="1" max="10" value="5"', false)
+            ->assertSee('This district has its own setting.')->assertSee('Use state default');
+        $this->assertSame(2, DailyDisplaySetting::state()->fresh()->daily_limit);
+
+        // Use state default removes the district row
+        $this->put(route('today.settings.update'), ['scope' => 'district', 'district_id' => $district->id, 'reset' => 1])->assertRedirect();
+        $this->assertNull(DailyDisplaySetting::where('district_id', $district->id)->first());
+
+        // an unknown district falls back to All districts
+        $this->get(route('today.settings', ['district' => 999999]))->assertOk()->assertSee('name="_alerts"', false);
     }
 
     /** 25-11-2026: a District user chooses only the Cluster / Block officers; District / State officers follow the State. */
