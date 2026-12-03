@@ -119,6 +119,8 @@ if (el) {
         ctrl?.abort();
         ctrl = new AbortController();
         fetchedAt = pos;
+        // 03-12-2026: the list below the map reloads nearest first (schools/index.blade.php listens)
+        document.dispatchEvent(new CustomEvent('find:near', { detail: { lat: pos[0].toFixed(4), lng: pos[1].toFixed(4) } }));
         say('Looking for schools near you…');
         try {
             const q = new URLSearchParams({ lat: pos[0].toFixed(6), lng: pos[1].toFixed(6) });

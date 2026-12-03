@@ -52,6 +52,39 @@ class FindSchoolNearbyTest extends TestCase
         $this->assertSame([false, false, false], array_column($res->json('schools'), 'inside'));
     }
 
+    /** 03-12-2026: once the position is known, the list below the map is nearest first; schools without a location last. */
+    public function test_the_list_below_the_map_is_nearest_first_with_a_position(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $officer = $this->officer(UserLevel::Cluster, $cluster);
+        $ids = School::where('cluster_id', $cluster->id)->orderBy('id')->pluck('id');
+        School::whereIn('id', $ids)->update(['latitude' => null, 'longitude' => null, 'status' => 'active']);
+        [$far, $mid, $near] = [School::find($ids[0]), School::find($ids[1]), School::find($ids[2])];
+        $far->update(['latitude' => self::LAT + 0.5, 'longitude' => self::LNG]);
+        $mid->update(['latitude' => self::LAT + 0.045, 'longitude' => self::LNG]);
+        $near->update(['latitude' => self::LAT + 0.009, 'longitude' => self::LNG]);
+        $noLoc = School::find($ids->last());
+
+        $html = $this->actingAs($officer)->getJson(route('schools.index', ['lat' => self::LAT, 'lng' => self::LNG]), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->json('html');
+        $this->assertStringContainsString('Nearest to your location first', $html);
+        $pos = fn (School $s) => strpos($html, $s->udise_code);
+        $this->assertLessThan($pos($mid), $pos($near));
+        $this->assertLessThan($pos($far), $pos($mid));
+        if ($ids->count() > 3) {
+            $this->assertGreaterThan($pos($far), $pos($noLoc), 'no map location: last');
+        }
+        // page links keep the position
+        $this->assertTrue(! str_contains($html, 'page=2') || str_contains($html, 'lat='.self::LAT));
+
+        // without a position (or a bad one): the usual order and caption
+        foreach ([[], ['lat' => 999, 'lng' => self::LNG], ['lat' => 'x', 'lng' => 'y']] as $params) {
+            $html = $this->getJson(route('schools.index', $params), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->json('html');
+            $this->assertStringNotContainsString('Nearest to your location first', $html);
+            $this->assertStringContainsString('Not inspected first', $html);
+        }
+    }
+
     public function test_far_from_the_area_the_nearest_schools_are_still_shown_as_outside(): void
     {
         $cluster = Cluster::orderBy('id')->first();

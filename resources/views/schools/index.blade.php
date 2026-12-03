@@ -66,12 +66,18 @@
             const out = document.getElementById('find-results');
             const spin = document.getElementById('find-spin');
             const clear = document.getElementById('find-clear');
-            let timer, ctrl, last = null;
+            let timer, ctrl, last = null, near = null;
 
             const params = () => {
                 const p = new URLSearchParams(new FormData(form));
                 for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
                 return p;
+            };
+            // 03-12-2026: with the position known (near-schools.js), the list is nearest first; the address bar keeps only q
+            const withNear = (p) => {
+                const n = new URLSearchParams(p);
+                if (near) { n.set('lat', near.lat); n.set('lng', near.lng); }
+                return n.toString();
             };
             const skeleton = () => { out.innerHTML = '<div class="school-list">' + '<div class="find-skeleton"></div>'.repeat(4) + '</div>'; };
 
@@ -81,15 +87,16 @@
                 // wait for 2 letters (or 3 digits)
                 if (q && q.length < (/^\d+$/.test(q) ? 3 : 2)) return;
                 const qs = p.toString();
-                if (qs === last) return;
-                last = qs;
-                document.dispatchEvent(new CustomEvent('find:search', { detail: { q } })); // 01-12-2026: the map follows the search
+                const fetchQs = withNear(p);
+                if (fetchQs === last) return;
+                last = fetchQs;
+                document.dispatchEvent(new CustomEvent('find:search', { detail: { q } })); // 01-12-2026: the map follows the search (it ignores an unchanged q)
                 ctrl?.abort();
                 ctrl = new AbortController();
                 spin.classList.remove('d-none');
                 const slow = setTimeout(skeleton, 250);
                 try {
-                    const r = await fetch(form.dataset.liveUrl + (qs ? '?' + qs : ''), {
+                    const r = await fetch(form.dataset.liveUrl + (fetchQs ? '?' + fetchQs : ''), {
                         headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' }, signal: ctrl.signal, credentials: 'same-origin',
                     });
                     if (r.status === 401 || r.status === 419) { location.reload(); return; }
@@ -111,6 +118,17 @@
                 timer = setTimeout(search, 300);
             });
             clear.addEventListener('click', () => { input.value = ''; clear.classList.add('d-none'); input.focus(); search(); });
+            // 03-12-2026: position known or moved > 1 km (near-schools.js): reload the list nearest first
+            // a page opened from a nearest-first page link already carries lat / lng: keep that page until the officer moves
+            const u = new URLSearchParams(location.search);
+            if (u.get('lat') && u.get('lng')) near = { lat: u.get('lat'), lng: u.get('lng') };
+            last = withNear(params());
+            document.addEventListener('find:near', (e) => {
+                const { lat, lng } = e.detail;
+                if (near && Math.abs(near.lat - lat) < 0.002 && Math.abs(near.lng - lng) < 0.002) return; // about 200 m: GPS jitter
+                near = { lat, lng };
+                search();
+            });
             // Enter = normal search (an exact 11-digit UDISE Code opens the school directly)
             form.addEventListener('submit', () => { ctrl?.abort(); });
         })();

@@ -26,7 +26,12 @@
     <div class="find-meta">
         <span><strong>{{ number_format($schools->total()) }}</strong> school{{ $schools->total() === 1 ? '' : 's' }} found
             @if ($schools->lastPage() > 1) · showing {{ $schools->firstItem() }}–{{ $schools->lastItem() }} @endif</span>
-        <span class="d-none d-sm-inline"><i class="bi bi-sort-down"></i> Not inspected first, then the least visited · tap a school to open it</span>
+        {{-- 03-12-2026: nearest first once the location is known (near-schools.js sends lat / lng) --}}
+        @if ($near ?? false)
+            <span class="d-sm-inline"><i class="bi bi-geo-alt"></i> Nearest to your location first<span class="d-none d-sm-inline"> · tap a school to open it</span></span>
+        @else
+            <span class="d-none d-sm-inline"><i class="bi bi-sort-down"></i> Not inspected first, then the least visited · tap a school to open it</span>
+        @endif
     </div>
     <div class="school-list">
         @foreach ($schools as $s)

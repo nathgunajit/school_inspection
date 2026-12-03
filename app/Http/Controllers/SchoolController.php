@@ -28,14 +28,20 @@ class SchoolController extends Controller
         $q = trim((string) $request->q);
         // 28-11-2026: every school of the officer's area is listed (paginated, not inspected first) even without a
         // search; the search narrows it. 01-12-2026: name / UDISE search only (no District / Block / Cluster filters).
-        $schools = $this->withBadges($this->listQuery($user, $request, false), $user)
-            ->with(['block', 'cluster', 'category', 'latestRatedInspection.rating']) // V6 Module 9: current rating
+        // 03-12-2026: once near-schools.js knows the position (?lat=&lng=), the list is nearest first; a bad value is ignored
+        $pos = $this->position($request);
+        $query = $this->withBadges($this->listQuery($user, $request, false), $user);
+        if ($pos) {
+            $query->reorder()->orderByRaw("schools.status = 'active' desc")->orderByRaw('schools.latitude is null');
+            $this->orderByDistance($query, ...$pos)->orderBy('schools.name')->orderBy('schools.id');
+        }
+        $schools = $query->with(['block', 'cluster', 'category', 'latestRatedInspection.rating']) // V6 Module 9: current rating
             ->paginate(config('inspection.per_page'))->withQueryString();
 
         // Live search (typing): return only the result list
         if ($request->ajax()) {
             return response()->json([
-                'html' => view('schools._results', ['schools' => $schools, 'q' => $q, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)])->render(),
+                'html' => view('schools._results', ['schools' => $schools, 'q' => $q, 'near' => (bool) $pos, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)])->render(),
                 'total' => $schools?->total() ?? 0,
             ]);
         }
@@ -54,7 +60,7 @@ class SchoolController extends Controller
             'routing' => config('inspection.map.routing'),
         ];
 
-        return view('schools.index', ['schools' => $schools, 'q' => $q, 'nearConfig' => $nearConfig, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)]);
+        return view('schools.index', ['schools' => $schools, 'q' => $q, 'near' => (bool) $pos, 'nearConfig' => $nearConfig, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)]);
     }
 
     /**
@@ -80,12 +86,10 @@ class SchoolController extends Controller
         $search = new Request(['q' => $q]);
         // 1) pick the nearest schools with a light query (ids only, no badge sub-queries): flat distance in SQL, so
         //    it works on MySQL and SQLite; 2) load those with the badges; the exact distance is computed below
-        $k = cos(deg2rad($lat));
-        $ids = $this->listQuery($user, $search, false)
+        $ids = $this->orderByDistance($this->listQuery($user, $search, false)
             ->select('schools.id', 'sv.last_inspected_on')->selectRaw('coalesce(sv.visits, 0) as visits')
             ->where('schools.status', 'active')->whereNotNull('schools.latitude')->whereNotNull('schools.longitude')
-            ->reorder()->orderByRaw('((schools.latitude - ?) * (schools.latitude - ?)) + ((schools.longitude - ?) * ?) * ((schools.longitude - ?) * ?)',
-                [$lat, $lat, $lng, $k, $lng, $k])->orderBy('schools.id')
+            ->reorder(), $lat, $lng)->orderBy('schools.id')
             ->limit(max(1, (int) config('inspection.nearby.max', 60)))
             ->toBase()->pluck('id')->all();
 
@@ -275,6 +279,31 @@ class SchoolController extends Controller
      * (23-11-2026: never inspected first, then the least visited, then the one visited longest ago; closed schools last).
      * Location filters only narrow the jurisdiction scope, so an ID outside it returns nothing (domain rule 1).
      */
+    /**
+     * 03-12-2026: nearest first by a flat distance (latitude, longitude scaled by cos(lat)): works on MySQL and SQLite,
+     * good enough to order schools a few km apart. Schools without coordinates give null and sort first on MySQL /
+     * SQLite, so callers put `latitude is null` before it or filter them out.
+     */
+    private function orderByDistance($query, float $lat, float $lng)
+    {
+        $k = cos(deg2rad($lat));
+
+        return $query->orderByRaw('((schools.latitude - ?) * (schools.latitude - ?)) + ((schools.longitude - ?) * ?) * ((schools.longitude - ?) * ?)',
+            [$lat, $lat, $lng, $k, $lng, $k]);
+    }
+
+    /** 03-12-2026: [lat, lng] from the query string when both are valid numbers in range, else null. */
+    private function position(Request $request): ?array
+    {
+        $lat = $request->query('lat');
+        $lng = $request->query('lng');
+        if (! is_numeric($lat) || ! is_numeric($lng) || abs((float) $lat) > 90 || abs((float) $lng) > 180) {
+            return null;
+        }
+
+        return [(float) $lat, (float) $lng];
+    }
+
     private function listQuery(User $user, Request $request, bool $areaFilters = true): Builder
     {
         $q = trim((string) $request->q);
