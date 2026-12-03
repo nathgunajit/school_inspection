@@ -3870,3 +3870,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Server: `DashboardCharts::drill()` (crumbs, tabs, action, drill_href per row, report / export URLs) over `topList()` (rows now carry id / district_id / block_id); `DashboardTopController` returns the drill card; `DashboardController` reads `?top_level=&top_district=&top_block=`. JS: `dashboard-top.js` handles every `[data-top-href]` click and the selects (AJAX swap, no page reload). Styles: `.top-tabs`, `.top-crumbs`, `.top-actions`, `.tc-drill`.
 - QueryBudget "dashboard admin" 30 → 28 (measured 26: only the districts list is loaded with the page).
 - Tests: `StateAdminDashboardChartsTest::test_top_10_drill_down_report` (one card on the districts, tabs and links, drill district → blocks → clusters with crumbs, the Blocks tab keeps the district, export URL with the block, page view from the address, ignored values, 403 / 404). Checked visually (temporary render + headless Edge, deleted). Full suite 450 passed; `npm run build` OK.
+
+## 03-12-2026 — My Schools: "Not inspected yet" on one line
+- Request: "My Schools report inspection column Not inspected yet same line find and fixed."
+- Cause: the Inspections pill (`.school-tag`) was a plain inline span; when the other columns took the width, "Not inspected yet" broke in two and the pill split across lines.
+- Fix: `resources/views/schools/mine.blade.php` — the Inspections cell and the Inspections / Last inspected headers are `text-nowrap`; the pill has the Find School flag icon. `resources/scss/app.scss` — `.my-schools-table .school-tag` is inline-flex and `white-space: nowrap` (scoped to this table; the phone list and Find School unchanged).
+- Tests: `MySchoolsTest::test_inspected_filter_and_scope_cannot_be_widened` checks the one-line cell. Checked visually at 900 px (temporary render + headless Edge, deleted). Full suite 450 passed; `npm run build` OK.

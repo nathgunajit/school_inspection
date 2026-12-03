@@ -68,7 +68,7 @@
         </div>
         <div class="table-responsive d-none d-md-block">
             <table class="table align-middle mb-0 my-schools-table">
-                <thead><tr><th>School</th><th>Block · Cluster</th><th>Category</th><th>Inspections</th><th>Last inspected</th><th class="text-end"></th></tr></thead>
+                <thead><tr><th>School</th><th>Block · Cluster</th><th>Category</th><th class="text-nowrap">Inspections</th><th class="text-nowrap">Last inspected</th><th class="text-end"></th></tr></thead>
                 <tbody>
                 @forelse ($schools as $s)
                     <tr class="{{ $s->isActive() ? '' : 'text-secondary' }}">
@@ -76,7 +76,7 @@
                             <div class="text-xs text-secondary">{{ $s->udise_code }}@unless ($s->isActive()) · <span class="text-danger">{{ ucfirst($s->status) }}</span>@endunless</div></td>
                         <td class="text-sm">{{ $s->block?->label }}<div class="text-xs text-secondary">{{ $s->cluster?->label }}</div></td>
                         <td class="text-sm">{{ $s->category?->label ?? '—' }}<div class="text-xs text-secondary">{{ $s->management?->label }}</div></td>
-                        <td>@if ($s->visits)<span class="school-tag">{{ $s->visits }} time{{ $s->visits > 1 ? 's' : '' }}</span>@else<span class="school-tag todo">Not inspected yet</span>@endif</td>
+                        <td class="text-nowrap">@if ($s->visits)<span class="school-tag">{{ $s->visits }} time{{ $s->visits > 1 ? 's' : '' }}</span>@else<span class="school-tag todo"><i class="bi bi-flag"></i> Not inspected yet</span>@endif</td>
                         <td class="text-sm text-nowrap">{{ $s->last_inspected_on ? \Illuminate\Support\Carbon::parse($s->last_inspected_on)->format('d M Y') : '—' }}</td>
                         <td class="text-end"><a href="{{ route('schools.show', $s) }}" class="btn btn-sm btn-soft-primary">Open<i class="bi bi-chevron-right"></i></a></td>
                     </tr>

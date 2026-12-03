@@ -57,7 +57,9 @@ class MySchoolsTest extends TestCase
 
         $this->actingAs($officer)->get(route('schools.mine'))->assertOk()
             ->assertViewHas('stats', fn ($s) => $s['inspected'] === 1 && $s['this_month'] === 1)
-            ->assertSee('1 time');
+            ->assertSee('1 time')
+            // 03-12-2026: the Inspections pill stays on one line
+            ->assertSee('<td class="text-nowrap"><span class="school-tag todo"><i class="bi bi-flag"></i> Not inspected yet</span></td>', false);
         $this->get(route('schools.mine', ['inspected' => 'yes']))->assertSee(e($done->name), false)->assertDontSee(e($todo->name), false);
         $this->get(route('schools.mine', ['inspected' => 'no']))->assertSee(e($todo->name), false)->assertDontSee(e($done->name), false);
 
