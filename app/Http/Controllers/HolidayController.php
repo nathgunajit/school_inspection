@@ -44,7 +44,9 @@ class HolidayController extends Controller
             ->whereBetween('date', ["$year-01-01", "$year-12-31"])
             ->when(! $showRestricted, fn ($q) => $q->where('type', '!=', 'restricted'))
             // 27-11-2026: in a district's calendar, state holidays withdrawn for it are working days there
-            ->where(fn ($q) => $q->where(fn ($s) => $s->whereNull('district_id')->when($district, fn ($x) => $x->whereDoesntHave('withdrawals', fn ($w) => $w->where('district_id', $district))))
+            // 03-12-2026: in the state view, state holidays withdrawn in every district are left out (listed under Withdrawn)
+            ->where(fn ($q) => $q->where(fn ($s) => $s->whereNull('district_id')->when($district, fn ($x) => $x->whereDoesntHave('withdrawals', fn ($w) => $w->where('district_id', $district)),
+                    fn ($x) => HolidayCalendar::notWithdrawnEverywhere($x)))
                 ->when($district, fn ($w) => $w->orWhere('district_id', $district))
                 ->when(! $district && $user->isStateAdmin() && $request->query('district') === 'all', fn ($w) => $w->orWhereNotNull('district_id')))
             ->orderBy('date')->orderByRaw('district_id is not null')->orderBy('name')->get();
@@ -63,7 +65,7 @@ class HolidayController extends Controller
             'all' => $activeDistricts > 0 && $g->count() >= $activeDistricts,
         ])->values();
         $stateNames = $editableDistricts->isNotEmpty()
-            ? Holiday::whereNull('district_id')->whereIn('type', Holiday::OFF_TYPES)->whereBetween('date', ["$year-01-01", "$year-12-31"])
+            ? HolidayCalendar::notWithdrawnEverywhere(Holiday::whereNull('district_id')->whereIn('type', Holiday::OFF_TYPES)->whereBetween('date', ["$year-01-01", "$year-12-31"]))
                 ->selectRaw('name, min(date) as first, max(date) as last, count(*) as days')->groupBy('name')->orderBy('first')->get()
             : collect();
 

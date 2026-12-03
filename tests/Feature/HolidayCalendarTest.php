@@ -207,12 +207,16 @@ class HolidayCalendarTest extends TestCase
             $this->assertTrue($calendar->isWorkingDay($d(0), $id), "day 0 withdrawn in $id");
             $this->assertTrue($calendar->isWorkingDay($d(1), $id), "day 1 withdrawn in $id");
         }
-        $this->assertFalse($calendar->isWorkingDay($d(0), null), 'the state calendar keeps it');
+        // 03-12-2026: withdrawn everywhere = no longer a state holiday either
+        $this->assertTrue($calendar->isWorkingDay($d(0), null), 'withdrawn in every district: off the state calendar too');
+        $this->assertCount(0, $calendar->between($d(0), $d(1), null));
 
-        // nothing left to withdraw; the state view shows one line per day
+        // nothing left to withdraw; the state view drops it from the holiday list and the form, and lists it under Withdrawn
         $this->post(route('holidays.withdraw'), ['w_name' => 'Winter break', 'w_district_id' => 'all', 'w_reason' => 'Again', 'year' => $start->year])
             ->assertSessionHasErrors('w_name', null, 'withdraw');
-        $this->get(route('holidays.index', ['month' => substr($d(0), 0, 7)]))->assertOk()->assertSee('All districts')->assertSee('Restore everywhere');
+        $res = $this->get(route('holidays.index', ['month' => substr($d(0), 0, 7)]))->assertOk()->assertSee('All districts')->assertSee('Restore everywhere');
+        $this->assertSame(0, Holiday::whereNull('district_id')->where('name', 'Winter break')->get()->filter(fn ($h) => $res->viewData('holidays')->contains('id', $h->id))->count());
+        $this->assertFalse($res->viewData('stateNames')->contains('name', 'Winter break'));
 
         // only the State Admin may use All districts or Restore everywhere
         $dp = $this->districtProgrammer($this->otherCluster($cluster));
@@ -226,6 +230,8 @@ class HolidayCalendarTest extends TestCase
         $this->assertFalse($calendar->isWorkingDay($d(0), $a));
         $this->assertFalse($calendar->isWorkingDay($d(0), $b));
         $this->assertTrue($calendar->isWorkingDay($d(1), $b));
+        $this->assertFalse($calendar->isWorkingDay($d(0), null), 'restored: a state holiday again');
+        $this->assertTrue($calendar->isWorkingDay($d(1), null), 'day 1 still withdrawn everywhere');
         $this->assertSame($districts->count(), \App\Models\HolidayWithdrawal::count());
         $this->assertTrue(AuditLog::where('action', 'holiday_withdrawal_restored')->exists());
     }

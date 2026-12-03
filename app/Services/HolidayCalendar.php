@@ -41,7 +41,8 @@ class HolidayCalendar
      */
     public function year(int $year, ?int $districtId): array
     {
-        $key = 'holidays:v3:'.Cache::get(self::VERSION_KEY, 0).":$year:".($districtId ?? 'state');
+        // v4 (03-12-2026): the state view leaves out holidays withdrawn everywhere
+        $key = 'holidays:v4:'.Cache::get(self::VERSION_KEY, 0).":$year:".($districtId ?? 'state');
 
         return Cache::remember($key, 3600, fn () => $this->area(Holiday::query(), $districtId)
             ->whereIn('type', Holiday::OFF_TYPES)
@@ -70,14 +71,27 @@ class HolidayCalendar
 
     /**
      * State rows plus the district's own. 27-11-2026: in a district, a state holiday withdrawn for it (holiday_withdrawals)
-     * is left out, so the district works that day; the state view (no district) is unchanged.
+     * is left out, so the district works that day. 03-12-2026: in the state view (no district), a state holiday withdrawn
+     * in every active district is left out too (partial withdrawals keep it).
      */
     private function area($q, ?int $districtId)
     {
         return $q->where(fn ($w) => $w->where(fn ($s) => $s->whereNull('district_id')
                 ->when($districtId, fn ($x) => $x->whereNotExists(fn ($e) => $e->selectRaw('1')->from('holiday_withdrawals')
-                    ->whereColumn('holiday_withdrawals.holiday_id', 'holidays.id')->where('holiday_withdrawals.district_id', $districtId))))
+                    ->whereColumn('holiday_withdrawals.holiday_id', 'holidays.id')->where('holiday_withdrawals.district_id', $districtId)),
+                    fn ($x) => self::notWithdrawnEverywhere($x)))
             ->when($districtId, fn ($x) => $x->orWhere('district_id', $districtId)));
+    }
+
+    /**
+     * 03-12-2026: leave out holiday rows withdrawn in every active district (a state holiday no district keeps).
+     * Rows with no withdrawal at all always pass; with no active district nothing is left out.
+     */
+    public static function notWithdrawnEverywhere($q)
+    {
+        return $q->where(fn ($w) => $w->whereRaw('(select count(*) from holiday_withdrawals hw join districts d on d.id = hw.district_id where hw.holiday_id = holidays.id and d.is_active = ?)'
+            .' < (select count(*) from districts where is_active = ?)', [true, true])
+            ->orWhereRaw('(select count(*) from districts where is_active = ?) = 0', [true]));
     }
 
     /** 27-11-2026: the withdrawals of one district (or every district when null) in a year, for the calendar page list. */
