@@ -3345,14 +3345,18 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 // Top 10 clusters (03-12-2026, later): one aligned table; long names end in "…" (full name on hover); cards on phones
 .top-clusters { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .82rem;
     // 03-12-2026 (later): Coverage gets the most room (the bar), Block / District share one column
-    col.tc-rank { width: 3rem; } col.tc-name { width: 24%; } col.tc-place { width: 24%; } col.tc-cov { width: auto; } col.tc-n { width: 5.5rem; }
+    col.tc-rank { width: 3.4rem; } col.tc-name { width: 25%; } col.tc-place { width: 30%; } col.tc-cov { width: auto; } col.tc-n { width: 4.75rem; }
     th { font-size: .64rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; padding: 0 .6rem .55rem; border-bottom: 1px solid #edf1f6; text-align: left; }
     td { padding: .62rem .6rem; border-top: 1px solid #f3f5f9; vertical-align: middle; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     tbody tr:first-child td { border-top: 0; }
     tbody tr { transition: background .15s ease; } tbody tr:hover td { background: #f8fbff; }
     .rank-badge { min-width: 1.75rem; height: 1.75rem; font-size: .74rem; }
+    td.tc-rank { overflow: visible; text-overflow: clip; padding-right: .2rem; }
     .tc-name a { font-weight: 600; color: #0f172a; text-decoration: none; &:hover { color: #1565c0; text-decoration: underline; } }
-    .tc-place { line-height: 1.25; span, small { display: block; overflow: hidden; text-overflow: ellipsis; } span { color: #334155; } small { font-size: .72rem; color: #94a3b8; } }
+    // 03-12-2026 (later): Block and District both readable, each with a small label
+    .tc-place { line-height: 1.35;
+        span { display: block; overflow: hidden; text-overflow: ellipsis; color: #334155; font-size: .78rem; }
+        em { display: inline-block; width: 3.4rem; font-style: normal; font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; } }
     .tc-cov-in { display: flex; align-items: center; gap: .75rem; padding-left: .25rem;
         .chart-track { flex: 1 1 auto; min-width: 6rem; height: 10px; }
         b { flex: 0 0 3.2rem; text-align: right; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; } }
@@ -3366,6 +3370,6 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
         .tc-rank { grid-row: 1 / span 2; }
         .tc-name { grid-column: 2; }
         .tc-n { grid-column: 3; grid-row: 1; }
-        .tc-place { grid-column: 2 / -1; font-size: .74rem; span, small { display: inline; } small::before { content: " · "; } }
+        .tc-place { grid-column: 2 / -1; span { font-size: .74rem; } }
         .tc-cov { grid-column: 2 / -1; } }
 }

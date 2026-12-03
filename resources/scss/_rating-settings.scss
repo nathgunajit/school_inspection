@@ -53,7 +53,9 @@
     input { font-weight: 700; text-align: center; border-radius: 9px; } }
 .rs-points { display: flex; flex-wrap: wrap; gap: .45rem; }
 // Chip tint runs red (0 points) to green (1 point) from --p, set by the server and updated live
-.rs-chip { --p: 0; --c: color-mix(in srgb, #{$success} calc(var(--p) * 100%), #{$danger});
+// 03-12-2026: scoped to .rs-points: as a global .rs-chip it turned every status chip (Network Issues "Not declared",
+// Coverage "Inspected", the wizard) into a bordered two-line box
+.rs-points .rs-chip { --p: 0; --c: color-mix(in srgb, #{$success} calc(var(--p) * 100%), #{$danger});
     display: flex; flex-direction: column; gap: .2rem; margin: 0; padding: .35rem .45rem .4rem; border-radius: 10px; min-width: 5.4rem;
     background: color-mix(in srgb, var(--c) 9%, #fff); border: 1px solid color-mix(in srgb, var(--c) 30%, #fff); transition: background .2s, border-color .2s;
     > span { font-size: .68rem; font-weight: 600; color: #334155; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }

@@ -96,7 +96,7 @@
                                     <td class="tc-rank"><span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span></td>
                                     <td class="tc-name" data-label="Cluster"><a href="{{ $c['url'] }}" title="{{ $c['name'] }}">{{ $c['name'] }}</a></td>
                                     {{-- 03-12-2026 (later, user request): Block and District in one column, Block above District --}}
-                                    <td class="tc-place" data-label="Block / District" title="{{ $c['block'] }} · {{ $c['district'] }}"><span>{{ $c['block'] ?: '—' }}</span><small>{{ $c['district'] ?: '—' }}</small></td>
+                                    <td class="tc-place" data-label="Block / District" title="Block: {{ $c['block'] }} · District: {{ $c['district'] }}"><span><em>Block</em>{{ $c['block'] ?: '—' }}</span><span><em>District</em>{{ $c['district'] ?: '—' }}</span></td>
                                     <td class="tc-cov" data-label="Coverage">
                                         <span class="tc-cov-in"><span class="chart-track band-{{ $c['tone'] }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $c['name'] }} · {{ $pct($c['pct']) }} · {{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }} schools inspected"><i style="width: {{ min(100, $c['pct'] ?? 0) }}%"></i></span><b>{{ $pct($c['pct']) }}</b></span>
                                     </td>
