@@ -5,6 +5,7 @@
     'max' => null,           // a fixed top of the scale (e.g. 100 for percentages); null = a "nice" top above the peak
     'suffix' => '',          // after each figure (e.g. '%')
     'height' => null,        // plot height (CSS), e.g. '9rem'
+    'values' => false,       // 03-12-2026: print each figure above its column (for a few columns)
 ])
 {{--
     03-12-2026: column chart, one series (dataviz skill: change over time with few points → columns). Thin columns with
@@ -34,7 +35,7 @@
         <div class="chart-cols-bars" style="--n: {{ max(1, $points->count()) }}">
             @foreach ($points as $p)
                 <span class="chart-col {{ $p['value'] ? '' : 'is-zero' }} {{ $p['class'] ?? '' }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $tip($p) }}">
-                    <i style="height: {{ $top ? round(min(100, $p['value'] * 100 / $top), 1) : 0 }}%"></i>
+                    <i style="height: {{ $top ? round(min(100, $p['value'] * 100 / $top), 1) : 0 }}%">@if ($values)<em class="chart-col-val">{{ $fmt($p['value']) }}{{ $suffix }}</em>@endif</i>
                 </span>
             @endforeach
         </div>

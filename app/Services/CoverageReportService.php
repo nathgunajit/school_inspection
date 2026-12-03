@@ -300,6 +300,7 @@ class CoverageReportService
         if ($level === 'cluster') {
             $blocks = Block::with('district:id,code,name')->whereIn('id', $clusters->pluck('block_id')->unique())->get(['id', 'code', 'name', 'district_id'])->keyBy('id');
             $rows = $clusters->map(fn ($c) => $this->finish($c + ['level' => 'cluster',
+                'block' => $blocks[$c['block_id']]->label ?? '', 'district' => $blocks[$c['block_id']]?->district?->label ?? '', // 03-12-2026: the dashboard's Top 10
                 'parent' => trim(($blocks[$c['block_id']]->label ?? '').' · '.($blocks[$c['block_id']]?->district?->label ?? ''), ' ·')]));
         } else {
             $col = $level.'_id';

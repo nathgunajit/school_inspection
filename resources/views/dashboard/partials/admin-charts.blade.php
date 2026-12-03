@@ -1,8 +1,8 @@
 {{--
     03-12-2026: State Admin dashboard graphs, this month over the whole state ($ch = App\Services\DashboardCharts::for()).
     03-12-2026 (later, redesign): full width in sections, each with a small title.
-    03-12-2026 (later, user request "focus cluster and school inspection using graphs"): Schools first (inspected or not,
-    how many times, the last 6 months), then Clusters (by coverage band, needing attention, best covered), then Activity &
+    03-12-2026 (later, user request "focus cluster and school inspection using graphs"): Schools first (inspected, how many
+    times, the last 6 months), then Clusters (Top 10 with Block and District, by coverage band), then Activity &
     districts, Officers, Ratings & calendar. Colours: blue / green series, grey for "not yet", the coverage band tones, the
     validated level colours, the rating band colours.
 --}}
@@ -17,11 +17,11 @@
     $section = fn ($icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-icon"><i class="bi '.$icon.'"></i></span><h2>'.e($title).'</h2><span class="dash-section-hint">'.e($hint).'</span></header>';
     $sc = $ch['schools'];
     $cl = $ch['clusters'];
-    $countLabels = ['0' => 'Not inspected', '1' => 'Once', '2' => 'Twice', '3+' => '3 times or more'];
+    $countLabels = ['1' => 'Once', '2' => 'Twice', '3+' => '3+ times'];
 @endphp
 <div class="dash-admin" data-admin-charts>
 
-    {{-- ================= Schools ================= --}}
+    {{-- ================= Schools (03-12-2026, later: only what was done; no "not inspected" figure) ================= --}}
     <section class="dash-section" data-section="schools">
         {!! $section('bi-building', 'Schools', $month.' · '.number_format($sc['inspected']).' of '.number_format($sc['total']).' schools inspected') !!}
         <div class="row g-4">
@@ -32,15 +32,15 @@
                         <div class="min-w-0"><h3 class="chart-title">Schools inspected this month</h3><p class="chart-sub">a submitted inspection since the 1st</p></div>
                     </header>
                     @if ($sc['total'])
-                        <div class="chart-pie-stack">
-                            <x-chart.pie unit="school(s)" :center="$pct($sc['pct'])" caption="covered"
-                                :parts="[['label' => 'Inspected', 'value' => $sc['inspected'], 'class' => 'cv-done'], ['label' => 'Not inspected', 'value' => $sc['not_inspected'], 'class' => 'cv-left']]" />
-                            <ul class="chart-legend-list">
-                                <li><i class="chart-key cv-done"></i><span>Inspected</span><b>{{ number_format($sc['inspected']) }}</b><small>{{ $share($sc['inspected'], $sc['total']) }}</small></li>
-                                <li><i class="chart-key cv-left"></i><span>Not inspected</span><b>{{ number_format($sc['not_inspected']) }}</b><small>{{ $share($sc['not_inspected'], $sc['total']) }}</small></li>
-                            </ul>
+                        <div class="chart-gauge">
+                            <x-chart.pie unit="school(s)" :total="$sc['total']" :center="$pct($sc['pct'])" caption="coverage"
+                                :parts="[['label' => 'Inspected', 'value' => $sc['inspected'], 'class' => 'cv-done']]" />
+                            <div class="chart-gauge-sub">
+                                <b>{{ number_format($sc['inspected']) }}</b> of {{ number_format($sc['total']) }} schools
+                                <span class="cov-band tone-{{ $sc['band']['tone'] }}">{{ $sc['band']['label'] }}</span>
+                            </div>
                         </div>
-                        <a href="{{ route('reports.coverage', ['sort' => 'due']) }}" class="chart-link">See where they are <i class="bi bi-arrow-right"></i></a>
+                        <a href="{{ route('reports.coverage') }}" class="chart-link">Open the Coverage Report <i class="bi bi-arrow-right"></i></a>
                     @else
                         <div class="dash-empty"><i class="bi bi-building"></i>Load the School Master first.</div>
                     @endif
@@ -50,12 +50,15 @@
                 <section class="card chart-card h-100" data-chart="dash-school-counts">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-bar-chart"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Schools by number of inspections</h3><p class="chart-sub">how often each school was inspected this month</p></div>
+                        <div class="min-w-0"><h3 class="chart-title">How often schools were inspected</h3><p class="chart-sub">among the {{ number_format($sc['inspected']) }} schools inspected this month</p></div>
                     </header>
-                    <x-chart.columns :points="collect($sc['by_count'])->map(fn ($n, $k) => ['label' => (string) $k, 'value' => $n,
-                        'tip' => $countLabels[$k].' · '.number_format($n).' school'.($n === 1 ? '' : 's').' ('.$share($n, $sc['total']).')', 'class' => (string) $k === '0' ? 'is-muted' : ''])->values()->all()"
-                        unit="schools" :every="1" height="10rem" />
-                    <p class="chart-foot">Columns: inspected 0, 1, 2 and 3+ times this month.</p>
+                    @if ($sc['inspected'])
+                        <x-chart.columns :points="collect($sc['by_count'])->map(fn ($n, $k) => ['label' => $countLabels[$k], 'value' => $n,
+                            'tip' => $countLabels[$k].' · '.number_format($n).' school'.($n === 1 ? '' : 's').' ('.$share($n, $sc['inspected']).')'])->values()->all()"
+                            unit="schools" :every="1" height="10rem" :values="true" />
+                    @else
+                        <div class="dash-empty"><i class="bi bi-bar-chart"></i>No inspection submitted this month yet.</div>
+                    @endif
                 </section>
             </div>
             <div class="col-lg-12 col-xl-4">
@@ -65,23 +68,51 @@
                         <div class="min-w-0"><h3 class="chart-title">Coverage, last 6 months</h3><p class="chart-sub">schools inspected each month ÷ schools</p></div>
                         <div class="dash-chart-total"><b>{{ $pct($ch['coverage_total']['pct']) }}</b><span>this month</span></div>
                     </header>
-                    <x-chart.columns class="is-green" :points="$ch['trend']" unit="coverage" :max="100" suffix="%" :every="1" height="10rem" />
+                    <x-chart.columns class="is-green" :points="$ch['trend']" unit="coverage" :max="100" suffix="%" :every="1" height="10rem" :values="true" />
                     <a href="{{ route('reports.coverage') }}" class="chart-link">Open the Coverage Report <i class="bi bi-arrow-right"></i></a>
                 </section>
             </div>
         </div>
     </section>
 
-    {{-- ================= Clusters ================= --}}
+    {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District; "needing attention" removed) ================= --}}
     <section class="dash-section" data-section="clusters">
-        {!! $section('bi-diagram-3', 'Clusters', $month.' · '.number_format($cl['full']).' of '.number_format($cl['total']).' clusters fully covered · '.number_format($cl['none']).' with no inspection yet') !!}
+        {!! $section('bi-diagram-3', 'Clusters', $month.' · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
         <div class="row g-4">
-            <div class="col-lg-6 col-xl-4">
+            <div class="col-xl-8">
+                <section class="card chart-card h-100" data-chart="dash-clusters-top">
+                    <header class="chart-head">
+                        <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
+                        <div class="min-w-0"><h3 class="chart-title">Top 10 clusters</h3><p class="chart-sub">highest coverage this month · tap a cluster for its schools</p></div>
+                    </header>
+                    @if ($cl['top'])
+                        <ol class="cluster-top">
+                            @foreach ($cl['top'] as $i => $c)
+                                <li>
+                                    <span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span>
+                                    <span class="cluster-top-body">
+                                        <a href="{{ $c['url'] }}" class="cluster-top-name">{{ $c['name'] }}</a>
+                                        <span class="cluster-top-place">
+                                            <span class="cl-chip"><em>Block</em>{{ $c['block'] ?: '—' }}</span>
+                                            <span class="cl-chip"><em>District</em>{{ $c['district'] ?: '—' }}</span>
+                                        </span>
+                                        <span class="chart-track band-{{ $c['tone'] }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $c['name'] }} · {{ $pct($c['pct']) }} · {{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }} schools inspected"><i style="width: {{ min(100, $c['pct'] ?? 0) }}%"></i></span>
+                                    </span>
+                                    <span class="cluster-figure"><b>{{ $pct($c['pct']) }}</b><small>{{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }}</small></span>
+                                </li>
+                            @endforeach
+                        </ol>
+                    @else
+                        <div class="dash-empty"><i class="bi bi-trophy"></i>No cluster has an inspection this month yet.</div>
+                    @endif
+                </section>
+            </div>
+            <div class="col-xl-4">
                 <section class="card chart-card h-100" data-chart="dash-cluster-bands">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
                         <div class="min-w-0"><h3 class="chart-title">Clusters by coverage</h3><p class="chart-sub">how many clusters are in each band</p></div>
-                        <div class="dash-chart-total"><b>{{ number_format($cl['total']) }}</b><span>clusters</span></div>
+                        <div class="dash-chart-total"><b>{{ number_format($cl['inspected']) }}</b><span>of {{ number_format($cl['total']) }} inspected</span></div>
                     </header>
                     @if ($cl['total'])
                         @php $bandMax = max(1, collect($cl['bands'])->max('count')); $upper = null; @endphp
@@ -97,40 +128,12 @@
                                 @php $upper = $b['min']; @endphp
                             @endforeach
                         </figure>
+                        <p class="chart-foot"><i class="bi bi-check2-all"></i> {{ number_format($cl['full']) }} cluster{{ $cl['full'] === 1 ? '' : 's' }} with every school inspected</p>
                     @else
                         <div class="dash-empty"><i class="bi bi-diagram-3"></i>Load the Location Master and School Master first.</div>
                     @endif
                 </section>
             </div>
-            @foreach ([['attention', 'Clusters needing attention', 'lowest coverage first', 'bi-exclamation-triangle', 'Every cluster has an inspection this month.'],
-                       ['best', 'Best covered clusters', 'highest coverage first', 'bi-award', 'No cluster has an inspection this month yet.']] as [$key, $title, $sub, $icon, $empty])
-                <div class="col-lg-6 col-xl-4">
-                    <section class="card chart-card h-100" data-chart="dash-clusters-{{ $key }}">
-                        <header class="chart-head">
-                            <span class="chart-head-icon"><i class="bi {{ $icon }}"></i></span>
-                            <div class="min-w-0"><h3 class="chart-title">{{ $title }}</h3><p class="chart-sub">{{ $sub }} · tap one for its schools</p></div>
-                        </header>
-                        @php $list = $key === 'best' ? collect($cl['best'])->filter(fn ($c) => $c['inspected'] > 0) : collect($cl['attention']); @endphp
-                        @if ($list->isNotEmpty() && ! ($key === 'attention' && $cl['full'] === $cl['total']))
-                            <ol class="top-officers cluster-list">
-                                @foreach ($list as $i => $c)
-                                    <li>
-                                        <span class="rank-badge {{ $key === 'best' ? $medal($i + 1) : '' }}">{{ $i + 1 }}</span>
-                                        <span class="top-officer-body">
-                                            <a href="{{ $c['url'] }}" class="top-officer-name">{{ $c['name'] }}</a>
-                                            <small>{{ $c['parent'] }}</small>
-                                            <span class="chart-track band-{{ $c['tone'] }}" aria-hidden="true"><i style="width: {{ min(100, $c['pct'] ?? 0) }}%"></i></span>
-                                        </span>
-                                        <span class="cluster-figure"><b>{{ $pct($c['pct']) }}</b><small>{{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }}</small></span>
-                                    </li>
-                                @endforeach
-                            </ol>
-                        @else
-                            <div class="dash-empty"><i class="bi {{ $icon }}"></i>{{ $empty }}</div>
-                        @endif
-                    </section>
-                </div>
-            @endforeach
         </div>
     </section>
 

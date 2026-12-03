@@ -131,22 +131,26 @@ class StateAdminDashboardChartsTest extends TestCase
         \App\Models\RegistrationRequest::create(['user_id' => $applicant->id, 'status' => 'pending']);
 
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
-            ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertSee('<span class="kpi-label">Schools not inspected', false)
+            ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertSee('<span class="kpi-label">Clusters inspected', false)
+            ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertDontSee('Not inspected')
             ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"', 'Officers'], false)
-            ->assertSee('Schools by number of inspections')->assertSee('Clusters needing attention')->assertSee('Best covered clusters');
+            ->assertSee('How often schools were inspected')->assertSee('Top 10 clusters')
+            ->assertSeeInOrder([$cluster->label, 'Block', $cluster->block->label, 'District', $cluster->block->district->label]);
 
         $ch = $res->viewData('charts');
         $sc = $ch['schools'];
         $this->assertSame(2, $sc['inspected']);
-        $this->assertSame(['0' => $sc['total'] - 2, '1' => 1, '2' => 0, '3+' => 1], $sc['by_count']);
+        $this->assertSame(['1' => 1, '2' => 0, '3+' => 1], $sc['by_count'], 'only the inspected schools');
 
         $cl = $ch['clusters'];
         $this->assertSame(array_sum(array_column($cl['bands'], 'count')), $cl['total']);
-        $this->assertSame($cl['total'] - 1, $cl['none'], 'only this cluster has an inspection');
-        $this->assertSame($cluster->label, $cl['best'][0]['name']);
-        $this->assertSame(2, $cl['best'][0]['inspected']);
-        $this->assertStringContainsString('cluster_id='.$cluster->id, $cl['best'][0]['url']);
-        $this->assertSame(0, $cl['attention'][0]['inspected'], 'clusters with no inspection come first');
+        $this->assertSame(1, $cl['inspected'], 'only this cluster has an inspection');
+        $this->assertArrayNotHasKey('attention', $cl);
+        $this->assertCount(1, $cl['top'], 'the Top 10 lists only clusters with an inspection');
+        $this->assertSame([$cluster->label, $cluster->block->label, $cluster->block->district->label, 2],
+            [$cl['top'][0]['name'], $cl['top'][0]['block'], $cl['top'][0]['district'], $cl['top'][0]['inspected']]);
+        $this->assertStringContainsString('cluster_id='.$cluster->id, $cl['top'][0]['url']);
+        $this->assertSame([1, $cl['total']], [$ch['kpis']['clusters_inspected'], $ch['kpis']['clusters']]);
     }
 
     public function test_ratings_hidden_and_officers_keep_their_lists(): void

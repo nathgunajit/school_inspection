@@ -36,7 +36,8 @@
                 ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area')],
                 // 03-12-2026 (later, user request): no "Pending approvals" tile for the State Admin: a submitted inspection is
                 // final (nothing to approve); the registration queue stays under Approvals in the menu
-                ['Schools not inspected', number_format(max(0, $k['schools'] - $k['inspected'])), 'bi-exclamation-triangle', 'danger', route('reports.coverage', ['sort' => 'due']), 'this month'],
+                // 03-12-2026 (later, user request): no "not inspected" figure on the admin dashboard
+                ['Clusters inspected', number_format($k['clusters_inspected']), 'bi-diagram-3', 'success', route('reports.coverage', ['level' => 'cluster']), 'of '.number_format($k['clusters']).' clusters'],
             ];
         }
         // 25-11-2026: quick links in the welcome banner, by permission

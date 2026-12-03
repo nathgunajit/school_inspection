@@ -4,6 +4,7 @@
     'caption' => null,    // the small line under it (e.g. "average")
     'pill' => null,       // optional ['text' => 'Good', 'class' => 'rating-green']
     'unit' => 'inspections',
+    'total' => null,      // 03-12-2026: when given, the arcs are shares of this total and the rest stays the track (a progress ring)
 ])
 {{--
     03-12-2026: pie (donut ring) for one whole split into a few parts (user's choice for the rating bands). An SVG ring
@@ -13,9 +14,10 @@
 --}}
 @php
     $parts = collect($parts)->filter(fn ($p) => (int) $p['value'] > 0)->values();
-    $total = $parts->sum('value');
+    $sum = $parts->sum('value');
+    $total = $total !== null ? max((float) $total, $sum) : $sum;
     $r = 54; $c = 2 * M_PI * $r;
-    $gap = $parts->count() > 1 ? 2.2 : 0; // the surface gap between arcs, in path units
+    $gap = $parts->count() > 1 || $sum < $total ? 2.2 : 0; // the surface gap between arcs, in path units
     $share = fn ($v) => $total ? round($v * 100 / $total) : 0;
     $summary = $parts->isEmpty() ? 'No data' : $parts->map(fn ($p) => $p['label'].' '.$p['value'].' ('.$share($p['value']).' %)')->implode(', ');
     $at = 0.0;

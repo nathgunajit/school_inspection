@@ -62,6 +62,7 @@ class DashboardCharts
 
         $coverageTotal = $this->coverage->summary($user, $f);
         $officers = $this->officers($user, $from, $to);
+        $clusters = $this->clusters($user, $f);
 
         return [
             'from' => $from,
@@ -75,9 +76,11 @@ class DashboardCharts
                 'month' => array_sum($levels),
                 'officers' => array_sum(array_column($officers, 'total')),
                 'officers_active' => array_sum(array_column($officers, 'active')),
+                'clusters' => $clusters['total'],
+                'clusters_inspected' => $clusters['inspected'],
             ],
             'schools' => $this->schools($user, $f, $coverageTotal),
-            'clusters' => $this->clusters($user, $f),
+            'clusters' => $clusters,
             'coverage' => $districts,
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
@@ -97,19 +100,20 @@ class DashboardCharts
      */
     private function schools(User $user, array $f, array $total): array
     {
-        $byCount = ['0' => max(0, $total['schools'] - $total['inspected']), '1' => 0, '2' => 0, '3+' => 0];
+        // 03-12-2026 (later, user request): only the inspected schools (no "not inspected" figure on the dashboard)
+        $byCount = ['1' => 0, '2' => 0, '3+' => 0];
         foreach ($this->coverage->data($user, $f)['schools'] as $s) {
             $n = (int) ($s['count'] ?? 1);
             $byCount[$n >= 3 ? '3+' : (string) $n]++;
         }
 
-        return ['total' => $total['schools'], 'inspected' => $total['inspected'], 'not_inspected' => $total['due'], 'pct' => $total['pct'], 'by_count' => $byCount];
+        return ['total' => $total['schools'], 'inspected' => $total['inspected'], 'pct' => $total['pct'], 'band' => $total['band'], 'by_count' => $byCount];
     }
 
     /**
      * 03-12-2026 (later): clusters this month (the Coverage Report's cluster rows): how many in each coverage band, how
-     * many fully covered / with no inspection, the ones needing attention (lowest coverage, most schools left first)
-     * and the best ones. Clusters without schools are left out.
+     * many inspected / fully covered, and the Top 10 (highest coverage, with their Block and District). Clusters without
+     * schools are left out. ("Clusters needing attention" was removed at the user's request.)
      */
     private function clusters(User $user, array $f): array
     {
@@ -125,18 +129,17 @@ class DashboardCharts
             }
         }
         $link = fn ($r) => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']]);
-        $item = fn ($r) => ['name' => $r['name'], 'parent' => $r['parent'], 'pct' => $r['pct'], 'inspected' => $r['inspected'], 'schools' => $r['schools'],
-            'tone' => $r['band']['tone'], 'url' => $link($r)];
+        $item = fn ($r) => ['name' => $r['name'], 'block' => $r['block'] ?? '', 'district' => $r['district'] ?? '', 'pct' => $r['pct'],
+            'inspected' => $r['inspected'], 'schools' => $r['schools'], 'tone' => $r['band']['tone'], 'band' => $r['band']['label'], 'url' => $link($r)];
 
         return [
             'total' => $rows->count(),
+            'inspected' => $rows->where('inspected', '>', 0)->count(),
             'full' => $rows->where('due', 0)->count(),
-            'none' => $rows->where('inspected', 0)->count(),
             'bands' => $bands,
-            'attention' => $rows->sortBy([fn ($a, $b) => $a['pct'] <=> $b['pct'], fn ($a, $b) => $b['due'] <=> $a['due'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
-                ->take(8)->map($item)->values()->all(),
-            'best' => $rows->sortBy([fn ($a, $b) => $b['pct'] <=> $a['pct'], fn ($a, $b) => $b['inspected'] <=> $a['inspected']])
-                ->take(5)->map($item)->values()->all(),
+            'top' => $rows->where('inspected', '>', 0)
+                ->sortBy([fn ($a, $b) => $b['pct'] <=> $a['pct'], fn ($a, $b) => $b['inspected'] <=> $a['inspected'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
+                ->take(10)->map($item)->values()->all(),
         ];
     }
 
