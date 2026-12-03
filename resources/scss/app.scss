@@ -3222,3 +3222,43 @@ $recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b, indigo: #4f
         scrollbar-width: none; &::-webkit-scrollbar { display: none; }
         > .recent-card { flex: 0 0 auto; min-width: 9.5rem; scroll-snap-align: start; } }
 }
+// 03-12-2026: State Admin dashboard graphs. Columns (inspections per day), level colours for the pie (validated with
+// the dataviz script in this order: State blue, District orange, Block purple, Cluster green; orange is below 3:1 on
+// white, so every pie has a labelled legend with counts), and the pie + legend list layout.
+$chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9b4b);
+@each $name, $c in $chart-levels {
+    .chart-pie-arc.lv-#{$name} { stroke: $c; }
+    .chart-key.lv-#{$name} { background: $c; }
+}
+.chart-cols { position: relative; }
+.chart-cols-plot { position: relative; height: 11rem; margin-left: 1.9rem; }
+.chart-cols-grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;
+    span { position: relative; border-top: 1px dashed #e8edf3; height: 0; }
+    span:last-child { border-top: 1px solid #cbd5e1; } // the baseline
+    em { position: absolute; right: calc(100% + .45rem); top: -.5rem; font-style: normal; font-size: .66rem; color: #94a3b8; font-variant-numeric: tabular-nums; } }
+.chart-cols-bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; align-items: end; }
+.chart-col { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; cursor: default; outline: none;
+    i { display: block; width: min(70%, 14px); min-height: 2px; background: #1565c0; border-radius: 4px 4px 0 0; transform-origin: bottom;
+        animation: chart-rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+    &.is-zero i { background: #e2e8f0; }
+    &:hover, &:focus-visible { background: rgba(#1565c0, .05); border-radius: 4px; i { background: #0d4f9c; } } }
+.chart-cols-axis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: .35rem 0 0 1.9rem;
+    span { text-align: center; font-size: .66rem; color: #94a3b8; font-variant-numeric: tabular-nums; min-height: .9rem; } }
+@keyframes chart-rise { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .chart-col i { animation: none !important; } }
+.chart-pie-row { display: grid; grid-template-columns: auto 1fr; gap: 1.25rem; align-items: center;
+    .chart-pie { width: 9.5rem; } }
+.chart-legend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; min-width: 0;
+    li { display: grid; grid-template-columns: auto 1fr auto auto; gap: .55rem; align-items: center; font-size: .8rem; color: #334155; }
+    .chart-key { width: 10px; height: 10px; }
+    b { font-variant-numeric: tabular-nums; color: #0f172a; }
+    small { color: #94a3b8; font-variant-numeric: tabular-nums; min-width: 2.6rem; text-align: right; }
+    .is-empty { opacity: .55; } }
+.dash-chart-total { margin-left: auto; text-align: right; line-height: 1.1;
+    b { display: block; font-size: 1.25rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    span { font-size: .68rem; color: #8a94a3; text-transform: uppercase; letter-spacing: .04em; } }
+@include media-breakpoint-down(sm) {
+    .chart-pie-row { grid-template-columns: 1fr; justify-items: center; .chart-legend-list { width: 100%; } }
+    .chart-cols-axis span:not(:empty) { font-size: .6rem; }
+}
+@media print { .chart-col i { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none; } }

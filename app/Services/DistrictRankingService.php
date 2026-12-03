@@ -10,14 +10,14 @@ use Illuminate\Support\Collection;
 
 /**
  * 27-11-2026: District Ranking report. Two separate rankings of the districts for one period:
- *  - Coverage: by Inspection Coverage % (schools with a submitted inspection in the period; 03-12-2026, was the cycle), Visit Coverage % beside it;
+ *  - Coverage: by Coverage % (schools with a submitted inspection in the period; 03-12-2026: one figure, Visit coverage removed);
  *  - Rating: by the average rating % of the submitted, rated inspections in the period (State Admin only).
  * Ties share a rank (1, 2, 2, 4). Districts without schools / ratings are listed last without a rank.
  * All figures come from CoverageReportService and RatingReportService, so they match those reports.
  */
 class DistrictRankingService
 {
-    public const COVERAGE_HEADS = ['Rank', 'District', 'Schools', 'Inspected', 'Inspection coverage %', 'Visited', 'Visit coverage %'];
+    public const COVERAGE_HEADS = ['Rank', 'District', 'Schools', 'Inspected', 'Coverage %', 'Band'];
 
     public const RATING_HEADS = ['Rank', 'District', 'Rated inspections', 'Schools rated', 'Average rating %', 'Band'];
 
@@ -41,12 +41,12 @@ class DistrictRankingService
         return $user->can('state_admin');
     }
 
-    /** Districts ranked by Inspection Coverage %. */
+    /** Districts ranked by Coverage %. */
     public function coverageRanking(User $user, array $f): Collection
     {
         $rows = $this->coverage->areas($user, $f, 'district')->map(fn ($r) => [
-            'id' => $r['id'], 'name' => $r['name'], 'schools' => $r['schools'], 'inspected' => $r['inspected'], 'pct' => $r['insp_pct'],
-            'visited' => $r['visited'], 'visit_pct' => $r['visit_pct'], 'tone' => $r['insp_band']['tone'] ?? 'secondary', 'band' => $r['insp_band']['label'] ?? '',
+            'id' => $r['id'], 'name' => $r['name'], 'schools' => $r['schools'], 'inspected' => $r['inspected'], 'pct' => $r['pct'],
+            'tone' => $r['band']['tone'] ?? 'secondary', 'band' => $r['band']['label'] ?? '',
         ]);
 
         return self::rank($rows, 'pct', 'inspected');
@@ -103,7 +103,7 @@ class DistrictRankingService
     /** Rows for Excel / PDF, in the *_HEADS order. */
     public function coverageRows(User $user, array $f): array
     {
-        return $this->coverageRanking($user, $f)->map(fn ($r) => [$r['rank'] ?? '—', $r['name'], $r['schools'], $r['inspected'], self::pct($r['pct']), $r['visited'], self::pct($r['visit_pct'])])->all();
+        return $this->coverageRanking($user, $f)->map(fn ($r) => [$r['rank'] ?? '—', $r['name'], $r['schools'], $r['inspected'], self::pct($r['pct']), $r['schools'] ? $r['band'] : ''])->all();
     }
 
     public function ratingRows(User $user, array $f): array
@@ -114,7 +114,7 @@ class DistrictRankingService
     /** Sections for the PDF / sheets for the Excel: Coverage, then Rating for the State Admin. */
     public function sections(User $user, array $f): array
     {
-        $sections = [['title' => 'Coverage ranking (by Inspection coverage %)', 'sheet' => 'Coverage ranking', 'headings' => self::COVERAGE_HEADS, 'rows' => $this->coverageRows($user, $f)]];
+        $sections = [['title' => 'Coverage ranking (by Coverage %)', 'sheet' => 'Coverage ranking', 'headings' => self::COVERAGE_HEADS, 'rows' => $this->coverageRows($user, $f)]];
         if (self::showsRating($user)) {
             $sections[] = ['title' => 'Rating ranking (by average rating %)', 'sheet' => 'Rating ranking', 'headings' => self::RATING_HEADS, 'rows' => $this->ratingRows($user, $f)];
         }

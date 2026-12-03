@@ -30,7 +30,7 @@ class SettingsOverviewController extends Controller
         $cards = [
             [
                 'title' => 'Inspection Rules', 'icon' => 'bi-shield-lock', 'route' => 'admin.inspection-rules',
-                'text' => 'When a school can be inspected again, whether different levels may inspect it the same day, and how close an officer must be to open and start an inspection (also the visit distance of the Coverage Report).',
+                'text' => 'When a school can be inspected again, whether different levels may inspect it the same day, and how close an officer must be to open and start an inspection.',
                 'values' => [
                     'Block after a submission' => InspectionStartSetting::WINDOWS[$rules->repeat_window] ?? $rules->repeat_window,
                     'Different levels, same day' => $rules->cross_level ? 'Allowed' : 'Not allowed',

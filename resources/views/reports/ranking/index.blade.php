@@ -1,4 +1,4 @@
-{{-- 27-11-2026: District Ranking. Coverage % (Inspection coverage) and Rating % (State Admin) ranked separately, for one period. --}}
+{{-- 27-11-2026: District Ranking. Coverage % (schools with a submitted inspection; 03-12-2026 one figure) and Rating % (State Admin) ranked separately, for one period. --}}
 @php
     use App\Models\CoverageSetting;
     use App\Services\DistrictRankingService as R;
@@ -68,15 +68,14 @@
         @if ($coverage->isNotEmpty())
             <div class="col-12">
                 <x-chart.meter-list title="Districts at a glance" subtitle="in rank order · tap a name to open its coverage" icon="bi-trophy" data-chart="ranking"
-                    :series="[['key' => 'insp', 'label' => 'Inspection coverage', 'class' => 's-green'], ['key' => 'visit', 'label' => 'Visit coverage', 'class' => 's-blue']]"
+                    :series="[['key' => 'insp', 'label' => 'Coverage', 'class' => 's-green']]"
                     :rows="$coverage->map(fn ($r) => [
                         'name' => $r['name'],
                         'badge' => ['text' => $r['rank'] ?: '—', 'class' => 'rank-badge '.$medal($r['rank'])],
                         'href' => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_id']]),
-                        'values' => ['insp' => $r['pct'], 'visit' => $r['visit_pct']],
-                        'text' => ['insp' => R::pct($r['pct']), 'visit' => R::pct($r['visit_pct'])],
-                        'tips' => ['insp' => $r['name'].' · Inspection coverage '.R::pct($r['pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools',
-                            'visit' => $r['name'].' · Visit coverage '.R::pct($r['visit_pct'])],
+                        'values' => ['insp' => $r['pct']],
+                        'text' => ['insp' => R::pct($r['pct'])],
+                        'tips' => ['insp' => $r['name'].' · Coverage '.R::pct($r['pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools'],
                     ])->all()" :limit="40" />
             </div>
         @endif
@@ -84,10 +83,10 @@
         <div class="{{ $showRating ? 'col-lg-6' : 'col-12' }}">
             <section class="card h-100">
                 <div class="card-header d-flex align-items-center gap-2"><i class="bi bi-patch-check text-primary"></i><span>Coverage ranking</span>
-                    <span class="ms-auto text-xs text-secondary">by Inspection coverage %</span></div>
+                    <span class="ms-auto text-xs text-secondary">by Coverage %</span></div>
                 <div class="rv-table-wrap cov-table-wrap">
                     <table class="rv-table cov-table rank-table">
-                        <thead><tr><th class="c">Rank</th><th>District</th><th class="c">Schools</th><th class="c">Inspected</th><th class="c">Inspection %</th><th class="c">Visit %</th></tr></thead>
+                        <thead><tr><th class="c">Rank</th><th>District</th><th class="c">Schools</th><th class="c">Inspected</th><th class="c">Coverage</th></tr></thead>
                         <tbody>
                         @forelse ($coverage as $r)
                             <tr>
@@ -95,19 +94,18 @@
                                 <td class="rv-wide"><a href="{{ route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_id']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
                                 <td class="c" data-label="Schools">{{ number_format($r['schools']) }}</td>
                                 <td class="c" data-label="Inspected"><b>{{ number_format($r['inspected']) }}</b></td>
-                                <td class="c" data-label="Inspection %">
+                                <td class="c" data-label="Coverage">
                                     <div class="cov-bar tone-{{ $r['tone'] }}"><i style="width: {{ min(100, $r['pct'] ?? 0) }}%"></i></div>
-                                    <span class="cov-pct">{{ R::pct($r['pct']) }}</span>
+                                    <span class="cov-pct">{{ R::pct($r['pct']) }}</span>@if ($r['schools']) <span class="cov-band tone-{{ $r['tone'] }}">{{ $r['band'] }}</span>@endif
                                 </td>
-                                <td class="c" data-label="Visit %">{{ R::pct($r['visit_pct']) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6"><x-empty-state icon="bi-trophy" title="No districts" text="Load the Location Master and School Master first." /></td></tr>
+                            <tr><td colspan="5"><x-empty-state icon="bi-trophy" title="No districts" text="Load the Location Master and School Master first." /></td></tr>
                         @endforelse
                         </tbody>
                     </table>
                 </div>
-                <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Inspection coverage = schools with a submitted inspection in the period ÷ active schools. Equal percentages share a rank; ties are listed by schools inspected. Districts with no schools have no rank.</div>
+                <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Coverage = schools with a submitted inspection in the period ÷ active schools. Equal percentages share a rank; ties are listed by schools inspected. Districts with no schools have no rank.</div>
             </section>
         </div>
 

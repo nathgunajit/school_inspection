@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Inspection Coverage Report: configurable period, Visit Coverage (verified visit) vs Inspection Coverage (cycle). */
+/** Inspection Coverage Report: the period picked in the header; 03-12-2026 one Coverage = schools with a submitted inspection. */
 class CoverageReportTest extends TestCase
 {
     private Cluster $north;
@@ -73,7 +73,8 @@ class CoverageReportTest extends TestCase
         $officer = $this->officer(UserLevel::Cluster, $this->north);
         $this->actingAs($officer)->get(route('reports.coverage'))->assertOk()
             ->assertSee('How this report is counted:')
-            ->assertSeeInOrder(['It shows', 'this month (01 Nov 2026 – 30 Nov 2026)', 'counts the visits made then', 'submitted in the same period', 'within', '500 m']);
+            ->assertSeeInOrder(['It shows', 'this month (01 Nov 2026 – 30 Nov 2026)', 'counts as covered', 'submitted in this period'])
+            ->assertDontSee('500 m');
 
         $past = $this->get(route('reports.coverage', ['type' => 'monthly', 'ref' => '2026-10-05']))->assertOk();
         $past->assertSee('01 Oct 2026 – 31 Oct 2026')->assertDontSee('this month (');
@@ -81,7 +82,7 @@ class CoverageReportTest extends TestCase
 
         // the downloads' Summary carries the same sentence; the District Ranking page shows the line too
         $text = app(\App\Services\CoverageReportService::class)->howCountedText(['type' => null, 'ref' => null, 'from' => null, 'to' => null, 'district_id' => null]);
-        $this->assertSame('It shows this month (01 Nov 2026 – 30 Nov 2026) and counts the visits made then. A school counts as inspected when an inspection is submitted in the same period. A visit counts when the officer is within 500 m of the school.', $text);
+        $this->assertSame('It shows this month (01 Nov 2026 – 30 Nov 2026). A school counts as covered when an inspection of it is submitted in this period.', $text);
         $svc = app(\App\Services\CoverageReportService::class);
         $admin = $this->admin();
         $this->assertSame(['How it is counted', $text, 'The rules behind every figure below.'], $svc->pdfSections($admin, $svc->filters(new \Illuminate\Http\Request, $admin))[0]['rows'][0]);
@@ -109,81 +110,49 @@ class CoverageReportTest extends TestCase
         $this->assertSame('2026-10-01', CoveragePeriod::cycle('quarterly', $ref)->fromDate());
     }
 
-    public function test_visit_coverage_counts_unique_verified_visits_and_inspection_coverage_uses_the_period(): void
+    /** 03-12-2026: one Coverage: schools with a submitted (or unlocked) inspection in the period, wherever the officer was. */
+    public function test_coverage_counts_schools_with_a_submitted_inspection_in_the_period(): void
     {
         [$s1, $s2, $s3] = $this->schools();
         $o = $this->officer(UserLevel::Cluster, $this->north);
         $o2 = $this->officer(UserLevel::Block, $this->north);
 
         $this->visit($s1, $o, '2026-11-03');
-        $this->visit($s1, $o2, '2026-11-12');                                  // repeat visit, same school
-        $far = $this->visit($s2, $o, '2026-11-05', 'draft', [(float) $s2->latitude + 1, (float) $s2->longitude]); // 100+ km away: unverified
-        $this->visit($s3, $o, '2026-11-06', 'cancelled');                       // cancelled: ignored
-        $this->visit($s3, $o2, '2026-10-15');                                  // before the month: neither a visit nor an inspection this month (03-12-2026: no cycle)
+        $this->visit($s1, $o2, '2026-11-12');                                  // a repeat inspection, same school
+        $this->visit($s2, $o, '2026-11-05', 'draft');                          // a draft: not counted
+        $this->visit($s3, $o, '2026-11-06', 'cancelled');                      // cancelled: not counted
+        $this->visit($s3, $o2, '2026-10-15');                                  // before the month
 
         $admin = $this->admin();
         $q = ['cluster_id' => $this->north->id];
         $s = $this->summary($admin, $q);
-        $this->assertSame(3, $s['schools']);
-        $this->assertSame(1, $s['visited']);
-        $this->assertSame(2, $s['visits']);
-        $this->assertSame(1, $s['repeat']);
-        $this->assertSame(1, $s['unverified']);
-        $this->assertSame(2, $s['not_visited']);
-        $this->assertSame(33.3, $s['visit_pct']);
-        $this->assertSame(1, $s['inspected']);          // s1 (Nov); s3 was submitted in October, outside the month
-        $this->assertSame(33.3, $s['insp_pct']);
-        $this->assertSame(2, $s['officers']);
-
-        // a geo-tagged photo near the school verifies the far visit
-        DB::table('inspection_evidence')->insert(['inspection_id' => $far->id, 'evidence_uid' => (string) \Illuminate\Support\Str::uuid(), 'kind' => 'photo',
-            'storage_path' => 'x.jpg', 'original_name' => 'x.jpg', 'mime' => 'image/jpeg', 'size_bytes' => 1, 'sha256' => str_repeat('a', 64),
-            'latitude' => $s2->latitude, 'longitude' => $s2->longitude, 'status' => 'uploaded', 'uploaded_by' => $o->id, 'created_at' => now(), 'updated_at' => now()]);
-        $s = $this->summary($admin, $q);
-        $this->assertSame(2, $s['visited']);
-        $this->assertSame(0, $s['unverified']);
-        $this->assertSame(1, $s['inspected'], 'a draft is a visit but not a formal inspection');
-        // the quarter holds the October one too: Quarterly in the header changes the inspection figures
+        $this->assertSame([3, 1, 2, 1, 2, 33.3, 2], [$s['schools'], $s['inspected'], $s['inspections'], $s['repeat'], $s['due'], $s['pct'], $s['officers']]);
+        foreach (['visited', 'visit_pct', 'insp_pct', 'unverified', 'not_visited'] as $gone) {
+            $this->assertArrayNotHasKey($gone, $s);
+        }
+        // the quarter holds the October one too
         $this->assertSame(2, $this->summary($admin, $q + ['type' => 'quarterly'])['inspected']);
 
-        // a school without GPS in the master: any captured location verifies
-        $this->visit($s3, $o, '2026-11-18', 'submitted', [10.0, 10.0]);
-        $this->assertSame(3, $this->summary($admin, $q)['visited']);
-        $this->assertSame(100.0, $this->summary($admin, $q)['visit_pct']);
-
-        // no location at all: unverified
-        $s1->update(['latitude' => null, 'longitude' => null]);
-        $this->visit($s1, $o, '2026-11-19', 'submitted', [null, null]);
-        $this->assertSame(1, $this->summary($admin, $q)['unverified']);
+        // a submission far from the school still counts (no distance check), and an unlocked one too
+        $this->visit($s2, $o, '2026-11-18', 'unlocked', [(float) $s2->latitude + 1, (float) $s2->longitude]);
+        $this->visit($s3, $o, '2026-11-19', 'submitted', [null, null]);
+        $s = $this->summary($admin, $q);
+        $this->assertSame([3, 100.0, 'Good'], [$s['inspected'], $s['pct'], $s['band']['label']]);
     }
 
-    /** 03-12-2026: the visit distance is the Inspection Rules radius (Coverage Settings removed, the coverage radius is not read). */
-    public function test_radius_setting_changes_verification(): void
-    {
-        [$s1] = $this->schools();
-        $o = $this->officer(UserLevel::Cluster, $this->north);
-        $this->visit($s1, $o, '2026-11-03', 'submitted', [(float) $s1->latitude + 0.009, (float) $s1->longitude]); // ~1 km
-        $admin = $this->admin();
-        $q = ['cluster_id' => $this->north->id];
-        $this->assertSame(0, $this->summary($admin, $q)['visited']);
-        CoverageSetting::state()->update(['verify_radius_m' => 5000]);   // the old coverage distance: ignored
-        $this->assertSame(0, $this->summary($admin, $q)['visited']);
-        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 1500]); // Inspection Rules radius
-        $this->assertSame(1, $this->summary($admin, $q)['visited']);
-        $this->assertStringEndsWith('A visit counts when the officer is within 1500 m of the school.', app(CoverageReportService::class)->radiusSentence());
-    }
-
-    /** 03-12-2026: Coverage Settings are gone: the old address opens Inspection Rules; the report links there. */
+    /** 03-12-2026: Coverage Settings are gone: the old address opens Inspection Rules; the report has no visit distance. */
     public function test_coverage_settings_page_is_gone(): void
     {
         $admin = $this->admin();
         $this->assertFalse(\Illuminate\Support\Facades\Route::has('reports.coverage.settings'));
         $this->actingAs($admin)->get('/reports/coverage/settings')->assertRedirect(route('admin.inspection-rules'));
-        $this->get(route('reports.coverage'))->assertOk()->assertSee(route('admin.inspection-rules'), false)->assertSee('Visit distance');
+        $this->get(route('reports.coverage'))->assertOk()->assertDontSee('Visit distance')->assertDontSee('Visit coverage')->assertDontSee('Inspection coverage');
         $this->get(route('dashboard'))->assertDontSee('Coverage Settings');
         $this->actingAs($this->districtProgrammer())->get('/reports/coverage/settings')->assertForbidden();
+        $this->assertFalse(method_exists(CoverageReportService::class, 'radius'));
     }
-    public function test_area_rows_list_every_area_sorted_by_unique_visits(): void
+
+    public function test_area_rows_list_every_area_sorted_by_coverage(): void
     {
         $o = $this->officer(UserLevel::Cluster, $this->north);
         $other = Cluster::where('id', '!=', $this->north->id)->where('block_id', $this->north->block_id)->firstOrFail();
@@ -195,17 +164,22 @@ class CoverageReportTest extends TestCase
         $admin = $this->admin();
         $svc = app(CoverageReportService::class);
         $f = $this->filters($admin, ['block_id' => $this->north->block_id]);
+        $this->assertSame('pct', $f['sort']);
         $this->assertSame(['cluster'], $svc->levels($admin, $f));
         $rows = $svc->areas($admin, $f, 'cluster');
         $this->assertSame([$other->id, $this->north->id], $rows->pluck('id')->all());
-        $this->assertSame([3, 1], $rows->pluck('visited')->all());
+        $this->assertSame([3, 1], $rows->pluck('inspected')->all());
 
         $districts = $svc->areas($admin, $this->filters($admin), 'district');
-        $this->assertCount(2, $districts, 'districts without visits are listed too');
-        $this->assertSame(0, $districts->last()['visited']);
+        $this->assertCount(2, $districts, 'districts without inspections are listed too');
+        $this->assertSame(0, $districts->last()['inspected']);
 
         $byName = $svc->areas($admin, $this->filters($admin, ['block_id' => $this->north->block_id, 'sort' => 'name']), 'cluster');
         $this->assertSame($byName->pluck('name')->sort()->values()->all(), $byName->pluck('name')->all());
+        // the sort keys of the old two-figure report still open (saved links)
+        $this->assertSame('pct', $this->filters($admin, ['sort' => 'visit_pct'])['sort']);
+        $this->assertSame('due', $this->filters($admin, ['sort' => 'not_visited'])['sort']);
+        $this->actingAs($admin)->get(route('reports.coverage', ['sort' => 'unique']))->assertOk();
     }
 
     public function test_page_and_school_list_scoped_to_the_officer(): void
@@ -214,13 +188,14 @@ class CoverageReportTest extends TestCase
         $o = $this->officer(UserLevel::Cluster, $this->north);
         $this->visit($s1, $o, '2026-11-03');
 
-        // cluster officer: own cluster and its schools, not visited first
+        // cluster officer: own cluster and its schools, not inspected first
         $res = $this->actingAs($o)->get(route('reports.coverage'))->assertOk()
-            ->assertSee('Inspection Coverage Report')->assertSee('November 2026')->assertSee('Visit coverage')->assertSee('Inspection coverage');
+            ->assertSee('Inspection Coverage Report')->assertSee('November 2026')->assertSee('Coverage')->assertSee('Not inspected yet');
         $this->assertSame([], $res->viewData('levels'));
         $schools = $res->viewData('schools');
         $this->assertCount(3, $schools);
-        $this->assertSame(0, $schools->first()['verified']);
+        $this->assertFalse($schools->first()['inspected']);
+        $this->assertTrue($schools->last()['inspected']);
         $this->assertSame($s1->id, $schools->last()['school']->id);
 
         // a district officer cannot look into another district
@@ -229,7 +204,7 @@ class CoverageReportTest extends TestCase
         $res = $this->actingAs($district)->get(route('reports.coverage', ['district_id' => $foreign->block->district_id]))->assertOk();
         $this->assertSame($this->north->block->district_id, $res->viewData('filters')['district_id']);
         $this->assertSame(['block', 'cluster'], $res->viewData('levels'));
-        $this->assertSame(1, $res->viewData('summary')['visited']);
+        $this->assertSame(1, $res->viewData('summary')['inspected']);
 
         // state admin: district-wise, weekly view on request
         $admin = $this->admin();
@@ -249,19 +224,18 @@ class CoverageReportTest extends TestCase
             ->assertSee('What this report shows')->assertSee('Schools in this area')->assertSee('Questions about this report')
             ->assertSee('Good 75 % and above · Moderate 50–74 % · Low 25–49 % · Critical below 25 %');
         $say = $res->viewData('explain');
-        $this->assertStringStartsWith('1 of 3 schools (33.3 %)', $say['visit']);
-        $this->assertStringContainsString('November 2026', $say['visit']);
-        $this->assertStringContainsString('(01 Nov to 30 Nov 2026)', $say['visit']);
-        $this->assertStringContainsString('2 schools had no visit.', $say['visit']);
-        $this->assertStringContainsString('1 of 3 schools (33.3 %) has a submitted inspection in November 2026 (01 Nov to 30 Nov 2026). 2 schools still need one.', $say['inspection']);
-        $res->assertSee($say['visit']);
+        $this->assertSame(['coverage', 'bands'], array_keys($say));
+        $this->assertStringStartsWith('1 of 3 schools (33.3 %) in ', $say['coverage']);
+        $this->assertStringContainsString('has a submitted inspection in November 2026 (01 Nov to 30 Nov 2026). 2 schools still need one.', $say['coverage']);
+        $res->assertSee($say['coverage']);
 
         // downloads carry the same sentences in a "What it means" column
         $rows = app(CoverageReportService::class)->export($o, $this->filters($o))->sheets()[0];
         $this->assertSame(CoverageReportService::SUMMARY_HEADS, $rows->headings());
         $byItem = collect($rows->array())->keyBy(0);
-        $this->assertSame($say['visit'], $byItem['Visit Coverage'][2]);
-        $this->assertSame($say['inspection'], $byItem['Inspection Coverage'][2]);
+        $this->assertSame($say['coverage'], $byItem['Coverage'][2]);
+        $this->assertArrayNotHasKey('Visit Coverage', $byItem->all());
+        $this->assertArrayNotHasKey('Verification radius', $byItem->all());
         $pdf = app(CoverageReportService::class)->pdfSections($o, $this->filters($o));
         $this->assertSame(CoverageReportService::SUMMARY_HEADS, $pdf[0]['headings']);
     }
@@ -281,20 +255,20 @@ class CoverageReportTest extends TestCase
         $this->visit($s3, $o, '2026-10-10');   // this quarter only (the same school again)
 
         $get = fn (array $q) => $this->summary($o, $q);
-        $pair = fn (array $s) => [$s['visited'], $s['inspected']];
+        $pair = fn (array $s) => [$s['inspected'], $s['inspections']];
         $this->assertSame([1, 1], $pair($get(['type' => 'daily'])));
         $this->assertSame([2, 2], $pair($get(['type' => 'weekly'])));
         $this->assertSame([3, 3], $pair($get(['type' => 'monthly'])));
-        $this->assertSame([3, 3], $pair($get(['type' => 'quarterly'])));
+        $this->assertSame([3, 4], $pair($get(['type' => 'quarterly'])));
         $this->assertSame([1, 1], $pair($get(['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-10-31'])));
         $this->assertSame([0, 0], $pair($get(['type' => 'monthly', 'ref' => '2026-09-15'])));
 
         // the page: no "Inspection cycle" chip, the figures and dates follow the choice
-        $daily = $this->actingAs($o)->get(route('reports.coverage', ['type' => 'daily']))->assertOk()->assertDontSee('Inspection cycle')->assertSee('submitted in the same period');
+        $daily = $this->actingAs($o)->get(route('reports.coverage', ['type' => 'daily']))->assertOk()->assertDontSee('Inspection cycle')->assertSee('submitted in this period');
         $this->assertSame(1, $daily->viewData('summary')['inspected']);
         $custom = $this->get(route('reports.coverage', ['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-10-31']))->assertOk();
         $this->assertSame(['custom', 1], [$custom->viewData('period')->type, $custom->viewData('summary')['inspected']]);
-        $this->assertStringContainsString('has a submitted inspection from 01 Oct 2026 to 31 Oct 2026', $custom->viewData('explain')['inspection']);
+        $this->assertStringContainsString('has a submitted inspection from 01 Oct 2026 to 31 Oct 2026', $custom->viewData('explain')['coverage']);
     }
 
     /** 03-12-2026: the report opens on this month; an old district coverage row is never used. */
@@ -305,7 +279,7 @@ class CoverageReportTest extends TestCase
         CoverageSetting::create(['district_id' => $districtId, 'period_type' => 'weekly', 'inspection_cycle' => 'monthly', 'verify_radius_m' => 50]);
         $res = $this->actingAs($admin)->get(route('reports.coverage', ['district_id' => $districtId]))->assertOk()->assertDontSee('Configured:');
         $this->assertSame(['monthly', '2026-11-01', '2026-11-30'], [$res->viewData('period')->type, $res->viewData('period')->fromDate(), $res->viewData('period')->toDate()]);
-        $this->assertSame(500, $res->viewData('radius'));
+        $this->assertArrayNotHasKey('radius', $res->getOriginalContent()->getData());
         $res->assertDontSee('data-chart=', false); // 03-12-2026: no charts on the Coverage report (user decision)
         $this->actingAs($this->districtProgrammer())->get(route('reports.coverage'))->assertOk()->assertDontSee(route('admin.inspection-rules'), false);
     }
@@ -328,12 +302,15 @@ class CoverageReportTest extends TestCase
         $daily = $summary(['type' => 'daily', 'ref' => '2026-11-10']);
         $this->assertSame('Daily', $daily['Report period type']);
         $this->assertStringContainsString('10-11-2026 to 10-11-2026', $daily['Coverage period']);
-        $this->assertSame(1, $daily['Schools visited'], 'only the visit of that day');
+        $this->assertSame(1, $daily['Schools inspected'], 'only the inspection of that day');
 
         $monthly = $summary(['type' => 'monthly', 'ref' => '2026-11-10']);
         $this->assertSame('Monthly', $monthly['Report period type']);
         $this->assertStringContainsString('01-11-2026 to 30-11-2026', $monthly['Coverage period']);
-        $this->assertSame(2, $monthly['Schools visited']);
+        $this->assertSame(2, $monthly['Schools inspected']);
+        $sheets = collect($svc->export($admin, $this->filters($admin, ['type' => 'monthly', 'ref' => '2026-11-10']))->sheets());
+        $this->assertSame(CoverageReportService::AREA_HEADS, $sheets[1]->headings());
+        $this->assertSame(['UDISE', 'School', 'Cluster', 'Block', 'District'], $sheets->last()->headings());
 
         $xlsx = $this->actingAs($admin)->get(route('reports.coverage.export', ['type' => 'daily', 'ref' => '2026-11-10']))->assertOk();
         $this->assertStringContainsString('coverage-daily-district-wise-2026-11-10-to-2026-11-10.xlsx', $xlsx->headers->get('content-disposition'));

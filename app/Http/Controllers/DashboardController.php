@@ -15,11 +15,14 @@ class DashboardController extends Controller
         $user = $request->user();
         $stats = app(\App\Services\DashboardStats::class)->for($user); // cached a minute, refreshed on any change
 
-        $drafts = $user->inspections()->with('school')
+        // 03-12-2026: the State Admin does not inspect: no "Recent submissions" / "Continue where you left off", graphs instead
+        $charts = $user->isStateAdmin() ? app(\App\Services\DashboardCharts::class)->for($user) : null;
+
+        $drafts = $charts ? collect() : $user->inspections()->with('school')
             ->whereIn('status', [InspectionStatus::Draft, InspectionStatus::Unlocked])
             ->latest('updated_at')->take(3)->get();
 
-        $recent = $user->inspections()->with('school')
+        $recent = $charts ? collect() : $user->inspections()->with('school')
             ->where('status', InspectionStatus::Submitted)
             ->latest('submitted_at')->take(5)->get();
 
@@ -68,7 +71,7 @@ class DashboardController extends Controller
         $todaySchools = $daily->appliesTo($user) ? $daily->forOfficer($user) : null;
         $todayDrafts = $todaySchools ? $daily->openDrafts($user, $todaySchools['rows']->where('status', 'pending')->pluck('school_id')) : collect(); // 25-11-2026
 
-        return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar') + [
+        return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts') + [
             'jurisdiction' => $j->current($user)?->loadMissing('state', 'district', 'block', 'cluster'),
         ]);
     }

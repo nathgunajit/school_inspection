@@ -100,7 +100,7 @@ class InspectionRuleController extends Controller
             $set('Open schools and start inspections only near the school', $onOff($d->radius_check), $onOff($def['radius_check']),
                 'On: a school opens on "+ New inspection", and an inspection starts, only within the radius below. Off: from anywhere.'),
             $set('Radius around the school', StartRadius::fmt($d->radius_m), StartRadius::fmt($def['radius_m']),
-                'How close the officer must be to the school (GPS) while the rule above is on. The Coverage Report counts a visit only within this distance too.'),
+                'How close the officer must be to the school (GPS) while the rule above is on.'),
             $fixed('One inspection per officer, per school, per day', 'An officer cannot start a second inspection of the same school on the same day.'),
             $fixed('An own draft always reopens', 'An officer\'s own open draft (any date) is reopened from anywhere, never duplicated.'),
             $fixed('Another officer\'s draft blocks', 'An open draft by another officer of the same level blocks the school until it is submitted or cancelled.'),

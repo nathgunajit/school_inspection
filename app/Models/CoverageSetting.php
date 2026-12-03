@@ -5,9 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Coverage setting (Inspection Coverage Report). 03-12-2026 (later): no page sets it any more; the visit distance is
- * the Inspection Rules radius (CoverageReportService::radius()) and the table is kept only for history. The report opens on defaultPeriod() (config
- * inspection.coverage.period_type, monthly) and counts visits and submitted inspections in the period picked there (no
+ * Coverage setting (Inspection Coverage Report). 03-12-2026 (later): no page sets it any more and the report has no
+ * visit distance (one Coverage figure: submitted inspections); the table is kept only for history. The report opens on defaultPeriod() (config
+ * inspection.coverage.period_type, monthly) and counts the submitted inspections in the period picked there (no
  * separate inspection cycle since 03-12-2026); district rows and the period_type / custom_* / inspection_cycle columns
  * are no longer used (CYCLES / periodLabel() / cycleLabel() stay only for those old rows).
  */

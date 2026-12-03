@@ -125,6 +125,9 @@
                     </div>
                 @endif
 
+                @if ($charts)
+                    @include('dashboard.partials.admin-charts', ['ch' => $charts])
+                @else
                 <div class="row g-4">
                     {{-- Recent submissions --}}
                     <div class="col-md-7">
@@ -169,6 +172,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
         </div>
 

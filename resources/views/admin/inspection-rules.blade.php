@@ -45,7 +45,7 @@
                             <span class="input-group-text">m</span>
                         </div>
                         @error('radius_m')<div class="text-danger text-sm mb-2">{{ $message }}</div>@enderror
-                        <p class="cov-field-help mb-0">{{ SD::MIN_RADIUS }}–{{ number_format(SD::MAX_RADIUS) }} m. 500 m suits most schools; raise it where GPS is weak. The same distance decides which visits count in the <a href="{{ route('reports.coverage') }}">Coverage Report</a> (also when the switch above is off).</p>
+                        <p class="cov-field-help mb-0">{{ SD::MIN_RADIUS }}–{{ number_format(SD::MAX_RADIUS) }} m. 500 m suits most schools; raise it where GPS is weak.</p>
                     </div>
                 </section>
 

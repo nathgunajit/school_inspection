@@ -24,26 +24,25 @@ use Illuminate\Support\Facades\DB;
  * Inspection Coverage Report: how many of the assigned schools were covered in the configured period.
  *
  *  - Assigned schools: active schools in the area (School Master), within the viewer's jurisdiction.
- *  - Visit Coverage: schools with at least one VERIFIED visit in the period. A visit is any inspection that is
- *    not cancelled (draft, submitted, unlocked) whose start / submit location or a geo-tagged photo lies within
- *    the verification radius of the school; when the school has no GPS in the master, any captured location counts.
- *  - Inspection Coverage: schools with a SUBMITTED (or unlocked) inspection in the same period (03-12-2026; before,
- *    a separate inspection cycle that did not follow the Daily / Weekly / Monthly / Custom choice).
+ *  - Coverage (03-12-2026, one figure): schools with a SUBMITTED (or unlocked) inspection in the period ÷ assigned
+ *    schools. In this project a visit and an inspection are the same thing and nothing is verified afterwards, so
+ *    the old Visit Coverage (a verified visit within a radius of the school) and its distance check are gone.
  *
- * Areas use the school's own district / block / cluster, so totals, visits and inspections always agree.
- * The number of queries does not grow with the number of areas; verification runs in PHP (haversine),
- * so it works the same on MySQL and SQLite.
+ * Areas use the school's own district / block / cluster, so totals and inspections always agree.
+ * The number of queries does not grow with the number of areas.
  */
 class CoverageReportService
 {
     public const SORTS = [
-        'unique' => 'Unique schools visited (high → low)',
-        'visit_pct' => 'Visit coverage % (high → low)',
-        'insp_pct' => 'Inspection coverage % (high → low)',
+        'pct' => 'Coverage % (high → low)',
+        'inspected' => 'Schools inspected (high → low)',
         'schools' => 'Total schools (high → low)',
-        'not_visited' => 'Not visited (high → low)',
+        'due' => 'Not inspected (high → low)',
         'name' => 'Name (A → Z)',
     ];
+
+    /** 03-12-2026: sort keys of the old two-figure report, still in saved links. */
+    private const OLD_SORTS = ['unique' => 'inspected', 'visit_pct' => 'pct', 'insp_pct' => 'pct', 'not_visited' => 'due'];
 
     public const LEVELS = ['district' => 'District-wise', 'block' => 'Block-wise', 'cluster' => 'Cluster-wise'];
 
@@ -57,6 +56,9 @@ class CoverageReportService
     /** Validated filters; area ids are narrowed to the viewer's jurisdiction (never trusted from the client). */
     public function filters(Request $request, User $user): array
     {
+        if (isset(self::OLD_SORTS[$request->query('sort')])) {
+            $request->merge(['sort' => self::OLD_SORTS[$request->query('sort')]]);
+        }
         $data = $request->validate([
             'type' => ['nullable', 'in:'.implode(',', array_keys(CoverageSetting::PERIODS))],
             'ref' => ['nullable', 'date'],
@@ -80,7 +82,7 @@ class CoverageReportService
             'block_id' => isset($data['block_id']) ? (int) $data['block_id'] : null,
             'cluster_id' => isset($data['cluster_id']) ? (int) $data['cluster_id'] : null,
             'category_id' => isset($data['category_id']) ? (int) $data['category_id'] : null,
-            'sort' => $data['sort'] ?? 'unique',
+            'sort' => $data['sort'] ?? 'pct',
             'level' => $data['level'] ?? null,
         ];
         // the viewer's own area always applies (a District officer cannot look at another district)
@@ -104,27 +106,10 @@ class CoverageReportService
         return $f;
     }
 
-    /**
-     * Metres a visit must be made within to count. 03-12-2026: the Inspection Rules radius (StartRadius::radiusFor(),
-     * one value for the whole state); the separate Coverage Settings distance (with its "Any distance") was a duplicate
-     * and is gone, so this is never 0 any more.
-     */
-    public function radius(): int
+    /** 03-12-2026: the report's opening view (this month, the viewer's whole area), for the dashboard graphs. */
+    public function defaultFilters(User $user): array
     {
-        return \App\Support\StartRadius::radiusFor(null);
-    }
-
-    public function anyDistance(): bool
-    {
-        return $this->radius() === 0;
-    }
-
-    /** The plain sentence about the radius (report, summary, downloads). */
-    public function radiusSentence(): string
-    {
-        return $this->anyDistance()
-            ? 'A visit counts at any distance from the school, wherever the officer was.'
-            : 'A visit counts when the officer is within '.$this->radius().' m of the school.';
+        return $this->filters(Request::create('/', 'GET'), $user);
     }
 
     /** The coverage period: the viewer's choice, else the default (03-12-2026: fixed, monthly), around ?ref= (default today). */
@@ -142,11 +127,11 @@ class CoverageReportService
         return CoveragePeriod::forType($type, $ref);
     }
 
-    /** The dates Inspection coverage counts submitted inspections in: since 03-12-2026 the selected period itself. */
+    /** The dates Coverage counts submitted inspections in: since 03-12-2026 the selected period itself. */
     public function cycle(array $f): CoveragePeriod
     {
-        // 03-12-2026: no separate inspection cycle any more: Inspection coverage counts the submitted inspections in
-        // the period picked in the header (Daily / Weekly / Monthly / Quarterly / Custom), the same dates as visits
+        // 03-12-2026: no separate inspection cycle any more: Coverage counts the submitted inspections in
+        // the period picked in the header (Daily / Weekly / Monthly / Quarterly / Custom), the same dates as everything else
         return $this->period($f);
     }
 
@@ -187,7 +172,7 @@ class CoverageReportService
     }
 
     /**
-     * Everything the page needs, computed once: per-cluster rows (with district / block ids), per-school visit
+     * Everything the page needs, computed once: per-cluster rows (with district / block ids), per-school inspection
      * facts and the set of schools inspected in the period.
      *
      * @return array{clusters: Collection, schools: array, inspected: array}
@@ -199,63 +184,39 @@ class CoverageReportService
             return $this->memo[$key];
         }
         $period = $this->period($f);
-        $radius = $this->radius();
 
         // 1. assigned schools per cluster
         $totals = (clone $this->schoolQuery($user, $f))->toBase()
             ->selectRaw('schools.district_id, schools.block_id, schools.cluster_id, count(*) as n')
             ->groupBy('schools.district_id', 'schools.block_id', 'schools.cluster_id')->get();
 
-        // 2. visits in the period (not cancelled), verified in PHP against the school's location
+        // 2. 03-12-2026: one Coverage: the submitted (or unlocked) inspections in the period, wherever the officer was
+        //    (no visit verification any more). Per school: how many, by whom, the latest.
         $perSchool = [];
         (clone $this->schoolQuery($user, $f))->toBase()
             ->join('inspections', 'inspections.school_id', '=', 'schools.id')
             ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user)) // 25-11-2026: own + lower levels
-            ->where('inspections.status', '!=', InspectionStatus::Cancelled->value)
+            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
             ->where('inspections.inspection_date', '>=', $period->fromDate())
             ->where('inspections.inspection_date', '<=', $period->toDate())
-            ->select('inspections.id', 'inspections.school_id', 'inspections.officer_id', 'inspections.inspection_date',
-                'inspections.start_lat', 'inspections.start_lng', 'inspections.submit_lat', 'inspections.submit_lng',
-                'schools.cluster_id', 'schools.latitude as s_lat', 'schools.longitude as s_lng')
+            ->select('inspections.id', 'inspections.school_id', 'inspections.officer_id', 'inspections.inspection_date', 'schools.cluster_id')
             ->orderBy('inspections.id')
-            ->chunk(1000, function ($rows) use (&$perSchool, $radius) {
-                $photos = DB::table('inspection_evidence')->whereIn('inspection_id', $rows->pluck('id'))
-                    ->where('kind', 'photo')->whereNotNull('latitude')->whereNotNull('longitude')
-                    ->get(['inspection_id', 'latitude', 'longitude'])->groupBy('inspection_id');
+            ->chunk(2000, function ($rows) use (&$perSchool) {
                 foreach ($rows as $r) {
-                    $points = [[$r->start_lat, $r->start_lng], [$r->submit_lat, $r->submit_lng]];
-                    foreach ($photos->get($r->id, []) as $p) {
-                        $points[] = [$p->latitude, $p->longitude];
-                    }
-                    $points = array_values(array_filter($points, fn ($p) => $p[0] !== null && $p[1] !== null));
-                    $schoolGps = $r->s_lat !== null && $r->s_lng !== null;
-                    $verified = $radius === 0 || $points && (! $schoolGps || collect($points)->contains(
-                        fn ($p) => Inspection::haversine((float) $p[0], (float) $p[1], (float) $r->s_lat, (float) $r->s_lng) <= $radius));
-
-                    $s = $perSchool[$r->school_id] ??= ['cluster_id' => (int) $r->cluster_id, 'verified' => 0, 'unverified' => 0, 'last' => null, 'officers' => [], 'last_officer' => null];
-                    $verified ? $s['verified']++ : $s['unverified']++;
-                    if ($verified) {
-                        $s['officers'][(int) $r->officer_id] = true;
-                        $date = substr((string) $r->inspection_date, 0, 10);
-                        if ($s['last'] === null || $date >= $s['last']) {
-                            $s['last'] = $date;
-                            $s['last_officer'] = (int) $r->officer_id;
-                        }
+                    $s = $perSchool[$r->school_id] ??= ['cluster_id' => (int) $r->cluster_id, 'inspections' => 0, 'last' => null, 'officers' => [], 'last_officer' => null];
+                    $s['inspections']++;
+                    $s['officers'][(int) $r->officer_id] = true;
+                    $date = substr((string) $r->inspection_date, 0, 10);
+                    if ($s['last'] === null || $date >= $s['last']) {
+                        $s['last'] = $date;
+                        $s['last_officer'] = (int) $r->officer_id;
                     }
                     $perSchool[$r->school_id] = $s;
                 }
             });
+        $inspectedSet = array_map(fn ($s) => $s['cluster_id'], $perSchool); // school id => cluster id
 
-        // 3. formal inspections (submitted / unlocked) in the period: school id => cluster id
-        $inspectedSet = (clone $this->schoolQuery($user, $f))->toBase()
-            ->join('inspections', 'inspections.school_id', '=', 'schools.id')
-            ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user))
-            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
-            ->where('inspections.inspection_date', '>=', $period->fromDate())
-            ->where('inspections.inspection_date', '<=', $period->toDate())
-            ->distinct()->pluck('schools.cluster_id', 'schools.id')->map(fn ($c) => (int) $c)->all();
-
-        // 4. roll up per cluster (every cluster in the area is listed, also with no school or visit)
+        // 3. roll up per cluster (every cluster in the area is listed, also with no school or inspection)
         $clusters = Cluster::query()->join('blocks', 'blocks.id', '=', 'clusters.block_id')
             ->when($f['district_id'], fn ($q, $v) => $q->where('blocks.district_id', $v))
             ->when($f['block_id'], fn ($q, $v) => $q->where('clusters.block_id', $v))
@@ -263,7 +224,7 @@ class CoverageReportService
             ->get(['clusters.id', 'clusters.name', 'clusters.code', 'clusters.block_id', 'blocks.district_id'])
             ->keyBy('id')
             ->map(fn ($c) => ['id' => $c->id, 'name' => $c->label, 'code' => $c->code, 'block_id' => (int) $c->block_id, 'district_id' => (int) $c->district_id,
-                'schools' => 0, 'visited' => 0, 'visits' => 0, 'unverified' => 0, 'inspected' => 0, 'officers' => [], 'last' => null]);
+                'schools' => 0, 'inspected' => 0, 'inspections' => 0, 'officers' => [], 'last' => null]);
         foreach ($totals as $t) {
             if ($clusters->has($t->cluster_id)) {
                 $clusters->put($t->cluster_id, ['schools' => (int) $t->n] + $clusters->get($t->cluster_id));
@@ -275,19 +236,11 @@ class CoverageReportService
                 continue;
             }
             $c = &$clusters[$s['cluster_id']];
-            $c['visits'] += $s['verified'];
-            $c['unverified'] += $s['unverified'];
-            if ($s['verified'] > 0) {
-                $c['visited']++;
-                $c['officers'] += $s['officers'];
-                $c['last'] = max($c['last'] ?? '', $s['last']);
-            }
+            $c['inspected']++;
+            $c['inspections'] += $s['inspections'];
+            $c['officers'] += $s['officers'];
+            $c['last'] = max($c['last'] ?? '', $s['last']);
             unset($c);
-        }
-        foreach ($inspectedSet as $clusterId) {
-            if (isset($clusters[$clusterId])) {
-                $clusters[$clusterId]['inspected']++;
-            }
         }
 
         return $this->memo[$key] = ['clusters' => collect($clusters), 'schools' => $perSchool, 'inspected' => $inspectedSet];
@@ -299,13 +252,10 @@ class CoverageReportService
     private function finish(array $r): array
     {
         $r['officers'] = is_array($r['officers']) ? count($r['officers']) : (int) $r['officers'];
-        $r['not_visited'] = max(0, $r['schools'] - $r['visited']);
-        $r['repeat'] = max(0, $r['visits'] - $r['visited']);
-        $r['due'] = max(0, $r['schools'] - $r['inspected']);
-        $r['visit_pct'] = $r['schools'] ? round($r['visited'] / $r['schools'] * 100, 1) : null;
-        $r['insp_pct'] = $r['schools'] ? round($r['inspected'] / $r['schools'] * 100, 1) : null;
-        $r['band'] = self::band($r['visit_pct']);
-        $r['insp_band'] = self::band($r['insp_pct']);
+        $r['due'] = max(0, $r['schools'] - $r['inspected']);                  // not inspected in the period
+        $r['repeat'] = max(0, $r['inspections'] - $r['inspected']);           // a 2nd or later inspection of a school
+        $r['pct'] = $r['schools'] ? round($r['inspected'] / $r['schools'] * 100, 1) : null;
+        $r['band'] = self::band($r['pct']);
 
         return $r;
     }
@@ -329,9 +279,9 @@ class CoverageReportService
 
     private static function sum(Collection $rows): array
     {
-        $out = ['schools' => 0, 'visited' => 0, 'visits' => 0, 'unverified' => 0, 'inspected' => 0, 'officers' => [], 'last' => null];
+        $out = ['schools' => 0, 'inspected' => 0, 'inspections' => 0, 'officers' => [], 'last' => null];
         foreach ($rows as $r) {
-            foreach (['schools', 'visited', 'visits', 'unverified', 'inspected'] as $k) {
+            foreach (['schools', 'inspected', 'inspections'] as $k) {
                 $out[$k] += $r[$k];
             }
             $out['officers'] += $r['officers'];
@@ -376,16 +326,15 @@ class CoverageReportService
         $num = fn ($v) => $v ?? -1;
 
         return (match ($sort) {
-            'visit_pct' => $rows->sortBy([fn ($a, $b) => $num($b['visit_pct']) <=> $num($a['visit_pct']), fn ($a, $b) => $b['visited'] <=> $a['visited']]),
-            'insp_pct' => $rows->sortBy([fn ($a, $b) => $num($b['insp_pct']) <=> $num($a['insp_pct']), fn ($a, $b) => $b['inspected'] <=> $a['inspected']]),
+            'inspected' => $rows->sortBy([fn ($a, $b) => $b['inspected'] <=> $a['inspected'], fn ($a, $b) => $num($b['pct']) <=> $num($a['pct']), fn ($a, $b) => strcmp($a['name'], $b['name'])]),
             'schools' => $rows->sortBy([fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])]),
-            'not_visited' => $rows->sortBy([fn ($a, $b) => $b['not_visited'] <=> $a['not_visited'], fn ($a, $b) => strcmp($a['name'], $b['name'])]),
+            'due' => $rows->sortBy([fn ($a, $b) => $b['due'] <=> $a['due'], fn ($a, $b) => strcmp($a['name'], $b['name'])]),
             'name' => $rows->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE),
-            default => $rows->sortBy([fn ($a, $b) => $b['visited'] <=> $a['visited'], fn ($a, $b) => $num($b['visit_pct']) <=> $num($a['visit_pct']), fn ($a, $b) => strcmp($a['name'], $b['name'])]),
+            default => $rows->sortBy([fn ($a, $b) => $num($b['pct']) <=> $num($a['pct']), fn ($a, $b) => $b['inspected'] <=> $a['inspected'], fn ($a, $b) => strcmp($a['name'], $b['name'])]),
         })->values();
     }
 
-    /** The schools of the area in view (one cluster), not visited first. */
+    /** The schools of the area in view (one cluster), not inspected first. */
     public function schools(User $user, array $f): Collection
     {
         $data = $this->data($user, $f);
@@ -398,14 +347,13 @@ class CoverageReportService
 
             return [
                 'school' => $s,
-                'verified' => $v['verified'] ?? 0,
-                'unverified' => $v['unverified'] ?? 0,
+                'inspections' => $v['inspections'] ?? 0,
                 'last' => $v['last'] ?? null,
                 'last_officer' => isset($v['last_officer']) ? ($officers[$v['last_officer']] ?? null) : null,
-                'inspected' => isset($data['inspected'][$s->id]),
+                'inspected' => $v !== null,
                 'gps' => $s->hasCoordinates(),
             ];
-        })->sortBy([fn ($a, $b) => ($a['verified'] > 0) <=> ($b['verified'] > 0), fn ($a, $b) => strcmp($a['school']->name, $b['school']->name)])->values();
+        })->sortBy([fn ($a, $b) => $a['inspected'] <=> $b['inspected'], fn ($a, $b) => strcmp($a['school']->name, $b['school']->name)])->values();
     }
 
     /** Filter lists, limited to the viewer's jurisdiction. */
@@ -436,7 +384,7 @@ class CoverageReportService
 
     /**
      * 23-11-2026 (V14): the Excel holds the view on screen, like the PDF: Summary, the selected level (the active
-     * tab) or the selected cluster's schools, then the not-visited and due lists of that area.
+     * tab) or the selected cluster's schools, then the schools not inspected in that area.
      */
     public function export(User $user, array $f): SchoolTemplateExport
     {
@@ -449,22 +397,21 @@ class CoverageReportService
         }
 
         $schoolRows = $this->schoolsForExport($user, $f);
-        $sheets[] = [new ArrayExport(['UDISE', 'School', 'Cluster', 'Block', 'District', 'Unverified visits'],
-            $schoolRows->where('verified', 0)->map(fn ($r) => [$r['udise'], $r['name'], $r['cluster'], $r['block'], $r['district'], $r['unverified']])->values()->all()), 'Schools not visited'];
-        $sheets[] = [new ArrayExport(['UDISE', 'School', 'Cluster', 'Block', 'District', 'Verified visits in period'],
-            $schoolRows->where('inspected', false)->map(fn ($r) => [$r['udise'], $r['name'], $r['cluster'], $r['block'], $r['district'], $r['verified']])->values()->all()), 'Not inspected in period'];
+        // 03-12-2026: one list (was "Schools not visited" + "Not inspected in period")
+        $sheets[] = [new ArrayExport(['UDISE', 'School', 'Cluster', 'Block', 'District'],
+            $schoolRows->where('inspected', false)->map(fn ($r) => [$r['udise'], $r['name'], $r['cluster'], $r['block'], $r['district']])->values()->all()), 'Schools not inspected'];
 
         return new SchoolTemplateExport($sheets);
     }
 
     /* ======================= PDF (23-11-2026) ======================= */
 
-    public const AREA_HEADS = ['Sl.', 'Area', 'Parent', 'Total schools', 'Unique schools visited (verified)', 'Visit coverage %', 'Visit band',
-        'Inspected in period', 'Inspection coverage %', 'Not visited', 'Not inspected in period', 'Verified visits', 'Repeat visits', 'Visits not counted', 'Officers active', 'Last visit'];
+    public const AREA_HEADS = ['Sl.', 'Area', 'Parent', 'Total schools', 'Schools inspected', 'Coverage %', 'Band',
+        'Not inspected', 'Inspections submitted', 'Repeat inspections', 'Officers active', 'Last inspection'];
 
     /** The same columns with headings short enough for an A4 landscape page. */
-    public const AREA_HEADS_SHORT = ['Sl.', 'Area', 'Parent', 'Schools', 'Visited', 'Visit %', 'Band',
-        'Inspected', 'Insp. %', 'Not visited', 'Due', 'Visits', 'Repeat', 'Not counted', 'Officers', 'Last visit'];
+    public const AREA_HEADS_SHORT = ['Sl.', 'Area', 'Parent', 'Schools', 'Inspected', 'Coverage %', 'Band',
+        'Not inspected', 'Inspections', 'Repeat', 'Officers', 'Last inspection'];
 
     /**
      * What the screen shows, for App\Support\MasterPdf::sections(): the summary, then the area table of the
@@ -484,14 +431,14 @@ class CoverageReportService
         return $sections;
     }
 
-    public const CLUSTER_SCHOOL_HEADS = ['Sl.', 'UDISE', 'School', 'Counted visits', 'Not counted', 'Last visit', 'Last officer', 'Inspected in period', 'GPS'];
+    public const CLUSTER_SCHOOL_HEADS = ['Sl.', 'UDISE', 'School', 'Inspected in period', 'Inspections', 'Last inspection', 'Last officer', 'GPS'];
 
-    /** The selected cluster's schools (not visited first), in the CLUSTER_SCHOOL_HEADS order. */
+    /** The selected cluster's schools (not inspected first), in the CLUSTER_SCHOOL_HEADS order. */
     private function clusterSchoolRows(User $user, array $f): array
     {
         return $this->schools($user, $f)->values()->map(fn ($r, $i) => [$i + 1, $r['school']->udise_code, $r['school']->name,
-            $r['verified'], $r['unverified'], $r['last'] ? Carbon::parse($r['last'])->format('d-m-Y') : '—', $r['last_officer'] ?? '—',
-            $r['inspected'] ? 'Yes' : 'No', $r['gps'] ? 'Yes' : 'No'])->all();
+            $r['inspected'] ? 'Yes' : 'No', $r['inspections'], $r['last'] ? Carbon::parse($r['last'])->format('d-m-Y') : '—', $r['last_officer'] ?? '—',
+            $r['gps'] ? 'Yes' : 'No'])->all();
     }
 
     /** What the downloads hold, for button labels and file names: "Block-wise", or "Schools" for one cluster. */
@@ -515,10 +462,10 @@ class CoverageReportService
     public const SUMMARY_HEADS = ['Item', 'Value', 'What it means'];
 
     /**
-     * 26-11-2026: the two coverage figures of the view in plain sentences, shared by the page card and the
-     * downloads, so the screen and the files say the same thing.
+     * 26-11-2026: the coverage figure of the view in plain sentences, shared by the page card and the downloads, so
+     * the screen and the files say the same thing (03-12-2026: one figure, was Visit + Inspection).
      *
-     * @return array{visit: string, inspection: string, bands: string}
+     * @return array{coverage: string, bands: string}
      */
     public function explain(User $user, array $f): array
     {
@@ -539,11 +486,7 @@ class CoverageReportService
         $needs = fn ($v) => $v === 1 ? 'still needs one' : 'still need one';
 
         return [
-            'visit' => $n($s['visited']).' of '.$schools($s['schools']).' ('.$pct($s['visit_pct']).') in '.$area
-                .' had at least one visit '.$when.'. '
-                .($s['not_visited'] ? $schools($s['not_visited']).' had no visit. ' : 'Every school had a visit. ')
-                .($this->anyDistance() ? 'A visit counts at any distance from the school.' : 'A visit counts only if the officer was within '.$this->radius().' m of the school.'),
-            'inspection' => $n($s['inspected']).' of '.$schools($s['schools']).' ('.$pct($s['insp_pct']).') '.($s['inspected'] === 1 ? 'has' : 'have')
+            'coverage' => $n($s['inspected']).' of '.$schools($s['schools']).' ('.$pct($s['pct']).') in '.$area.' '.($s['inspected'] === 1 ? 'has' : 'have')
                 .' a submitted inspection '.$when.'. '
                 .($s['due'] ? $schools($s['due']).' '.$needs($s['due']).'.' : 'Every school has one.'),
             'bands' => self::bandsText(),
@@ -584,8 +527,6 @@ class CoverageReportService
         return [
             'period_name' => $name,
             'period_dates' => $period->from->isSameDay($period->to) ? $period->from->format('d M Y') : $period->from->format('d M Y').' – '.$period->to->format('d M Y'),
-            'radius' => $this->radius(),
-            'any_distance' => $this->anyDistance(),
         ];
     }
 
@@ -594,7 +535,7 @@ class CoverageReportService
     {
         $h = $this->howCounted($f);
 
-        return "It shows {$h['period_name']} ({$h['period_dates']}) and counts the visits made then. A school counts as inspected when an inspection is submitted in the same period. ".$this->radiusSentence();
+        return "It shows {$h['period_name']} ({$h['period_dates']}). A school counts as covered when an inspection of it is submitted in this period.";
     }
 
     private function summaryRows(User $user, array $f): array
@@ -608,19 +549,14 @@ class CoverageReportService
             ['How it is counted', $this->howCountedText($f), 'The rules behind every figure below.'], // 27-11-2026
             ['Report period type', $period->typeLabel(), 'The period picked on the report screen.'], // 25-11-2026
             ['Area', $this->areaTitle($f), 'The schools of this area are counted.'],
-            ['Coverage period', $period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')', 'Visits and submitted inspections between these dates are counted.'],
-            ['Verification radius', $this->anyDistance() ? 'Any distance' : $this->radius().' m', $this->anyDistance() ? 'Every visit counts, wherever the officer was.' : 'A visit counts only when the officer was this close to the school.'],
+            ['Coverage period', $period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')', 'Inspections submitted between these dates are counted.'],
             ['Schools in this area', $s['schools'], 'Active schools in the School Master.'],
-            ['Schools visited', $s['visited'], 'Schools with at least one counted visit in the period.'],
-            ['Visit coverage %', $pct($s['visit_pct']), 'Schools visited ÷ schools in this area × 100.'],
-            ['Schools inspected in the period', $s['inspected'], 'Schools with a submitted inspection in the period.'],
-            ['Inspection coverage %', $pct($s['insp_pct']), 'Schools inspected in the period ÷ schools in this area × 100.'],
-            ['Not visited', $s['not_visited'], 'Schools with no counted visit in the period.'],
-            ['Not inspected in the period', $s['due'], 'Schools without a submitted inspection in the period.'],
-            ['Total visits / repeat / not counted', $s['visits'].' / '.$s['repeat'].' / '.$s['unverified'], 'Repeat = more than one visit to the same school. Not counted = location missing or too far from the school.'],
-            ['Officers active', $s['officers'], 'Officers who made at least one counted visit.'],
-            ['Visit Coverage', $pct($s['visit_pct']), $say['visit']],
-            ['Inspection Coverage', $pct($s['insp_pct']), $say['inspection']],
+            ['Schools inspected', $s['inspected'], 'Schools with a submitted inspection in the period.'],
+            ['Coverage %', $pct($s['pct']), 'Schools inspected ÷ schools in this area × 100.'],
+            ['Not inspected', $s['due'], 'Schools without a submitted inspection in the period.'],
+            ['Inspections submitted / repeat', $s['inspections'].' / '.$s['repeat'], 'Repeat = a second or later inspection of the same school in the period.'],
+            ['Officers active', $s['officers'], 'Officers who submitted at least one inspection in the period.'],
+            ['Coverage', $pct($s['pct']), $say['coverage']],
             ['Colour bands', '', $say['bands']],
         ];
     }
@@ -629,16 +565,15 @@ class CoverageReportService
     private function areaRows(User $user, array $f, string $level): array
     {
         $pct = fn ($v) => $v === null ? '' : $v;
-        $line = fn ($r, $i) => [$i, $r['name'], $r['parent'] ?? '', $r['schools'], $r['visited'], $pct($r['visit_pct']), $r['band']['label'],
-            $r['inspected'], $pct($r['insp_pct']), $r['not_visited'], $r['due'], $r['visits'], $r['repeat'], $r['unverified'], $r['officers'],
-            $r['last'] ? Carbon::parse($r['last'])->format('d-m-Y') : ''];
+        $line = fn ($r, $i) => [$i, $r['name'], $r['parent'] ?? '', $r['schools'], $r['inspected'], $pct($r['pct']), $r['band']['label'],
+            $r['due'], $r['inspections'], $r['repeat'], $r['officers'], $r['last'] ? Carbon::parse($r['last'])->format('d-m-Y') : ''];
         $data = $this->areas($user, $f, $level)->values()->map(fn ($r, $i) => $line($r, $i + 1))->all();
         $data[] = $line($this->finish(self::sum($this->data($user, $f)['clusters'])) + ['name' => 'Total', 'parent' => ''], '');
 
         return $data;
     }
 
-    /** Every assigned school in the filters with its visit / inspection facts (export only). */
+    /** Every assigned school in the filters with its inspection facts (export only). */
     private function schoolsForExport(User $user, array $f): Collection
     {
         $data = $this->data($user, $f);
@@ -653,7 +588,7 @@ class CoverageReportService
                 foreach ($rows as $r) {
                     $v = $data['schools'][$r->id] ?? null;
                     $out->push(['udise' => $r->udise_code, 'name' => $r->name, 'cluster' => Cluster::labelFor($r->cluster, $r->cluster_code), 'block' => Block::labelFor($r->block, $r->block_code), 'district' => District::labelFor($r->district, $r->district_code),
-                        'verified' => $v['verified'] ?? 0, 'unverified' => $v['unverified'] ?? 0, 'inspected' => isset($data['inspected'][$r->id])]);
+                        'inspections' => $v['inspections'] ?? 0, 'inspected' => $v !== null]);
                 }
             });
 

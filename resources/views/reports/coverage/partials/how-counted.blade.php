@@ -1,7 +1,7 @@
 {{-- 27-11-2026: how the report is counted, for every report user. $how = CoverageReportService::howCounted() --}}
+{{-- 03-12-2026: one Coverage figure: a school is covered when an inspection of it is submitted in the period (no visit distance) --}}
 <p class="cov-how" role="note">
     <i class="bi bi-info-circle"></i>
-    <span><b class="cov-how-title">How this report is counted:</b> It shows <b>{{ $how['period_name'] }} ({{ $how['period_dates'] }})</b> and counts the visits made then.
-        {{-- 03-12-2026: no separate cycle --}}A school counts as inspected when an inspection is <b>submitted in the same period</b>.
-        @if (! empty($how['any_distance']))A visit counts at <b>any distance</b> from the school, wherever the officer was.@else A visit counts when the officer is within <b>{{ $how['radius'] }} m</b> of the school.@endif</span>
+    <span><b class="cov-how-title">How this report is counted:</b> It shows <b>{{ $how['period_name'] }} ({{ $how['period_dates'] }})</b>.
+        A school counts as covered when an inspection of it is <b>submitted in this period</b>.</span>
 </p>
