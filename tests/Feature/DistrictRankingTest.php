@@ -63,6 +63,11 @@ class DistrictRankingTest extends TestCase
         $this->assertNotEmpty($scored);
         $this->assertSame($scored->sortByDesc('pct')->pluck('pct')->values()->all(), $scored->pluck('pct')->all(), 'highest Inspection coverage % first');
         $this->assertSame(1, $scored->first()['rank']);
+        // 03-12-2026: "Districts at a glance" chart, in rank order (the first ranked district before the others)
+        $html = $res->getContent();
+        $chart = substr($html, strpos($html, 'data-chart="ranking"'));
+        $this->assertStringContainsString('Districts at a glance', $html);
+        $this->assertLessThan(strpos($chart, e($coverage->last()['name'])), strpos($chart, '1. '.e($scored->first()['name'])));
 
         $rating = $res->viewData('rating');
         $southId = $this->south->block->district_id;

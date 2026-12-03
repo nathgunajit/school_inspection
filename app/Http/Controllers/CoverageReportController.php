@@ -30,6 +30,7 @@ class CoverageReportController extends Controller
             'radius' => $this->report->radius(),
             'anyDistance' => $this->report->anyDistance(), // 28-11-2026: radius 0 = any distance
             'summary' => $this->report->summary($user, $f),
+            'trend' => $this->report->trend($user, $f), // 03-12-2026: "Visits over the period" chart (null for one day)
             'explain' => $this->report->explain($user, $f), // 26-11-2026: the figures in plain sentences
             'how' => $this->report->howCounted($f), // 27-11-2026: how the report is counted, for every user
             'levels' => $this->report->levels($user, $f),

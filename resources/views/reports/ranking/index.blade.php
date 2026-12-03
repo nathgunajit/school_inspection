@@ -64,6 +64,21 @@
     </div>
 
     <div id="rk-results" class="row g-3" data-filter-region data-filter-results data-loader-text="Ranking districts…">
+        {{-- ============ 03-12-2026: districts at a glance, in rank order (components/chart/meter-list) ============ --}}
+        @if ($coverage->isNotEmpty())
+            <div class="col-12">
+                <x-chart.meter-list title="Districts at a glance" subtitle="in rank order · tap a name to open its coverage" icon="bi-trophy" data-chart="ranking"
+                    :series="[['key' => 'insp', 'label' => 'Inspection coverage', 'class' => 's-green'], ['key' => 'visit', 'label' => 'Visit coverage', 'class' => 's-blue']]"
+                    :rows="$coverage->map(fn ($r) => [
+                        'name' => ($r['rank'] ? $r['rank'].'. ' : '').$r['name'],
+                        'href' => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_id']]),
+                        'values' => ['insp' => $r['pct'], 'visit' => $r['visit_pct']],
+                        'text' => ['insp' => R::pct($r['pct']), 'visit' => R::pct($r['visit_pct'])],
+                        'tips' => ['insp' => $r['name'].' · Inspection coverage '.R::pct($r['pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools',
+                            'visit' => $r['name'].' · Visit coverage '.R::pct($r['visit_pct'])],
+                    ])->all()" :limit="40" />
+            </div>
+        @endif
         {{-- ============ Coverage ranking ============ --}}
         <div class="{{ $showRating ? 'col-lg-6' : 'col-12' }}">
             <section class="card h-100">

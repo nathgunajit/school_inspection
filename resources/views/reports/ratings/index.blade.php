@@ -80,27 +80,17 @@
     @else
         <div class="row g-3 mb-3">
             <div class="col-12 col-lg-6">
-                {{-- Modification V8 item 5: donut of the band shares with the average in the middle, and a legend that filters --}}
-                @php
-                    $hex = ['green' => '#1e9b4b', 'blue' => '#1565c0', 'yellow' => '#d4a500', 'orange' => '#f39223', 'red' => '#d93025', 'none' => '#94a3b8'];
-                    $stops = []; $at = 0.0;
-                    foreach ($s['bands'] as $b) {
-                        if (! $b['count']) continue;
-                        $to = $at + $b['count'] * 100 / $s['rated'];
-                        $c = $hex[$b['color'] ?? 'none'] ?? $hex['none'];
-                        $stops[] = $c.' '.round($at, 2).'% '.round($to, 2).'%';
-                        $at = $to;
-                    }
-                    $donut = $stops ? 'conic-gradient('.implode(', ', $stops).')' : 'conic-gradient(#e5e7eb 0 100%)';
-                @endphp
+                {{-- Modification V8 item 5: the band shares and a legend that filters; 03-12-2026: a segmented bar replaced the donut --}}
                 <div class="card h-100 report-card">
                     <div class="card-header"><span class="rc-icon"><i class="bi bi-pie-chart"></i></span>Rating bands<span class="rc-sub">{{ number_format($s['rated']) }} rated inspection(s)</span></div>
                     <div class="card-body">
+                        {{-- 03-12-2026: the average as one headline figure, and the band split as a segmented bar (was a donut) --}}
+                        <div class="rating-headline mb-3">
+                            <b>{{ $s['avg'] === null ? '—' : $fmt($s['avg']).'%' }}</b>
+                            <span>average rating @if ($s['avg_band']['band'])<em class="rating-pill rating-{{ $s['avg_band']['color'] }}">{{ $s['avg_band']['band'] }}</em>@endif</span>
+                        </div>
+                        <x-chart.segment-bar class="mb-3" data-chart="bands" :parts="collect($s['bands'])->map(fn ($b) => ['label' => $b['label'], 'value' => (int) $b['count'], 'class' => 'rt-'.($b['color'] ?? 'none')])->all()" />
                         <div class="band-overview">
-                            <div class="report-donut" style="--donut: {{ $donut }}" role="img" aria-label="Share of inspections by rating band">
-                                <div class="rd-hole"><b>{{ $s['avg'] === null ? '—' : $fmt($s['avg']).'%' }}</b><span>average</span>
-                                    @if ($s['avg_band']['band'])<em class="rating-pill rating-{{ $s['avg_band']['color'] }}">{{ $s['avg_band']['band'] }}</em>@endif</div>
-                            </div>
                             <div class="band-legend">
                                 @foreach ($s['bands'] as $b)
                                     @php $share = $s['rated'] ? round($b['count'] * 100 / $s['rated']) : 0; @endphp

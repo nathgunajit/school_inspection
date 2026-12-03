@@ -106,6 +106,18 @@ class ModificationV11Test extends TestCase
 
         $outside = $this->officer(UserLevel::District, $this->otherCluster($cluster));
         $this->actingAs($outside)->get(route('reports.network'))->assertOk()->assertDontSee('No mobile signal in the school campus');
+
+        // 03-12-2026: "Where the problems are" chart: the State Admin sees the reports per district, most first
+        $other = $this->otherCluster($cluster);
+        $o2 = $this->officer(UserLevel::Cluster, $other);
+        foreach (\App\Models\School::where('cluster_id', $other->id)->orderBy('id')->take(2)->get() as $s) {
+            $this->answer($this->startInspection($o2, $s), 'NET_01', 'yes');
+        }
+        $res = $this->actingAs($this->admin())->get(route('reports.network'))->assertOk()->assertSee('data-chart="network"', false)->assertSee('by district');
+        $by = $res->viewData('byArea');
+        $this->assertSame([2, 1], $by->pluck('count')->all());
+        $this->assertSame($other->block->district->label, $by->first()['name']);
+        $this->assertSame($res->viewData('total'), $by->sum('count'));
     }
 
     /** 25-11-2026: the network issues list downloads as PDF, scoped like the page and audited. */

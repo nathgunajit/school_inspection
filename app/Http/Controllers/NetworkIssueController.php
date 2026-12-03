@@ -34,7 +34,17 @@ class NetworkIssueController extends Controller
             ->paginate(config('inspection.per_page'))->withQueryString();
         $remarks = InspectionAnswer::whereIn('inspection_id', $rows->pluck('id'))->where('question_code', 'NET_01')->pluck('remarks', 'inspection_id');
 
+        // 03-12-2026: reports per district (state-wide view) or per block, for the "Where the problems are" chart
+        $byDistrict = $user->level->isStateWide() && empty($f['district_id']);
+        $col = $byDistrict ? 'district_id' : 'block_id';
+        $counts = $query->clone()->toBase()->reorder()->whereNotNull($col)->selectRaw("$col as area_id, count(*) as n")->groupBy($col)
+            ->orderByDesc('n')->pluck('n', 'area_id');
+        $names = $counts->isEmpty() ? collect() : ($byDistrict ? District::class : \App\Models\Block::class)::whereIn('id', $counts->keys())->get(['id', 'name', 'code'])->keyBy('id');
+        $byArea = $counts->map(fn ($n, $id) => ['name' => $names[$id]->label ?? '—', 'count' => (int) $n])->values();
+
         return view('reports.network.index', [
+            'byArea' => $byArea,
+            'byAreaLevel' => $byDistrict ? 'district' : 'block',
             'rows' => $rows,
             'remarks' => $remarks,
             'declarations' => self::declarations($rows->pluck('id')->all()), // 28-11-2026

@@ -3136,3 +3136,45 @@ $half-holiday: #0284c7;
 .settings-card-values > div { display: flex; justify-content: space-between; gap: .75rem; padding: .35rem .6rem; border-radius: 8px; background: #f6f8fb; font-size: .8125rem; }
 .settings-card-values dt { font-weight: 500; color: #5b6573; }
 .settings-card-values dd { margin: 0; font-weight: 600; color: #1f2937; text-align: right; }
+// ---------- 03-12-2026: report charts (components/chart/*; dataviz skill: thin marks, rounded data-ends, hairline grid) ----------
+// series: brand blue / green (validated together: CVD dE 25.9, contrast >= 3:1); rating bands reuse $rating-colors
+$chart-series: (s-blue: #1565c0, s-green: #1e9b4b, s-gray: #94a3b8);
+.chart-card .card-body { padding-top: .85rem; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: .75rem; color: #5b6573; margin-bottom: .6rem;
+    span { display: inline-flex; align-items: center; gap: .35rem; } }
+.chart-key { width: 14px; height: 6px; border-radius: 999px; display: inline-block; }
+.chart-meters { display: grid; gap: .55rem; }
+.chart-meter-row { display: grid; grid-template-columns: minmax(8rem, 15rem) 1fr; gap: .25rem 1rem; align-items: center; }
+.chart-meter-name { font-size: .8125rem; font-weight: 600; color: #1f2937; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    a { color: inherit; text-decoration: none; } a:hover { color: $primary; text-decoration: underline; }
+    span { display: block; font-size: .7rem; font-weight: 400; color: #94a3b8; } }
+.chart-meter-bars { display: grid; gap: .2rem; min-width: 0; }
+.chart-meter-line { display: grid; grid-template-columns: 1fr 3.6rem; gap: .6rem; align-items: center; }
+.chart-track { display: block; height: 6px; border-radius: 999px; background: #eef1f5; overflow: hidden; cursor: default;
+    i { display: block; height: 100%; border-radius: 999px; min-width: 0; transition: width .3s ease; }
+    &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; } }
+.chart-meter-val { font-size: .75rem; font-weight: 600; color: #1f2937; text-align: right; font-variant-numeric: tabular-nums; }
+.chart-more { margin-top: .6rem; font-size: .72rem; color: #94a3b8; }
+.chart-columns { width: 100%; height: auto; display: block;
+    .chart-grid { stroke: #eef1f5; stroke-width: 1; } .chart-base { stroke: #d5dbe3; stroke-width: 1; }
+    .chart-tick { font-size: 11px; fill: #7b8594; } .chart-peak { font-size: 11px; font-weight: 600; fill: #1f2937; }
+    .chart-hit { fill: transparent; } g:hover .chart-hit, g:focus .chart-hit { fill: rgba($primary, .05); } g:focus { outline: none; } }
+.chart-segments { display: flex; gap: 2px; height: 28px; }
+.chart-seg { display: flex; align-items: center; min-width: 4px; border-radius: 4px; padding: 0 .45rem; color: #fff; font-size: .72rem; overflow: hidden;
+    b { font-weight: 600; white-space: nowrap; } &.rt-yellow, &.rt-none { color: #1f2937; } }
+@each $name, $c in $chart-series {
+    .chart-track .#{$name}, .chart-key.#{$name} { background: $c; }
+    .chart-columns .#{$name} { fill: $c; }
+}
+@each $name, $c in $rating-colors {
+    .chart-track .rt-#{$name}, .chart-key.rt-#{$name}, .chart-seg.rt-#{$name} { background: $c; }
+}
+@include media-breakpoint-down(md) {
+    .chart-meter-row { grid-template-columns: 1fr; }
+}
+@media print { .chart-track i, .chart-seg, .chart-key { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+// 03-12-2026: the Rating bands card without the donut: one column, the average as the headline figure
+.band-overview { grid-template-columns: 1fr; }
+.rating-headline { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap;
+    b { font-size: 2.25rem; font-weight: 700; line-height: 1; color: #1f2937; }
+    span { font-size: .8125rem; color: #5b6573; display: inline-flex; align-items: center; gap: .4rem; } }
