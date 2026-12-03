@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * 03-12-2026 (later, redesign): also the state-wide KPI tiles (the officer tiles count the viewer's own inspections,
  * always 0 for the State Admin), coverage over the last 6 months, officers active by level, the top officers of the
  * month and the 'no internet' reports by district. A fixed number of queries; nothing per row.
+ * 03-12-2026 (later, user request "remove the irrelevant reports"): coverage by district, inspections by level,
+ * officers active by level and the clusters-by-band chart are gone; Top 10 clusters takes a District / Block filter.
  */
 class DashboardCharts
 {
@@ -28,14 +30,14 @@ class DashboardCharts
 
     public function __construct(private JurisdictionService $j, private CoverageReportService $coverage) {}
 
-    public function for(User $user): array
+    /** @param  array{district_id?: ?int, block_id?: ?int}  $topFilter  the Top 10 clusters District / Block filter */
+    public function for(User $user, array $topFilter = []): array
     {
         $from = today()->startOfMonth();
         $to = today();
 
-        // coverage by district, the same numbers as the Coverage Report opens on (this month, the whole area)
+        // the Coverage Report's own figures (this month, the whole area)
         $f = $this->coverage->defaultFilters($user);
-        $districts = $this->coverage->areas($user, $f, 'district');
 
         // one grouped query: submitted (or unlocked) inspections this month by level and day
         $rows = $this->j->inspections($user)->toBase()
@@ -61,8 +63,7 @@ class DashboardCharts
         }
 
         $coverageTotal = $this->coverage->summary($user, $f);
-        $officers = $this->officers($user, $from, $to);
-        $clusters = $this->clusters($user, $f);
+        $clusters = $this->clusters($user, $f, $topFilter);
 
         return [
             'from' => $from,
@@ -74,21 +75,16 @@ class DashboardCharts
                 'band' => $coverageTotal['band'],
                 'today' => $days[$to->toDateString()] ?? 0,
                 'month' => array_sum($levels),
-                'officers' => array_sum(array_column($officers, 'total')),
-                'officers_active' => array_sum(array_column($officers, 'active')),
                 'clusters' => $clusters['total'],
                 'clusters_inspected' => $clusters['inspected'],
             ],
             'schools' => $this->schools($user, $f, $coverageTotal),
             'clusters' => $clusters,
-            'coverage' => $districts,
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
-            'officers' => $officers,
             'top' => $this->top($user, $from, $to),
             'network' => $this->network($user, $from, $to),
             'days' => collect($days)->map(fn ($n, $d) => ['date' => Carbon::parse($d), 'value' => $n])->values()->all(),
-            'levels' => $levels,
             'total' => array_sum($levels),
             'bands' => config('inspection.rating.display') ? $this->bands($user, $from, $to) : null,
         ];
@@ -111,23 +107,22 @@ class DashboardCharts
     }
 
     /**
-     * 03-12-2026 (later): clusters this month (the Coverage Report's cluster rows): how many in each coverage band, how
-     * many inspected / fully covered, and the Top 10 (highest coverage, with their Block and District). Clusters without
-     * schools are left out. ("Clusters needing attention" was removed at the user's request.)
+     * 03-12-2026 (later): clusters this month (the Coverage Report's cluster rows): how many inspected / fully covered,
+     * and the Top 10 (highest coverage, with their Block and District). Clusters without schools are left out.
+     * ("Clusters needing attention" and the band chart were removed at the user's request.)
+     * The Top 10 can be narrowed to a District and a Block (choices built from the rows themselves: no extra query).
      */
-    private function clusters(User $user, array $f): array
+    private function clusters(User $user, array $f, array $topFilter = []): array
     {
         $rows = $this->coverage->areas($user, $f, 'cluster')->filter(fn ($r) => $r['schools'] > 0)->values();
-        $bands = collect(config('inspection.coverage.bands'))->sortKeysDesc()
-            ->map(fn ($b, $min) => ['label' => $b[0], 'tone' => $b[1], 'min' => (int) $min, 'count' => 0])->values()->all();
-        foreach ($rows as $r) {
-            foreach ($bands as $i => $b) {
-                if ($r['band']['label'] === $b['label']) {
-                    $bands[$i]['count']++;
-                    break;
-                }
-            }
-        }
+
+        $districts = $rows->mapWithKeys(fn ($r) => [(int) $r['district_id'] => $r['district'] ?? ''])->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE);
+        $districtId = isset($topFilter['district_id']) && $districts->has((int) $topFilter['district_id']) ? (int) $topFilter['district_id'] : null;
+        $blocks = $districtId
+            ? $rows->where('district_id', $districtId)->mapWithKeys(fn ($r) => [(int) $r['block_id'] => $r['block'] ?? ''])->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            : collect();
+        $blockId = isset($topFilter['block_id']) && $blocks->has((int) $topFilter['block_id']) ? (int) $topFilter['block_id'] : null;
+        $inArea = $rows->when($districtId, fn ($c) => $c->where('district_id', $districtId))->when($blockId, fn ($c) => $c->where('block_id', $blockId));
         $link = fn ($r) => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']]);
         $item = fn ($r) => ['name' => $r['name'], 'block' => $r['block'] ?? '', 'district' => $r['district'] ?? '', 'pct' => $r['pct'],
             'inspected' => $r['inspected'], 'schools' => $r['schools'], 'tone' => $r['band']['tone'], 'band' => $r['band']['label'], 'url' => $link($r)];
@@ -136,8 +131,9 @@ class DashboardCharts
             'total' => $rows->count(),
             'inspected' => $rows->where('inspected', '>', 0)->count(),
             'full' => $rows->where('due', 0)->count(),
-            'bands' => $bands,
-            'top' => $rows->where('inspected', '>', 0)
+            'filter' => ['district_id' => $districtId, 'block_id' => $blockId, 'districts' => $districts->all(), 'blocks' => $blocks->all(),
+                'label' => $blockId ? $blocks[$blockId] : ($districtId ? $districts[$districtId] : null)],
+            'top' => $inArea->where('inspected', '>', 0)
                 ->sortBy([fn ($a, $b) => $b['pct'] <=> $a['pct'], fn ($a, $b) => $b['inspected'] <=> $a['inspected'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
                 ->take(10)->map($item)->values()->all(),
         ];
@@ -162,20 +158,6 @@ class DashboardCharts
         }
 
         return $out;
-    }
-
-    /** Active officers per level (the State Admin not counted) and how many of them submitted an inspection this month. */
-    private function officers(User $user, Carbon $from, Carbon $to): array
-    {
-        $total = $this->j->users($user)->toBase()->where('users.status', 'active')->whereIn('users.level', array_keys(self::LEVELS))
-            ->selectRaw('users.level as lv, count(*) as n')->groupBy('users.level')->pluck('n', 'lv');
-        $active = $this->j->inspections($user)->toBase()
-            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
-            ->whereBetween('inspections.inspection_date', [$from->toDateString(), $to->toDateString()])
-            ->whereIn('inspections.officer_level', array_keys(self::LEVELS))
-            ->selectRaw('inspections.officer_level as lv, count(distinct inspections.officer_id) as n')->groupBy('inspections.officer_level')->pluck('n', 'lv');
-
-        return collect(self::LEVELS)->map(fn ($label, $lv) => ['label' => $label, 'total' => (int) ($total[$lv] ?? 0), 'active' => (int) ($active[$lv] ?? 0)])->all();
     }
 
     /** The 5 officers with the most submitted inspections this month: name, level, place, count. */

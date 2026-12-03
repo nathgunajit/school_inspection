@@ -3373,3 +3373,10 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
         .tc-place { grid-column: 2 / -1; span { font-size: .74rem; } }
         .tc-cov { grid-column: 2 / -1; } }
 }
+
+// 03-12-2026 (later): Top 10 clusters District / Block filter, at the right of the card header
+.top10-filter { display: flex; gap: .5rem; margin-left: auto; flex-wrap: wrap; justify-content: flex-end;
+    .form-select { width: 12.5rem; min-height: 34px; height: 34px; padding-top: .25rem; padding-bottom: .25rem; font-size: .8rem; border-radius: 9px; } }
+@include media-breakpoint-down(md) {
+    .top10-filter { width: 100%; margin-left: 0; .form-select { flex: 1 1 10rem; width: auto; } }
+}

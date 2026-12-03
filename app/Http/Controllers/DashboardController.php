@@ -16,7 +16,9 @@ class DashboardController extends Controller
         $stats = app(\App\Services\DashboardStats::class)->for($user); // cached a minute, refreshed on any change
 
         // 03-12-2026: the State Admin does not inspect: no "Recent submissions" / "Continue where you left off", graphs instead
-        $charts = $user->isStateAdmin() ? app(\App\Services\DashboardCharts::class)->for($user) : null;
+        // 03-12-2026 (later): ?top_district= / ?top_block= narrow the Top 10 clusters (checked against the clusters in view)
+        $charts = $user->isStateAdmin() ? app(\App\Services\DashboardCharts::class)->for($user,
+            ['district_id' => $request->integer('top_district') ?: null, 'block_id' => $request->integer('top_block') ?: null]) : null;
 
         $drafts = $charts ? collect() : $user->inspections()->with('school')
             ->whereIn('status', [InspectionStatus::Draft, InspectionStatus::Unlocked])

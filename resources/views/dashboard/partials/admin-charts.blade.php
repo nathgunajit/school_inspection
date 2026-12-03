@@ -2,15 +2,15 @@
     03-12-2026: State Admin dashboard graphs, this month over the whole state ($ch = App\Services\DashboardCharts::for()).
     03-12-2026 (later, redesign): full width in sections, each with a small title.
     03-12-2026 (later, user request "focus cluster and school inspection using graphs"): Schools first (inspected, how many
-    times, the last 6 months), then Clusters (Top 10 with Block and District, by coverage band), then Activity &
-    districts, Officers, Ratings & calendar. Colours: blue / green series, grey for "not yet", the coverage band tones, the
+    times, the last 6 months), then Clusters (Top 10 with Block and District, filterable by District / Block, and No
+    internet), then Activity (inspections per day, top officers), Ratings & calendar. Removed as not relevant: coverage by
+    district, inspections by level, officers active by level, clusters by coverage band. Colours: blue / green series, grey for "not yet", the coverage band tones, the
     validated level colours, the rating band colours.
 --}}
 @php
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $month = $ch['from']->format('F Y');
     $share = fn ($v, $all) => $all ? round($v * 100 / $all).'%' : '0%';
-    $levelNames = \App\Services\DashboardCharts::LEVELS;
     $medal = fn ($rank) => match ($rank) { 1 => 'is-gold', 2 => 'is-silver', 3 => 'is-bronze', default => '' };
     $topMax = max(1, collect($ch['top'])->max('count') ?? 1);
     $netMax = max(1, collect($ch['network'])->max('count') ?? 1);
@@ -75,15 +75,30 @@
         </div>
     </section>
 
-    {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District; "needing attention" removed) ================= --}}
+    {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District, filterable; "No internet" beside it) ================= --}}
     <section class="dash-section" data-section="clusters">
         {!! $section('bi-diagram-3', 'Clusters', $month.' · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
         <div class="row g-4">
             <div class="col-xl-8">
-                <section class="card chart-card h-100" data-chart="dash-clusters-top">
+                <section class="card chart-card h-100" data-chart="dash-clusters-top" id="dash-top10" data-filter-region data-filter-results>
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Top 10 clusters</h3><p class="chart-sub">highest coverage this month · tap a cluster for its schools</p></div>
+                        <div class="min-w-0"><h3 class="chart-title">Top 10 clusters</h3><p class="chart-sub">highest coverage this month{{ $cl['filter']['label'] ? ' · '.$cl['filter']['label'] : '' }} · tap a cluster for its schools</p></div>
+                    {{-- 03-12-2026 (later, user request): narrow the Top 10 to a District / Block; only this card reloads (filter-partial.js) --}}
+                    <form method="GET" action="{{ route('dashboard') }}" class="top10-filter" data-filter data-loader-text="Loading clusters…">
+                        <label class="visually-hidden" for="t10-d">District</label>
+                        <select id="t10-d" name="top_district" class="form-select form-select-sm" data-autosubmit onchange="this.form.top_block && (this.form.top_block.value='')">
+                            <option value="">All districts</option>
+                            @foreach ($cl['filter']['districts'] as $id => $name)<option value="{{ $id }}" @selected($cl['filter']['district_id'] === $id)>{{ $name }}</option>@endforeach
+                        </select>
+                        @if ($cl['filter']['district_id'])
+                            <label class="visually-hidden" for="t10-b">Block</label>
+                            <select id="t10-b" name="top_block" class="form-select form-select-sm" data-autosubmit>
+                                <option value="">All blocks</option>
+                                @foreach ($cl['filter']['blocks'] as $id => $name)<option value="{{ $id }}" @selected($cl['filter']['block_id'] === $id)>{{ $name }}</option>@endforeach
+                            </select>
+                        @endif
+                    </form>
                     </header>
                     @if ($cl['top'])
                         {{-- 03-12-2026 (later): one aligned table (was a two-column list with chips that overflowed and left half the card empty) --}}
@@ -106,137 +121,11 @@
                             </tbody>
                         </table>
                     @else
-                        <div class="dash-empty"><i class="bi bi-trophy"></i>No cluster has an inspection this month yet.</div>
+                        <div class="dash-empty"><i class="bi bi-trophy"></i>{{ $cl['filter']['label'] ? 'No cluster of '.$cl['filter']['label'].' has an inspection this month yet.' : 'No cluster has an inspection this month yet.' }}</div>
                     @endif
                 </section>
             </div>
             <div class="col-xl-4">
-                <section class="card chart-card h-100" data-chart="dash-cluster-bands">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Clusters by coverage</h3><p class="chart-sub">how many clusters are in each band</p></div>
-                        <div class="dash-chart-total"><b>{{ number_format($cl['inspected']) }}</b><span>of {{ number_format($cl['total']) }} inspected</span></div>
-                    </header>
-                    @if ($cl['total'])
-                        @php $bandMax = max(1, collect($cl['bands'])->max('count')); $upper = null; @endphp
-                        <figure class="chart-meters m-0" role="img" aria-label="Clusters by coverage: {{ collect($cl['bands'])->map(fn ($b) => $b['label'].' '.$b['count'])->implode(', ') }}">
-                            @foreach ($cl['bands'] as $b)
-                                <div class="chart-meter-row is-compact">
-                                    <div class="chart-meter-name"><span class="chart-meter-label">{{ $b['label'] }}<small>{{ $upper === null ? $b['min'].'% and above' : ($b['min'] === 0 ? 'below '.$upper.'%' : $b['min'].'–'.($upper - 1).'%') }}</small></span></div>
-                                    <div class="chart-meter-line">
-                                        <span class="chart-track band-{{ $b['tone'] }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $b['label'] }} · {{ $b['count'] }} cluster(s) · {{ $share($b['count'], $cl['total']) }}"><i style="width: {{ round($b['count'] * 100 / $bandMax) }}%"></i></span>
-                                        <b class="chart-meter-val">{{ number_format($b['count']) }}</b>
-                                    </div>
-                                </div>
-                                @php $upper = $b['min']; @endphp
-                            @endforeach
-                        </figure>
-                        <p class="chart-foot"><i class="bi bi-check2-all"></i> {{ number_format($cl['full']) }} cluster{{ $cl['full'] === 1 ? '' : 's' }} with every school inspected</p>
-                    @else
-                        <div class="dash-empty"><i class="bi bi-diagram-3"></i>Load the Location Master and School Master first.</div>
-                    @endif
-                </section>
-            </div>
-        </div>
-    </section>
-
-    {{-- ================= Activity & districts ================= --}}
-    <section class="dash-section" data-section="activity">
-        {!! $section('bi-activity', 'Activity & districts', $month.' · submitted inspections · state coverage '.$pct($ch['coverage_total']['pct'])) !!}
-        <div class="row g-4">
-            <div class="col-xl-8">
-                <section class="card chart-card h-100" data-chart="dash-days">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Inspections per day</h3><p class="chart-sub">1st to today · tap a column for the day</p></div>
-                        <div class="dash-chart-total"><b>{{ number_format($ch['total']) }}</b><span>this month</span></div>
-                    </header>
-                    @if ($ch['total'])
-                        <x-chart.columns :points="$ch['days']" unit="inspection(s)" />
-                    @else
-                        <div class="dash-empty"><i class="bi bi-inbox"></i>No inspection submitted this month yet.</div>
-                    @endif
-                </section>
-            </div>
-            <div class="col-xl-4">
-                <section class="card chart-card h-100" data-chart="dash-levels">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-diagram-3"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Inspections by level</h3><p class="chart-sub">who submitted them</p></div>
-                    </header>
-                    @if ($ch['total'])
-                        <div class="chart-pie-stack">
-                            <x-chart.pie unit="inspection(s)" :center="number_format($ch['total'])" caption="inspections"
-                                :parts="collect($ch['levels'])->map(fn ($n, $lv) => ['label' => $levelNames[$lv], 'value' => $n, 'class' => 'lv-'.$lv])->values()->all()" />
-                            <ul class="chart-legend-list">
-                                @foreach ($ch['levels'] as $lv => $n)
-                                    <li class="{{ $n ? '' : 'is-empty' }}" data-level="{{ $lv }}"><i class="chart-key lv-{{ $lv }}"></i><span>{{ $levelNames[$lv] }} officers</span><b>{{ number_format($n) }}</b><small>{{ $share($n, $ch['total']) }}</small></li>
-                                @endforeach
-                            </ul>
-                        </div>
-                    @else
-                        <div class="dash-empty"><i class="bi bi-diagram-3"></i>No inspection submitted this month yet.</div>
-                    @endif
-                </section>
-            </div>
-            <div class="col-12">
-                @if ($ch['coverage']->isNotEmpty())
-                    <x-chart.meter-list class="h-100" data-chart="dash-coverage" icon="bi-geo-alt" :limit="10" more="in the Coverage Report"
-                        title="Coverage by district" :subtitle="$month.' · highest first · tap a name to open it'"
-                        :series="[['key' => 'pct', 'label' => 'Coverage', 'class' => 's-green']]"
-                        :rows="$ch['coverage']->map(fn ($r) => [
-                            'name' => $r['name'],
-                            'href' => route('reports.coverage', ['district_id' => $r['id']]),
-                            'values' => ['pct' => $r['pct']],
-                            'text' => ['pct' => $pct($r['pct'])],
-                            'tips' => ['pct' => $r['name'].' · Coverage '.$pct($r['pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools'],
-                        ])->all()" />
-                @else
-                    <section class="card chart-card h-100"><div class="dash-empty"><i class="bi bi-geo-alt"></i>Load the Location Master and School Master first.</div></section>
-                @endif
-            </div>
-        </div>
-    </section>
-
-    {{-- ================= Officers ================= --}}
-    <section class="dash-section">
-        {!! $section('bi-people', 'Officers', $month.' · who is inspecting, and where the internet failed') !!}
-        <div class="row g-4">
-            <div class="col-lg-6 col-xl-4">
-                <x-chart.meter-list class="h-100" data-chart="dash-officers" icon="bi-person-check" :limit="4"
-                    title="Officers active by level" subtitle="submitted at least one inspection ÷ active officers"
-                    :series="[['key' => 'active', 'label' => 'Active', 'class' => 's-blue']]"
-                    :rows="collect($ch['officers'])->map(fn ($o) => [
-                        'name' => $o['label'],
-                        'values' => ['active' => $o['total'] ? $o['active'] * 100 / $o['total'] : 0],
-                        'text' => ['active' => number_format($o['active']).' of '.number_format($o['total'])],
-                        'tips' => ['active' => $o['label'].' officers · '.number_format($o['active']).' of '.number_format($o['total']).' submitted this month'],
-                    ])->values()->all()" />
-            </div>
-            <div class="col-lg-6 col-xl-4">
-                <section class="card chart-card h-100" data-chart="dash-top">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Top officers</h3><p class="chart-sub">most inspections submitted this month</p></div>
-                    </header>
-                    @forelse ($ch['top'] as $i => $o)
-                        @if ($loop->first)<ol class="top-officers">@endif
-                        <li>
-                            <span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span>
-                            <span class="top-officer-body">
-                                <span class="top-officer-name">{{ $o['name'] }}</span>
-                                <small>{{ $o['level'] }}@if ($o['place']) · {{ $o['place'] }}@endif</small>
-                                <span class="chart-track s-blue" aria-hidden="true"><i style="width: {{ round($o['count'] * 100 / $topMax) }}%"></i></span>
-                            </span>
-                            <b class="top-officer-count">{{ number_format($o['count']) }}</b>
-                        </li>
-                        @if ($loop->last)</ol>@endif
-                    @empty
-                        <div class="dash-empty"><i class="bi bi-trophy"></i>No inspection submitted this month yet.</div>
-                    @endforelse
-                </section>
-            </div>
-            <div class="col-lg-12 col-xl-4">
                 <section class="card chart-card h-100" data-chart="dash-network">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-wifi-off"></i></span>
@@ -259,6 +148,50 @@
                     @else
                         <div class="dash-empty"><i class="bi bi-wifi"></i>No school reported a network problem this month.</div>
                     @endif
+                </section>
+            </div>
+        </div>
+    </section>
+
+    {{-- ================= Activity (03-12-2026, later: inspections by level, coverage by district and officers by level removed) ================= --}}
+    <section class="dash-section" data-section="activity">
+        {!! $section('bi-activity', 'Activity', $month.' · submitted inspections and who did the most') !!}
+        <div class="row g-4">
+            <div class="col-xl-8">
+                <section class="card chart-card h-100" data-chart="dash-days">
+                    <header class="chart-head">
+                        <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
+                        <div class="min-w-0"><h3 class="chart-title">Inspections per day</h3><p class="chart-sub">1st to today · tap a column for the day</p></div>
+                        <div class="dash-chart-total"><b>{{ number_format($ch['total']) }}</b><span>this month</span></div>
+                    </header>
+                    @if ($ch['total'])
+                        <x-chart.columns :points="$ch['days']" unit="inspection(s)" />
+                    @else
+                        <div class="dash-empty"><i class="bi bi-inbox"></i>No inspection submitted this month yet.</div>
+                    @endif
+                </section>
+            </div>
+            <div class="col-xl-4">
+                <section class="card chart-card h-100" data-chart="dash-top">
+                    <header class="chart-head">
+                        <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
+                        <div class="min-w-0"><h3 class="chart-title">Top officers</h3><p class="chart-sub">most inspections submitted this month</p></div>
+                    </header>
+                    @forelse ($ch['top'] as $i => $o)
+                        @if ($loop->first)<ol class="top-officers">@endif
+                        <li>
+                            <span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span>
+                            <span class="top-officer-body">
+                                <span class="top-officer-name">{{ $o['name'] }}</span>
+                                <small>{{ $o['level'] }}@if ($o['place']) · {{ $o['place'] }}@endif</small>
+                                <span class="chart-track s-blue" aria-hidden="true"><i style="width: {{ round($o['count'] * 100 / $topMax) }}%"></i></span>
+                            </span>
+                            <b class="top-officer-count">{{ number_format($o['count']) }}</b>
+                        </li>
+                        @if ($loop->last)</ol>@endif
+                    @empty
+                        <div class="dash-empty"><i class="bi bi-trophy"></i>No inspection submitted this month yet.</div>
+                    @endforelse
                 </section>
             </div>
         </div>

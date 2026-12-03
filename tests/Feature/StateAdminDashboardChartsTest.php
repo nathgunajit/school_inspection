@@ -64,16 +64,21 @@ class StateAdminDashboardChartsTest extends TestCase
         $admin = $this->admin();
         $res = $this->actingAs($admin)->get(route('dashboard'))->assertOk()
             ->assertSee('data-admin-charts', false)
-            ->assertSee('Coverage by district')->assertSee('Inspections per day')->assertSee('Rating bands')->assertSee('Inspections by level')
+            ->assertSee('Inspections per day')->assertSee('Rating bands')->assertSee('No internet at the school')
             ->assertDontSee('Recent submissions')->assertDontSee('Continue where you left off')->assertDontSee('Drafts in progress')
-            ->assertSeeInOrder(['Activity', 'Coverage', 'Officers', 'Ratings &amp; calendar'], false);
-        foreach (['dash-coverage', 'dash-days', 'dash-bands', 'dash-levels', 'dash-trend', 'dash-officers', 'dash-top', 'dash-network'] as $chart) {
+            // 03-12-2026 (later, user request): the less relevant charts are gone; "No internet" replaces "Clusters by coverage"
+            ->assertDontSee('Coverage by district')->assertDontSee('Inspections by level')->assertDontSee('Officers active by level')->assertDontSee('Clusters by coverage')
+            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'Top 10 clusters', 'No internet at the school', 'data-section="activity"', 'Ratings &amp; calendar'], false);
+        foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-top', 'dash-network', 'dash-clusters-top', 'dash-schools'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
+        }
+        foreach (['dash-coverage', 'dash-levels', 'dash-officers', 'dash-cluster-bands'] as $gone) {
+            $res->assertDontSee('data-chart="'.$gone.'"', false);
         }
 
         $ch = $res->viewData('charts');
         $this->assertSame(4, $ch['total']);
-        $this->assertSame(['state' => 0, 'district' => 1, 'block' => 1, 'cluster' => 2], $ch['levels']);
+        $this->assertArrayNotHasKey('levels', $ch);
         $this->assertCount(20, $ch['days'], '1st to today');
         $days = collect($ch['days'])->mapWithKeys(fn ($d) => [$d['date']->format('j') => $d['value']]);
         $this->assertSame([2, 1, 1, 0], [$days[3], $days[18], $days[20], $days[19]]);
@@ -82,11 +87,10 @@ class StateAdminDashboardChartsTest extends TestCase
         $bands = collect($ch['bands']['list'])->pluck('count', 'label');
         $this->assertSame([1, 1, 0], [$bands['Excellent'], $bands['Good'], $bands['Unsatisfactory']]);
 
-        // coverage by district = the Coverage Report's own figure (3 schools of the district inspected this month)
-        $row = $ch['coverage']->firstWhere('id', $cluster->block->district_id);
-        $this->assertSame(3, $row['inspected']);
-        $report = $this->get(route('reports.coverage'))->viewData('rows')->firstWhere('id', $cluster->block->district_id);
-        $this->assertSame($report['pct'], $row['pct']);
+        // the coverage figures are the Coverage Report's own (3 schools of the district inspected this month)
+        $report = $this->get(route('reports.coverage'))->viewData('summary');
+        $this->assertSame([$report['inspected'], $report['pct']], [$ch['coverage_total']['inspected'], $ch['coverage_total']['pct']]);
+        $this->assertArrayNotHasKey('coverage', $ch);
 
         // 03-12-2026 (later): state-wide KPI tiles (the officer tiles count the viewer's own inspections, 0 for the admin)
         $k = $ch['kpis'];
@@ -99,9 +103,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame(round(100 / $schools, 1), $ch['trend'][4]['value']);
         $this->assertSame(round(300 / $schools, 1), $ch['trend'][5]['value']);
 
-        // officers active by level: who submitted this month (the block officer's draft does not count, the 18 Nov one does)
-        $this->assertSame([1, 1, 1], [$ch['officers']['cluster']['active'], $ch['officers']['block']['active'], $ch['officers']['district']['active']]);
-        $this->assertGreaterThanOrEqual(1, $ch['officers']['cluster']['total']);
+        $this->assertArrayNotHasKey('officers', $ch);
 
         // top officers: the CRCC first (2), then the block and district officers (1 each)
         $this->assertSame([$crcc->name, 2], [$ch['top'][0]['name'], $ch['top'][0]['count']]);
@@ -133,7 +135,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
             ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertSee('<span class="kpi-label">Clusters inspected', false)
             ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertDontSee('Not inspected')
-            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"', 'Officers'], false)
+            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"'], false)
             ->assertSee('How often schools were inspected')->assertSee('Top 10 clusters')
             ->assertSee('class="top-clusters"', false)
             ->assertSeeInOrder(['<th>Cluster</th><th>Block / District</th><th>Coverage</th>', $cluster->label, $cluster->block->label, $cluster->block->district->label], false)
@@ -146,7 +148,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame(['1' => 1, '2' => 0, '3+' => 1], $sc['by_count'], 'only the inspected schools');
 
         $cl = $ch['clusters'];
-        $this->assertSame(array_sum(array_column($cl['bands'], 'count')), $cl['total']);
+        $this->assertArrayNotHasKey('bands', $cl);
         $this->assertSame(1, $cl['inspected'], 'only this cluster has an inspection');
         $this->assertArrayNotHasKey('attention', $cl);
         $this->assertCount(1, $cl['top'], 'the Top 10 lists only clusters with an inspection');
@@ -154,6 +156,38 @@ class StateAdminDashboardChartsTest extends TestCase
             [$cl['top'][0]['name'], $cl['top'][0]['block'], $cl['top'][0]['district'], $cl['top'][0]['inspected']]);
         $this->assertStringContainsString('cluster_id='.$cluster->id, $cl['top'][0]['url']);
         $this->assertSame([1, $cl['total']], [$ch['kpis']['clusters_inspected'], $ch['kpis']['clusters']]);
+    }
+
+    /** 03-12-2026 (later): the Top 10 clusters can be narrowed to a District and a Block. */
+    public function test_top_10_clusters_filter_by_district_and_block(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $other = $this->otherCluster($cluster); // another district
+        $sameBlock = Cluster::where('block_id', $cluster->block_id)->where('id', '!=', $cluster->id)->orderBy('id')->first();
+        foreach ([$cluster, $other] + ($sameBlock ? [2 => $sameBlock] : []) as $k => $c) {
+            $s = School::where('cluster_id', $c->id)->orderBy('id')->first();
+            $this->inspection($s, $this->officer(UserLevel::Cluster, $c, ['mobile' => '912340010'.$k]), '2026-11-1'.$k);
+        }
+        $admin = $this->admin();
+        $all = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
+        $this->assertCount($sameBlock ? 3 : 2, $all->viewData('charts')['clusters']['top']);
+        $all->assertSee('name="top_district"', false)->assertSee('All districts')->assertDontSee('name="top_block"', false);
+
+        $districtId = $cluster->block->district_id;
+        $res = $this->get(route('dashboard', ['top_district' => $districtId]))->assertOk()->assertSee('name="top_block"', false);
+        $cl = $res->viewData('charts')['clusters'];
+        $this->assertSame($districtId, $cl['filter']['district_id']);
+        $this->assertSame([$cluster->block->district->label], array_values(array_unique(array_column($cl['top'], 'district'))));
+        $this->assertNotContains($other->label, array_column($cl['top'], 'name'));
+        $this->assertSame($all->viewData('charts')['clusters']['inspected'], $cl['inspected'], 'the section figures stay for the whole state');
+
+        $byBlock = $this->get(route('dashboard', ['top_district' => $districtId, 'top_block' => $cluster->block_id]))->viewData('charts')['clusters'];
+        $this->assertSame($cluster->block_id, $byBlock['filter']['block_id']);
+        $this->assertSame([$cluster->block->label], array_values(array_unique(array_column($byBlock['top'], 'block'))));
+
+        // a district or block that is not in view is ignored
+        $this->assertNull($this->get(route('dashboard', ['top_district' => 999999]))->viewData('charts')['clusters']['filter']['district_id']);
+        $this->assertNull($this->get(route('dashboard', ['top_block' => $cluster->block_id]))->viewData('charts')['clusters']['filter']['block_id'], 'a block needs its district');
     }
 
     public function test_ratings_hidden_and_officers_keep_their_lists(): void
