@@ -212,7 +212,8 @@ class HolidayController extends Controller
         $from = Carbon::parse($days->first()->date);
         $to = Carbon::parse($days->last()->date);
 
-        return redirect()->route('holidays.index', ['month' => $from->format('Y-m')] + ($request->user()->level->isStateWide() ? ['district' => $district] : []))
+        return ($request->input('back') === 'dashboard' ? redirect()->route('dashboard') // 03-12-2026: from the dashboard calendar's day popup
+            : redirect()->route('holidays.index', ['month' => $from->format('Y-m')] + ($request->user()->level->isStateWide() ? ['district' => $district] : [])))
             ->with('success', $data['w_name'].' withdrawn for '.$label.' on '.$days->count().' day'.($days->count() > 1 ? 's' : '')
                 .' ('.($from->isSameDay($to) ? $from->format('d M Y') : $from->format('d M').' – '.$to->format('d M Y')).'). Offices there work on those days.');
     }
@@ -267,7 +268,7 @@ class HolidayController extends Controller
         $from = Carbon::parse($touched->first()->date);
         $to = Carbon::parse($touched->last()->date);
 
-        return redirect()->route('holidays.index', ['month' => $from->format('Y-m')])
+        return ($request->input('back') === 'dashboard' ? redirect()->route('dashboard') : redirect()->route('holidays.index', ['month' => $from->format('Y-m')]))
             ->with('success', $data['w_name'].' withdrawn for all districts on '.$touched->count().' day'.($touched->count() > 1 ? 's' : '')
                 .' ('.($from->isSameDay($to) ? $from->format('d M Y') : $from->format('d M').' – '.$to->format('d M Y')).'). Offices everywhere work on those days.');
     }

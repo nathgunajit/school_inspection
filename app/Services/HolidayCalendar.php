@@ -185,13 +185,19 @@ class HolidayCalendar
      */
     public function dayData(User $user, CarbonInterface $day, iterable $holidays, bool $weeklyOff): array
     {
+        $holidays = collect($holidays);
+        // 03-12-2026: a state day off can be withdrawn from the popup (State Admin: a district or all; District Programmer: own)
+        $canWithdraw = $holidays->contains(fn (Holiday $h) => $h->isState() && $h->isOff())
+            && ($user->isStateAdmin() || ($user->can('manage_holidays') && $this->districtOf($user) !== null));
+
         return [
             'date' => $day->toDateString(),
             'label' => $day->format('l, j F Y'),
             'off' => $weeklyOff,
-            'holidays' => collect($holidays)->map(fn (Holiday $h) => [
+            'holidays' => $holidays->map(fn (Holiday $h) => [
                 'name' => $h->name, 'type' => $h->typeLabel(), 'chip' => $h->chipClass(), 'area' => $h->areaLabel(),
                 'remove' => $this->canManage($user, $h->district_id) ? route('holidays.destroy', $h) : null,
+                'withdraw' => $canWithdraw && $h->isState() && $h->isOff(),
             ])->values()->all(),
         ];
     }

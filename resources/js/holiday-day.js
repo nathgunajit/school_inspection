@@ -20,9 +20,32 @@ function open(cell) {
         <div class="holiday-day-row">
             <span class="holiday-chip ${esc(h.chip)}">${esc(h.type)}</span>
             <span class="flex-grow-1 min-w-0"><span class="d-block fw-semibold">${esc(h.name)}</span><span class="d-block text-xs text-secondary">${esc(h.area)}</span></span>
+            ${h.withdraw ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-day-withdraw-btn="${i}"><i class="bi bi-calendar-x"></i>Withdraw</button>` : ''}
             ${h.remove ? `<button type="button" class="btn btn-sm btn-outline-danger" data-day-remove-btn="${i}"><i class="bi bi-trash"></i>Remove</button>` : ''}
         </div>`).join('');
     modal.querySelector('[data-day-empty]').hidden = (day.holidays || []).length > 0;
+
+    // 03-12-2026: Withdraw a state holiday day for a district (or all districts) from the popup
+    const withdraw = modal.querySelector('[data-day-withdraw]');
+    const showWithdraw = (on) => {
+        if (withdraw) withdraw.hidden = !on;
+        const addForm = modal.querySelector('[data-day-add]');
+        if (addForm) addForm.hidden = on;
+    };
+    showWithdraw(false);
+    withdraw?.querySelector('.alert')?.remove();
+    list.querySelectorAll('[data-day-withdraw-btn]').forEach((btn) => btn.addEventListener('click', () => {
+        const h = day.holidays[Number(btn.dataset.dayWithdrawBtn)];
+        if (!withdraw || !h?.withdraw) return;
+        withdraw.querySelector('[name="w_name"]').value = h.name;
+        withdraw.querySelector('[name="w_from"]').value = day.date;
+        withdraw.querySelector('[name="w_to"]').value = day.date;
+        withdraw.querySelector('[name="year"]').value = day.date.slice(0, 4);
+        withdraw.querySelector('[data-day-withdraw-title]').textContent = `Withdraw ${h.name} on this date`;
+        withdraw.dataset.confirm = `Withdraw ${h.name} (${day.label}) for the chosen district(s)? Offices there will work on that day.`;
+        showWithdraw(true);
+        withdraw.querySelector('[name="w_reason"]').focus();
+    }));
 
     list.querySelectorAll('[data-day-remove-btn]').forEach((btn) => btn.addEventListener('click', () => {
         const h = day.holidays[Number(btn.dataset.dayRemoveBtn)];
@@ -47,6 +70,13 @@ function open(cell) {
 }
 
 document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-day-withdraw-cancel]')) {
+        const modal = document.getElementById('holiday-day');
+        modal.querySelector('[data-day-withdraw]').hidden = true;
+        const addForm = modal.querySelector('[data-day-add]');
+        if (addForm) addForm.hidden = false;
+        return;
+    }
     const cell = e.target.closest('[data-holiday-day]');
     if (cell) open(cell);
 });

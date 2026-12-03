@@ -409,6 +409,54 @@ class HolidayCalendarTest extends TestCase
         $this->assertSame([$empty->toDateString()], array_keys($this->dayCells($this->get(route('dashboard'))->getContent())));
     }
 
+    /** 03-12-2026: the calendar day popup withdraws the clicked state holiday day for a district or all districts. */
+    public function test_calendar_day_popup_withdraws_a_state_holiday_for_a_district_or_all(): void
+    {
+        config(['inspection.holidays.weekly_off' => []]);
+        $cluster = Cluster::orderBy('id')->first();
+        $own = $cluster->block->district_id;
+        $day = today()->startOfMonth()->addDays(9);
+        $next = $day->copy()->addDay();
+        Holiday::create(['date' => $day->toDateString(), 'name' => 'Popup Puja', 'district_id' => null]);
+        Holiday::create(['date' => $next->toDateString(), 'name' => 'Popup Puja', 'district_id' => null]);
+        Holiday::create(['date' => $day->toDateString(), 'name' => 'Local Fair', 'district_id' => $own]);
+        $admin = $this->admin();
+
+        // the State Admin: Withdraw on the state day only, All districts offered
+        $page = $this->actingAs($admin)->get(route('holidays.index', ['district' => 'all']))->assertOk()
+            ->assertSee('data-day-withdraw', false)->assertSee('<option value="all"', false)->getContent();
+        $rows = collect($this->dayCells($page)[$day->toDateString()]['holidays'])->keyBy('name');
+        $this->assertTrue($rows['Popup Puja']['withdraw']);
+        $this->assertFalse($rows['Local Fair']['withdraw']);
+        $this->assertTrue($this->dayCells($this->get(route('dashboard'))->getContent())[$day->toDateString()]['holidays'][0]['withdraw']);
+
+        // withdrawing from the dashboard popup: that one day, every district, back to the dashboard
+        $this->post(route('holidays.withdraw'), ['_day_w' => 1, 'back' => 'dashboard', 'w_name' => 'Popup Puja', 'w_from' => $day->toDateString(),
+            'w_to' => $day->toDateString(), 'year' => $day->year, 'w_district_id' => 'all', 'w_reason' => 'Working day ordered'])
+            ->assertRedirect(route('dashboard'))->assertSessionHas('success');
+        $calendar = app(HolidayCalendar::class);
+        $other = $this->otherCluster($cluster)->block->district_id;
+        $this->assertTrue($calendar->isWorkingDay($day, $other));
+        $this->assertFalse($calendar->isWorkingDay($day, $own), 'the district\'s own local holiday stays');
+        $this->assertFalse($calendar->isWorkingDay($next, $other), 'only the clicked day');
+
+        // an error reopens the popup with the withdraw form
+        $this->post(route('holidays.withdraw'), ['_day_w' => 1, 'back' => 'dashboard', 'w_name' => 'Popup Puja', 'w_from' => $next->toDateString(),
+            'w_to' => $next->toDateString(), 'year' => $next->year, 'w_district_id' => 'all', 'w_reason' => '']);
+        $this->get(route('dashboard'))->assertSee('data-reopen', false)->assertSee('Withdraw Popup Puja on this date');
+
+        // the District Programmer: own district only, no All option; an ordinary officer: no Withdraw
+        $dp = $this->districtProgrammer($cluster);
+        $page = $this->actingAs($dp)->get(route('holidays.index'))->assertOk()->assertSee('data-day-withdraw', false)->assertDontSee('<option value="all"', false)->getContent();
+        $this->assertTrue($this->dayCells($page)[$next->toDateString()]['holidays'][0]['withdraw']);
+        $this->post(route('holidays.withdraw'), ['_day_w' => 1, 'w_name' => 'Popup Puja', 'w_from' => $next->toDateString(), 'w_to' => $next->toDateString(),
+            'year' => $next->year, 'w_district_id' => $own, 'w_reason' => 'Local order'])->assertSessionHasNoErrors();
+        $this->assertTrue(app(HolidayCalendar::class)->isWorkingDay($next, $own));
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        $page = $this->actingAs($crcc)->get(route('holidays.index'))->assertOk()->assertDontSee('data-day-withdraw', false)->getContent();
+        $this->assertFalse(collect($this->dayCells($page))->flatMap(fn ($c) => $c['holidays'])->contains(fn ($h) => $h['withdraw']));
+    }
+
     public function test_day_popup_remove_only_for_the_district_managers_own_holidays(): void
     {
         $cluster = Cluster::orderBy('id')->first();
