@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * 03-12-2026: School Display Settings (Admin Settings, State Admin, one row for the whole state).
  * radius_check: a school opens on Find School ("+ New inspection") and an inspection starts only within radius_m of
- * the school (App\Support\StartRadius). Separate from the Coverage settings, which are for the coverage report only.
+ * the school (App\Support\StartRadius). Set on Admin Settings → Inspection Rules. 03-12-2026: radius_m is also the
+ * distance a visit must be made within to count in the Coverage Report (the separate Coverage Settings were removed).
  */
 class SchoolDisplaySetting extends Model
 {

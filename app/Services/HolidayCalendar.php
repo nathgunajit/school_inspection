@@ -117,10 +117,14 @@ class HolidayCalendar
         return $this->holiday($date, $districtId) !== null;
     }
 
-    /** Weekly off days (0 = Sunday … 6 = Saturday). */
+    /**
+     * Weekly off days (0 = Sunday … 6 = Saturday). 03-12-2026: one state-wide setting on the Holiday Calendar
+     * (CalendarSetting); $override is no longer used (Today's Schools had its own weekly off days, a duplicate) and is
+     * kept only so the callers' signatures stay.
+     */
     public function weeklyOff(?array $override = null): array
     {
-        return array_map('intval', $override ?? config('inspection.holidays.weekly_off', [0]));
+        return array_values(array_map('intval', \App\Models\CalendarSetting::current()->weekly_off ?? []));
     }
 
     public function isWorkingDay(CarbonInterface|string $date, ?int $districtId, ?array $weeklyOff = null): bool

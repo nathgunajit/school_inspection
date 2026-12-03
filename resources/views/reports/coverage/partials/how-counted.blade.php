@@ -1,4 +1,4 @@
-{{-- 27-11-2026: the Coverage Settings sentence, for every report user. $how = CoverageReportService::howCounted() --}}
+{{-- 27-11-2026: how the report is counted, for every report user. $how = CoverageReportService::howCounted() --}}
 <p class="cov-how" role="note">
     <i class="bi bi-info-circle"></i>
     <span><b class="cov-how-title">How this report is counted:</b> It shows <b>{{ $how['period_name'] }} ({{ $how['period_dates'] }})</b> and counts the visits made then.

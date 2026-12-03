@@ -95,12 +95,7 @@
 
                             <div class="col-12"><div class="setting-checks">
                                 <div class="form-check"><input class="form-check-input" type="checkbox" name="carry_forward" value="1" id="cf{{ $i }}" @checked($r->carry_forward)><label class="form-check-label" for="cf{{ $i }}"><b>Pending school list</b><span>Schools not visited move to the next working day (up to {{ \App\Services\DailySchoolListService::CARRY_DAYS }} days), on top of the daily limit.</span></label></div>
-                                <div class="form-check"><input class="form-check-input" type="checkbox" name="skip_blocked" value="1" id="sb{{ $i }}" @checked($r->skip_blocked)><label class="form-check-label" for="sb{{ $i }}"><b>Skip schools taken by another officer</b><span>Being inspected now, or already inspected by someone else in the period below.</span></label>
-                                    {{-- 26-11-2026: the period is chosen here (Same day / This week / This month) --}}
-                                    <div class="d-flex flex-wrap gap-3 mt-1" role="radiogroup" aria-label="Period for skipping schools taken by another officer">
-                                        @foreach (DS::SKIP_WINDOWS as $k => $l)<div class="form-check"><input class="form-check-input" type="radio" name="skip_window" value="{{ $k }}" id="sw{{ $i }}{{ $k }}" @checked(($r->skip_window ?: 'month') === $k)><label class="form-check-label" for="sw{{ $i }}{{ $k }}">{{ $l }}</label></div>@endforeach
-                                    </div>
-                                    @error('skip_window')<div class="text-danger text-xs mt-1">{{ $message }}</div>@enderror</div>
+                                <div class="form-check"><input class="form-check-input" type="checkbox" name="skip_blocked" value="1" id="sb{{ $i }}" @checked($r->skip_blocked)><label class="form-check-label" for="sb{{ $i }}"><b>Skip schools taken by another officer</b><span>Being inspected now, or blocked by the @if ($isState)<a href="{{ route('admin.inspection-rules') }}">Inspection Rules</a>@else Inspection Rules @endif period ({{ strtolower(\App\Models\InspectionStartSetting::current()->label()) }}).</span></label></div>
                             </div></div>
 
                             <div class="col-sm-6"><label class="form-label">Recently visited restriction</label>
@@ -109,11 +104,9 @@
                             <div class="col-sm-6"><label class="form-label">Maximum distance <span class="opt">optional</span></label>
                                 <div class="input-group"><input type="number" name="max_distance_km" min="1" max="500" value="{{ $r->max_distance_km }}" class="form-control" placeholder="Any"><span class="input-group-text">km</span></div>
                                 <div class="form-text">From the officer's office (route start point). Schools without GPS stay in.</div></div>
-                            <div class="col-12"><label class="form-label">Weekly off days</label>
-                                <div class="d-flex flex-wrap gap-3">
-                                    @foreach ($days as $n => $d)<div class="form-check"><input class="form-check-input" type="checkbox" name="weekly_off[]" value="{{ $n }}" id="wo{{ $i }}{{ $n }}" @checked(in_array($n, $r->weekly_off ?? [], true))><label class="form-check-label" for="wo{{ $i }}{{ $n }}">{{ $d }}</label></div>@endforeach
-                                </div>
-                                <div class="form-text">Holidays come from the <a href="{{ route('holidays.index') }}">Holiday Calendar</a>; no schools are shown on them.</div></div>
+                            {{-- 03-12-2026: weekly off days are set once, on the Holiday Calendar (was a duplicate here) --}}
+                            @php $offNames = collect(\App\Models\CalendarSetting::current()->weekly_off)->map(fn ($n) => $days[$n] ?? null)->filter()->implode(', '); @endphp
+                            <div class="col-12 text-sm text-secondary"><i class="bi bi-calendar-heart me-1"></i>No schools are shown on holidays and weekly off days (<b>{{ $offNames ?: 'none' }}</b>), both set on the <a href="{{ route('holidays.index') }}">Holiday Calendar</a>.</div>
                         </div>
 
                         {{-- V15 (26-11-2026): Skip and the alerts are set once by the State Administrator for every user --}}

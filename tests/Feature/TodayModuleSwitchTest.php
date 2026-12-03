@@ -17,7 +17,7 @@ class TodayModuleSwitchTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        DailyDisplaySetting::state()->update(['weekly_off' => []]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]);
     }
 
     private function switchTo(bool $on)

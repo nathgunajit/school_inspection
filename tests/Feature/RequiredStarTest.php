@@ -89,7 +89,7 @@ class RequiredStarTest extends TestCase
         $this->actingAs($this->admin());
         $pages = [
             route('admin.tlm.index'), route('admin.schools.create'), route('admin.locations.index'), route('admin.constituencies.index'),
-            route('admin.notice-types.index'), route('holidays.index'), route('notices.create'), route('reports.coverage.settings'),
+            route('admin.notice-types.index'), route('holidays.index'), route('notices.create'), route('admin.inspection-rules'),
             route('today.settings'), route('profile'),
         ];
         foreach ($pages as $url) {

@@ -157,51 +157,32 @@ class CoverageReportTest extends TestCase
         $this->assertSame(1, $this->summary($admin, $q)['unverified']);
     }
 
+    /** 03-12-2026: the visit distance is the Inspection Rules radius (Coverage Settings removed, the coverage radius is not read). */
     public function test_radius_setting_changes_verification(): void
     {
         [$s1] = $this->schools();
         $o = $this->officer(UserLevel::Cluster, $this->north);
         $this->visit($s1, $o, '2026-11-03', 'submitted', [(float) $s1->latitude + 0.009, (float) $s1->longitude]); // ~1 km
         $admin = $this->admin();
-        $this->assertSame(0, $this->summary($admin, ['cluster_id' => $this->north->id])['visited']);
-        CoverageSetting::state()->update(['verify_radius_m' => 1500]);
-        $this->assertSame(1, $this->summary($admin, ['cluster_id' => $this->north->id])['visited']);
-    }
-
-    /** 28-11-2026: State Admin "Any distance" (stored radius 0): every not-cancelled visit counts, even far or without a location. */
-    public function test_any_distance_counts_every_visit(): void
-    {
-        [$s1, $s2] = $this->schools();
-        $o = $this->officer(UserLevel::Cluster, $this->north);
-        $this->visit($s1, $o, '2026-11-03', 'draft', [(float) $s1->latitude + 1, (float) $s1->longitude]); // 100+ km away
-        $this->visit($s2, $o, '2026-11-04', 'submitted', [null, null]);                                     // no location
-        $admin = $this->admin();
         $q = ['cluster_id' => $this->north->id];
         $this->assertSame(0, $this->summary($admin, $q)['visited']);
-
-        $this->actingAs($admin)->put(route('reports.coverage.settings.update'), ['scope' => 'state', 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_any' => '1', 'verify_radius_m' => ''])
-            ->assertRedirect()->assertSessionHas('success', fn ($m) => str_contains($m, 'any distance'));
-        $this->assertSame(0, CoverageSetting::state()->verify_radius_m);
-        $s = $this->summary($admin, $q);
-        $this->assertSame([2, 0], [$s['visited'], $s['unverified']]);
-
-        $svc = app(CoverageReportService::class);
-        $this->assertTrue($svc->anyDistance());
-        $this->assertStringEndsWith('A visit counts at any distance from the school, wherever the officer was.', $svc->howCountedText(['type' => null, 'ref' => null, 'from' => null, 'to' => null, 'district_id' => null]));
-        $this->get(route('reports.coverage'))->assertOk()->assertSee('any distance');
-        $this->get(route('reports.coverage.settings'))->assertOk()->assertSee('name="verify_any" value="1" id="verify-any" data-cov-any checked', false);
-
-        // switched off again: a number is saved; off without a number goes back to the default
-        $this->put(route('reports.coverage.settings.update'), ['scope' => 'state', 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_any' => '0', 'verify_radius_m' => 700])->assertRedirect();
-        $this->assertSame(700, CoverageSetting::state()->verify_radius_m);
-        CoverageSetting::state()->update(['verify_radius_m' => 0]);
-        $this->put(route('reports.coverage.settings.update'), ['scope' => 'state', 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_any' => '0'])->assertRedirect();
-        $this->assertSame(500, CoverageSetting::state()->verify_radius_m);
-
-        // a District Programmer cannot set it (district rows have no radius)
-        $this->actingAs($this->districtProgrammer())->put(route('reports.coverage.settings.update'), ['scope' => 'state', 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_any' => '1'])->assertForbidden();
+        CoverageSetting::state()->update(['verify_radius_m' => 5000]);   // the old coverage distance: ignored
+        $this->assertSame(0, $this->summary($admin, $q)['visited']);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 1500]); // Inspection Rules radius
+        $this->assertSame(1, $this->summary($admin, $q)['visited']);
+        $this->assertStringEndsWith('A visit counts when the officer is within 1500 m of the school.', app(CoverageReportService::class)->radiusSentence());
     }
 
+    /** 03-12-2026: Coverage Settings are gone: the old address opens Inspection Rules; the report links there. */
+    public function test_coverage_settings_page_is_gone(): void
+    {
+        $admin = $this->admin();
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('reports.coverage.settings'));
+        $this->actingAs($admin)->get('/reports/coverage/settings')->assertRedirect(route('admin.inspection-rules'));
+        $this->get(route('reports.coverage'))->assertOk()->assertSee(route('admin.inspection-rules'), false)->assertSee('Visit distance');
+        $this->get(route('dashboard'))->assertDontSee('Coverage Settings');
+        $this->actingAs($this->districtProgrammer())->get('/reports/coverage/settings')->assertForbidden();
+    }
     public function test_area_rows_list_every_area_sorted_by_unique_visits(): void
     {
         $o = $this->officer(UserLevel::Cluster, $this->north);
@@ -283,13 +264,6 @@ class CoverageReportTest extends TestCase
         $this->assertSame($say['inspection'], $byItem['Inspection Coverage'][2]);
         $pdf = app(CoverageReportService::class)->pdfSections($o, $this->filters($o));
         $this->assertSame(CoverageReportService::SUMMARY_HEADS, $pdf[0]['headings']);
-
-        // settings (03-12-2026: the visit distance only) and a plain success message
-        $admin = $this->admin();
-        $this->actingAs($admin)->get(route('reports.coverage.settings'))->assertOk()
-            ->assertSee('Visit distance for coverage')->assertDontSee('Period and cycle: what is the difference?')->assertDontSee('name="period_type"', false);
-        $this->actingAs($admin)->put(route('reports.coverage.settings.update'), ['verify_any' => '0', 'verify_radius_m' => 500])
-            ->assertSessionHas('success', 'Coverage settings saved. A visit counts when the officer is within 500 m of the school.');
     }
 
     /**
@@ -323,30 +297,16 @@ class CoverageReportTest extends TestCase
         $this->assertStringContainsString('has a submitted inspection from 01 Oct 2026 to 31 Oct 2026', $custom->viewData('explain')['inspection']);
     }
 
-    /** 03-12-2026: Coverage Settings hold only the visit distance (State Admin); period and cycle are fixed. */
-    public function test_settings_hold_only_the_visit_distance(): void
+    /** 03-12-2026: the report opens on this month; an old district coverage row is never used. */
+    public function test_the_report_opens_on_this_month_and_ignores_old_district_rows(): void
     {
         $admin = $this->admin();
         $districtId = $this->north->block->district_id;
-
-        // the State Admin: only the distance; posted period / cycle are ignored
-        $this->actingAs($admin)->put(route('reports.coverage.settings.update'), ['scope' => 'state', 'period_type' => 'weekly', 'inspection_cycle' => 'yearly', 'verify_radius_m' => 300])->assertRedirect();
-        $this->assertSame([300, 'monthly', 'quarterly'], [CoverageSetting::state()->verify_radius_m, CoverageSetting::state()->period_type, CoverageSetting::state()->inspection_cycle]);
-        $this->assertSame(1, AuditLog::where('action', 'coverage_setting_updated')->count());
-        $this->put(route('reports.coverage.settings.update'), ['verify_radius_m' => 10])->assertSessionHasErrors('verify_radius_m');
-
-        // the report opens on this month; an old district row is not used
-        CoverageSetting::create(['district_id' => $districtId, 'period_type' => 'weekly', 'inspection_cycle' => 'monthly', 'verify_radius_m' => 500]);
-        $res = $this->get(route('reports.coverage', ['district_id' => $districtId]))->assertOk()->assertDontSee('Configured:');
+        CoverageSetting::create(['district_id' => $districtId, 'period_type' => 'weekly', 'inspection_cycle' => 'monthly', 'verify_radius_m' => 50]);
+        $res = $this->actingAs($admin)->get(route('reports.coverage', ['district_id' => $districtId]))->assertOk()->assertDontSee('Configured:');
         $this->assertSame(['monthly', '2026-11-01', '2026-11-30'], [$res->viewData('period')->type, $res->viewData('period')->fromDate(), $res->viewData('period')->toDate()]);
-
-        // District Programmer, District officer with Manage users, Block officer: no access, no menu item
-        $dp = $this->districtProgrammer();
-        $this->actingAs($dp)->get(route('reports.coverage.settings'))->assertForbidden();
-        $this->actingAs($dp)->put(route('reports.coverage.settings.update'), ['verify_radius_m' => 400])->assertForbidden();
-        $this->actingAs($dp)->get(route('reports.coverage'))->assertOk()->assertDontSee(route('reports.coverage.settings'), false);
-        $this->actingAs($this->officer(UserLevel::Block, $this->north))->get(route('reports.coverage.settings'))->assertForbidden();
-        $this->assertSame(300, CoverageSetting::state()->fresh()->verify_radius_m);
+        $this->assertSame(500, $res->viewData('radius'));
+        $this->actingAs($this->districtProgrammer())->get(route('reports.coverage'))->assertOk()->assertDontSee(route('admin.inspection-rules'), false);
     }
 
     /** 25-11-2026: the Excel and PDF hold the period picked on screen and name it (title, Summary, file name). */

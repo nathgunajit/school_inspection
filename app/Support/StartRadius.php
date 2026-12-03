@@ -10,8 +10,8 @@ use App\Models\User;
 /**
  * 01-12-2026: an inspection can be started (and a school opened from the "+ New inspection" page) only when the
  * officer is inside the school's radius. 03-12-2026: On / Off and the radius are set on **Admin Settings → Inspection
- * Rules** (SchoolDisplaySetting::current(), State Admin, one state-wide value, 500 m by default), no longer from the
- * Coverage settings (coverage report only), and nothing overrides them (the START_RADIUS_CHECK env switch is gone).
+ * Rules** (SchoolDisplaySetting::current(), State Admin, one state-wide value, 500 m by default), and nothing overrides
+ * them (the START_RADIUS_CHECK env switch is gone). The Coverage Report counts visits within the same radius.
  * Schools on the officer's Today's Schools list for today are not limited; schools without a map location are locked.
  */
 final class StartRadius

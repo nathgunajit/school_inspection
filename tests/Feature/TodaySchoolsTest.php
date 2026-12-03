@@ -29,7 +29,7 @@ class TodaySchoolsTest extends TestCase
         foreach ([1, 2] as $n) { // five schools in the cluster
             $base->replicate()->fill(['udise_code' => '1899999999'.$n, 'name' => 'Extra School '.$n])->save();
         }
-        DailyDisplaySetting::state()->update(['weekly_off' => []]); // the tests must not depend on the weekday
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]); // the tests must not depend on the weekday
     }
 
     private ?\App\Models\User $crccUser = null;
@@ -255,7 +255,7 @@ class TodaySchoolsTest extends TestCase
         $this->assertSame(0, DailySchoolList::count());
 
         Holiday::all()->each->delete();
-        DailyDisplaySetting::state()->update(['weekly_off' => [(int) today()->dayOfWeek]]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => [(int) today()->dayOfWeek]]);
         $this->get(route('today.index'))->assertOk()->assertSee('Weekly off');
         $this->assertSame(0, DailySchoolList::count());
     }
@@ -294,7 +294,9 @@ class TodaySchoolsTest extends TestCase
         $this->actingAs($admin)->get(route('today.settings'))->assertOk()->assertSee('All districts (state default)');
         $this->put(route('today.settings.update'), ['scope' => 'state'] + $payload)->assertRedirect();
         $state = DailyDisplaySetting::state()->fresh();
-        $this->assertSame([3, ['cluster', 'block'], [0, 6], false], [$state->daily_limit, $state->levels, $state->weekly_off, $state->prefer_issues]);
+        $this->assertSame([3, ['cluster', 'block'], false], [$state->daily_limit, $state->levels, $state->prefer_issues]);
+        // 03-12-2026: weekly off days are no longer set here (Holiday Calendar); a posted weekly_off is ignored
+        $this->assertSame([], \App\Models\CalendarSetting::current()->fresh()->weekly_off);
 
         $districtId = $this->cluster->block->district_id;
         $d = $this->officer(UserLevel::District, $this->cluster);

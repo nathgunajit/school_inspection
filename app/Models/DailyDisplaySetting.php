@@ -17,9 +17,6 @@ class DailyDisplaySetting extends Model
     /** V15 (26-11-2026): set by the State Administrator for every user; a district row always takes these from the state row. */
     public const STATE_ONLY_FIELDS = ['allow_skip', 'notify_enabled', 'notify_time', 'reminder_enabled', 'reminder_time'];
 
-    /** 26-11-2026: how long a school inspected by another officer stays off the list (skip_blocked). */
-    public const SKIP_WINDOWS = ['day' => 'Same day', 'week' => 'This week (Monday to Sunday)', 'month' => 'This month'];
-
     public const SELECTIONS = ['priority' => 'By priority (the options below)', 'random' => 'Random from the eligible schools'];
 
     protected $fillable = ['district_id', 'enabled', 'module_enabled', 'levels', 'daily_limit', 'selection', 'prefer_not_inspected', 'prefer_low_rating', 'low_rating_below',
@@ -95,13 +92,16 @@ class DailyDisplaySetting extends Model
     /**
      * 26-11-2026: a fingerprint of the values that decide which schools are on a list. A day's list made with another
      * stamp is refreshed on the officer's next view (DailySchoolListService::refresh()), so a settings change shows the
-     * same day. enabled / levels / weekly_off are not in it: they are checked on every view anyway.
+     * same day. enabled / levels / weekly off days are not in it: they are checked on every view anyway.
+     * 03-12-2026: the skip period is the Inspection Rules block period (the skip_window column is no longer used).
      */
     public function listStamp(): string
     {
+        $rules = InspectionStartSetting::current();
+
         return sha1(json_encode([(int) $this->daily_limit, (string) $this->selection, (bool) $this->prefer_not_inspected, (bool) $this->prefer_low_rating,
             (int) $this->low_rating_below, (bool) $this->prefer_issues, (bool) $this->prefer_less_visited, (bool) $this->carry_forward,
-            (int) $this->recent_days, (bool) $this->skip_blocked, (string) ($this->skip_window ?: 'month'), $this->max_distance_km === null ? null : (int) $this->max_distance_km]));
+            (int) $this->recent_days, (bool) $this->skip_blocked, (string) $rules->repeat_window, (bool) $rules->cross_level, $this->max_distance_km === null ? null : (int) $this->max_distance_km]));
     }
 
     /** A district row whose officer levels come from the state default. */

@@ -17,7 +17,8 @@
 @endphp
 <x-layouts.app title="Inspection Coverage Report">
     <x-slot:actions>
-        @can('state_admin')<a href="{{ route('reports.coverage.settings') }}" class="btn btn-light d-none d-sm-inline-flex"><i class="bi bi-sliders"></i>Configure</a>@endcan
+        {{-- 03-12-2026: the visit distance is the Inspection Rules radius (Coverage Settings removed) --}}
+        @can('state_admin')<a href="{{ route('admin.inspection-rules') }}" class="btn btn-light d-none d-sm-inline-flex" title="The visit distance is set in Inspection Rules"><i class="bi bi-sliders"></i>Visit distance</a>@endcan
         {{-- 23-11-2026 (V14): both downloads hold the view on screen (the selected tab, or the cluster's schools) --}}
         @can('export_excel')<span id="cov-actions" class="d-contents" data-filter-region>
             <a href="{{ route('reports.coverage.export', $keep + ['level' => $level]) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader title="Download the {{ $period->typeLabel() }} {{ $viewLabel }} report as Excel"><i class="bi bi-file-earmark-excel"></i>Excel · {{ $viewLabel }}</a>
@@ -274,7 +275,7 @@
             <dt>Why are the two percentages different?</dt><dd>Visit coverage counts any visit in the period (a draft too, if the officer was at the school); Inspection coverage counts only submitted forms in the same period.</dd>
             <dt>What do repeat visits mean?</dt><dd>A second or later counted visit to a school already visited in the period. The school is still counted once.</dd>
             <dt>What do the colours mean?</dt><dd>{{ $explain['bands'] }}.</dd>
-            <dt>Who sets the period and the distance?</dt><dd>The report opens on <b>this month</b>; pick another period above. The State Admin sets only the visit distance (Coverage Settings).</dd>
+            <dt>Who sets the period and the distance?</dt><dd>The report opens on <b>this month</b>; pick another period above. The visit distance ({{ $radius }} m) is the radius the State Admin sets in Inspection Rules.</dd>
         </dl>
     </details>
     </div>

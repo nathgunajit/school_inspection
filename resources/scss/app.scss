@@ -3127,3 +3127,12 @@ $half-holiday: #0284c7;
     &.is-off { border-left-color: #94a3b8; background: #f8fafc; }
     .today-module-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: .75rem; background: rgba($primary, .1); color: $primary; font-size: 1.3rem; flex: 0 0 auto; }
     .form-switch .form-check-input { width: 2.6rem; height: 1.35rem; } }
+
+// 03-12-2026: Admin Settings → Settings Overview cards
+.settings-card { border: 1px solid #e3e8ef; transition: box-shadow .15s ease, transform .15s ease; }
+.settings-card:hover { box-shadow: 0 6px 18px rgba(21, 101, 192, .10); transform: translateY(-1px); }
+.settings-card-icon { width: 36px; height: 36px; border-radius: 10px; display: inline-grid; place-items: center; background: rgba(21, 101, 192, .08); color: #1565c0; font-size: 1.1rem; flex-shrink: 0; }
+.settings-card-values { margin: 0; display: grid; gap: .25rem; }
+.settings-card-values > div { display: flex; justify-content: space-between; gap: .75rem; padding: .35rem .6rem; border-radius: 8px; background: #f6f8fb; font-size: .8125rem; }
+.settings-card-values dt { font-weight: 500; color: #5b6573; }
+.settings-card-values dd { margin: 0; font-weight: 600; color: #1f2937; text-align: right; }

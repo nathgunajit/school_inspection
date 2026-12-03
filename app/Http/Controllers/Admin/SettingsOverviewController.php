@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\CalendarSetting;
+use App\Models\DailyDisplaySetting;
+use App\Models\Holiday;
+use App\Models\InspectionStartSetting;
+use App\Models\RatingScheme;
+use App\Models\SchoolDisplaySetting;
+use App\Services\TestDataCleaner;
+use App\Support\StartRadius;
+
+/**
+ * 03-12-2026: Admin Settings → Settings Overview (State Admin). One card per settings page: what it controls in plain
+ * words, its key current values and an Open button, so the State Admin sees every setting in one place. Read only.
+ */
+class SettingsOverviewController extends Controller
+{
+    public function index()
+    {
+        $rules = InspectionStartSetting::current();
+        $near = SchoolDisplaySetting::current();
+        $today = DailyDisplaySetting::state();
+        $levels = ['cluster' => 'Cluster', 'block' => 'Block', 'district' => 'District', 'state' => 'State'];
+        $scheme = RatingScheme::where('is_active', true)->latest('id')->first();
+        $year = today()->year;
+
+        $cards = [
+            [
+                'title' => 'Inspection Rules', 'icon' => 'bi-shield-lock', 'route' => 'admin.inspection-rules',
+                'text' => 'When a school can be inspected again, whether different levels may inspect it the same day, and how close an officer must be to open and start an inspection (also the visit distance of the Coverage Report).',
+                'values' => [
+                    'Block after a submission' => InspectionStartSetting::WINDOWS[$rules->repeat_window] ?? $rules->repeat_window,
+                    'Different levels, same day' => $rules->cross_level ? 'Allowed' : 'Not allowed',
+                    'Only near the school' => $near->radius_check ? 'On' : 'Off',
+                    'Radius' => StartRadius::fmt($near->radius_m),
+                ],
+            ],
+            [
+                'title' => 'Today\'s Schools Settings', 'icon' => 'bi-signpost-split', 'route' => 'today.settings',
+                'text' => 'The daily list of schools each officer is asked to visit: who gets it, how many a day, how schools are picked, Skip and the alerts. A district can have its own list settings.',
+                'values' => [
+                    'Module' => DailyDisplaySetting::moduleOn() ? 'On' : 'Off',
+                    'Schools a day' => (string) $today->daily_limit,
+                    'Officers' => collect($today->levels ?? [])->map(fn ($l) => $levels[$l] ?? $l)->implode(', ') ?: 'None',
+                    'Districts with their own setting' => (string) DailyDisplaySetting::whereNotNull('district_id')->count(),
+                ],
+            ],
+            [
+                'title' => 'Holiday Calendar', 'icon' => 'bi-calendar-heart', 'route' => 'holidays.index',
+                'text' => 'State and district holidays and the weekly off days. No Today\'s Schools list, plan or alert is made on these days.',
+                'values' => [
+                    'Weekly off days' => CalendarSetting::current()->label(),
+                    'State holidays in '.$year => (string) Holiday::whereNull('district_id')->whereBetween('date', ["$year-01-01", "$year-12-31"])->count(),
+                ],
+            ],
+            [
+                'title' => 'Rating Settings', 'icon' => 'bi-star-half', 'route' => 'admin.rating.index',
+                'text' => 'How a submitted inspection is scored and which band (Good, Average…) it gets. Saving makes a new version; older ratings keep theirs.',
+                'values' => ['Scheme in use' => $scheme ? 'Version '.$scheme->version.($scheme->name ? ' · '.$scheme->name : '') : 'Not set'],
+            ],
+            [
+                'title' => 'Login Monitoring', 'icon' => 'bi-person-lock', 'route' => 'admin.login-report.index',
+                'text' => 'Who signed in and when, failed sign-ins and locked accounts. Read only.',
+                'values' => [],
+            ],
+            [
+                'title' => 'Audit Log', 'icon' => 'bi-shield-check', 'route' => 'admin.audit.index',
+                'text' => 'Every important action (settings changes, approvals, unlocks, downloads). Read only; older entries are moved to an Excel archive.',
+                'values' => ['Kept online' => (int) config('inspection.audit_retention_days', 30).' days'],
+            ],
+        ];
+        if (TestDataCleaner::enabled()) {
+            $cards[] = ['title' => 'Clean Test Data', 'icon' => 'bi-trash3', 'route' => 'admin.test-data.index',
+                'text' => 'Local test server only: delete test inspections, plans and logs.', 'values' => []];
+        }
+
+        return view('admin.settings-overview', ['cards' => $cards]);
+    }
+}

@@ -189,11 +189,10 @@ class TodaySchoolsController extends Controller
             'selection' => ['required', Rule::in(array_keys(DailyDisplaySetting::SELECTIONS))],
             'low_rating_below' => ['required', 'integer', 'min:1', 'max:100'],
             'recent_days' => ['required', 'integer', 'min:0', 'max:365'],
-            'weekly_off' => ['nullable', 'array'],
-            'weekly_off.*' => ['integer', 'between:0,6'],
             'max_distance_km' => ['nullable', 'integer', 'min:1', 'max:500'],
-            'skip_window' => ['nullable', Rule::in(array_keys(DailyDisplaySetting::SKIP_WINDOWS))],
-        ], ['daily_limit.max' => 'At most 10 schools a day.', 'skip_window.*' => 'Pick the period for skipping schools taken by another officer: same day, this week or this month.']);
+        ], ['daily_limit.max' => 'At most 10 schools a day.']);
+        // 03-12-2026: the skip period is the Inspection Rules one, and weekly off days are on the Holiday Calendar
+        // (both were duplicates here); posted skip_window / weekly_off are ignored
         foreach (['enabled', 'prefer_not_inspected', 'prefer_low_rating', 'prefer_issues', 'prefer_less_visited', 'carry_forward', 'skip_blocked'] as $flag) {
             $data[$flag] = $request->boolean($flag);
         }
@@ -201,9 +200,7 @@ class TodaySchoolsController extends Controller
         // District / State officers there follow the state default (DailyDisplaySetting::forDistrict())
         $allowed = $districtId ? DailyDisplaySetting::DISTRICT_LEVELS : ['cluster', 'block', 'district', 'state'];
         $data['levels'] = array_values(array_intersect($allowed, $data['levels'] ?? []));
-        $data['weekly_off'] = array_values(array_map('intval', $data['weekly_off'] ?? []));
         $data['max_distance_km'] = $data['max_distance_km'] ?? null;
-        if (empty($data['skip_window'])) { unset($data['skip_window']); } // not sent: keep the stored period (new rows: month)
         // V15: Skip and the notices are set once, by the State Administrator, for everyone
         if (! $districtId && $request->boolean('_alerts')) { // only the state form carries these (hidden _alerts)
             $data += $request->validate([
@@ -215,7 +212,10 @@ class TodaySchoolsController extends Controller
             }
         }
 
-        $row = DailyDisplaySetting::updateOrCreate(['district_id' => $districtId], $data + ['updated_by' => $user->id]);
+        // 03-12-2026: weekly_off is no longer set here (Holiday Calendar); a new row still needs the NOT NULL column filled
+        $new = ! DailyDisplaySetting::where('district_id', $districtId)->exists();
+        $row = DailyDisplaySetting::updateOrCreate(['district_id' => $districtId], $data + ['updated_by' => $user->id]
+            + ($new ? ['weekly_off' => \App\Models\CalendarSetting::current()->weekly_off ?? [0]] : []));
         AuditLogger::log('daily_settings_updated', $row, ['district_id' => $districtId] + $data);
         $this->refreshLists($districtId); // V15 item 8: every list made already follows the change at once
 

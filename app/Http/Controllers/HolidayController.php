@@ -291,6 +291,28 @@ class HolidayController extends Controller
         return back()->with('success', $holiday->name.' on '.Carbon::parse($holiday->date)->format('d M Y').' is a holiday again in every district ('.$count.').');
     }
 
+    /**
+     * 03-12-2026: the state's weekly off days (State Admin), the one setting for Today's Schools, plans, alerts and the
+     * calendars (Today's Schools Settings had its own, a duplicate). Lists made ahead are rechecked.
+     */
+    public function weeklyOff(Request $request)
+    {
+        abort_unless($request->user()->isStateAdmin(), 403);
+        $data = $request->validate(['weekly_off' => ['nullable', 'array', 'max:6'], 'weekly_off.*' => ['integer', 'between:0,6']],
+            ['weekly_off.max' => 'At least one day of the week must be a working day.']);
+        $days = collect($data['weekly_off'] ?? [])->map(fn ($n) => (int) $n)->unique()->sort()->values()->all();
+        $row = \App\Models\CalendarSetting::current();
+        $old = $row->weekly_off;
+        $row->update(['weekly_off' => $days, 'updated_by' => $request->user()->id]);
+        HolidayCalendar::flush();
+        for ($i = 1; $i <= 8; $i++) {
+            \App\Support\AheadListRecheck::touch(today()->addDays($i)->toDateString(), null); // lists made ahead follow (state-wide, once)
+        }
+        AuditLogger::log('weekly_off_updated', $row, ['old' => $old, 'new' => $days]);
+
+        return back()->with('success', 'Weekly off days saved: '.$row->label().'.');
+    }
+
     /** Excel template: date, name, type, district_code (blank = state holiday), plus value lists; ?fill=assam-2026 = the Assam list 2026. */
     public function template(Request $request)
     {

@@ -113,8 +113,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/', [CoverageReportController::class, 'index'])->middleware('can:view_reports')->name('');
             Route::get('/export', [CoverageReportController::class, 'export'])->middleware(['can:view_reports', 'can:export_excel'])->name('.export');
             Route::get('/export-pdf', [CoverageReportController::class, 'exportPdf'])->middleware(['can:view_reports', 'can:export_excel', 'throttle:6,1'])->name('.export-pdf');
-            Route::get('/settings', [CoverageReportController::class, 'settings'])->middleware('can:configure_coverage')->name('.settings');
-            Route::put('/settings', [CoverageReportController::class, 'updateSettings'])->middleware('can:configure_coverage')->name('.settings.update');
+            // 03-12-2026: Coverage Settings removed (the report uses the Inspection Rules radius); the old address opens those rules
+            Route::get('/settings', fn () => redirect()->route('admin.inspection-rules'))->middleware('can:state_admin');
         });
         // Modification V11 item 2: network / internet problems reported at schools
         Route::get('/reports/network-issues', [NetworkIssueController::class, 'index'])->middleware('can:view_reports')->name('reports.network');
@@ -155,6 +155,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 // 27-11-2026: a state holiday withdrawn for one district (that district works those days), and restore
                 Route::post('/withdraw', [HolidayController::class, 'withdraw'])->middleware('throttle:30,1')->name('withdraw');
                 Route::delete('/withdraw/{withdrawal}', [HolidayController::class, 'restoreWithdrawal'])->name('withdraw.destroy');
+                // 03-12-2026: the state's weekly off days (State Admin; checked in the controller)
+                Route::put('/weekly-off', [HolidayController::class, 'weeklyOff'])->name('weekly-off');
                 // 03-12-2026: restore a withdrawn state holiday day in every district (State Admin)
                 Route::delete('/{holiday}/withdrawals', [HolidayController::class, 'restoreAll'])->name('withdraw.restore-all');
                 Route::put('/{holiday}', [HolidayController::class, 'update'])->name('update');
@@ -263,6 +265,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::put('/inspection-rules', [Admin\InspectionRuleController::class, 'update'])->name('inspection-rules.update');
                 // 03-12-2026: the old School Display Settings address (merged into Inspection Rules)
                 Route::get('/school-display', fn () => redirect()->route('admin.inspection-rules'));
+                // 03-12-2026: one page that explains every setting with its current values
+                Route::get('/settings', [Admin\SettingsOverviewController::class, 'index'])->name('settings');
             });
 
             // V16 item 1 (27-11-2026): the Location and School Master lists and downloads, also for District Programmers / Block MIS (own area, read-only)

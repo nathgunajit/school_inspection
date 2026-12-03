@@ -119,7 +119,7 @@ class HolidayCalendarTest extends TestCase
         $a = $cluster->block->district_id;
         $b = $this->otherCluster($cluster)->block->district_id;
         $start = today()->addMonths(2)->startOfMonth()->addDays(2); // a Wednesday or so, never mind the weekday: weekly off is []
-        config(['inspection.holidays.weekly_off' => []]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]); // 03-12-2026: the Holiday Calendar setting
         $d = fn (int $n) => $start->copy()->addDays($n)->toDateString();
         $admin = $this->admin();
         $this->actingAs($admin)->post(route('holidays.store'), ['date' => $d(0), 'date_to' => $d(4), 'name' => 'Summer vacation'])->assertSessionHasNoErrors();
@@ -182,7 +182,7 @@ class HolidayCalendarTest extends TestCase
         $cluster = Cluster::orderBy('id')->first();
         $a = $cluster->block->district_id;
         $b = $this->otherCluster($cluster)->block->district_id;
-        config(['inspection.holidays.weekly_off' => []]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]); // 03-12-2026: the Holiday Calendar setting
         $start = today()->addMonths(2)->startOfMonth()->addDays(2);
         $d = fn (int $n) => $start->copy()->addDays($n)->toDateString();
         $admin = $this->admin();
@@ -290,7 +290,7 @@ class HolidayCalendarTest extends TestCase
         $this->assertSame(2, $calendar->between($date, $date, $district)->count());
         $this->assertSame(['Lakshmi Puja', 'Uruka of Magh Bihu'], $calendar->upcoming($district)->pluck('name')->all());
 
-        \App\Models\DailyDisplaySetting::state()->update(['weekly_off' => []]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]);
         $ids = School::where('cluster_id', $cluster->id)->orderBy('id')->take(1)->pluck('id')->all();
         $this->actingAs($officer)->postJson(route('schedules.store'), ['officer_id' => $officer->id, 'date' => $date, 'school_ids' => $ids, 'action' => 'save'])->assertOk();
 
@@ -336,7 +336,7 @@ class HolidayCalendarTest extends TestCase
         // V16: the District Programmer: Admin Settings with their own settings pages, Masters with only the Location / School Master
         $dpo = $this->districtProgrammer(Cluster::orderBy('id')->first());
         $this->actingAs($dpo)->get(route('dashboard'))->assertOk()->assertSee('id="nav-settings"', false)
-            ->assertDontSee(route('reports.coverage.settings'), false)->assertSee(route('today.settings'), false) // 03-12-2026: Coverage Settings = State Admin only
+            ->assertDontSee('Coverage Settings')->assertDontSee(route('admin.settings'), false)->assertSee(route('today.settings'), false) // 03-12-2026: Coverage Settings removed; the overview is the State Admin's
             ->assertSee('id="nav-masters"', false)->assertSee(route('admin.schools.index'), false)
             ->assertDontSee(route('admin.imports.index'), false)->assertDontSee(route('admin.audit.index'), false);
     }
@@ -418,7 +418,7 @@ class HolidayCalendarTest extends TestCase
     /** 03-12-2026: the calendar day popup withdraws the clicked state holiday day for a district or all districts. */
     public function test_calendar_day_popup_withdraws_a_state_holiday_for_a_district_or_all(): void
     {
-        config(['inspection.holidays.weekly_off' => []]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]); // 03-12-2026: the Holiday Calendar setting
         $cluster = Cluster::orderBy('id')->first();
         $own = $cluster->block->district_id;
         $day = today()->startOfMonth()->addDays(9);

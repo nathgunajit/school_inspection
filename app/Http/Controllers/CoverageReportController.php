@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CoverageSetting;
 use App\Services\AuditLogger;
 use App\Services\CoverageReportService;
 use App\Support\MasterPdf;
@@ -84,39 +83,5 @@ class CoverageReportController extends Controller
             'Period: '.$period->typeLabel().' · '.$period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')', 'Downloaded by: '.$user->name];
 
         return MasterPdf::sections('Inspection Coverage Report · '.$period->typeLabel(), $this->report->pdfSections($user, $f), $chips, $this->fileName($user, $f, 'pdf'));
-    }
-
-    /* ======================= settings (03-12-2026: the visit distance only, State Admin) ======================= */
-
-    /**
-     * 03-12-2026: Coverage Settings keep only the distance a visit must be made within to count (or any distance).
-     * The report opens on CoverageSetting::defaultPeriod() and counts visits and inspections in the period picked; district
-     * settings are gone. Opening schools / starting inspections near the school is School Display Settings.
-     */
-    public function settings(Request $request)
-    {
-        abort_unless($request->user()->isStateAdmin(), 403);
-
-        return view('reports.coverage.settings', ['state' => CoverageSetting::state()->load('updater:id,name')]);
-    }
-
-    public function updateSettings(Request $request)
-    {
-        $user = $request->user();
-        abort_unless($user->isStateAdmin(), 403);
-        $data = $request->validate([
-            'verify_any' => ['nullable', 'boolean'], // 28-11-2026: count a visit at any distance
-            'verify_radius_m' => ['nullable', 'exclude_if:verify_any,1', 'integer', 'min:50', 'max:5000'],
-        ]);
-
-        $row = CoverageSetting::state();
-        $old = (int) $row->verify_radius_m;
-        // 0 = any distance; switching it off without a number goes back to the configured default
-        $radius = ! empty($data['verify_any']) ? 0
-            : (int) ($data['verify_radius_m'] ?? ($old ?: config('inspection.coverage.verify_radius_m', 500)));
-        $row->update(['verify_radius_m' => $radius, 'updated_by' => $user->id]);
-        AuditLogger::log('coverage_setting_updated', $row, ['old' => ['verify_radius_m' => $old], 'new' => ['verify_radius_m' => $radius]]);
-
-        return back()->with('success', 'Coverage settings saved. '.$this->report->radiusSentence());
     }
 }

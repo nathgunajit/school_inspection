@@ -23,7 +23,7 @@ class TodaySchoolsV16Test extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        DailyDisplaySetting::state()->update(['weekly_off' => []]);
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]);
         Cache::forget(QueueWorker::HEARTBEAT);
         Cache::forget(SchedulerHeartbeat::KEY);
         Cache::forget(RunDueAlerts::LOCK);

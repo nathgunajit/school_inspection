@@ -23,7 +23,7 @@ class QueryBudgetTest extends TestCase
 {
     private const BUDGETS = [
         // measured 26-11-2026 (after the map chain and Today's Schools setting memos) + 2
-        'dashboard cluster' => 21,
+        'dashboard cluster' => 22, // 03-12-2026: +1 weekly off days (CalendarSetting, Holiday Calendar setting; was config)
         'dashboard district' => 17,
         'dashboard admin' => 17,
         'find school' => 12, // 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map), +1 Today's Schools module switch (menu)

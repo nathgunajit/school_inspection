@@ -56,11 +56,14 @@
         ['admin.locations.index', 'admin.locations.*', 'bi-geo-alt', 'Location Master', null],
         ['admin.schools.index', 'admin.schools.*', 'bi-building', 'School Master', null],
     ] : []);
+    // 03-12-2026: one overview first, then the settings by importance; duplicates merged (Coverage Settings removed:
+    // the coverage report uses the Inspection Rules radius; weekly off days are on the Holiday Calendar)
     $settingsNav = array_values(array_filter([
-        $u->can('manage_masters') ? ['admin.rating.index', 'admin.rating.*', 'bi-star-half', 'Rating Settings', null] : null,
-        $u->can('state_admin') ? ['reports.coverage.settings', 'reports.coverage.settings*', 'bi-sliders', 'Coverage Settings', null] : null, // 03-12-2026: distance only, State Admin
+        $u->can('state_admin') ? ['admin.settings', 'admin.settings', 'bi-grid', 'Settings Overview', null] : null,
+        $u->can('state_admin') ? ['admin.inspection-rules', 'admin.inspection-rules*', 'bi-shield-lock', 'Inspection Rules', null] : null, // 26-11-2026
         $u->can('manage_holidays') ? ['today.settings', 'today.settings*', 'bi-signpost-split', 'Today\'s Schools Settings', null] : null,
-        $u->can('state_admin') ? ['admin.inspection-rules', 'admin.inspection-rules*', 'bi-shield-lock', 'Inspection Rules', null] : null, // 26-11-2026        $u->can('state_admin') ? ['admin.login-report.index', 'admin.login-report.*', 'bi-person-lock', 'Login Monitoring', null] : null,
+        $u->can('manage_masters') ? ['admin.rating.index', 'admin.rating.*', 'bi-star-half', 'Rating Settings', null] : null,
+        $u->can('state_admin') ? ['admin.login-report.index', 'admin.login-report.*', 'bi-person-lock', 'Login Monitoring', null] : null,
         $u->can('state_admin') ? ['admin.audit.index', 'admin.audit.*', 'bi-shield-check', 'Audit Log', null] : null,
         // 25-11-2026: local server only (never production; TEST_DATA_CLEANUP)
         $u->can('state_admin') && \App\Services\TestDataCleaner::enabled() ? ['admin.test-data.index', 'admin.test-data.*', 'bi-trash3', 'Clean Test Data', null] : null,

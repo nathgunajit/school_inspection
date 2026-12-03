@@ -425,7 +425,7 @@ class ScheduleService
         // 25-11-2026: only officers of the same level block a school (different levels may inspect it too)
         $others = fn (): Builder => \App\Support\InspectionVisibility::sameLevel(Inspection::query(), $officer)->whereIn('school_id', $ids)->where('officer_id', '!=', $officer->id)->with('officer:id,name');
         $rule = \App\Models\InspectionStartSetting::current();
-        // 26-11-2026: Today's Schools passes its own period (DailyDisplaySetting::skip_window); plans keep the Inspection Rules
+        // plans and (since 03-12-2026) Today's Schools both use the Inspection Rules period; $period only for callers that need another
         $period ??= (string) $rule->repeat_window;
         $out = [];
         foreach ($others()->where('status', InspectionStatus::Draft)->get() as $i) {

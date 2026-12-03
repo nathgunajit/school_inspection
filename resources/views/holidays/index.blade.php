@@ -90,6 +90,23 @@
         </div>
 
         <div class="col-lg-4">
+            {{-- 03-12-2026: the one weekly off setting of the state (was also in Today's Schools Settings) --}}
+            @can('state_admin')
+                <div class="card card-elevated mb-3">
+                    <div class="card-header"><i class="bi bi-moon me-2 text-primary"></i>Weekly off days</div>
+                    <form method="POST" action="{{ route('holidays.weekly-off') }}" class="card-body">
+                        @csrf @method('PUT')
+                        <div class="d-flex flex-wrap gap-3 mb-2" role="group" aria-label="Weekly off days">
+                            @foreach (\App\Models\CalendarSetting::DAYS as $n => $dn)
+                                <div class="form-check"><input class="form-check-input" type="checkbox" name="weekly_off[]" value="{{ $n }}" id="wo-{{ $n }}" @checked(in_array($n, $weeklyOff, true))><label class="form-check-label" for="wo-{{ $n }}">{{ $dn }}</label></div>
+                            @endforeach
+                        </div>
+                        @error('weekly_off')<div class="text-danger text-sm mb-2">{{ $message }}</div>@enderror
+                        <div class="form-text mb-3">For the whole state. Offices are closed: no Today's Schools list, no plan and no alert on these days, and the calendars show them as off.</div>
+                        <button class="btn btn-primary w-100"><i class="bi bi-check2"></i>Save weekly off days</button>
+                    </form>
+                </div>
+            @endcan
             @if ($canManage)
                 <div class="card card-elevated mb-3">
                     <div class="card-header"><i class="bi bi-plus-circle me-2 text-primary"></i>Add holiday</div>

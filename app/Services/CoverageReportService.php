@@ -104,12 +104,14 @@ class CoverageReportService
         return $f;
     }
 
-    /** Metres; 0 = any distance (28-11-2026: every not-cancelled visit counts, wherever the officer was). */
+    /**
+     * Metres a visit must be made within to count. 03-12-2026: the Inspection Rules radius (StartRadius::radiusFor(),
+     * one value for the whole state); the separate Coverage Settings distance (with its "Any distance") was a duplicate
+     * and is gone, so this is never 0 any more.
+     */
     public function radius(): int
     {
-        $m = (int) CoverageSetting::state()->verify_radius_m;
-
-        return $m === 0 ? 0 : max(50, $m);
+        return \App\Support\StartRadius::radiusFor(null);
     }
 
     public function anyDistance(): bool

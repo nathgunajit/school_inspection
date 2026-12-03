@@ -31,7 +31,7 @@ class TodaySchoolsV15Test extends TestCase
         foreach ([1, 2, 3] as $n) {
             $base->replicate()->fill(['udise_code' => '1899999998'.$n, 'name' => 'Extra School '.$n])->save();
         }
-        DailyDisplaySetting::state()->update(['weekly_off' => []]); // never depend on the weekday
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]); // never depend on the weekday
     }
 
     private function crcc()
