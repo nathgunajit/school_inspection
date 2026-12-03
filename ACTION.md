@@ -3786,3 +3786,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Coverage: both charts removed with `CoverageReportService::trend()` and the per-day counting (`columns` component deleted). Rating: new `<x-chart.pie>` (SVG donut ring, band colours, average + band in the middle, tooltips) beside the clickable band list (`segment-bar` deleted). Meter list restyled (card head with icon / title / subtitle / legend, 8px bars on same-hue tracks, hover rows, grow-in animation, rank medal badges on the District Ranking, "N reports" on Network Issues).
 - Files: resources/views/components/chart/{pie (new),meter-list}.blade.php (columns, segment-bar deleted), resources/views/reports/{coverage,ratings,ranking,network}/index.blade.php, app/Services/CoverageReportService.php, app/Http/Controllers/CoverageReportController.php, resources/scss/app.scss, tests/Feature/{CoverageReportTest,RatingReportTest,DistrictRankingTest}.php, FEATURE_NOTES.md.
 - Verification: `npm run build` OK; full suite 445 passed. Not yet looked at in a browser.
+## 03-12-2026 · Inspections in My Area: Today / This week / This month cards
+- User request: show the inspections of Today, This week and This month as cards on Inspections in My Area.
+- Three link cards (count, date range, icon) above the existing tiles; they keep the area / officer / school / status filters, ignore From / To, and open their own dates when clicked (the matching card is highlighted). One aggregate query (`ReportController::recentCards()`).
+- Fixed while testing: `area()` passed `$base` itself to `filtered()`, which added the From / To dates to it; it now filters a clone.
+- QueryBudgetTest: "area inspections" 13 → 14, reason: the cards' one aggregate query.
+- Files: app/Http/Controllers/ReportController.php, resources/views/inspections/index.blade.php, resources/scss/app.scss, tests/Feature/{InspectionsAreaCardsTest (new),QueryBudgetTest}.php, FEATURE_NOTES.md.
+- Verification: `npm run build` OK; full suite 446 passed.

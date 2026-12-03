@@ -12,6 +12,20 @@
 
     <div id="flt-stats" class="row g-3 mb-3" data-filter-region>
         @if ($area)
+            {{-- 03-12-2026: submitted inspections Today / This week / This month (the other filters apply); a card opens its dates --}}
+            @foreach ($recent as $key => $c)
+                <div class="col-4">
+                    <a href="{{ $c['url'] }}" class="recent-card tone-{{ $c['tone'] }} {{ $c['active'] ? 'is-active' : '' }}" data-recent="{{ $key }}" @if ($c['active']) aria-current="true" @endif
+                       title="Show the inspections submitted {{ strtolower($c['label']) }} ({{ $c['dates'] }})">
+                        <span class="recent-icon"><i class="bi {{ $c['icon'] }}"></i></span>
+                        <span class="recent-body">
+                            <span class="recent-label">{{ $c['label'] }}</span>
+                            <b class="recent-count">{{ number_format($c['count']) }}</b>
+                            <span class="recent-dates">{{ $c['dates'] }}</span>
+                        </span>
+                    </a>
+                </div>
+            @endforeach
             <div class="col-4"><x-stat-card label="Schools in jurisdiction" :value="number_format($counts['schools'])" icon="bi-building" tone="primary" /></div>
             <div class="col-4"><x-stat-card label="Schools inspected" :value="number_format($counts['inspected'])" icon="bi-check2-circle" tone="accent" /></div>
             <div class="col-4"><x-stat-card label="Inspections submitted" :value="number_format($counts['submitted'])" icon="bi-send-check" tone="success" /></div>

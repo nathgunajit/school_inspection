@@ -3193,3 +3193,23 @@ $chart-series: (s-blue: #1565c0, s-green: #1e9b4b, s-gray: #94a3b8);
     .band-overview { grid-template-columns: 1fr; justify-items: center; .band-legend { width: 100%; } }
 }
 @media print { .chart-track, .chart-track i, .chart-key, .chart-pie-arc { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .chart-track i { animation: none; } }
+// 03-12-2026: Inspections in My Area: Today / This week / This month cards (links that set the dates)
+$recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b);
+.recent-card { display: flex; align-items: center; gap: .85rem; height: 100%; padding: .9rem 1rem; border-radius: 12px; background: #fff;
+    border: 1px solid #e6ebf1; color: inherit; text-decoration: none; transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+    &:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, .07); transform: translateY(-1px); color: inherit; }
+    &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+    &.is-active { border-color: $primary; box-shadow: 0 0 0 3px rgba($primary, .12); } }
+.recent-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 1.15rem; flex-shrink: 0; }
+.recent-body { display: grid; min-width: 0; line-height: 1.2; }
+.recent-label { font-size: .75rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .03em; }
+.recent-count { font-size: 1.6rem; font-weight: 700; color: #0f172a; margin: .1rem 0; }
+.recent-dates { font-size: .72rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@each $name, $c in $recent-tones {
+    .recent-card.tone-#{$name} .recent-icon { background: rgba($c, .1); color: $c; }
+}
+@include media-breakpoint-down(md) {
+    .recent-card { flex-direction: column; align-items: flex-start; gap: .45rem; padding: .75rem; }
+    .recent-icon { width: 34px; height: 34px; font-size: 1rem; }
+    .recent-count { font-size: 1.35rem; }
+}

@@ -29,7 +29,7 @@ class QueryBudgetTest extends TestCase
         'find school' => 12, // 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map), +1 Today's Schools module switch (menu)
         'my schools' => 12,
         'my inspections' => 10,
-        'area inspections' => 13,
+        'area inspections' => 14, // 03-12-2026: +1 Today / week / month cards (one aggregate query)
         'inspection report' => 19,
         'map schools json' => 23,
         'coverage report' => 12, // V15 (26-11-2026): +1, the alerts bell unread count (cached 60 s; the test cache is per request)
