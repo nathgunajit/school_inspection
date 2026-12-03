@@ -58,7 +58,7 @@
     ] : []);
     $settingsNav = array_values(array_filter([
         $u->can('manage_masters') ? ['admin.rating.index', 'admin.rating.*', 'bi-star-half', 'Rating Settings', null] : null,
-        $u->can('configure_coverage') ? ['reports.coverage.settings', 'reports.coverage.settings*', 'bi-sliders', 'Coverage Settings', null] : null,
+        $u->can('state_admin') ? ['reports.coverage.settings', 'reports.coverage.settings*', 'bi-sliders', 'Coverage Settings', null] : null, // 03-12-2026: distance only, State Admin
         $u->can('manage_holidays') ? ['today.settings', 'today.settings*', 'bi-signpost-split', 'Today\'s Schools Settings', null] : null,
         $u->can('state_admin') ? ['admin.inspection-rules', 'admin.inspection-rules*', 'bi-shield-lock', 'Inspection Rules', null] : null, // 26-11-2026
         $u->can('state_admin') ? ['admin.school-display', 'admin.school-display*', 'bi-crosshair', 'School Display Settings', null] : null, // 03-12-2026

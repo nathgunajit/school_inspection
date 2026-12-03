@@ -5,9 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Coverage period setting (Inspection Coverage Report). district_id null = state default;
- * a district row overrides the period and cycle for that district. The verification radius
- * always comes from the state row.
+ * Coverage setting (Inspection Coverage Report). 03-12-2026: only the **visit verification radius** of the state row
+ * (district_id null; verify_radius_m, 0 = any distance) is set and read. The period and the inspection cycle are fixed
+ * (config inspection.coverage.period_type / inspection_cycle: monthly / quarterly; anyone can pick another period on
+ * the report); district rows and the period_type / custom_* / inspection_cycle columns are no longer used.
  */
 class CoverageSetting extends Model
 {
@@ -52,6 +53,27 @@ class CoverageSetting extends Model
     {
         // 25-11-2026: one query per district and request (the coverage page asked up to 9 times)
         return \App\Support\RequestMemo::remember('coverage.'.($districtId ?: 0), fn () => ($districtId ? static::where('district_id', $districtId)->first() : null) ?? static::state());
+    }
+
+    /** 03-12-2026: the period the report opens on (fixed, config). */
+    public static function defaultPeriod(): string
+    {
+        $p = (string) config('inspection.coverage.period_type', 'monthly');
+
+        return array_key_exists($p, self::PERIODS) && $p !== 'custom' ? $p : 'monthly';
+    }
+
+    /** 03-12-2026: the prescribed inspection cycle (fixed, config). */
+    public static function cycleKey(): string
+    {
+        $c = (string) config('inspection.coverage.inspection_cycle', 'quarterly');
+
+        return array_key_exists($c, self::CYCLES) ? $c : 'quarterly';
+    }
+
+    public static function cycleName(): string
+    {
+        return self::CYCLES[self::cycleKey()];
     }
 
     public function periodLabel(): string

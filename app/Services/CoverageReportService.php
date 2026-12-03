@@ -104,12 +104,6 @@ class CoverageReportService
         return $f;
     }
 
-    /** The coverage setting for the area in view: the district's own, else the state default. */
-    public function setting(array $f): CoverageSetting
-    {
-        return CoverageSetting::forDistrict($f['district_id']);
-    }
-
     /** Metres; 0 = any distance (28-11-2026: every not-cancelled visit counts, wherever the officer was). */
     public function radius(): int
     {
@@ -131,15 +125,14 @@ class CoverageReportService
             : 'A visit counts when the officer is within '.$this->radius().' m of the school.';
     }
 
-    /** The coverage period: the viewer's choice, else the configured type, around ?ref= (default today). */
+    /** The coverage period: the viewer's choice, else the default (03-12-2026: fixed, monthly), around ?ref= (default today). */
     public function period(array $f): CoveragePeriod
     {
-        $s = $this->setting($f);
-        $type = $f['type'] ?? $s->period_type;
+        $type = $f['type'] ?? CoverageSetting::defaultPeriod();
         $ref = $f['ref'] ? Carbon::parse($f['ref']) : today();
         if ($type === 'custom') {
-            $from = $f['from'] ? Carbon::parse($f['from']) : ($f['type'] === null ? $s->custom_from : null);
-            $to = $f['to'] ? Carbon::parse($f['to']) : ($f['type'] === null ? $s->custom_to : null);
+            $from = $f['from'] ? Carbon::parse($f['from']) : null;
+            $to = $f['to'] ? Carbon::parse($f['to']) : null;
 
             return CoveragePeriod::custom($from ?? $ref->copy()->startOfMonth(), $to ?? $ref);
         }
@@ -157,7 +150,7 @@ class CoverageReportService
         $end = $this->period($f)->to;
         $anchor = $end->greaterThan(today()) ? today() : $end;
 
-        return CoveragePeriod::cycle($this->setting($f)->inspection_cycle, $anchor);
+        return CoveragePeriod::cycle(CoverageSetting::cycleKey(), $anchor); // 03-12-2026: fixed cycle (config)
     }
 
     /** Level tabs available for the viewer and filters (empty = one cluster: show its schools). */
@@ -536,7 +529,6 @@ class CoverageReportService
         $s = $this->summary($user, $f);
         $period = $this->period($f);
         $cycle = $this->cycle($f);
-        $setting = $this->setting($f);
         $pct = fn ($v) => $v === null ? '0 %' : rtrim(rtrim(number_format($v, 1), '0'), '.').' %';
         $area = $this->areaTitle($f);
         $n = fn ($v) => number_format($v);
@@ -557,7 +549,7 @@ class CoverageReportService
                 .($s['not_visited'] ? $schools($s['not_visited']).' had no visit. ' : 'Every school had a visit. ')
                 .($this->anyDistance() ? 'A visit counts at any distance from the school.' : 'A visit counts only if the officer was within '.$this->radius().' m of the school.'),
             'inspection' => $n($s['inspected']).' of '.$schools($s['schools']).' ('.$pct($s['insp_pct']).') '.($s['inspected'] === 1 ? 'has' : 'have')
-                .' a submitted inspection in the '.strtolower($setting->cycleLabel()).' cycle ('.$cycle->from->format('d M Y').' to '.$cycle->to->format('d M Y').'). '
+                .' a submitted inspection in the '.strtolower(CoverageSetting::cycleName()).' cycle ('.$cycle->from->format('d M Y').' to '.$cycle->to->format('d M Y').'). '
                 .($s['due'] ? $schools($s['due']).' '.$needs($s['due']).'.' : 'Every school has one.'),
             'bands' => self::bandsText(),
         ];
@@ -598,7 +590,7 @@ class CoverageReportService
         return [
             'period_name' => $name,
             'period_dates' => $period->from->isSameDay($period->to) ? $period->from->format('d M Y') : $period->from->format('d M Y').' – '.$period->to->format('d M Y'),
-            'cycle_name' => mb_strtolower($this->setting($f)->cycleLabel()),
+            'cycle_name' => mb_strtolower(CoverageSetting::cycleName()),
             'cycle_dates' => $cycle->from->format('d M Y').' – '.$cycle->to->format('d M Y'),
             'radius' => $this->radius(),
             'any_distance' => $this->anyDistance(),
@@ -617,7 +609,6 @@ class CoverageReportService
     {
         $period = $this->period($f);
         $cycle = $this->cycle($f);
-        $setting = $this->setting($f);
         $s = $this->summary($user, $f);
         $pct = fn ($v) => $v === null ? '' : $v;
         $say = $this->explain($user, $f);
@@ -627,8 +618,8 @@ class CoverageReportService
             ['Report period type', $period->typeLabel(), 'The period picked on the report screen.'], // 25-11-2026
             ['Area', $this->areaTitle($f), 'The schools of this area are counted.'],
             ['Coverage period', $period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')', 'Visits made between these dates are counted for Visit coverage.'],
-            ['Configured period type', $setting->periodLabel().($setting->district_id ? ' (district setting)' : ' (state default)'), 'The period the report opens on, from Coverage Settings.'],
-            ['Inspection cycle', $setting->cycleLabel().': '.$cycle->from->format('d-m-Y').' to '.$cycle->to->format('d-m-Y'), 'Every school should have one submitted inspection between these dates.'],
+            ['Default period', CoverageSetting::PERIODS[CoverageSetting::defaultPeriod()], 'The period the report opens on (fixed); another period can be picked on the report.'], // 03-12-2026
+            ['Inspection cycle', CoverageSetting::cycleName().': '.$cycle->from->format('d-m-Y').' to '.$cycle->to->format('d-m-Y'), 'Every school should have one submitted inspection between these dates.'],
             ['Verification radius', $this->anyDistance() ? 'Any distance' : $this->radius().' m', $this->anyDistance() ? 'Every visit counts, wherever the officer was.' : 'A visit counts only when the officer was this close to the school.'],
             ['Schools in this area', $s['schools'], 'Active schools in the School Master.'],
             ['Schools visited', $s['visited'], 'Schools with at least one counted visit in the period.'],

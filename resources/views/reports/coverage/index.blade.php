@@ -17,7 +17,7 @@
 @endphp
 <x-layouts.app title="Inspection Coverage Report">
     <x-slot:actions>
-        @can('configure_coverage')<a href="{{ route('reports.coverage.settings') }}" class="btn btn-light d-none d-sm-inline-flex"><i class="bi bi-sliders"></i>Configure</a>@endcan
+        @can('state_admin')<a href="{{ route('reports.coverage.settings') }}" class="btn btn-light d-none d-sm-inline-flex"><i class="bi bi-sliders"></i>Configure</a>@endcan
         {{-- 23-11-2026 (V14): both downloads hold the view on screen (the selected tab, or the cluster's schools) --}}
         @can('export_excel')<span id="cov-actions" class="d-contents" data-filter-region>
             <a href="{{ route('reports.coverage.export', $keep + ['level' => $level]) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader title="Download the {{ $period->typeLabel() }} {{ $viewLabel }} report as Excel"><i class="bi bi-file-earmark-excel"></i>Excel · {{ $viewLabel }}</a>
@@ -54,8 +54,7 @@
                 <button type="button" class="{{ $period->type === 'custom' ? 'active' : '' }}" data-bs-toggle="collapse" data-bs-target="#cov-custom" aria-expanded="{{ $period->type === 'custom' ? 'true' : 'false' }}">Custom</button>
             </div>
             <div class="cov-setting">
-                <span><i class="bi bi-gear"></i>Configured: <b>{{ $setting->periodLabel() }}</b> · {{ $setting->district_id ? 'set for '.$setting->district?->label : 'state default' }}</span>
-                <span><i class="bi bi-arrow-repeat"></i>Inspection cycle: <b>{{ $setting->cycleLabel() }}</b> ({{ $cycle->from->format('d M') }} – {{ $cycle->to->format('d M Y') }})</span>
+                <span><i class="bi bi-arrow-repeat"></i>Inspection cycle: <b>{{ $cycleName }}</b> ({{ $cycle->from->format('d M') }} – {{ $cycle->to->format('d M Y') }})</span>
             </div>
         </div>
         <form method="GET" id="cov-custom" data-filter data-loader-text="Calculating coverage…" class="collapse cov-custom {{ $period->type === 'custom' ? 'show' : '' }}">
@@ -153,10 +152,10 @@
             </div></div>
         </div>
         <div class="col-6 col-xl-2">
-            <div class="card stat-card stat-card-wrap tone-edge-{{ $s['insp_band']['tone'] }} h-100" data-bs-toggle="tooltip" tabindex="0" title="Schools with a submitted inspection in the {{ strtolower($setting->cycleLabel()) }} cycle ÷ schools in this area. Drafts do not count here."><div class="card-body d-flex align-items-center gap-3">
+            <div class="card stat-card stat-card-wrap tone-edge-{{ $s['insp_band']['tone'] }} h-100" data-bs-toggle="tooltip" tabindex="0" title="Schools with a submitted inspection in the {{ strtolower($cycleName) }} cycle ÷ schools in this area. Drafts do not count here."><div class="card-body d-flex align-items-center gap-3">
                 {!! $ring($s['insp_pct'], $s['insp_band']['tone']) !!}
                 <div class="min-w-0"><div class="stat-value">{{ $pct($s['insp_pct']) }}</div><div class="stat-label stat-label-wrap">Inspection coverage</div>
-                    <div class="stat-hint">{{ number_format($s['inspected']) }} inspected this {{ strtolower($setting->cycleLabel()) }} cycle</div></div>
+                    <div class="stat-hint">{{ number_format($s['inspected']) }} inspected this {{ strtolower($cycleName) }} cycle</div></div>
             </div></div>
         </div>
         <div class="col-6 col-xl-2"><x-stat-card wrap label="Not visited" :value="number_format($s['not_visited'])" icon="bi-exclamation-triangle" tone="danger" :hint="number_format($s['due']).' not inspected this cycle'" data-bs-toggle="tooltip" tabindex="0" title="Schools with no counted visit in the period. Open a cluster to see their names (not visited first)." /></div>
@@ -273,11 +272,12 @@
             <dt>When is a visit not counted?</dt><dd>When neither the start location, the submit location nor a photo location is within <b>{{ $radius }} m</b> of the school (for example GPS was off, or the form was started from the office). A school with no GPS in the School Master accepts any captured location.</dd>
             @endif
             <dt>What is the coverage period?</dt><dd>The dates the visits are counted for: <b>{{ $period->label() }}</b> ({{ $period->from->format('d M Y') }} – {{ $period->to->format('d M Y') }}). Use Daily, Weekly, Monthly, Quarterly or Custom above, or the arrows for the previous / next period.</dd>
-            <dt>What is the inspection cycle?</dt><dd>How often every school must have a <b>submitted</b> inspection: <b>{{ strtolower($setting->cycleLabel()) }}</b>, now {{ $cycle->from->format('d M Y') }} – {{ $cycle->to->format('d M Y') }}. A school without one is <b>not inspected yet</b> (due). Drafts do not count here.</dd>
+            <dt>What is the inspection cycle?</dt><dd>How often every school must have a <b>submitted</b> inspection: <b>{{ strtolower($cycleName) }}</b>, now {{ $cycle->from->format('d M Y') }} – {{ $cycle->to->format('d M Y') }}. A school without one is <b>not inspected yet</b> (due). Drafts do not count here.</dd>
             <dt>Why are the two percentages different?</dt><dd>Visit coverage looks at the period and counts any visit; Inspection coverage looks at the whole cycle and counts only submitted forms. <i>Example: a school visited in October and submitted then is not "visited" in November, but is "inspected" for the October–December quarter.</i></dd>
             <dt>What do repeat visits mean?</dt><dd>A second or later counted visit to a school already visited in the period. The school is still counted once.</dd>
             <dt>What do the colours mean?</dt><dd>{{ $explain['bands'] }}.</dd>
-            <dt>Who sets the period and the cycle?</dt><dd>The State Admin sets the state default; a district can have its own (Coverage Settings). This view uses the <b>{{ $setting->district_id ? $setting->district?->label.' district setting' : 'state default' }}</b>.</dd>
+            {{-- 03-12-2026: period and cycle are fixed; Coverage Settings hold only the visit distance --}}
+            <dt>Who sets the period, the cycle and the distance?</dt><dd>The report opens on <b>this month</b> (pick another period above) with a <b>{{ strtolower($cycleName) }}</b> inspection cycle. The State Admin sets only the visit distance (Coverage Settings).</dd>
         </dl>
     </details>
     </div>

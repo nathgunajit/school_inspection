@@ -336,7 +336,7 @@ class HolidayCalendarTest extends TestCase
         // V16: the District Programmer: Admin Settings with their own settings pages, Masters with only the Location / School Master
         $dpo = $this->districtProgrammer(Cluster::orderBy('id')->first());
         $this->actingAs($dpo)->get(route('dashboard'))->assertOk()->assertSee('id="nav-settings"', false)
-            ->assertSee(route('reports.coverage.settings'), false)->assertSee(route('today.settings'), false)
+            ->assertDontSee(route('reports.coverage.settings'), false)->assertSee(route('today.settings'), false) // 03-12-2026: Coverage Settings = State Admin only
             ->assertSee('id="nav-masters"', false)->assertSee(route('admin.schools.index'), false)
             ->assertDontSee(route('admin.imports.index'), false)->assertDontSee(route('admin.audit.index'), false);
     }
