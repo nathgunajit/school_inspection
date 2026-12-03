@@ -118,6 +118,12 @@ class ModificationV11Test extends TestCase
         $this->assertSame([2, 1], $by->pluck('count')->all());
         $this->assertSame($other->block->district->label, $by->first()['name']);
         $this->assertSame($res->viewData('total'), $by->sum('count'));
+
+        // 03-12-2026: the table fits (6 wrapping columns, rv-table, a labelled card per row on phones); every row shows its
+        // status and the declaration with the form-download line; three tiles (Reports, Schools, Submitted)
+        $res->assertSee('class="rv-table nw-table"', false)->assertSee('data-label="Declaration"', false)->assertSee('data-label="Inspection"', false)
+            ->assertSee('Form not downloaded')->assertSee('Draft')->assertSee('Submitted')->assertSee('3 pending (draft)');
+        $this->assertSame(0, $res->viewData('submitted'));
     }
 
     /** 25-11-2026: the network issues list downloads as PDF, scoped like the page and audited. */

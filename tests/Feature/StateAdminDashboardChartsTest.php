@@ -111,6 +111,44 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame([['id' => $cluster->block->district_id, 'name' => $cluster->block->district->label, 'count' => 1]], $ch['network']);
     }
 
+    /** 03-12-2026 (later): schools and clusters first; no "Pending approvals" tile for the State Admin. */
+    public function test_schools_and_clusters_come_first_and_no_pending_approvals(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        [$s1, $s2, $s3] = School::where('cluster_id', $cluster->id)->orderBy('id')->take(3)->get()->all();
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        $block = $this->officer(UserLevel::Block, $cluster);
+        $district = $this->officer(UserLevel::District, $cluster);
+        $this->inspection($s1, $crcc, '2026-11-03');
+        $this->inspection($s1, $block, '2026-11-10');
+        $this->inspection($s1, $district, '2026-11-12');   // s1: 3 times
+        $this->inspection($s2, $crcc, '2026-11-05');       // s2: once
+        $this->inspection($s3, $crcc, '2026-11-06', 'draft'); // a draft: s3 not inspected
+
+        // a registration waiting for approval: still no "Pending approvals" tile on the State Admin dashboard
+        $applicant = $this->officer(UserLevel::Cluster, $this->otherCluster($cluster), ['mobile' => '9123400077']);
+        $applicant->update(['status' => \App\Enums\UserStatus::Pending]);
+        \App\Models\RegistrationRequest::create(['user_id' => $applicant->id, 'status' => 'pending']);
+
+        $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
+            ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertSee('<span class="kpi-label">Schools not inspected', false)
+            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"', 'Officers'], false)
+            ->assertSee('Schools by number of inspections')->assertSee('Clusters needing attention')->assertSee('Best covered clusters');
+
+        $ch = $res->viewData('charts');
+        $sc = $ch['schools'];
+        $this->assertSame(2, $sc['inspected']);
+        $this->assertSame(['0' => $sc['total'] - 2, '1' => 1, '2' => 0, '3+' => 1], $sc['by_count']);
+
+        $cl = $ch['clusters'];
+        $this->assertSame(array_sum(array_column($cl['bands'], 'count')), $cl['total']);
+        $this->assertSame($cl['total'] - 1, $cl['none'], 'only this cluster has an inspection');
+        $this->assertSame($cluster->label, $cl['best'][0]['name']);
+        $this->assertSame(2, $cl['best'][0]['inspected']);
+        $this->assertStringContainsString('cluster_id='.$cluster->id, $cl['best'][0]['url']);
+        $this->assertSame(0, $cl['attention'][0]['inspected'], 'clusters with no inspection come first');
+    }
+
     public function test_ratings_hidden_and_officers_keep_their_lists(): void
     {
         config(['inspection.rating.display' => false]);

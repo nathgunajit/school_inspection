@@ -33,7 +33,7 @@
         </div>
         <div class="chart-cols-bars" style="--n: {{ max(1, $points->count()) }}">
             @foreach ($points as $p)
-                <span class="chart-col {{ $p['value'] ? '' : 'is-zero' }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $tip($p) }}">
+                <span class="chart-col {{ $p['value'] ? '' : 'is-zero' }} {{ $p['class'] ?? '' }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $tip($p) }}">
                     <i style="height: {{ $top ? round(min(100, $p['value'] * 100 / $top), 1) : 0 }}%"></i>
                 </span>
             @endforeach

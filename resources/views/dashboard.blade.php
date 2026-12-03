@@ -34,9 +34,9 @@
                 ['Coverage this month', $fmtPct($k['pct']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $k['band']['label']],
                 ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])],
                 ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area')],
-                $pending
-                    ? ['Pending approvals', $pending, 'bi-person-check', 'danger', route('admin.approvals.index')]
-                    : ['Officers active', number_format($k['officers_active']), 'bi-people', 'warning', route('admin.users.index'), 'of '.number_format($k['officers']).' this month'],
+                // 03-12-2026 (later, user request): no "Pending approvals" tile for the State Admin: a submitted inspection is
+                // final (nothing to approve); the registration queue stays under Approvals in the menu
+                ['Schools not inspected', number_format(max(0, $k['schools'] - $k['inspected'])), 'bi-exclamation-triangle', 'danger', route('reports.coverage', ['sort' => 'due']), 'this month'],
             ];
         }
         // 25-11-2026: quick links in the welcome banner, by permission

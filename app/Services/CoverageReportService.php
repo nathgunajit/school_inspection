@@ -203,7 +203,8 @@ class CoverageReportService
             ->orderBy('inspections.id')
             ->chunk(2000, function ($rows) use (&$perSchool) {
                 foreach ($rows as $r) {
-                    $s = $perSchool[$r->school_id] ??= ['cluster_id' => (int) $r->cluster_id, 'last' => null, 'last_officer' => null];
+                    $s = $perSchool[$r->school_id] ??= ['cluster_id' => (int) $r->cluster_id, 'count' => 0, 'last' => null, 'last_officer' => null];
+                    $s['count']++; // internal (the dashboard's "schools by number of inspections"); not a report column
                     $date = substr((string) $r->inspection_date, 0, 10);
                     if ($s['last'] === null || $date >= $s['last']) {
                         $s['last'] = $date;

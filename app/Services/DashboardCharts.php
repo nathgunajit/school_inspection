@@ -76,6 +76,8 @@ class DashboardCharts
                 'officers' => array_sum(array_column($officers, 'total')),
                 'officers_active' => array_sum(array_column($officers, 'active')),
             ],
+            'schools' => $this->schools($user, $f, $coverageTotal),
+            'clusters' => $this->clusters($user, $f),
             'coverage' => $districts,
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
@@ -86,6 +88,55 @@ class DashboardCharts
             'levels' => $levels,
             'total' => array_sum($levels),
             'bands' => config('inspection.rating.display') ? $this->bands($user, $from, $to) : null,
+        ];
+    }
+
+    /**
+     * 03-12-2026 (later): schools this month: inspected / not inspected, and how many were inspected 0, 1, 2, 3+ times
+     * (from the Coverage Report's own per-school data, no extra query).
+     */
+    private function schools(User $user, array $f, array $total): array
+    {
+        $byCount = ['0' => max(0, $total['schools'] - $total['inspected']), '1' => 0, '2' => 0, '3+' => 0];
+        foreach ($this->coverage->data($user, $f)['schools'] as $s) {
+            $n = (int) ($s['count'] ?? 1);
+            $byCount[$n >= 3 ? '3+' : (string) $n]++;
+        }
+
+        return ['total' => $total['schools'], 'inspected' => $total['inspected'], 'not_inspected' => $total['due'], 'pct' => $total['pct'], 'by_count' => $byCount];
+    }
+
+    /**
+     * 03-12-2026 (later): clusters this month (the Coverage Report's cluster rows): how many in each coverage band, how
+     * many fully covered / with no inspection, the ones needing attention (lowest coverage, most schools left first)
+     * and the best ones. Clusters without schools are left out.
+     */
+    private function clusters(User $user, array $f): array
+    {
+        $rows = $this->coverage->areas($user, $f, 'cluster')->filter(fn ($r) => $r['schools'] > 0)->values();
+        $bands = collect(config('inspection.coverage.bands'))->sortKeysDesc()
+            ->map(fn ($b, $min) => ['label' => $b[0], 'tone' => $b[1], 'min' => (int) $min, 'count' => 0])->values()->all();
+        foreach ($rows as $r) {
+            foreach ($bands as $i => $b) {
+                if ($r['band']['label'] === $b['label']) {
+                    $bands[$i]['count']++;
+                    break;
+                }
+            }
+        }
+        $link = fn ($r) => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']]);
+        $item = fn ($r) => ['name' => $r['name'], 'parent' => $r['parent'], 'pct' => $r['pct'], 'inspected' => $r['inspected'], 'schools' => $r['schools'],
+            'tone' => $r['band']['tone'], 'url' => $link($r)];
+
+        return [
+            'total' => $rows->count(),
+            'full' => $rows->where('due', 0)->count(),
+            'none' => $rows->where('inspected', 0)->count(),
+            'bands' => $bands,
+            'attention' => $rows->sortBy([fn ($a, $b) => $a['pct'] <=> $b['pct'], fn ($a, $b) => $b['due'] <=> $a['due'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
+                ->take(8)->map($item)->values()->all(),
+            'best' => $rows->sortBy([fn ($a, $b) => $b['pct'] <=> $a['pct'], fn ($a, $b) => $b['inspected'] <=> $a['inspected']])
+                ->take(5)->map($item)->values()->all(),
         ];
     }
 

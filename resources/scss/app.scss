@@ -3295,3 +3295,29 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .dash-admin { gap: 1.5rem; }
     .chart-meter-row.is-compact { grid-template-columns: 1fr; }
 }
+
+// 03-12-2026: Network Issues table: 6 columns that wrap (was 8, the right ones cut off), every field visible
+.nw-table-wrap { margin-top: 0; }
+.nw-table { td { vertical-align: top; }
+    .nw-remark { min-width: 12rem; max-width: 28rem; white-space: normal; overflow-wrap: anywhere; }
+    .nw-action { width: 1%; white-space: nowrap; vertical-align: middle; }
+    .rs-chip { white-space: nowrap; } }
+@include media-breakpoint-down(md) {
+    .nw-table .nw-remark { grid-column: 1 / -1; max-width: none; min-width: 0; }
+    .nw-table .nw-action { grid-column: 1 / -1; text-align: left !important; width: auto; .btn { width: 100%; } }
+}
+
+// 03-12-2026 (later): State Admin dashboard, schools and clusters first. Inspected = green, not inspected = grey;
+// cluster bars take the coverage band tone (as .cov-band); the "not inspected" column is grey.
+.chart-pie-arc.cv-done { stroke: #1e9b4b; } .chart-key.cv-done { background: #1e9b4b; }
+.chart-pie-arc.cv-left { stroke: #cbd5e1; } .chart-key.cv-left { background: #cbd5e1; }
+.chart-col.is-muted i { background: #94a3b8; }
+.chart-col.is-muted:hover i, .chart-col.is-muted:focus-visible i { background: #64748b; }
+@each $k, $c in (success: #1e9b4b, primary: #1565c0, warning: #f39223, danger: #dc2626, secondary: #94a3b8) {
+    .chart-track.band-#{$k} { background: rgba($c, .12); i { background: $c; } }
+}
+.chart-foot { margin: .6rem 0 0; font-size: .72rem; color: #94a3b8; }
+.cluster-list .top-officer-name { color: #0f172a; text-decoration: none; &:hover { color: #1565c0; text-decoration: underline; } }
+.cluster-figure { display: grid; text-align: right; line-height: 1.15;
+    b { font-size: .95rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+    small { font-size: .68rem; color: #94a3b8; white-space: nowrap; } }

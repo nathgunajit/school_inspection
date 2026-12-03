@@ -50,6 +50,7 @@ class NetworkIssueController extends Controller
             'declarations' => self::declarations($rows->pluck('id')->all()), // 28-11-2026
             'total' => $query->clone()->count(),
             'schools' => $query->clone()->distinct('school_id')->count('school_id'),
+            'submitted' => $query->clone()->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked])->count(), // 03-12-2026: the third tile
             'districts' => $user->level->isStateWide() ? District::orderBy('name')->get(['id', 'code', 'name']) : collect(), // others see their own area only
             'f' => $f,
         ]);
