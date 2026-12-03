@@ -42,9 +42,9 @@ class ModificationV14FollowUpTest extends TestCase
         $titles = fn (array $q) => array_map(fn ($s) => $s->title(),
             $svc->export($state, $svc->filters(\Illuminate\Http\Request::create('/', 'GET', $q), $state))->sheets());
 
-        $this->assertSame(['Summary', 'District-wise', 'Schools not visited', 'Due in cycle'], $titles([]));
-        $this->assertSame(['Summary', 'Block-wise', 'Schools not visited', 'Due in cycle'], $titles(['district_id' => $district->id]));
-        $this->assertSame(['Summary', 'Cluster-wise', 'Schools not visited', 'Due in cycle'], $titles(['district_id' => $district->id, 'level' => 'cluster']));
+        $this->assertSame(['Summary', 'District-wise', 'Schools not visited', 'Not inspected in period'], $titles([]));
+        $this->assertSame(['Summary', 'Block-wise', 'Schools not visited', 'Not inspected in period'], $titles(['district_id' => $district->id]));
+        $this->assertSame(['Summary', 'Cluster-wise', 'Schools not visited', 'Not inspected in period'], $titles(['district_id' => $district->id, 'level' => 'cluster']));
         $cluster = Cluster::whereHas('block', fn ($q) => $q->where('district_id', $district->id))->orderBy('id')->first();
         $this->assertSame('Schools of the cluster', $titles(['cluster_id' => $cluster->id])[1]);
 

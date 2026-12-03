@@ -12,7 +12,7 @@ use Maatwebsite\Excel\Facades\Excel;
 /**
  * Inspection Coverage Report (District / Block / Cluster wise) and its settings (03-12-2026: only the visit distance).
  * Visit Coverage = at least one verified visit to each assigned school in the period;
- * Inspection Coverage = a submitted inspection within the prescribed inspection cycle.
+ * Inspection Coverage = a submitted inspection in the same period (03-12-2026; was a separate inspection cycle).
  */
 class CoverageReportController extends Controller
 {
@@ -28,8 +28,6 @@ class CoverageReportController extends Controller
         return view('reports.coverage.index', [
             'filters' => $f,
             'period' => $period,
-            'cycle' => $this->report->cycle($f),
-            'cycleName' => CoverageSetting::cycleName(), // 03-12-2026: fixed cycle (no Coverage period / cycle settings)
             'radius' => $this->report->radius(),
             'anyDistance' => $this->report->anyDistance(), // 28-11-2026: radius 0 = any distance
             'summary' => $this->report->summary($user, $f),
@@ -92,7 +90,7 @@ class CoverageReportController extends Controller
 
     /**
      * 03-12-2026: Coverage Settings keep only the distance a visit must be made within to count (or any distance).
-     * The coverage period and the inspection cycle are fixed (CoverageSetting::defaultPeriod() / cycleKey()); district
+     * The report opens on CoverageSetting::defaultPeriod() and counts visits and inspections in the period picked; district
      * settings are gone. Opening schools / starting inspections near the school is School Display Settings.
      */
     public function settings(Request $request)

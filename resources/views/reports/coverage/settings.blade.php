@@ -1,5 +1,5 @@
 {{-- Coverage Settings (State Admin). 03-12-2026: only the distance a visit must be made within to count for coverage;
-     the coverage period (monthly) and the inspection cycle (quarterly) are fixed, district settings removed. --}}
+     the report opens on this month and both figures follow the period picked there; district settings removed. --}}
 <x-layouts.app title="Coverage Settings" :back="route('reports.coverage')">
     @php $anyDist = (bool) old('verify_any', (int) $state->verify_radius_m === 0); @endphp
     <div class="row g-4">
@@ -32,7 +32,7 @@
             <div class="alert alert-light border text-sm">
                 <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1"></i>How the report counts</div>
                 <p class="mb-1"><b>Visit coverage</b>: was every school <b>visited</b> at least once in the period shown? A started inspection counts when the officer was within this distance of the school (or at any distance).</p>
-                <p class="mb-0"><b>Inspection coverage</b>: does every school have a <b>submitted</b> inspection in the {{ strtolower(\App\Models\CoverageSetting::cycleName()) }} cycle? The report opens on this month; anyone can pick another period on the report.</p>
+                <p class="mb-0"><b>Inspection coverage</b>: does every school have a <b>submitted</b> inspection in the same period? The report opens on this month; anyone can pick another period on the report (Daily, Weekly, Monthly, Quarterly, Custom).</p>
             </div>
         </div>
     </div>

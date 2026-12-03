@@ -26,7 +26,6 @@ class DistrictRankingController extends Controller
         return view('reports.ranking.index', [
             'filters' => $f,
             'period' => $this->ranking->period($f),
-            'cycle' => $this->ranking->cycle($f),
             'coverage' => $this->ranking->coverageRanking($user, $f),
             'rating' => $showRating ? $this->ranking->ratingRanking($user, $f) : collect(),
             'showRating' => $showRating,
@@ -55,7 +54,6 @@ class DistrictRankingController extends Controller
         $chips = array_values(array_filter([
             'Area: Whole state',
             'Period: '.$period->typeLabel().' · '.$period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')',
-            'Inspection cycle: '.$this->ranking->cycle($f)->from->format('d-m-Y').' to '.$this->ranking->cycle($f)->to->format('d-m-Y'),
             $f['category_id'] ? 'Category: '.MasterValue::whereKey($f['category_id'])->value('label') : null,
             'Downloaded by: '.$user->name,
         ]));

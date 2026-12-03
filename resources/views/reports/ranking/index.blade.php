@@ -31,7 +31,7 @@
             <div class="cov-period-text">
                 <span class="cov-eyebrow"><i class="bi bi-trophy"></i>{{ CoverageSetting::PERIODS[$period->type] }} district ranking · Whole state</span>
                 <h2>{{ $period->label() }}</h2>
-                <span class="cov-dates">{{ $period->from->format('d M Y') }} – {{ $period->to->format('d M Y') }} · inspection cycle {{ $cycle->from->format('d M') }} – {{ $cycle->to->format('d M Y') }}</span>
+                <span class="cov-dates">{{ $period->from->format('d M Y') }} – {{ $period->to->format('d M Y') }} · {{ $period->days() }} day{{ $period->days() > 1 ? 's' : '' }}</span>
             </div>
             <a href="{{ route('reports.ranking', $periodQuery($period->next())) }}" class="cov-nav" aria-label="Next period" title="Next"><i class="bi bi-chevron-right"></i></a>
         </div>
@@ -91,7 +91,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Inspection coverage = schools with a submitted inspection in the inspection cycle ÷ active schools. Equal percentages share a rank; ties are listed by schools inspected. Districts with no schools have no rank.</div>
+                <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Inspection coverage = schools with a submitted inspection in the period ÷ active schools. Equal percentages share a rank; ties are listed by schools inspected. Districts with no schools have no rank.</div>
             </section>
         </div>
 

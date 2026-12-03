@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 /**
  * 27-11-2026: District Ranking report. Two separate rankings of the districts for one period:
- *  - Coverage: by Inspection Coverage % (schools with a submitted inspection in the cycle), Visit Coverage % beside it;
+ *  - Coverage: by Inspection Coverage % (schools with a submitted inspection in the period; 03-12-2026, was the cycle), Visit Coverage % beside it;
  *  - Rating: by the average rating % of the submitted, rated inspections in the period (State Admin only).
  * Ties share a rank (1, 2, 2, 4). Districts without schools / ratings are listed last without a rank.
  * All figures come from CoverageReportService and RatingReportService, so they match those reports.
@@ -33,11 +33,6 @@ class DistrictRankingService
     public function period(array $f): CoveragePeriod
     {
         return $this->coverage->period($f);
-    }
-
-    public function cycle(array $f): CoveragePeriod
-    {
-        return $this->coverage->cycle($f);
     }
 
     /** May this user see the Rating ranking? The same rule as the Rating Report. */
