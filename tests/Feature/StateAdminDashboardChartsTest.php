@@ -171,10 +171,11 @@ class StateAdminDashboardChartsTest extends TestCase
         $admin = $this->admin();
         $all = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
         $this->assertCount($sameBlock ? 3 : 2, $all->viewData('charts')['clusters']['top']);
-        $all->assertSee('name="top_district"', false)->assertSee('All districts')->assertDontSee('name="top_block"', false);
+        $all->assertSee('id="dash-top-clusters"', false)->assertSee('data-top-url="'.route('dashboard.top', 'clusters').'"', false)
+            ->assertSee('id="t10-clusters-d"', false)->assertSee('All districts')->assertDontSee('id="t10-clusters-b"', false);
 
         $districtId = $cluster->block->district_id;
-        $res = $this->get(route('dashboard', ['top_district' => $districtId]))->assertOk()->assertSee('name="top_block"', false);
+        $res = $this->get(route('dashboard', ['top_district' => $districtId]))->assertOk()->assertSee('id="t10-clusters-b"', false);
         $cl = $res->viewData('charts')['clusters'];
         $this->assertSame($districtId, $cl['filter']['district_id']);
         $this->assertSame([$cluster->block->district->label], array_values(array_unique(array_column($cl['top'], 'district'))));
@@ -188,6 +189,40 @@ class StateAdminDashboardChartsTest extends TestCase
         // a district or block that is not in view is ignored
         $this->assertNull($this->get(route('dashboard', ['top_district' => 999999]))->viewData('charts')['clusters']['filter']['district_id']);
         $this->assertNull($this->get(route('dashboard', ['top_block' => $cluster->block_id]))->viewData('charts')['clusters']['filter']['block_id'], 'a block needs its district');
+    }
+
+    /** 03-12-2026 (later): Top 10 blocks and districts, and every Top 10 card changes by AJAX (one card back, no page reload). */
+    public function test_top_10_blocks_and_districts_and_the_ajax_cards(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $other = $this->otherCluster($cluster); // another district
+        foreach ([$cluster, $other] as $k => $c) {
+            foreach (School::where('cluster_id', $c->id)->orderBy('id')->take(2 - $k)->get() as $s) {
+                $this->inspection($s, $this->officer(UserLevel::Cluster, $c, ['mobile' => '91234002'.$k.$s->id % 10]), '2026-11-1'.$k);
+            }
+        }
+        $admin = $this->admin();
+        $res = $this->actingAs($admin)->get(route('dashboard'))->assertOk()
+            ->assertSeeInOrder(['data-section="clusters"', 'data-section="areas"', 'Top 10 blocks', 'Top 10 districts', 'data-section="activity"'], false)
+            ->assertSee('id="dash-top-blocks"', false)->assertSee('id="dash-top-districts"', false);
+        $ch = $res->viewData('charts');
+        $this->assertSame([$cluster->block->label, $cluster->block->district->label, 2],
+            [$ch['top_blocks']['top'][0]['name'], $ch['top_blocks']['top'][0]['district'], $ch['top_blocks']['top'][0]['inspected']]);
+        $this->assertCount(2, $ch['top_districts']['top']);
+        $this->assertSame($cluster->block->district->label, $ch['top_districts']['top'][0]['name']);
+        $this->assertStringContainsString('block_id='.$cluster->block_id, $ch['top_blocks']['top'][0]['url']);
+
+        // the AJAX endpoint returns one card only (no layout), filtered
+        $card = $this->get(route('dashboard.top', ['blocks', 'district_id' => $other->block->district_id]))->assertOk()
+            ->assertSee('id="dash-top-blocks"', false)->assertSee($other->block->label)->assertDontSee($cluster->block->label)->assertDontSee('<html', false);
+        $this->assertSame(1, substr_count($card->getContent(), 'data-top-card'));
+        $this->get(route('dashboard.top', ['clusters', 'district_id' => $cluster->block->district_id, 'block_id' => $cluster->block_id]))->assertOk()
+            ->assertSee($cluster->label)->assertDontSee($other->label)->assertSee('id="t10-clusters-b"', false);
+        $this->get(route('dashboard.top', 'districts'))->assertOk()->assertSee('Top 10 districts')->assertDontSee('data-top-filter', false);
+
+        // State Admin only; unknown lists are not found
+        $this->actingAs($this->officer(UserLevel::District, $cluster, ['mobile' => '9123400299']))->get(route('dashboard.top', 'clusters'))->assertForbidden();
+        $this->actingAs($admin)->get('/dashboard/top/schools')->assertNotFound();
     }
 
     public function test_ratings_hidden_and_officers_keep_their_lists(): void

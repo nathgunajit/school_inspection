@@ -80,50 +80,8 @@
         {!! $section('bi-diagram-3', 'Clusters', $month.' · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
         <div class="row g-4">
             <div class="col-xl-8">
-                <section class="card chart-card h-100" data-chart="dash-clusters-top" id="dash-top10" data-filter-region data-filter-results>
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Top 10 clusters</h3><p class="chart-sub">highest coverage this month{{ $cl['filter']['label'] ? ' · '.$cl['filter']['label'] : '' }} · tap a cluster for its schools</p></div>
-                    {{-- 03-12-2026 (later, user request): narrow the Top 10 to a District / Block; only this card reloads (filter-partial.js) --}}
-                    <form method="GET" action="{{ route('dashboard') }}" class="top10-filter" data-filter data-loader-text="Loading clusters…">
-                        <label class="visually-hidden" for="t10-d">District</label>
-                        <select id="t10-d" name="top_district" class="form-select form-select-sm" data-autosubmit onchange="this.form.top_block && (this.form.top_block.value='')">
-                            <option value="">All districts</option>
-                            @foreach ($cl['filter']['districts'] as $id => $name)<option value="{{ $id }}" @selected($cl['filter']['district_id'] === $id)>{{ $name }}</option>@endforeach
-                        </select>
-                        @if ($cl['filter']['district_id'])
-                            <label class="visually-hidden" for="t10-b">Block</label>
-                            <select id="t10-b" name="top_block" class="form-select form-select-sm" data-autosubmit>
-                                <option value="">All blocks</option>
-                                @foreach ($cl['filter']['blocks'] as $id => $name)<option value="{{ $id }}" @selected($cl['filter']['block_id'] === $id)>{{ $name }}</option>@endforeach
-                            </select>
-                        @endif
-                    </form>
-                    </header>
-                    @if ($cl['top'])
-                        {{-- 03-12-2026 (later): one aligned table (was a two-column list with chips that overflowed and left half the card empty) --}}
-                        <table class="top-clusters">
-                            <colgroup><col class="tc-rank"><col class="tc-name"><col class="tc-place"><col class="tc-cov"><col class="tc-n"></colgroup>
-                            <thead><tr><th>#</th><th>Cluster</th><th>Block / District</th><th>Coverage</th><th class="text-end">Schools</th></tr></thead>
-                            <tbody>
-                            @foreach ($cl['top'] as $i => $c)
-                                <tr>
-                                    <td class="tc-rank"><span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span></td>
-                                    <td class="tc-name" data-label="Cluster"><a href="{{ $c['url'] }}" title="{{ $c['name'] }}">{{ $c['name'] }}</a></td>
-                                    {{-- 03-12-2026 (later, user request): Block and District in one column, Block above District --}}
-                                    <td class="tc-place" data-label="Block / District" title="Block: {{ $c['block'] }} · District: {{ $c['district'] }}"><span><em>Block</em>{{ $c['block'] ?: '—' }}</span><span><em>District</em>{{ $c['district'] ?: '—' }}</span></td>
-                                    <td class="tc-cov" data-label="Coverage">
-                                        <span class="tc-cov-in"><span class="chart-track band-{{ $c['tone'] }}" data-bs-toggle="tooltip" tabindex="0" title="{{ $c['name'] }} · {{ $pct($c['pct']) }} · {{ number_format($c['inspected']) }} of {{ number_format($c['schools']) }} schools inspected"><i style="width: {{ min(100, $c['pct'] ?? 0) }}%"></i></span><b>{{ $pct($c['pct']) }}</b></span>
-                                    </td>
-                                    <td class="tc-n text-end" data-label="Schools">{{ number_format($c['inspected']) }}<small> of {{ number_format($c['schools']) }}</small></td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    @else
-                        <div class="dash-empty"><i class="bi bi-trophy"></i>{{ $cl['filter']['label'] ? 'No cluster of '.$cl['filter']['label'].' has an inspection this month yet.' : 'No cluster has an inspection this month yet.' }}</div>
-                    @endif
-                </section>
+                {{-- 03-12-2026 (later): the shared Top 10 card; District / Block change it by AJAX (dashboard-top.js) --}}
+                @include('dashboard.partials.top-card', ['t' => $cl, 'month' => $month])
             </div>
             <div class="col-xl-4">
                 <section class="card chart-card h-100" data-chart="dash-network">
@@ -150,6 +108,15 @@
                     @endif
                 </section>
             </div>
+        </div>
+    </section>
+
+    {{-- ================= Blocks & districts (03-12-2026, later, user request: Top 10 blocks and districts, AJAX filters) ================= --}}
+    <section class="dash-section" data-section="areas">
+        {!! $section('bi-geo-alt', 'Blocks & districts', $month.' · '.number_format($ch['top_blocks']['inspected']).' of '.number_format($ch['top_blocks']['total']).' blocks and '.number_format($ch['top_districts']['inspected']).' of '.number_format($ch['top_districts']['total']).' districts inspected') !!}
+        <div class="row g-4">
+            <div class="col-xl-7">@include('dashboard.partials.top-card', ['t' => $ch['top_blocks'], 'month' => $month])</div>
+            <div class="col-xl-5">@include('dashboard.partials.top-card', ['t' => $ch['top_districts'], 'month' => $month])</div>
         </div>
     </section>
 

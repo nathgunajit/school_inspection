@@ -311,6 +311,7 @@ class CoverageReportService
                 'id' => (int) $id, 'name' => $masters[$id]->label ?? '—', 'code' => $masters[$id]->code ?? '', 'level' => $level,
                 'block_id' => $level === 'block' ? (int) $id : null, 'district_id' => $level === 'district' ? (int) $id : ($masters[$id]->district_id ?? null),
                 'parent' => $level === 'block' ? ($masters[$id]?->district?->label ?? '') : '',
+                'district' => $level === 'block' ? ($masters[$id]?->district?->label ?? '') : ($masters[$id]->label ?? ''), // 03-12-2026: dashboard Top 10
             ]));
         }
 

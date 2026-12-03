@@ -3380,3 +3380,15 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @include media-breakpoint-down(md) {
     .top10-filter { width: 100%; margin-left: 0; .form-select { flex: 1 1 10rem; width: auto; } }
 }
+
+// 03-12-2026 (later): Top 10 blocks / districts (the same table as the clusters), and the AJAX loading state
+.top-clusters.top-blocks { col.tc-name { width: 29%; } col.tc-place { width: 25%; } }
+.top-clusters.top-districts { col.tc-name { width: 36%; } }
+// the coverage cell keeps its % visible in the narrower cards (the bar gives way first)
+.top-clusters .tc-cov-in { .chart-track { min-width: 2.5rem; } b { flex: 0 0 3.1rem; } }
+.top-card { transition: opacity .15s ease; }
+.top-card.is-loading { opacity: .55; pointer-events: none; }
+.top-card.is-loading .chart-head-icon i { animation: top-spin 1s linear infinite; display: inline-block; }
+@keyframes top-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .top-card.is-loading .chart-head-icon i { animation: none; } }
+.top-card-error { margin: -.4rem 0 .75rem; font-size: .76rem; color: #b42318; }

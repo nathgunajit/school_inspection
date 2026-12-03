@@ -30,8 +30,8 @@ class DashboardCharts
 
     public function __construct(private JurisdictionService $j, private CoverageReportService $coverage) {}
 
-    /** @param  array{district_id?: ?int, block_id?: ?int}  $topFilter  the Top 10 clusters District / Block filter */
-    public function for(User $user, array $topFilter = []): array
+    /** @param  array{clusters?: array, blocks?: array}  $topFilters  the Top 10 District / Block filters (see topList()) */
+    public function for(User $user, array $topFilters = []): array
     {
         $from = today()->startOfMonth();
         $to = today();
@@ -63,7 +63,7 @@ class DashboardCharts
         }
 
         $coverageTotal = $this->coverage->summary($user, $f);
-        $clusters = $this->clusters($user, $f, $topFilter);
+        $clusters = $this->clusters($user, $f, $topFilters['clusters'] ?? []);
 
         return [
             'from' => $from,
@@ -80,6 +80,8 @@ class DashboardCharts
             ],
             'schools' => $this->schools($user, $f, $coverageTotal),
             'clusters' => $clusters,
+            'top_blocks' => $this->topList($user, 'blocks', $topFilters['blocks'] ?? [], $f),   // 03-12-2026 (later)
+            'top_districts' => $this->topList($user, 'districts', [], $f),
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
             'top' => $this->top($user, $from, $to),
@@ -106,28 +108,47 @@ class DashboardCharts
         return ['total' => $total['schools'], 'inspected' => $total['inspected'], 'pct' => $total['pct'], 'band' => $total['band'], 'by_count' => $byCount];
     }
 
-    /**
-     * 03-12-2026 (later): clusters this month (the Coverage Report's cluster rows): how many inspected / fully covered,
-     * and the Top 10 (highest coverage, with their Block and District). Clusters without schools are left out.
-     * ("Clusters needing attention" and the band chart were removed at the user's request.)
-     * The Top 10 can be narrowed to a District and a Block (choices built from the rows themselves: no extra query).
-     */
+    /** 03-12-2026 (later): the Top 10 lists of the dashboard: kind => the Coverage Report level. */
+    public const TOP_KINDS = ['clusters' => 'cluster', 'blocks' => 'block', 'districts' => 'district'];
+
+    /** Clusters this month: how many inspected / fully covered, and the Top 10 (see topList()). */
     private function clusters(User $user, array $f, array $topFilter = []): array
     {
-        $rows = $this->coverage->areas($user, $f, 'cluster')->filter(fn ($r) => $r['schools'] > 0)->values();
+        return $this->topList($user, 'clusters', $topFilter, $f);
+    }
 
-        $districts = $rows->mapWithKeys(fn ($r) => [(int) $r['district_id'] => $r['district'] ?? ''])->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE);
-        $districtId = isset($topFilter['district_id']) && $districts->has((int) $topFilter['district_id']) ? (int) $topFilter['district_id'] : null;
-        $blocks = $districtId
+    /**
+     * 03-12-2026 (later): a Top 10 list (clusters, blocks or districts) of this month: the highest coverage among the
+     * areas with at least one inspection (ties: more schools inspected, then name), from the Coverage Report's own rows.
+     * Clusters can be narrowed to a District and a Block, blocks to a District; the choices come from the rows themselves
+     * (no extra query) and a choice not in view is ignored. Used by the dashboard and its AJAX endpoint (DashboardTopController).
+     * total / inspected / full count every area of the kind (not only the filtered ones).
+     */
+    public function topList(User $user, string $kind, array $filter = [], ?array $f = null): array
+    {
+        $level = self::TOP_KINDS[$kind];
+        $f ??= $this->coverage->defaultFilters($user);
+        $rows = $this->coverage->areas($user, $f, $level)->filter(fn ($r) => $r['schools'] > 0)->values();
+
+        $districts = $kind === 'districts' ? collect()
+            : $rows->mapWithKeys(fn ($r) => [(int) $r['district_id'] => $r['district'] ?? ''])->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE);
+        $districtId = isset($filter['district_id']) && $districts->has((int) $filter['district_id']) ? (int) $filter['district_id'] : null;
+        $blocks = $kind === 'clusters' && $districtId
             ? $rows->where('district_id', $districtId)->mapWithKeys(fn ($r) => [(int) $r['block_id'] => $r['block'] ?? ''])->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)
             : collect();
-        $blockId = isset($topFilter['block_id']) && $blocks->has((int) $topFilter['block_id']) ? (int) $topFilter['block_id'] : null;
+        $blockId = isset($filter['block_id']) && $blocks->has((int) $filter['block_id']) ? (int) $filter['block_id'] : null;
         $inArea = $rows->when($districtId, fn ($c) => $c->where('district_id', $districtId))->when($blockId, fn ($c) => $c->where('block_id', $blockId));
-        $link = fn ($r) => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']]);
-        $item = fn ($r) => ['name' => $r['name'], 'block' => $r['block'] ?? '', 'district' => $r['district'] ?? '', 'pct' => $r['pct'],
-            'inspected' => $r['inspected'], 'schools' => $r['schools'], 'tone' => $r['band']['tone'], 'band' => $r['band']['label'], 'url' => $link($r)];
+
+        $link = fn ($r) => route('reports.coverage', match ($level) {
+            'cluster' => ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']],
+            'block' => ['district_id' => $r['district_id'], 'block_id' => $r['id']],
+            default => ['district_id' => $r['id']],
+        });
+        $item = fn ($r) => ['name' => $r['name'], 'block' => $level === 'cluster' ? ($r['block'] ?? '') : '', 'district' => $level === 'district' ? '' : ($r['district'] ?? ''),
+            'pct' => $r['pct'], 'inspected' => $r['inspected'], 'schools' => $r['schools'], 'tone' => $r['band']['tone'], 'band' => $r['band']['label'], 'url' => $link($r)];
 
         return [
+            'kind' => $kind,
             'total' => $rows->count(),
             'inspected' => $rows->where('inspected', '>', 0)->count(),
             'full' => $rows->where('due', 0)->count(),
