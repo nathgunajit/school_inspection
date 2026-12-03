@@ -56,7 +56,8 @@
                             </div>
                             <input type="number" name="verify_radius_m" min="50" max="5000" step="10" value="{{ old('verify_radius_m', $fm['row']->verify_radius_m ?: config('inspection.coverage.verify_radius_m', 500)) }}" class="form-control mb-1 @error('verify_radius_m') is-invalid @enderror" @disabled($anyDist)>
                             @error('verify_radius_m')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                            <div class="form-text mb-3">How close the officer must be to the school for a visit to count: the start or submit location, or a photo location, must be within this distance. 500 m suits most schools; raise it where GPS is weak. With <b>Any distance</b> every started inspection counts, even without a location. It applies to every district.</div>
+                            <div class="form-text mb-3">How close the officer must be to the school for a visit to count: the start or submit location, or a photo location, must be within this distance. 500 m suits most schools; raise it where GPS is weak. With <b>Any distance</b> every started inspection counts, even without a location. It applies to every district.
+                                {{-- 03-12-2026 --}}<br><i class="bi bi-info-circle"></i> Used only for the coverage report. Opening schools and starting inspections near the school is set in @can('state_admin')<a href="{{ route('admin.school-display') }}">School Display Settings</a>@else School Display Settings (State Administrator)@endcan.</div>
                         @endif
 
                         <div class="cov-preview mb-3" data-cov-preview data-radius="{{ (int) $state->verify_radius_m }}" aria-live="polite"></div>

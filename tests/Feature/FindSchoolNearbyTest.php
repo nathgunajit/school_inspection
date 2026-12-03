@@ -15,7 +15,7 @@ class FindSchoolNearbyTest extends TestCase
 
     public function test_the_nearest_schools_come_first_with_the_distance_and_the_verification_radius(): void
     {
-        \App\Models\CoverageSetting::state()->update(['verify_radius_m' => 2000]); // the admin setting (Coverage settings)
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 2000]); // 03-12-2026: School Display Settings (was Coverage)
         $cluster = Cluster::orderBy('id')->first();
         $officer = $this->officer(UserLevel::Cluster, $cluster);
         $ids = School::where('cluster_id', $cluster->id)->orderBy('id')->pluck('id');
@@ -45,8 +45,9 @@ class FindSchoolNearbyTest extends TestCase
         $this->assertContains('Not inspected yet', $list[0]['tags']);
         $this->assertStringNotContainsString($foreign->name, $res->getContent());
 
-        // a district's own verification radius overrides the state default
-        \App\Models\CoverageSetting::create(['district_id' => $cluster->block->district_id, 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_radius_m' => 300]);
+        // 03-12-2026: the Coverage radius no longer matters; the School Display radius does
+        \App\Models\CoverageSetting::create(['district_id' => $cluster->block->district_id, 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_radius_m' => 5000]);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 300]);
         $res = $this->getJson(route('schools.nearby', ['lat' => self::LAT, 'lng' => self::LNG]))->assertOk()
             ->assertJsonPath('within', 0)->assertJsonPath('radius_m', 300);
         $this->assertSame([false, false, false], array_column($res->json('schools'), 'inside'));

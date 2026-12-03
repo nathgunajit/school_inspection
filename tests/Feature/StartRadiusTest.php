@@ -9,11 +9,13 @@ use App\Models\CoverageSetting;
 use App\Models\DailySchoolList;
 use App\Models\Inspection;
 use App\Models\School;
+use App\Models\SchoolDisplaySetting;
 use Tests\TestCase;
 
 /**
- * 01-12-2026: a new inspection starts only inside the school's verification radius (Coverage settings, 500 m by
- * default, district override); Today's Schools and schools without a map location are exempt (App\Support\StartRadius).
+ * 01-12-2026: a new inspection starts only inside the school's radius (03-12-2026: School Display Settings, 500 m by
+ * default, one state-wide value; no longer the Coverage settings); Today's Schools are exempt, schools without a map
+ * location are locked (App\Support\StartRadius).
  */
 class StartRadiusTest extends TestCase
 {
@@ -24,7 +26,7 @@ class StartRadiusTest extends TestCase
     {
         parent::setUp();
         config(['inspection.start_radius_check' => true]);
-        CoverageSetting::state()->update(['verify_radius_m' => 500]);
+        SchoolDisplaySetting::current()->update(['radius_check' => true, 'radius_m' => 500]);
     }
 
     private function setup1(): array
@@ -61,11 +63,29 @@ class StartRadiusTest extends TestCase
         $this->assertSame('outside_radius', $log->meta['reason']);
     }
 
-    public function test_a_district_radius_overrides_the_state_default(): void
+    /** 03-12-2026: the School Display radius is used; the Coverage radius (reporting only) is not. */
+    public function test_the_school_display_radius_is_used_not_the_coverage_radius(): void
     {
         [$officer, $school] = $this->setup1();
+        CoverageSetting::state()->update(['verify_radius_m' => 3000]);
         CoverageSetting::create(['district_id' => $school->district_id, 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_radius_m' => 3000]);
+        $this->start($officer, $school, self::LAT + 0.02, self::LNG)->assertSessionHas('warning'); // 2.2 km > 500 m
+        $this->assertSame(0, Inspection::where('school_id', $school->id)->count());
+
+        SchoolDisplaySetting::current()->update(['radius_m' => 3000]);
         $this->start($officer, $school, self::LAT + 0.02, self::LNG)->assertSessionMissing('warning'); // 2.2 km < 3 km
+        $this->assertSame(1, Inspection::where('school_id', $school->id)->count());
+    }
+
+    /** 03-12-2026: the State Admin's switch turns the rule off: start from anywhere, no gate on the pages. */
+    public function test_the_admin_switch_turns_the_rule_off(): void
+    {
+        [$officer, $school] = $this->setup1();
+        SchoolDisplaySetting::current()->update(['radius_check' => false]);
+        $this->actingAs($officer)->get(route('schools.show', $school))->assertOk()->assertDontSee('data-start-gate=', false);
+        $this->get(route('schools.index'))->assertOk()->assertSee('"gate":false', false);
+        $this->getJson(route('schools.nearby', ['lat' => self::LAT + 1, 'lng' => self::LNG]))->assertOk()->assertJsonPath('gate', false);
+        $this->start($officer, $school, self::LAT + 1, self::LNG)->assertSessionMissing('warning');
         $this->assertSame(1, Inspection::where('school_id', $school->id)->count());
     }
 

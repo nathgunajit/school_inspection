@@ -2,32 +2,29 @@
 
 namespace App\Support;
 
-use App\Models\CoverageSetting;
 use App\Models\DailySchoolList;
 use App\Models\School;
+use App\Models\SchoolDisplaySetting;
 use App\Models\User;
 
 /**
  * 01-12-2026: an inspection can be started (and a school opened from the "+ New inspection" page) only when the
- * officer is inside the school's visit verification radius (Coverage settings: CoverageSetting::forDistrict()
- * ->verify_radius_m, 500 m by default, a district may override it). Schools on the officer's Today's Schools list for
- * today are not limited, nor are schools without a map location. Switch: config('inspection.start_radius_check').
+ * officer is inside the school's radius. 03-12-2026: On / Off and the radius come from **School Display Settings**
+ * (SchoolDisplaySetting::current(), State Admin, one state-wide value, 500 m by default), no longer from the Coverage
+ * settings (coverage report only). Schools on the officer's Today's Schools list for today are not limited; schools
+ * without a map location are locked. config('inspection.start_radius_check') stays a server-wide kill switch.
  */
 final class StartRadius
 {
     public static function enabled(): bool
     {
-        return (bool) config('inspection.start_radius_check', true);
+        return (bool) config('inspection.start_radius_check', true) && SchoolDisplaySetting::current()->radius_check;
     }
 
-    /** The verification radius for a district: its own Coverage setting, else the state row, else the config default. */
-    public static function radiusFor(?int $districtId): int
+    /** The radius in metres (School Display Settings; one value for the whole state, the district is not used). */
+    public static function radiusFor(?int $districtId = null): int
     {
-        // one query for every district per request (district rows and the state row are few)
-        $all = RequestMemo::remember('coverage.radius-map', fn () => CoverageSetting::query()->pluck('verify_radius_m', 'district_id')
-            ->mapWithKeys(fn ($m, $d) => [(int) ($d ?: 0) => (int) $m])->all());
-
-        return $all[(int) $districtId] ?? $all[0] ?? (int) config('inspection.coverage.verify_radius_m', 500);
+        return max(SchoolDisplaySetting::MIN_RADIUS, (int) SchoolDisplaySetting::current()->radius_m);
     }
 
     /** Schools on the officer's Today's Schools list for today (not skipped, not carried to another day). */
@@ -80,6 +77,6 @@ final class StartRadius
         }
 
         return ['message' => 'You are '.self::fmt($d).' from this school. An inspection can be started only within '.self::fmt($radius)
-            .' of the school (verification radius). '.$exempt, 'distance_m' => round($d), 'radius_m' => $radius];
+            .' of the school. '.$exempt, 'distance_m' => round($d), 'radius_m' => $radius];
     }
 }

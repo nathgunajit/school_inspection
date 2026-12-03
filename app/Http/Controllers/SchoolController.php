@@ -66,8 +66,8 @@ class SchoolController extends Controller
     /**
      * 01-12-2026: the schools of the officer's jurisdiction nearest to their current position, for the Find School
      * map (JSON): the `nearby.max` nearest, nearest first, with the distance. Each school says whether the officer is
-     * inside its visit verification radius (Coverage settings, CoverageSetting::forDistrict()->verify_radius_m: the
-     * admin setting, 500 m by default, a district may override it); schools outside are still listed. `q` narrows
+     * inside its radius (03-12-2026: School Display Settings, StartRadius::radiusFor(), 500 m by default, one
+     * state-wide value; was the Coverage settings radius); schools outside are still listed. `q` narrows
      * the list to the name / UDISE search. The position only measures distances: it is never stored, and the schools
      * stay inside the officer's jurisdiction.
      */
