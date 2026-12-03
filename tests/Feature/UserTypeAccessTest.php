@@ -22,9 +22,11 @@ class UserTypeAccessTest extends TestCase
     public function test_state_admin_opens_every_screen(): void
     {
         $admin = $this->admin();
-        foreach ([...self::OFFICER_SCREENS, ...self::ADMIN_SCREENS] as $route) {
+        // 03-12-2026: My Inspections is not the State Admin's (it opens In My Area)
+        foreach ([...array_diff(self::OFFICER_SCREENS, ['inspections.mine']), ...self::ADMIN_SCREENS] as $route) {
             $this->actingAs($admin)->get(route($route))->assertOk();
         }
+        $this->actingAs($admin)->get(route('inspections.mine'))->assertRedirect(route('inspections.area'));
     }
 
     public function test_officers_open_officer_screens_but_not_admin_screens(): void

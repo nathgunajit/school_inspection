@@ -632,7 +632,7 @@ class InspectionController extends Controller
             return null;
         }
         if ($inspection->status === InspectionStatus::Cancelled) {
-            return redirect()->route('inspections.mine')->with('warning', 'This draft for '.($inspection->school?->name ?? 'the school').' has expired'
+            return redirect()->route($this->listRoute($request))->with('warning', 'This draft for '.($inspection->school?->name ?? 'the school').' has expired'
                 .($inspection->cancelled_reason ? ' ('.$inspection->cancelled_reason.')' : '').'. Start the inspection again from the school page.');
         }
 
@@ -656,7 +656,13 @@ class InspectionController extends Controller
         $inspection->update(['status' => InspectionStatus::Cancelled, 'cancelled_reason' => $data['reason']]);
         AuditLogger::log('inspection_cancelled', $inspection, ['reason' => $data['reason']]);
 
-        return redirect()->route('inspections.mine')->with('success', 'Draft cancelled.');
+        return redirect()->route($this->listRoute($request))->with('success', 'Draft cancelled.');
+    }
+
+    /** 03-12-2026: where "back to my inspections" goes: My Inspections, or In My Area for the State Admin (no My lists). */
+    private function listRoute(Request $request): string
+    {
+        return $request->user()?->can('own_lists') ? 'inspections.mine' : 'inspections.area';
     }
 
     public function unlock(Request $request, Inspection $inspection)

@@ -1,6 +1,6 @@
 @php
     $jur = $user->jurisdictions->firstWhere('end_date', null);
-    $canInspect = $user->can('conduct_inspections');
+    $canInspect = $user->can('own_lists'); // 03-12-2026: no own-inspection figures / My inspections card for the State Admin
 @endphp
 <x-layouts.app title="My Profile">
     {{-- ============ Hero: photo, name, role (Modification V3 item 1, restyled in V9) ============ --}}

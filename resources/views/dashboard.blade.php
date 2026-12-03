@@ -9,7 +9,8 @@
         $hour = now()->hour;
         $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
         $first = \Illuminate\Support\Str::of($user->name)->before(' ');
-        $mineUrl = fn ($q = []) => $user->can('conduct_inspections') ? route('inspections.mine', $q) : null;
+        // 03-12-2026: the State Admin has no My Inspections: the tiles open In My Area (all inspections)
+        $mineUrl = fn ($q = []) => $user->can('own_lists') ? route('inspections.mine', $q) : ($user->can('view_reports') ? route('inspections.area', $q) : null);
         $area = match ($user->level->value) {
             'cluster' => 'cluster', 'block' => 'block', 'district' => 'district', default => 'state',
         };
@@ -130,7 +131,7 @@
                         <div class="dash-panel tone-success h-100">
                             <div class="dash-panel-head">
                                 <h3><i class="bi bi-clock-history"></i>Recent submissions</h3>
-                                <a href="{{ route('inspections.mine') }}">View all <i class="bi bi-arrow-right"></i></a>
+                                <a href="{{ route($user->can('own_lists') ? 'inspections.mine' : 'inspections.area') }}">View all <i class="bi bi-arrow-right"></i></a>
                             </div>
                             @forelse ($recent as $r)
                                 <a href="{{ route('inspections.show', $r) }}" class="dash-row">

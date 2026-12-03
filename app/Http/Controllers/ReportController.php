@@ -27,6 +27,9 @@ class ReportController extends Controller
     public function mine(Request $request)
     {
         $user = $request->user();
+        if (! $user->can('own_lists')) { // 03-12-2026: no My Inspections for the State Admin (old links open In My Area)
+            return redirect()->route($user->can('view_reports') ? 'inspections.area' : 'dashboard');
+        }
         $query = $this->filtered(Inspection::where('officer_id', $user->id), $request, own: true);
 
         return view('inspections.index', [

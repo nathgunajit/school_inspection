@@ -61,6 +61,8 @@ class AppServiceProvider extends ServiceProvider
             Gate::define($slug, fn (User $user) => app(PermissionService::class)->has($user, $slug));
         }
         Gate::define('state_admin', fn (User $user) => $user->isStateAdmin() && $user->isActive());
+        // 03-12-2026: the officer's own lists (My Inspections, My Schools, My Visits); not for the State Admin, who uses In My Area
+        Gate::define('own_lists', fn (User $user) => ! $user->isStateAdmin() && app(PermissionService::class)->has($user, Permission::CONDUCT_INSPECTIONS));
         // Inspection Coverage Report settings: the State Admin (state default) or, since V16 (27-11-2026), the District Programmer (own district)
         Gate::define('configure_coverage', fn (User $user) => $user->isActive() && ($user->isStateAdmin() || $user->isDistrictProgrammer()));
         // V16 item 1: School Master and Location Master (District / Block) lists, read-only below the State Admin, own area only

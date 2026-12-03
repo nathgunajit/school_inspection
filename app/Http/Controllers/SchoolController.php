@@ -192,6 +192,9 @@ class SchoolController extends Controller
     public function mine(Request $request)
     {
         $user = $request->user();
+        if (! $user->can('own_lists')) { // 03-12-2026: no My Schools for the State Admin (old links open Find School)
+            return redirect()->route('schools.index');
+        }
         $done = [InspectionStatus::Submitted, InspectionStatus::Unlocked];
 
         $schools = $this->inspectedFilter($this->listQuery($user, $request), $request)
@@ -217,7 +220,10 @@ class SchoolController extends Controller
     /** My Schools as Excel: the same scope, filters and order as the page; official header, protected sheet. */
     public function mineExport(Request $request)
     {
-        $query = $this->inspectedFilter($this->listQuery($request->user(), $request), $request);
+        if (! $request->user()->can('own_lists')) {
+            return redirect()->route('schools.index');
+        }
+        $query =$this->inspectedFilter($this->listQuery($request->user(), $request), $request);
         $meta = $this->exportMeta($request, (clone $query)->count());
         $this->logMineExport($request, $meta, 'excel');
 
@@ -227,7 +233,10 @@ class SchoolController extends Controller
     /** My Schools as PDF (official header, background, page numbers); capped like the master PDFs. */
     public function minePdf(Request $request)
     {
-        $query = $this->inspectedFilter($this->listQuery($request->user(), $request), $request);
+        if (! $request->user()->can('own_lists')) {
+            return redirect()->route('schools.index');
+        }
+        $query =$this->inspectedFilter($this->listQuery($request->user(), $request), $request);
         $count = (clone $query)->count();
         $max = \App\Support\MasterPdf::maxRows();
         if ($count > $max) {

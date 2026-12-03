@@ -24,7 +24,7 @@
     ];
     $showSteps = collect($steps); // V12 item 5: every step has its tab (Photographs shows "No photos" when empty)
 @endphp
-<x-layouts.app :title="$inspection->inspection_no ?: 'Inspection draft'" :back="url()->previous() !== url()->current() ? url()->previous() : route('inspections.mine')">
+<x-layouts.app :title="$inspection->inspection_no ?: 'Inspection draft'" :back="url()->previous() !== url()->current() ? url()->previous() : route(auth()->user()->can('own_lists') ? 'inspections.mine' : 'inspections.area')">
     <x-slot:actions>
         <a href="{{ route('inspections.pdf', $inspection) }}" download data-no-loader class="btn btn-soft-primary d-none d-sm-inline-flex"><i class="bi bi-file-earmark-pdf"></i>PDF</a>
     </x-slot:actions>

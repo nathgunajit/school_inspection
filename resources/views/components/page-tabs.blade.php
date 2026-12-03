@@ -5,10 +5,10 @@
     $groups = [
         'schools' => [
             ['Find School', 'schools.index', 'bi-search', ['schools.index', 'schools.show', 'schools.blank-form'], 'conduct_inspections'],
-            ['My Schools', 'schools.mine', 'bi-buildings', 'schools.mine*', 'conduct_inspections'],
+            ['My Schools', 'schools.mine', 'bi-buildings', 'schools.mine*', 'own_lists'], // 03-12-2026: not for the State Admin
         ],
         'inspections' => [
-            ['My Inspections', 'inspections.mine', 'bi-clipboard-check', 'inspections.mine', 'conduct_inspections'],
+            ['My Inspections', 'inspections.mine', 'bi-clipboard-check', 'inspections.mine', 'own_lists'],
             ['In My Area', 'inspections.area', 'bi-list-check', 'inspections.area', 'view_reports'],
         ],
         'reports' => [

@@ -20,8 +20,11 @@ class FilterUiTest extends TestCase
             route('schools.mine'), route('admin.schools.index'), route('admin.users.index'), route('admin.audit.index'),
             route('admin.login-report.index'), route('admin.login-report.daily'),
         ];
+        // 03-12-2026: My Schools is an officer's page (the State Admin has no My lists)
+        $officer = $this->officer(\App\Enums\UserLevel::District);
         foreach ($pages as $url) {
-            $html = $this->actingAs($admin)->get($url)->assertOk()->getContent();
+            $as = $url === route('schools.mine') ? $officer : $admin;
+            $html = $this->actingAs($as)->get($url)->assertOk()->getContent();
             $this->assertStringContainsString('btn-filter', $html, "$url has the standard Apply button");
             $this->assertMatchesRegularExpression('/<form[^>]*data-filter[^>]*data-filter-region|<form[^>]*data-filter-region[^>]*data-filter/', $html, "$url filter form");
             $this->assertMatchesRegularExpression('/id="[^"]+"[^>]*data-filter-region data-filter-results/', $html, "$url results region");

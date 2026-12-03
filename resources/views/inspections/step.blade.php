@@ -43,7 +43,7 @@
         'stamp' => ['udise' => $inspection->school->udise_code, 'school' => $inspection->school->name, 'officer' => $inspection->officer->name],
     ];
 @endphp
-<x-layouts.app :title="'Inspection · '.$meta['short']" :back="route('inspections.mine')">
+<x-layouts.app :title="'Inspection · '.$meta['short']" :back="route(auth()->user()->can('own_lists') ? 'inspections.mine' : 'inspections.area')">
     @include('inspections.partials.stepper', ['current' => $step])
 
     <div class="row justify-content-center">
