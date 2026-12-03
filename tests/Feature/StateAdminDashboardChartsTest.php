@@ -56,7 +56,8 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->inspection($s1, $crcc, '2026-11-03', 'submitted', ['Excellent', 'green', 95]);
         $this->inspection($s2, $crcc, '2026-11-03', 'submitted', ['Good', 'yellow', 65]);
         $this->inspection($s1, $block, '2026-11-18');
-        $this->inspection($s3, $district, '2026-11-20');
+        $net = $this->inspection($s3, $district, '2026-11-20');
+        \App\Models\InspectionAnswer::create(['inspection_id' => $net->id, 'step' => 1, 'question_code' => 'NET_01', 'value' => 'yes']);
         $this->inspection($s2, $block, '2026-11-19', 'draft');   // a draft: not counted
         $this->inspection($s3, $crcc, '2026-10-30');             // last month: not counted
 
@@ -64,8 +65,9 @@ class StateAdminDashboardChartsTest extends TestCase
         $res = $this->actingAs($admin)->get(route('dashboard'))->assertOk()
             ->assertSee('data-admin-charts', false)
             ->assertSee('Coverage by district')->assertSee('Inspections per day')->assertSee('Rating bands')->assertSee('Inspections by level')
-            ->assertDontSee('Recent submissions')->assertDontSee('Continue where you left off');
-        foreach (['dash-coverage', 'dash-days', 'dash-bands', 'dash-levels'] as $chart) {
+            ->assertDontSee('Recent submissions')->assertDontSee('Continue where you left off')->assertDontSee('Drafts in progress')
+            ->assertSeeInOrder(['Activity', 'Coverage', 'Officers', 'Ratings &amp; calendar'], false);
+        foreach (['dash-coverage', 'dash-days', 'dash-bands', 'dash-levels', 'dash-trend', 'dash-officers', 'dash-top', 'dash-network'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
 
@@ -85,6 +87,28 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame(3, $row['inspected']);
         $report = $this->get(route('reports.coverage'))->viewData('rows')->firstWhere('id', $cluster->block->district_id);
         $this->assertSame($report['pct'], $row['pct']);
+
+        // 03-12-2026 (later): state-wide KPI tiles (the officer tiles count the viewer's own inspections, 0 for the admin)
+        $k = $ch['kpis'];
+        $this->assertSame([1, 4, 3], [$k['today'], $k['month'], $k['inspected']]);
+        $res->assertSeeInOrder(['Schools in the state', 'Coverage this month', 'Inspected today', 'Inspections this month']);
+
+        // coverage, last 6 months: Jun … Nov; October has one school, November three
+        $this->assertSame(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($ch['trend'], 'label'));
+        $schools = $ch['coverage_total']['schools'];
+        $this->assertSame(round(100 / $schools, 1), $ch['trend'][4]['value']);
+        $this->assertSame(round(300 / $schools, 1), $ch['trend'][5]['value']);
+
+        // officers active by level: who submitted this month (the block officer's draft does not count, the 18 Nov one does)
+        $this->assertSame([1, 1, 1], [$ch['officers']['cluster']['active'], $ch['officers']['block']['active'], $ch['officers']['district']['active']]);
+        $this->assertGreaterThanOrEqual(1, $ch['officers']['cluster']['total']);
+
+        // top officers: the CRCC first (2), then the block and district officers (1 each)
+        $this->assertSame([$crcc->name, 2], [$ch['top'][0]['name'], $ch['top'][0]['count']]);
+        $this->assertCount(3, $ch['top']);
+
+        // 'no internet' by district
+        $this->assertSame([['id' => $cluster->block->district_id, 'name' => $cluster->block->district->label, 'count' => 1]], $ch['network']);
     }
 
     public function test_ratings_hidden_and_officers_keep_their_lists(): void

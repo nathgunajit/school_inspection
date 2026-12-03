@@ -126,8 +126,10 @@ class CoverageReportTest extends TestCase
         $admin = $this->admin();
         $q = ['cluster_id' => $this->north->id];
         $s = $this->summary($admin, $q);
-        $this->assertSame([3, 1, 2, 1, 2, 33.3, 2], [$s['schools'], $s['inspected'], $s['inspections'], $s['repeat'], $s['due'], $s['pct'], $s['officers']]);
-        foreach (['visited', 'visit_pct', 'insp_pct', 'unverified', 'not_visited'] as $gone) {
+        $this->assertSame([3, 1, 2, 33.3], [$s['schools'], $s['inspected'], $s['due'], $s['pct']]);
+        $this->assertSame('2026-11-12', $s['last']);
+        // 03-12-2026 (later): only the relevant figures; Inspections / repeat (the same as Inspected) and Officers removed
+        foreach (['visited', 'visit_pct', 'insp_pct', 'unverified', 'not_visited', 'inspections', 'repeat', 'officers'] as $gone) {
             $this->assertArrayNotHasKey($gone, $s);
         }
         // the quarter holds the October one too
@@ -233,7 +235,10 @@ class CoverageReportTest extends TestCase
         $rows = app(CoverageReportService::class)->export($o, $this->filters($o))->sheets()[0];
         $this->assertSame(CoverageReportService::SUMMARY_HEADS, $rows->headings());
         $byItem = collect($rows->array())->keyBy(0);
-        $this->assertSame($say['coverage'], $byItem['Coverage'][2]);
+        $this->assertStringEndsWith($say['coverage'], $byItem['Coverage %'][2]);
+        $this->assertSame(['How it is counted', 'Report period type', 'Area', 'Coverage period', 'Schools in this area', 'Schools inspected', 'Not inspected', 'Coverage %', 'Colour bands'],
+            $byItem->keys()->all(), 'only the relevant rows, none repeated');
+        $res->assertDontSee('Inspections submitted')->assertDontSee('Officers who submitted');
         $this->assertArrayNotHasKey('Visit Coverage', $byItem->all());
         $this->assertArrayNotHasKey('Verification radius', $byItem->all());
         $pdf = app(CoverageReportService::class)->pdfSections($o, $this->filters($o));
@@ -255,13 +260,13 @@ class CoverageReportTest extends TestCase
         $this->visit($s3, $o, '2026-10-10');   // this quarter only (the same school again)
 
         $get = fn (array $q) => $this->summary($o, $q);
-        $pair = fn (array $s) => [$s['inspected'], $s['inspections']];
-        $this->assertSame([1, 1], $pair($get(['type' => 'daily'])));
-        $this->assertSame([2, 2], $pair($get(['type' => 'weekly'])));
-        $this->assertSame([3, 3], $pair($get(['type' => 'monthly'])));
-        $this->assertSame([3, 4], $pair($get(['type' => 'quarterly'])));
-        $this->assertSame([1, 1], $pair($get(['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-10-31'])));
-        $this->assertSame([0, 0], $pair($get(['type' => 'monthly', 'ref' => '2026-09-15'])));
+        $pair = fn (array $s) => [$s['inspected'], $s['due']];
+        $this->assertSame([1, 2], $pair($get(['type' => 'daily'])));
+        $this->assertSame([2, 1], $pair($get(['type' => 'weekly'])));
+        $this->assertSame([3, 0], $pair($get(['type' => 'monthly'])));
+        $this->assertSame([3, 0], $pair($get(['type' => 'quarterly'])));
+        $this->assertSame([1, 2], $pair($get(['type' => 'custom', 'from' => '2026-10-01', 'to' => '2026-10-31'])));
+        $this->assertSame([0, 3], $pair($get(['type' => 'monthly', 'ref' => '2026-09-15'])));
 
         // the page: no "Inspection cycle" chip, the figures and dates follow the choice
         $daily = $this->actingAs($o)->get(route('reports.coverage', ['type' => 'daily']))->assertOk()->assertDontSee('Inspection cycle')->assertSee('submitted in this period');
@@ -310,6 +315,8 @@ class CoverageReportTest extends TestCase
         $this->assertSame(2, $monthly['Schools inspected']);
         $sheets = collect($svc->export($admin, $this->filters($admin, ['type' => 'monthly', 'ref' => '2026-11-10']))->sheets());
         $this->assertSame(CoverageReportService::AREA_HEADS, $sheets[1]->headings());
+        $this->assertSame(['Sl.', 'Area', 'Parent', 'Total schools', 'Schools inspected', 'Not inspected', 'Coverage %', 'Band', 'Last inspection'], CoverageReportService::AREA_HEADS);
+        $this->assertSame(['Sl.', 'UDISE', 'School', 'Inspected in period', 'Last inspection', 'Last officer'], CoverageReportService::CLUSTER_SCHOOL_HEADS);
         $this->assertSame(['UDISE', 'School', 'Cluster', 'Block', 'District'], $sheets->last()->headings());
 
         $xlsx = $this->actingAs($admin)->get(route('reports.coverage.export', ['type' => 'daily', 'ref' => '2026-11-10']))->assertOk();

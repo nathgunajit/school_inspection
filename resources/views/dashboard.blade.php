@@ -24,6 +24,21 @@
                 ? ['Pending approvals', $pending, 'bi-person-check', 'danger', route('admin.approvals.index')]
                 : ['Total submitted', $stats['total'], 'bi-clipboard2-check', 'info', $mineUrl()],
         ];
+        // 03-12-2026 (later): the State Admin's tiles are state-wide (DashboardCharts); the officer tiles above count the
+        // viewer's own inspections, which is always 0 for the State Admin. No "Drafts in progress" (the admin does not inspect).
+        if ($charts) {
+            $k = $charts['kpis'];
+            $fmtPct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
+            $cards = [
+                ['Schools in the state', number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage'), number_format($k['inspected']).' inspected this month'],
+                ['Coverage this month', $fmtPct($k['pct']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $k['band']['label']],
+                ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])],
+                ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area')],
+                $pending
+                    ? ['Pending approvals', $pending, 'bi-person-check', 'danger', route('admin.approvals.index')]
+                    : ['Officers active', number_format($k['officers_active']), 'bi-people', 'warning', route('admin.users.index'), 'of '.number_format($k['officers']).' this month'],
+            ];
+        }
         // 25-11-2026: quick links in the welcome banner, by permission
         $quick = array_filter([
             $user->can('conduct_inspections') && \App\Models\DailyDisplaySetting::moduleOn() ? ["Today's schools", route('today.index'), 'bi-signpost-2', null] : null,
@@ -70,6 +85,10 @@
         @endforeach
     </div>
 
+    @if ($charts)
+        {{-- 03-12-2026 (later): the State Admin's dashboard, full width in sections (graphs, then Calendar & Notices) --}}
+        @include('dashboard.partials.admin-charts', ['ch' => $charts])
+    @else
     {{-- 25-11-2026: work on the left, Calendar & Notices in the right rail --}}
     <div class="row g-4">
         <div class="col-xl-8">
@@ -125,9 +144,6 @@
                     </div>
                 @endif
 
-                @if ($charts)
-                    @include('dashboard.partials.admin-charts', ['ch' => $charts])
-                @else
                 <div class="row g-4">
                     {{-- Recent submissions --}}
                     <div class="col-md-7">
@@ -172,7 +188,6 @@
                         </div>
                     </div>
                 </div>
-                @endif
             </div>
         </div>
 
@@ -184,4 +199,5 @@
             </div>
         </div>
     </div>
+    @endif
 </x-layouts.app>

@@ -25,7 +25,7 @@ class QueryBudgetTest extends TestCase
         // measured 26-11-2026 (after the map chain and Today's Schools setting memos) + 2
         'dashboard cluster' => 22, // 03-12-2026: +1 weekly off days (CalendarSetting, Holiday Calendar setting; was config)
         'dashboard district' => 17,
-        'dashboard admin' => 22, // 03-12-2026: graphs (+5: coverage by district 4, inspections by level / day 1; rating bands +2 when shown), -2 recent / drafts lists
+        'dashboard admin' => 28, // 03-12-2026: graphs (+5: coverage by district 4, inspections by level / day 1; rating bands +2 when shown), -2 recent / drafts lists; later +6: 6-month trend 1, officers by level 2, top officers 2, no-internet by district 1
         'find school' => 12, // 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map), +1 Today's Schools module switch (menu)
         'my schools' => 12,
         'my inspections' => 10,

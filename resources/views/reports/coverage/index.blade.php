@@ -131,19 +131,18 @@
         </div>
     </details>
 
-    {{-- ============ KPIs: Coverage first, then the counts; hover or tap a tile for its meaning ============ --}}
+    {{-- ============ KPIs: Coverage first, then the counts (03-12-2026: only the relevant ones); hover or tap a tile for its meaning ============ --}}
     <div class="row g-2 g-md-3 mb-3 cov-kpis">
-        <div class="col-12 col-md-4 col-xl">
+        <div class="col-6 col-md-6 col-xl-3">
             <div class="card stat-card stat-card-wrap tone-edge-{{ $s['band']['tone'] }} h-100" data-bs-toggle="tooltip" tabindex="0" title="Schools with a submitted inspection in the period ÷ schools in this area. Drafts do not count."><div class="card-body d-flex align-items-center gap-3">
                 {!! $ring($s['pct'], $s['band']['tone']) !!}
                 <div class="min-w-0"><div class="stat-value">{{ $pct($s['pct']) }}</div><div class="stat-label stat-label-wrap">Coverage</div>
                     <span class="cov-band tone-{{ $s['band']['tone'] }}">{{ $s['band']['label'] }}</span></div>
             </div></div>
         </div>
-        <div class="col-6 col-md-4 col-xl"><x-stat-card wrap label="Schools in this area" :value="number_format($s['schools'])" icon="bi-buildings" tone="primary" hint="active schools" data-bs-toggle="tooltip" tabindex="0" title="Active schools of this area in the School Master. Coverage is out of this number." /></div>
-        <div class="col-6 col-md-4 col-xl"><x-stat-card wrap label="Schools inspected" :value="number_format($s['inspected'])" icon="bi-patch-check" tone="success" hint="submitted in the period" data-bs-toggle="tooltip" tabindex="0" title="Schools with at least one submitted inspection in the period. A school inspected 3 times counts once." /></div>
-        <div class="col-6 col-md-6 col-xl"><x-stat-card wrap label="Not inspected" :value="number_format($s['due'])" icon="bi-exclamation-triangle" tone="danger" hint="no submitted inspection" data-bs-toggle="tooltip" tabindex="0" title="Schools without a submitted inspection in the period. Open a cluster to see their names (not inspected first)." /></div>
-        <div class="col-6 col-md-6 col-xl"><x-stat-card wrap label="Inspections submitted" :value="number_format($s['inspections'])" icon="bi-clipboard-check" tone="accent" :hint="$s['repeat'].' repeat · '.$s['officers'].' officers'" data-bs-toggle="tooltip" tabindex="0" title="Inspections submitted in the period. Repeat = a second or later inspection of the same school." /></div>
+        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Schools in this area" :value="number_format($s['schools'])" icon="bi-buildings" tone="primary" hint="active schools" data-bs-toggle="tooltip" tabindex="0" title="Active schools of this area in the School Master. Coverage is out of this number." /></div>
+        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Schools inspected" :value="number_format($s['inspected'])" icon="bi-patch-check" tone="success" hint="submitted in the period" data-bs-toggle="tooltip" tabindex="0" title="Schools with at least one submitted inspection in the period. A school inspected 3 times counts once." /></div>
+        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Not inspected" :value="number_format($s['due'])" icon="bi-exclamation-triangle" tone="danger" hint="no submitted inspection" data-bs-toggle="tooltip" tabindex="0" title="Schools without a submitted inspection in the period. Open a cluster to see their names (not inspected first)." /></div>
     </div>
 
     {{-- ============ Area tables ============ --}}
@@ -164,10 +163,8 @@
                         <th>Sl.</th><th>{{ ucfirst($level) }}</th>
                         {!! $th('Schools', 'Active schools in the School Master.', 'class="c"') !!}
                         {!! $th('Inspected', 'Schools with a submitted inspection in the period.', 'class="c"') !!}
-                        {!! $th('Coverage', 'Inspected ÷ schools. The colour shows the band.', 'class="c" style="min-width:150px"') !!}
                         {!! $th('Not inspected', 'Schools without a submitted inspection in the period.', 'class="c"') !!}
-                        {!! $th('Inspections', 'Inspections submitted in the period, with the repeat ones (a 2nd or later inspection of a school).', 'class="c"') !!}
-                        {!! $th('Officers', 'Officers who submitted at least one inspection in the period.', 'class="c"') !!}
+                        {!! $th('Coverage', 'Inspected ÷ schools. The colour shows the band.', 'class="c" style="min-width:150px"') !!}
                         {!! $th('Last inspection', 'Date of the latest submitted inspection.', 'class="c"') !!}
                     </tr></thead>
                     <tbody>
@@ -177,13 +174,11 @@
                             <td class="rv-wide"><a href="{{ $drill($r) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a>@if ($r['parent'])<span class="rv-sub">{{ $r['parent'] }}</span>@endif</td>
                             <td class="c" data-label="Schools"><b>{{ number_format($r['schools']) }}</b></td>
                             <td class="c" data-label="Inspected"><b class="text-primary">{{ number_format($r['inspected']) }}</b></td>
+                            <td class="c" data-label="Not inspected">@if ($r['due'])<span class="text-danger fw-semibold">{{ number_format($r['due']) }}</span>@else<span class="text-success"><i class="bi bi-check2-all"></i></span>@endif</td>
                             <td data-label="Coverage" class="c rv-wide">
                                 <div class="cov-bar tone-{{ $r['band']['tone'] }}"><i style="width: {{ min(100, $r['pct'] ?? 0) }}%"></i></div>
                                 <span class="cov-pct">{{ $pct($r['pct']) }}</span> <span class="cov-band tone-{{ $r['band']['tone'] }}">{{ $r['band']['label'] }}</span>
                             </td>
-                            <td class="c" data-label="Not inspected">@if ($r['due'])<span class="text-danger fw-semibold">{{ number_format($r['due']) }}</span>@else<span class="text-success"><i class="bi bi-check2-all"></i></span>@endif</td>
-                            <td class="c" data-label="Inspections">{{ $r['inspections'] }}@if ($r['repeat'])<span class="rv-sub">{{ $r['repeat'] }} repeat</span>@endif</td>
-                            <td class="c" data-label="Officers">{{ $r['officers'] }}</td>
                             <td data-label="Last inspection" class="c">{{ $r['last'] ? \Illuminate\Support\Carbon::parse($r['last'])->format('d M Y') : '—' }}</td>
                         </tr>
                     @endforeach
@@ -192,8 +187,7 @@
                         {{-- 27-11-2026: labelled, so the phone Total card says what each figure is --}}
                         <td class="rv-sl"></td><td class="rv-wide cov-total-name">Total</td>
                         <td class="c" data-label="Schools">{{ number_format($s['schools']) }}</td><td class="c" data-label="Inspected">{{ number_format($s['inspected']) }}</td>
-                        <td class="c" data-label="Coverage">{{ $pct($s['pct']) }}</td><td class="c" data-label="Not inspected">{{ number_format($s['due']) }}</td>
-                        <td class="c" data-label="Inspections">{{ $s['inspections'] }}</td><td class="c" data-label="Officers">{{ $s['officers'] }}</td>
+                        <td class="c" data-label="Not inspected">{{ number_format($s['due']) }}</td><td class="c" data-label="Coverage">{{ $pct($s['pct']) }}</td>
                         <td class="c" data-label="Last inspection">{{ $s['last'] ? \Illuminate\Support\Carbon::parse($s['last'])->format('d M Y') : '—' }}</td>
                     </tr></tfoot>
                 </table>
@@ -210,7 +204,7 @@
             <p class="cov-note"><i class="bi bi-info-circle"></i>Schools not inspected in the period are listed first.</p>
             <div class="rv-table-wrap cov-table-wrap">
                 <table class="rv-table cov-table">
-                    <thead><tr><th>Sl.</th><th>School</th><th class="c">Inspection in the period</th><th class="c">Inspections</th><th class="c">Last inspection</th></tr></thead>
+                    <thead><tr><th>Sl.</th><th>School</th><th class="c">Inspection in the period</th><th class="c">Last inspection</th></tr></thead>
                     <tbody>
                     @forelse ($schools as $i => $r)
                         <tr class="{{ $r['inspected'] ? '' : 'cov-missed' }}">
@@ -218,11 +212,10 @@
                             <td class="rv-wide">@can('conduct_inspections')<a href="{{ route('schools.show', $r['school']) }}" class="rv-name">{{ $r['school']->name }}</a>@else<span class="rv-name">{{ $r['school']->name }}</span>@endcan
                                 <span class="rv-sub font-monospace">UDISE {{ $r['school']->udise_code }}</span></td>
                             <td data-label="Inspection in the period" class="c">@if ($r['inspected'])<span class="rs-chip ok"><i class="bi bi-patch-check-fill"></i>Inspected</span>@else<span class="rs-chip bad"><i class="bi bi-x-circle"></i>Not inspected yet</span>@endif</td>
-                            <td class="c" data-label="Inspections">{{ $r['inspections'] }}</td>
                             <td data-label="Last inspection" class="c">{{ $r['last'] ? \Illuminate\Support\Carbon::parse($r['last'])->format('d M Y') : '—' }}@if ($r['last_officer'])<span class="rv-sub">{{ $r['last_officer'] }}</span>@endif</td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><x-empty-state icon="bi-building" title="No schools" text="This cluster has no active school in the School Master." /></td></tr>
+                        <tr><td colspan="4"><x-empty-state icon="bi-building" title="No schools" text="This cluster has no active school in the School Master." /></td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -239,7 +232,6 @@
             {{-- 03-12-2026: one Coverage: a visit and an inspection are the same thing here; nothing is verified afterwards --}}
             <dt>When does a school count as covered?</dt><dd>When an inspection of it was <b>submitted</b> in the period. A school without one is <b>not inspected yet</b>. Drafts do not count. <i>Example: an inspection submitted on 10 Nov covers the school for November.</i></dd>
             <dt>What is the coverage period?</dt><dd>The dates the figures are counted for: <b>{{ $period->label() }}</b> ({{ $period->from->format('d M Y') }} – {{ $period->to->format('d M Y') }}). Use Daily, Weekly, Monthly, Quarterly or Custom above, or the arrows for the previous / next period; every figure changes with it.</dd>
-            <dt>What do repeat inspections mean?</dt><dd>A second or later inspection of a school already inspected in the period. The school is still counted once.</dd>
             <dt>What do the colours mean?</dt><dd>{{ $explain['bands'] }}.</dd>
             <dt>Which period does the report open on?</dt><dd><b>This month</b>; pick another period above.</dd>
         </dl>

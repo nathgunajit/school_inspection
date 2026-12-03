@@ -3262,3 +3262,36 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .chart-cols-axis span:not(:empty) { font-size: .6rem; }
 }
 @media print { .chart-col i { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none; } }
+
+// 03-12-2026 (later): State Admin dashboard redesign: full width, sections with a small title, equal-height cards
+.dash-admin { display: grid; gap: 2rem; margin-top: .25rem; }
+.dash-section-title { display: flex; align-items: center; gap: .6rem; margin-bottom: .9rem; padding-bottom: .55rem; border-bottom: 1px solid #edf1f6; flex-wrap: wrap;
+    h2 { font-size: .9rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #334155; margin: 0; }
+    .dash-section-hint { font-size: .75rem; color: #94a3b8; } }
+.dash-section-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: .9rem;
+    background: rgba(#1565c0, .08); color: #1565c0; }
+.dash-admin .chart-card { height: 100%; }
+.dash-admin .chart-card:hover { box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
+.dash-admin .dash-panel { height: 100%; }
+// the pie above its legend in a narrow card
+.chart-pie-stack { display: grid; gap: 1rem; justify-items: center;
+    .chart-pie { width: 9.5rem; }
+    .chart-legend-list { width: 100%; } }
+// green columns (the coverage trend)
+.chart-cols.is-green .chart-col { i { background: #1e9b4b; } &:hover, &:focus-visible { background: rgba(#1e9b4b, .06); i { background: #157a3a; } } }
+.chart-link { display: inline-flex; align-items: center; gap: .3rem; margin-top: .85rem; font-size: .75rem; font-weight: 600; color: #1565c0; text-decoration: none;
+    &:hover { text-decoration: underline; } }
+.chart-meter-row.is-compact { grid-template-columns: minmax(7rem, 11rem) 1fr; }
+// Top officers: rank badge, name and place with a count bar, the count
+.top-officers { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem;
+    li { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; }
+    .rank-badge { min-width: 1.7rem; height: 1.7rem; font-size: .75rem; }
+    .chart-track { height: 6px; margin-top: .3rem; } }
+.top-officer-body { display: grid; min-width: 0; line-height: 1.25;
+    small { font-size: .72rem; color: #8a94a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+.top-officer-name { font-size: .84rem; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-officer-count { font-size: 1rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+@include media-breakpoint-down(md) {
+    .dash-admin { gap: 1.5rem; }
+    .chart-meter-row.is-compact { grid-template-columns: 1fr; }
+}
