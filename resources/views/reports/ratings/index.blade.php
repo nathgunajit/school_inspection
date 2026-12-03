@@ -80,17 +80,15 @@
     @else
         <div class="row g-3 mb-3">
             <div class="col-12 col-lg-6">
-                {{-- Modification V8 item 5: the band shares and a legend that filters; 03-12-2026: a segmented bar replaced the donut --}}
+                {{-- Modification V8 item 5: the band shares and a legend that filters; 03-12-2026: a pie (user's choice) with the average in the middle --}}
                 <div class="card h-100 report-card">
                     <div class="card-header"><span class="rc-icon"><i class="bi bi-pie-chart"></i></span>Rating bands<span class="rc-sub">{{ number_format($s['rated']) }} rated inspection(s)</span></div>
                     <div class="card-body">
-                        {{-- 03-12-2026: the average as one headline figure, and the band split as a segmented bar (was a donut) --}}
-                        <div class="rating-headline mb-3">
-                            <b>{{ $s['avg'] === null ? '—' : $fmt($s['avg']).'%' }}</b>
-                            <span>average rating @if ($s['avg_band']['band'])<em class="rating-pill rating-{{ $s['avg_band']['color'] }}">{{ $s['avg_band']['band'] }}</em>@endif</span>
-                        </div>
-                        <x-chart.segment-bar class="mb-3" data-chart="bands" :parts="collect($s['bands'])->map(fn ($b) => ['label' => $b['label'], 'value' => (int) $b['count'], 'class' => 'rt-'.($b['color'] ?? 'none')])->all()" />
                         <div class="band-overview">
+                            <x-chart.pie data-chart="bands" unit="inspection(s)"
+                                :parts="collect($s['bands'])->map(fn ($b) => ['label' => $b['label'], 'value' => (int) $b['count'], 'class' => 'rt-'.($b['color'] ?? 'none')])->all()"
+                                :center="$s['avg'] === null ? '—' : $fmt($s['avg']).'%'" caption="average rating"
+                                :pill="$s['avg_band']['band'] ? ['text' => $s['avg_band']['band'], 'class' => 'rating-'.$s['avg_band']['color']] : null" />
                             <div class="band-legend">
                                 @foreach ($s['bands'] as $b)
                                     @php $share = $s['rated'] ? round($b['count'] * 100 / $s['rated']) : 0; @endphp

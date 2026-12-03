@@ -75,8 +75,9 @@ class RatingReportTest extends TestCase
         $this->assertEqualsWithDelta($latest->rating->score_percent - $older->rating->score_percent, $row['change'], 0.05);
         $res->assertSee($school->name)->assertSee('Rating bands')->assertSee('District-wise rating');
         // Modification V8 item 5: donut of the bands, and every section average carries its band
-        // 03-12-2026: the band split is a segmented bar (was a donut), the average a headline figure
-        $res->assertSee('data-chart="bands"', false)->assertSee('chart-seg', false)->assertSee('average rating')->assertDontSee('report-donut', false)
+        // 03-12-2026: the band split is a pie (user's choice) with the average in the middle
+        $res->assertSee('data-chart="bands"', false)->assertSee('chart-pie-arc', false)->assertSee('average rating')
+            ->assertSee('chart-pie-center', false)
             ->assertSee('Average by section')->assertSee('sec-score', false);
         foreach (array_filter($sum['sections'], fn ($x) => $x['avg'] !== null) as $sec) {
             $this->assertNotNull($sec['band']);

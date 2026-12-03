@@ -160,43 +160,6 @@
         <div class="col-6 col-xl-2"><x-stat-card wrap label="Total visits" :value="number_format($s['visits'])" icon="bi-clipboard-check" tone="success" :hint="$s['repeat'].' repeat · '.$s['unverified'].' not counted · '.$s['officers'].' officers'" data-bs-toggle="tooltip" tabindex="0" title="Counted visits in the period. Repeat = a second or later visit to the same school. Not counted = the location was missing or too far from the school." /></div>
     </div>
 
-    {{-- ============ 03-12-2026: charts (components/chart): where coverage is high or low, and visits over the period ============ --}}
-    @php
-        $levelName = $level ? \App\Services\CoverageReportService::LEVELS[$level] : null;
-        $areaChart = $level && $rows->isNotEmpty() ? $rows->map(fn ($r) => [
-            'name' => $r['name'], 'href' => $drill($r), 'sub' => $r['parent'] ?: null,
-            'values' => ['visit' => $r['visit_pct'], 'insp' => $r['insp_pct']],
-            'text' => ['visit' => $pct($r['visit_pct']), 'insp' => $pct($r['insp_pct'])],
-            'tips' => ['visit' => $r['name'].' · Visit coverage '.$pct($r['visit_pct']).' · '.number_format($r['visited']).' of '.number_format($r['schools']).' schools visited',
-                'insp' => $r['name'].' · Inspection coverage '.$pct($r['insp_pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools inspected'],
-        ])->all() : null;
-        $hasTrend = $trend && collect($trend)->sum('value') > 0;
-    @endphp
-    @if ($areaChart || $trend)
-        <div class="row g-3 mb-3">
-            @if ($areaChart)
-                <div class="{{ $trend ? 'col-xl-7' : 'col-12' }}">
-                    <x-chart.meter-list :title="'Coverage by '.strtolower(str_replace('-wise', '', (string) $levelName))" subtitle="in the order of the table · tap a name to open it"
-                        icon="bi-bar-chart-steps" :rows="$areaChart" :series="[['key' => 'visit', 'label' => 'Visit coverage', 'class' => 's-blue'], ['key' => 'insp', 'label' => 'Inspection coverage', 'class' => 's-green']]"
-                        class="h-100" data-chart="areas" />
-                </div>
-            @endif
-            @if ($trend)
-                <div class="{{ $areaChart ? 'col-xl-5' : 'col-12' }}">
-                    @if ($hasTrend)
-                        <x-chart.columns title="Visits over the period" :subtitle="count($trend) && $trend[0]['from'] !== $trend[0]['to'] ? 'counted visits per week' : 'counted visits per day'"
-                            :buckets="$trend" class="h-100" data-chart="trend" />
-                    @else
-                        <section class="card report-card chart-card h-100" data-chart="trend">
-                            <div class="card-header"><span class="rc-icon"><i class="bi bi-bar-chart-line"></i></span>Visits over the period</div>
-                            <x-empty-state icon="bi-calendar-x" title="No counted visits" text="No visit in this area was counted in these dates. Pick another period above." />
-                        </section>
-                    @endif
-                </div>
-            @endif
-        </div>
-    @endif
-
     {{-- ============ Area tables ============ --}}
     @if ($level)
         <section class="card cov-card mb-3">

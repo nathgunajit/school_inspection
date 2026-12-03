@@ -297,54 +297,6 @@ class CoverageReportTest extends TestCase
         $this->assertStringContainsString('has a submitted inspection from 01 Oct 2026 to 31 Oct 2026', $custom->viewData('explain')['inspection']);
     }
 
-    /** 03-12-2026: the charts: coverage by area (table order) and counted visits per day / per week, matching the figures. */
-    public function test_charts_show_coverage_by_area_and_visits_over_the_period(): void
-    {
-        [$s1, $s2] = $this->schools();
-        $o = $this->officer(UserLevel::Cluster, $this->north);
-        $this->visit($s1, $o, '2026-11-03');
-        $this->visit($s1, $o, '2026-11-12');
-        $this->visit($s2, $o, '2026-11-12');
-        $this->visit($s2, $o, '2026-10-05');
-        $admin = $this->admin();
-        $svc = app(CoverageReportService::class);
-
-        // monthly: one bucket per day, zero-filled, adding up to the counted visits
-        $f = $this->filters($admin, ['type' => 'monthly']);
-        $trend = $svc->trend($admin, $f);
-        $this->assertCount(30, $trend);
-        $this->assertSame(3, array_sum(array_column($trend, 'value')));
-        $this->assertSame($svc->summary($admin, $f)['visits'], array_sum(array_column($trend, 'value')));
-        $this->assertSame(2, collect($trend)->firstWhere('from', '2026-11-12')['value']);
-        // quarterly: weeks; daily: no chart
-        $q = $svc->trend($admin, $this->filters($admin, ['type' => 'quarterly']));
-        $this->assertCount(14, $q);
-        $this->assertSame(4, array_sum(array_column($q, 'value')));
-        $this->assertNull($svc->trend($admin, $this->filters($admin, ['type' => 'daily'])));
-
-        // the page: both charts, the area rows in table order, tooltips with the figures
-        $res = $this->actingAs($admin)->get(route('reports.coverage', ['type' => 'monthly']))->assertOk()
-            ->assertSee('data-chart="areas"', false)->assertSee('data-chart="trend"', false)
-            ->assertSee('Coverage by district')->assertSee('Visits over the period')->assertSee('Visit coverage')->assertSee('Inspection coverage');
-        $names = $res->viewData('rows')->pluck('name')->all();
-        $this->assertSeeInOrderHtml($res->getContent(), array_slice($names, 0, 3));
-        // a day with no visits at all: the trend card says so instead of an empty chart
-        $this->get(route('reports.coverage', ['type' => 'monthly', 'ref' => '2026-08-10']))->assertOk()->assertSee('No counted visits');
-        $this->get(route('reports.coverage', ['type' => 'daily']))->assertOk()->assertDontSee('data-chart="trend"', false);
-    }
-
-    private function assertSeeInOrderHtml(string $html, array $texts): void
-    {
-        $chart = substr($html, strpos($html, 'data-chart="areas"'));
-        $pos = -1;
-        foreach ($texts as $t) {
-            $p = strpos($chart, e($t));
-            $this->assertNotFalse($p, "$t in the chart");
-            $this->assertGreaterThan($pos, $p, "$t in table order");
-            $pos = $p;
-        }
-    }
-
     /** 03-12-2026: the report opens on this month; an old district coverage row is never used. */
     public function test_the_report_opens_on_this_month_and_ignores_old_district_rows(): void
     {
@@ -354,6 +306,7 @@ class CoverageReportTest extends TestCase
         $res = $this->actingAs($admin)->get(route('reports.coverage', ['district_id' => $districtId]))->assertOk()->assertDontSee('Configured:');
         $this->assertSame(['monthly', '2026-11-01', '2026-11-30'], [$res->viewData('period')->type, $res->viewData('period')->fromDate(), $res->viewData('period')->toDate()]);
         $this->assertSame(500, $res->viewData('radius'));
+        $res->assertDontSee('data-chart=', false); // 03-12-2026: no charts on the Coverage report (user decision)
         $this->actingAs($this->districtProgrammer())->get(route('reports.coverage'))->assertOk()->assertDontSee(route('admin.inspection-rules'), false);
     }
 

@@ -41,7 +41,7 @@
         <x-chart.meter-list class="mb-3" data-chart="network" icon="bi-wifi-off" :max="$peak"
             :title="'Where the problems are ('.($byAreaLevel === 'district' ? 'by district' : 'by block').')'" subtitle="network problems reported in these dates, most first"
             :series="[['key' => 'n', 'label' => 'Reports', 'class' => 's-blue']]" more="with fewer reports"
-            :rows="$byArea->map(fn ($a) => ['name' => $a['name'], 'values' => ['n' => $a['count']], 'text' => ['n' => number_format($a['count'])],
+            :rows="$byArea->map(fn ($a) => ['name' => $a['name'], 'values' => ['n' => $a['count']], 'text' => ['n' => number_format($a['count']).' report'.($a['count'] === 1 ? '' : 's')],
                 'tips' => ['n' => $a['name'].' · '.$a['count'].' report'.($a['count'] === 1 ? '' : 's')]])->all()" />
     @endif
 

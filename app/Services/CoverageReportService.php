@@ -208,7 +208,6 @@ class CoverageReportService
 
         // 2. visits in the period (not cancelled), verified in PHP against the school's location
         $perSchool = [];
-        $perDay = []; // 03-12-2026: counted visits per date, for the "Visits over the period" chart (trend())
         (clone $this->schoolQuery($user, $f))->toBase()
             ->join('inspections', 'inspections.school_id', '=', 'schools.id')
             ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user)) // 25-11-2026: own + lower levels
@@ -219,7 +218,7 @@ class CoverageReportService
                 'inspections.start_lat', 'inspections.start_lng', 'inspections.submit_lat', 'inspections.submit_lng',
                 'schools.cluster_id', 'schools.latitude as s_lat', 'schools.longitude as s_lng')
             ->orderBy('inspections.id')
-            ->chunk(1000, function ($rows) use (&$perSchool, &$perDay, $radius) {
+            ->chunk(1000, function ($rows) use (&$perSchool, $radius) {
                 $photos = DB::table('inspection_evidence')->whereIn('inspection_id', $rows->pluck('id'))
                     ->where('kind', 'photo')->whereNotNull('latitude')->whereNotNull('longitude')
                     ->get(['inspection_id', 'latitude', 'longitude'])->groupBy('inspection_id');
@@ -238,7 +237,6 @@ class CoverageReportService
                     if ($verified) {
                         $s['officers'][(int) $r->officer_id] = true;
                         $date = substr((string) $r->inspection_date, 0, 10);
-                        $perDay[$date] = ($perDay[$date] ?? 0) + 1;
                         if ($s['last'] === null || $date >= $s['last']) {
                             $s['last'] = $date;
                             $s['last_officer'] = (int) $r->officer_id;
@@ -292,41 +290,7 @@ class CoverageReportService
             }
         }
 
-        return $this->memo[$key] = ['clusters' => collect($clusters), 'schools' => $perSchool, 'inspected' => $inspectedSet, 'days' => $perDay];
-    }
-
-    /**
-     * 03-12-2026: counted visits over the period, for the column chart: one bucket per day, or per week (from the period
-     * start) when the period is longer than 45 days; zero-filled. Null for a single day (nothing to compare).
-     *
-     * @return null|list<array{label: string, value: int, tip: string, from: string, to: string}>
-     */
-    public function trend(User $user, array $f): ?array
-    {
-        $period = $this->period($f);
-        $days = $period->days();
-        if ($days < 2) {
-            return null;
-        }
-        $perDay = $this->data($user, $f)['days'];
-        $step = $days > 45 ? 7 : 1;
-        $out = [];
-        // CoveragePeriod dates are CarbonImmutable: every step reassigns (addDays() returns a new date)
-        for ($d = $period->from; $d->lte($period->to); $d = $d->addDays($step)) {
-            $end = $d->addDays($step - 1);
-            if ($end->gt($period->to)) {
-                $end = $period->to;
-            }
-            $n = 0;
-            for ($x = $d; $x->lte($end); $x = $x->addDay()) {
-                $n += $perDay[$x->toDateString()] ?? 0;
-            }
-            $range = $step === 1 ? $d->format('d M Y') : $d->format('d M').' – '.$end->format('d M Y');
-            $out[] = ['label' => $d->format('d M'), 'value' => $n, 'from' => $d->toDateString(), 'to' => $end->toDateString(),
-                'tip' => ($step === 1 ? '' : 'Week ').$range.' · '.$n.' counted visit'.($n === 1 ? '' : 's')];
-        }
-
-        return $out;
+        return $this->memo[$key] = ['clusters' => collect($clusters), 'schools' => $perSchool, 'inspected' => $inspectedSet];
     }
 
     /* ======================= views of the data ======================= */

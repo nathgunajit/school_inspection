@@ -70,7 +70,8 @@
                 <x-chart.meter-list title="Districts at a glance" subtitle="in rank order · tap a name to open its coverage" icon="bi-trophy" data-chart="ranking"
                     :series="[['key' => 'insp', 'label' => 'Inspection coverage', 'class' => 's-green'], ['key' => 'visit', 'label' => 'Visit coverage', 'class' => 's-blue']]"
                     :rows="$coverage->map(fn ($r) => [
-                        'name' => ($r['rank'] ? $r['rank'].'. ' : '').$r['name'],
+                        'name' => $r['name'],
+                        'badge' => ['text' => $r['rank'] ?: '—', 'class' => 'rank-badge '.$medal($r['rank'])],
                         'href' => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_id']]),
                         'values' => ['insp' => $r['pct'], 'visit' => $r['visit_pct']],
                         'text' => ['insp' => R::pct($r['pct']), 'visit' => R::pct($r['visit_pct'])],

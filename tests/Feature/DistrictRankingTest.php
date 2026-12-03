@@ -67,7 +67,8 @@ class DistrictRankingTest extends TestCase
         $html = $res->getContent();
         $chart = substr($html, strpos($html, 'data-chart="ranking"'));
         $this->assertStringContainsString('Districts at a glance', $html);
-        $this->assertLessThan(strpos($chart, e($coverage->last()['name'])), strpos($chart, '1. '.e($scored->first()['name'])));
+        $this->assertLessThan(strpos($chart, e($coverage->last()['name'])), strpos($chart, e($scored->first()['name'])));
+        $this->assertStringContainsString('rank-badge is-gold', $chart); // the medal badge, as in the table
 
         $rating = $res->viewData('rating');
         $southId = $this->south->block->district_id;
