@@ -11,12 +11,15 @@
     <x-page-tabs group="inspections" />
 
     @if ($area)
-        {{-- 03-12-2026: one single line of cards: Schools, Inspected (the From–To dates), then Today / This week / This month
+        {{-- 03-12-2026: one single line of cards: Schools, Inspected (the From–To dates), then Today / This week / This month / All
              (submitted inspections; the other filters apply; a card opens its dates). "Schools inspected" and "Inspections
              submitted" were the same figure here, so only Inspected stays. On phones the line scrolls sideways. --}}
         @php
             $fmtRange = function ($a, $b) {
-                $a = \Illuminate\Support\Carbon::parse($a); $b = \Illuminate\Support\Carbon::parse($b);
+                if (! $a || ! $b) {
+                    return 'All dates'; // the All card
+                }
+                $a =\Illuminate\Support\Carbon::parse($a); $b = \Illuminate\Support\Carbon::parse($b);
                 return $a->isSameDay($b) ? $a->format('d M Y') : $a->format('d M').' – '.$b->format('d M Y');
             };
         @endphp
@@ -31,7 +34,7 @@
             </div>
             @foreach ($recent as $key => $c)
                 <a href="{{ $c['url'] }}" class="recent-card tone-{{ $c['tone'] }} {{ $c['active'] ? 'is-active' : '' }}" data-recent="{{ $key }}" @if ($c['active']) aria-current="true" @endif
-                   title="Show the inspections submitted {{ strtolower($c['label']) }} ({{ $c['dates'] }})">
+                   title="{{ $key === 'all' ? 'Show every inspection submitted (no date limit)' : 'Show the inspections submitted '.strtolower($c['label']).' ('.$c['dates'].')' }}">
                     <span class="recent-icon"><i class="bi {{ $c['icon'] }}"></i></span>
                     <span class="recent-body">
                         <span class="recent-label">{{ $c['label'] }}</span>
@@ -50,6 +53,7 @@
     @endif
 
     <form method="GET" class="filter-bar filter-sm mb-3" id="flt-form" data-filter data-filter-region data-loader-text="Loading inspections…">
+        @if ($area && $recent['all']['active'])<input type="hidden" name="all" value="1">@endif {{-- 03-12-2026: other filters keep All; a typed date wins --}}
         <div class="row g-2">
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">From</label><input type="date" name="from" value="{{ request('from', $area ? ($period[0] ?? '') : '') }}" class="form-control form-control-sm"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">To</label><input type="date" name="to" value="{{ request('to', $area ? ($period[1] ?? '') : '') }}" class="form-control form-control-sm"></div>

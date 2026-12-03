@@ -210,7 +210,9 @@ class ReportController extends Controller
     {
         $own = $mode === 'mine';
         $period = null;
-        if (! $own || $request->filled('from') || $request->filled('to')) {
+        if (! $own && $this->allDates($request)) {
+            $period = 'Period: All dates';
+        } elseif (! $own || $request->filled('from') || $request->filled('to')) {
             [$from, $to] = $this->period($request);
             $period = 'Period: '.\Illuminate\Support\Carbon::parse($from)->format('d-m-Y').' to '.\Illuminate\Support\Carbon::parse($to)->format('d-m-Y');
         }
@@ -265,8 +267,19 @@ class ReportController extends Controller
         ];
     }
 
+    /** 03-12-2026: "All" on Inspections in My Area: no date limit. Dates the user typed always win over it. */
+    private function allDates(Request $request): bool
+    {
+        return $request->boolean('all') && ! $request->filled('from') && ! $request->filled('to');
+    }
+
+    /** [from, to]; [null, null] in All mode. */
     private function period(Request $request): array
     {
+        if ($this->allDates($request)) {
+            return [null, null];
+        }
+
         return [
             $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString(),
             $request->date('to')?->toDateString() ?? now()->toDateString(),
@@ -278,8 +291,9 @@ class ReportController extends Controller
      * in each range with the page's other filters (area, officer, school, status), in one query. Each card links to its
      * range; the one equal to the current From / To is active.
      */
-    private function recentCards(Builder $base, Request $request, string $from, string $to): array
+    private function recentCards(Builder $base, Request $request, ?string $from, ?string $to): array
     {
+        // 03-12-2026: a 4th card, All (every submitted inspection, no date limit), counted in the same query
         $today = today();
         $ranges = [
             'today' => [$today->copy(), 'Today', $today->format('D d M'), 'bi-calendar-day', 'primary'],
@@ -288,24 +302,32 @@ class ReportController extends Controller
         ];
         $row = $this->filtered($base->clone(), $request, dates: false)->toBase()->reorder()
             ->where('inspection_date', '<=', $today->toDateString())
-            ->select([])->selectRaw('sum(case when inspection_date >= ? then 1 else 0 end) as today, sum(case when inspection_date >= ? then 1 else 0 end) as week, sum(case when inspection_date >= ? then 1 else 0 end) as month',
+            ->select([])->selectRaw('sum(case when inspection_date >= ? then 1 else 0 end) as today, sum(case when inspection_date >= ? then 1 else 0 end) as week, sum(case when inspection_date >= ? then 1 else 0 end) as month, count(*) as total',
                 [$ranges['today'][0]->toDateString(), $ranges['week'][0]->toDateString(), $ranges['month'][0]->toDateString()])
             ->first();
-        $keep = $request->except(['page', 'from', 'to']);
+        $keep = $request->except(['page', 'from', 'to', 'all']);
 
-        return collect($ranges)->map(fn ($r, $k) => [
+        $cards = collect($ranges)->map(fn ($r, $k) => [
             'label' => $r[1], 'dates' => $r[2], 'icon' => $r[3], 'tone' => $r[4],
             'count' => (int) ($row->{$k} ?? 0),
             'from' => $r[0]->toDateString(), 'to' => $today->toDateString(),
             'url' => route('inspections.area', ['from' => $r[0]->toDateString(), 'to' => $today->toDateString()] + $keep),
             'active' => $from === $r[0]->toDateString() && $to === $today->toDateString(),
         ])->all();
+        $cards['all'] = [
+            'label' => 'All', 'dates' => 'All dates', 'icon' => 'bi-calendar-range', 'tone' => 'indigo',
+            'count' => (int) ($row->total ?? 0), 'from' => null, 'to' => null,
+            'url' => route('inspections.area', ['all' => 1] + $keep),
+            'active' => $this->allDates($request),
+        ];
+
+        return $cards;
     }
 
     private function filtered(Builder $q, Request $request, bool $own = false, bool $dates = true): Builder
     {
         // 03-12-2026: $dates = false keeps every filter but the From / To dates (the Today / week / month cards)
-        if ($dates && (! $own || $request->filled('from') || $request->filled('to'))) {
+        if ($dates && ! $this->allDates($request) && (! $own || $request->filled('from') || $request->filled('to'))) {
             [$from, $to] = $this->period($request);
             $q->where('inspection_date', '>=', $from)->where('inspection_date', '<=', $to);
         }

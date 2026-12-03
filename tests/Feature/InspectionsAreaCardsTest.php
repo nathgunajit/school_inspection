@@ -59,7 +59,7 @@ class InspectionsAreaCardsTest extends TestCase
         $html = $res->getContent();
         $this->assertSame(1, substr_count($html, 'class="stats-line'));
         $line = substr($html, strpos($html, 'class="stats-line'), 6000);
-        foreach (['data-stat="schools"', 'data-stat="inspected"', 'data-recent="today"', 'data-recent="week"', 'data-recent="month"'] as $card) {
+        foreach (['data-stat="schools"', 'data-stat="inspected"', 'data-recent="today"', 'data-recent="week"', 'data-recent="month"', 'data-recent="all"'] as $card) {
             $this->assertStringContainsString($card, $line);
         }
         $res->assertDontSee('Schools inspected')->assertDontSee('Inspections submitted')->assertDontSee('Schools in jurisdiction');
@@ -78,5 +78,44 @@ class InspectionsAreaCardsTest extends TestCase
         $this->assertSame(0, $this->actingAs($block)->get(route('inspections.area', ['officer_id' => $other->id]))->viewData('recent')['month']['count']);
         $this->inspection($schools[2], $other, '2026-11-20');
         $this->assertSame(1, $this->actingAs($crcc)->get(route('inspections.area'))->viewData('recent')['today']['count'], 'a Cluster officer sees only their own');
+    }
+
+    public function test_all_card_shows_every_inspection(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $schools = School::where('cluster_id', $cluster->id)->orderBy('id')->take(3)->get();
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        $this->inspection($schools[0], $crcc, '2026-11-20');
+        $this->inspection($schools[1], $crcc, '2026-11-17');
+        $this->inspection($schools[2], $crcc, '2026-10-28');          // last month
+        $this->inspection($schools[0], $crcc, '2025-06-02');          // last year
+        $this->inspection($schools[1], $crcc, '2026-11-19', 'draft'); // a draft: never counted
+        $block = $this->officer(UserLevel::Block, $cluster);
+
+        $cards = $this->actingAs($block)->get(route('inspections.area'))->assertOk()->viewData('recent');
+        $this->assertSame(4, $cards['all']['count']);
+        $this->assertFalse($cards['all']['active']);
+        $this->assertStringContainsString('all=1', $cards['all']['url']);
+        $this->assertStringNotContainsString('all=', $cards['week']['url'], 'the other cards leave All');
+
+        // opening All: every inspection, no dates in the form, the hidden field keeps All for the other filters
+        $res = $this->get($cards['all']['url'])->assertOk();
+        $this->assertTrue($res->viewData('recent')['all']['active']);
+        $this->assertFalse($res->viewData('recent')['month']['active']);
+        $this->assertSame(4, $res->viewData('counts')['submitted']);
+        $this->assertSame(4, $res->viewData('inspections')->total());
+        $res->assertSee('name="from" value=""', false)->assertSee('name="all" value="1"', false)->assertSeeInOrder(['Inspected', 'All dates'], false);
+
+        // a typed date wins over All
+        $dated = $this->get(route('inspections.area', ['all' => 1, 'from' => '2026-11-16', 'to' => '2026-11-20']));
+        $this->assertSame(2, $dated->viewData('counts')['submitted']);
+        $this->assertFalse($dated->viewData('recent')['all']['active']);
+
+        // other filters still narrow All
+        $other = $this->officer(UserLevel::Cluster, $cluster, ['mobile' => '9123400002']);
+        $this->assertSame(0, $this->get(route('inspections.area', ['all' => 1, 'officer_id' => $other->id]))->viewData('counts')['submitted']);
+
+        // the PDF follows All
+        $this->get(route('inspections.export-pdf', ['area', 'all' => 1]))->assertOk();
     }
 }

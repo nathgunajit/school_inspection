@@ -3799,3 +3799,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - QueryBudgetTest: "area inspections" back to 13 (the removed distinct count offsets the cards' query).
 - Files: resources/views/inspections/index.blade.php, app/Http/Controllers/ReportController.php, resources/scss/app.scss, tests/Feature/{InspectionsAreaCardsTest,QueryBudgetTest}.php, FEATURE_NOTES.md.
 - Verification: `npm run build` OK; full suite 446 passed.
+## 03-12-2026 — Inspections in My Area: "All" card (every inspection, no date limit)
+- Request: after clicking Today / This week / This month the list stayed on those dates; the State Admin wants to see all inspections.
+- `ReportController`: `allDates()` (`?all=1` and no From / To typed), `period()` returns `[null, null]` in All mode, `filtered()` skips the dates, `filterLabels()` prints "Period: All dates" on the PDF, `recentCards()` adds the **All** card (count in the same aggregate query: `count(*) as total`; the other cards' URLs drop `all`).
+- `inspections/index.blade.php`: 6th card, Inspected card shows "All dates", hidden `all=1` in the filter form while All is active. `app.scss`: tone indigo, `.stats-line` 6 columns, sideways scroll below xl.
+- Tests: `InspectionsAreaCardsTest::test_all_card_shows_every_inspection` (count 4 incl. older months, active state, empty From / To, a typed date wins, officer filter narrows, PDF OK). QueryBudget unchanged (area inspections ≤ 13).
+- Result: config:clear, full suite 447 passed; `npm run build` OK.
