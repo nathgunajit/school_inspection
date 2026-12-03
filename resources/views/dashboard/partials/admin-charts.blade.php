@@ -77,11 +77,11 @@
 
     {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District, filterable; "No internet" beside it) ================= --}}
     <section class="dash-section" data-section="clusters">
-        {!! $section('bi-diagram-3', 'Clusters', $month.' · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
+        {!! $section('bi-trophy', 'Top 10 · drill-down', $month.' · district › block › cluster · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
         <div class="row g-4">
             <div class="col-xl-8">
-                {{-- 03-12-2026 (later): the shared Top 10 card; District / Block change it by AJAX (dashboard-top.js) --}}
-                @include('dashboard.partials.top-card', ['t' => $cl, 'month' => $month])
+                {{-- 03-12-2026 (later): one Top 10 drill-down report (District → Block → Cluster), moved by AJAX (dashboard-top.js) --}}
+                @include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $month])
             </div>
             <div class="col-xl-4">
                 <section class="card chart-card h-100" data-chart="dash-network">
@@ -108,15 +108,6 @@
                     @endif
                 </section>
             </div>
-        </div>
-    </section>
-
-    {{-- ================= Blocks & districts (03-12-2026, later, user request: Top 10 blocks and districts, AJAX filters) ================= --}}
-    <section class="dash-section" data-section="areas">
-        {!! $section('bi-geo-alt', 'Blocks & districts', $month.' · '.number_format($ch['top_blocks']['inspected']).' of '.number_format($ch['top_blocks']['total']).' blocks and '.number_format($ch['top_districts']['inspected']).' of '.number_format($ch['top_districts']['total']).' districts inspected') !!}
-        <div class="row g-4">
-            <div class="col-xl-7">@include('dashboard.partials.top-card', ['t' => $ch['top_blocks'], 'month' => $month])</div>
-            <div class="col-xl-5">@include('dashboard.partials.top-card', ['t' => $ch['top_districts'], 'month' => $month])</div>
         </div>
     </section>
 

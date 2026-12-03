@@ -3382,8 +3382,8 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 }
 
 // 03-12-2026 (later): Top 10 blocks / districts (the same table as the clusters), and the AJAX loading state
-.top-clusters.top-blocks { col.tc-name { width: 29%; } col.tc-place { width: 25%; } }
-.top-clusters.top-districts { col.tc-name { width: 36%; } }
+.top-clusters.top-blocks { col.tc-name { width: 32%; } col.tc-place { width: 28%; } }
+.top-clusters.top-districts { col.tc-name { width: 42%; } }
 // the coverage cell keeps its % visible in the narrower cards (the bar gives way first)
 .top-clusters .tc-cov-in { .chart-track { min-width: 2.5rem; } b { flex: 0 0 3.1rem; } }
 .top-card { transition: opacity .15s ease; }
@@ -3392,3 +3392,26 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @keyframes top-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .top-card.is-loading .chart-head-icon i { animation: none; } }
 .top-card-error { margin: -.4rem 0 .75rem; font-size: .76rem; color: #b42318; }
+
+// 03-12-2026 (later): the Top 10 drill-down report: level tabs, breadcrumb, actions, drill arrows
+.top-head { flex-wrap: wrap; }
+.top-actions { display: flex; gap: .4rem; margin-left: auto; align-items: center;
+    .btn { min-height: 32px; height: 32px; padding: 0 .7rem; font-size: .76rem; border-radius: 9px; gap: .35rem; } }
+.top-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .3rem; margin-top: .15rem; font-size: .75rem; color: #64748b;
+    button { border: 0; background: none; padding: 0; color: #1565c0; font: inherit; font-weight: 600; cursor: pointer; &:hover { text-decoration: underline; } }
+    [aria-current] { font-weight: 600; color: #0f172a; }
+    > i { font-size: .62rem; color: #cbd5e1; }
+    .top-crumbs-month { color: #94a3b8; } }
+.top-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: -.15rem 0 .85rem;
+    .top10-filter { margin-left: auto; } }
+.top-tabs { display: inline-flex; padding: 3px; border-radius: 10px; background: #f1f5f9;
+    button { border: 0; background: none; padding: .32rem .85rem; border-radius: 8px; font-size: .78rem; font-weight: 600; color: #64748b; cursor: pointer;
+        transition: background .15s ease, color .15s ease; &:hover { color: #0f172a; } }
+    button.active { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); } }
+.top-clusters .tc-name a .tc-drill { font-size: .62rem; margin-left: .3rem; color: #94a3b8; transition: transform .15s ease, color .15s ease; }
+.top-clusters .tc-name a:hover .tc-drill { color: #1565c0; transform: translateX(2px); }
+.top-hint { margin-top: .5rem; }
+@include media-breakpoint-down(md) {
+    .top-actions { margin-left: 0; width: 100%; }
+    .top-bar .top10-filter { margin-left: 0; }
+}

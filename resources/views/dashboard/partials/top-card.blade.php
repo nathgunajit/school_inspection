@@ -1,55 +1,82 @@
 {{--
-    03-12-2026: one Top 10 card of the State Admin dashboard (clusters, blocks or districts), $t = DashboardCharts::topList().
-    Rendered with the page and again by DashboardTopController when a District / Block is chosen: resources/js/dashboard-top.js
-    swaps the card by AJAX, so the dashboard is not reloaded. Clusters: District + Block filter; blocks: District filter.
+    03-12-2026: the Top 10 drill-down report of the State Admin dashboard, $t = DashboardCharts::drill(): one card for the
+    District, Block and Cluster levels. Level tabs, a breadcrumb back up, District / Block filters and the drill names all
+    move it by AJAX (resources/js/dashboard-top.js, dashboard.top): the page is not reloaded. A drill name is a real link to
+    the Coverage Report too (used without JS); a cluster name opens its schools there. Full report / Excel: same view.
 --}}
 @php
-    $kind = $t['kind'];
+    $level = $t['level'];
     $cfg = [
-        'clusters' => ['Top 10 clusters', 'Cluster', 'bi-trophy'],
-        'blocks' => ['Top 10 blocks', 'Block', 'bi-diagram-3'],
-        'districts' => ['Top 10 districts', 'District', 'bi-geo-alt'],
-    ][$kind];
+        'districts' => ['District', 'bi-geo-alt'],
+        'blocks' => ['Block', 'bi-diagram-3'],
+        'clusters' => ['Cluster', 'bi-trophy'],
+    ];
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $medal = fn ($rank) => match ($rank) { 1 => 'is-gold', 2 => 'is-silver', 3 => 'is-bronze', default => '' };
-    $place = $kind !== 'districts';
     $fl = $t['filter'];
-    $area = $fl['label'];
+    $tabLabels = ['districts' => 'Districts', 'blocks' => 'Blocks', 'clusters' => 'Clusters'];
+    $next = ['districts' => 'blocks', 'blocks' => 'clusters'][$level] ?? null;
 @endphp
-<section class="card chart-card h-100 top-card" id="dash-top-{{ $kind }}" data-top-card data-top-url="{{ route('dashboard.top', $kind) }}" data-chart="dash-{{ $kind }}-top">
-    <header class="chart-head">
-        <span class="chart-head-icon"><i class="bi {{ $cfg[2] }}"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">{{ $cfg[0] }}</h3>
-            <p class="chart-sub">highest coverage · {{ $month ?? today()->format('F Y') }}{{ $area ? ' · '.$area : '' }} · tap a name for its report</p></div>
-        @if ($kind !== 'districts')
-            <form class="top10-filter" data-top-filter onsubmit="return false">
-                <label class="visually-hidden" for="t10-{{ $kind }}-d">District</label>
-                <select id="t10-{{ $kind }}-d" name="district_id" class="form-select form-select-sm" data-top-district>
+<section class="card chart-card h-100 top-card" id="dash-top" data-top-card data-top-level="{{ $level }}" data-chart="dash-top-{{ $level }}">
+    <header class="chart-head top-head">
+        <span class="chart-head-icon"><i class="bi {{ $cfg[$level][1] }}"></i></span>
+        <div class="min-w-0 flex-grow-1">
+            <h3 class="chart-title">Top 10 {{ strtolower($tabLabels[$level]) }}</h3>
+            <nav class="top-crumbs" aria-label="Drill-down">
+                @foreach ($t['crumbs'] as $c)
+                    @if ($loop->last)<span aria-current="true">{{ $c['label'] }}</span>@else<button type="button" data-top-href="{{ $c['href'] }}">{{ $c['label'] }}</button><i class="bi bi-chevron-right" aria-hidden="true"></i>@endif
+                @endforeach
+                <span class="top-crumbs-month">· {{ $month ?? today()->format('F Y') }} · highest coverage</span>
+            </nav>
+        </div>
+        <div class="top-actions">
+            <a href="{{ $t['report_url'] }}" class="btn btn-sm btn-light" title="The full list in the Coverage Report"><i class="bi bi-box-arrow-up-right"></i>Full report</a>
+            @can('export_excel')<a href="{{ $t['export_url'] }}" class="btn btn-sm btn-soft-primary" download data-no-loader title="Download this view as Excel"><i class="bi bi-file-earmark-excel"></i>Excel</a>@endcan
+        </div>
+    </header>
+
+    <div class="top-bar">
+        <div class="top-tabs" role="tablist" aria-label="Level">
+            @foreach ($tabLabels as $k => $label)
+                <button type="button" role="tab" aria-selected="{{ $k === $level ? 'true' : 'false' }}" class="{{ $k === $level ? 'active' : '' }}" data-top-href="{{ $t['tabs'][$k] }}">{{ $label }}</button>
+            @endforeach
+        </div>
+        @if ($level !== 'districts')
+            <form class="top10-filter" data-top-filter data-top-action="{{ $t['action'] }}" onsubmit="return false">
+                <label class="visually-hidden" for="t10-d">District</label>
+                <select id="t10-d" name="district_id" class="form-select form-select-sm" data-top-district>
                     <option value="">All districts</option>
                     @foreach ($fl['districts'] as $id => $name)<option value="{{ $id }}" @selected($fl['district_id'] === $id)>{{ $name }}</option>@endforeach
                 </select>
-                @if ($kind === 'clusters' && $fl['district_id'])
-                    <label class="visually-hidden" for="t10-{{ $kind }}-b">Block</label>
-                    <select id="t10-{{ $kind }}-b" name="block_id" class="form-select form-select-sm">
+                @if ($level === 'clusters' && $fl['district_id'])
+                    <label class="visually-hidden" for="t10-b">Block</label>
+                    <select id="t10-b" name="block_id" class="form-select form-select-sm">
                         <option value="">All blocks</option>
                         @foreach ($fl['blocks'] as $id => $name)<option value="{{ $id }}" @selected($fl['block_id'] === $id)>{{ $name }}</option>@endforeach
                     </select>
                 @endif
             </form>
         @endif
-    </header>
+    </div>
+
     @if ($t['top'])
-        <table class="top-clusters{{ $kind !== 'clusters' ? ' top-'.$kind : '' }}">
-            <colgroup><col class="tc-rank"><col class="tc-name">@if ($place)<col class="tc-place">@endif<col class="tc-cov"><col class="tc-n"></colgroup>
-            <thead><tr><th>#</th><th>{{ $cfg[1] }}</th>@if ($kind === 'clusters')<th>Block / District</th>@elseif ($kind === 'blocks')<th>District</th>@endif<th>Coverage</th><th class="text-end">Schools</th></tr></thead>
+        <table class="top-clusters{{ $level !== 'clusters' ? ' top-'.$level : '' }}">
+            <colgroup><col class="tc-rank"><col class="tc-name">@if ($level !== 'districts')<col class="tc-place">@endif<col class="tc-cov"><col class="tc-n"></colgroup>
+            <thead><tr><th>#</th><th>{{ $cfg[$level][0] }}</th>@if ($level === 'clusters')<th>Block / District</th>@elseif ($level === 'blocks')<th>District</th>@endif<th>Coverage</th><th class="text-end">Schools</th></tr></thead>
             <tbody>
             @foreach ($t['top'] as $i => $c)
                 <tr>
                     <td class="tc-rank"><span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span></td>
-                    <td class="tc-name" data-label="{{ $cfg[1] }}"><a href="{{ $c['url'] }}" title="{{ $c['name'] }}">{{ $c['name'] }}</a></td>
-                    @if ($kind === 'clusters')
+                    <td class="tc-name" data-label="{{ $cfg[$level][0] }}">
+                        @if ($c['drill_href'])
+                            <a href="{{ $c['url'] }}" data-top-href="{{ $c['drill_href'] }}" title="Show the top {{ $next }} of {{ $c['name'] }}">{{ $c['name'] }}<i class="bi bi-chevron-right tc-drill" aria-hidden="true"></i></a>
+                        @else
+                            <a href="{{ $c['url'] }}" title="Open the schools of {{ $c['name'] }} in the Coverage Report">{{ $c['name'] }}</a>
+                        @endif
+                    </td>
+                    @if ($level === 'clusters')
                         <td class="tc-place" data-label="Block / District" title="Block: {{ $c['block'] }} · District: {{ $c['district'] }}"><span><em>Block</em>{{ $c['block'] ?: '—' }}</span><span><em>District</em>{{ $c['district'] ?: '—' }}</span></td>
-                    @elseif ($kind === 'blocks')
+                    @elseif ($level === 'blocks')
                         <td class="tc-place" data-label="District" title="{{ $c['district'] }}"><span>{{ $c['district'] ?: '—' }}</span></td>
                     @endif
                     <td class="tc-cov" data-label="Coverage">
@@ -60,7 +87,8 @@
             @endforeach
             </tbody>
         </table>
+        @if ($next)<p class="chart-foot top-hint"><i class="bi bi-hand-index"></i> Tap a {{ strtolower($cfg[$level][0]) }} to see its top {{ $next }}.</p>@endif
     @else
-        <div class="dash-empty"><i class="bi {{ $cfg[2] }}"></i>{{ $area ? 'Nothing in '.$area.' has an inspection this month yet.' : 'No inspection submitted this month yet.' }}</div>
+        <div class="dash-empty"><i class="bi {{ $cfg[$level][1] }}"></i>{{ $fl['label'] ? 'Nothing in '.$fl['label'].' has an inspection this month yet.' : 'No inspection submitted this month yet.' }}</div>
     @endif
 </section>

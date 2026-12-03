@@ -30,8 +30,8 @@ class DashboardCharts
 
     public function __construct(private JurisdictionService $j, private CoverageReportService $coverage) {}
 
-    /** @param  array{clusters?: array, blocks?: array}  $topFilters  the Top 10 District / Block filters (see topList()) */
-    public function for(User $user, array $topFilters = []): array
+    /** @param  array{level?: string, district_id?: ?int, block_id?: ?int}  $drill  the Top 10 drill-down view (see drill()) */
+    public function for(User $user, array $drill = []): array
     {
         $from = today()->startOfMonth();
         $to = today();
@@ -63,7 +63,7 @@ class DashboardCharts
         }
 
         $coverageTotal = $this->coverage->summary($user, $f);
-        $clusters = $this->clusters($user, $f, $topFilters['clusters'] ?? []);
+        $clusters = $this->clusters($user, $f);
 
         return [
             'from' => $from,
@@ -80,8 +80,7 @@ class DashboardCharts
             ],
             'schools' => $this->schools($user, $f, $coverageTotal),
             'clusters' => $clusters,
-            'top_blocks' => $this->topList($user, 'blocks', $topFilters['blocks'] ?? [], $f),   // 03-12-2026 (later)
-            'top_districts' => $this->topList($user, 'districts', [], $f),
+            'drill' => $this->drill($user, $drill['level'] ?? 'districts', $drill, $f), // 03-12-2026 (later): one Top 10 report
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
             'top' => $this->top($user, $from, $to),
@@ -144,7 +143,7 @@ class DashboardCharts
             'block' => ['district_id' => $r['district_id'], 'block_id' => $r['id']],
             default => ['district_id' => $r['id']],
         });
-        $item = fn ($r) => ['name' => $r['name'], 'block' => $level === 'cluster' ? ($r['block'] ?? '') : '', 'district' => $level === 'district' ? '' : ($r['district'] ?? ''),
+        $item = fn ($r) => ['id' => (int) $r['id'], 'district_id' => (int) ($r['district_id'] ?? 0), 'block_id' => (int) ($r['block_id'] ?? 0), 'name' => $r['name'], 'block' => $level === 'cluster' ? ($r['block'] ?? '') : '', 'district' => $level === 'district' ? '' : ($r['district'] ?? ''),
             'pct' => $r['pct'], 'inspected' => $r['inspected'], 'schools' => $r['schools'], 'tone' => $r['band']['tone'], 'band' => $r['band']['label'], 'url' => $link($r)];
 
         return [
@@ -158,6 +157,46 @@ class DashboardCharts
                 ->sortBy([fn ($a, $b) => $b['pct'] <=> $a['pct'], fn ($a, $b) => $b['inspected'] <=> $a['inspected'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
                 ->take(10)->map($item)->values()->all(),
         ];
+    }
+
+    /**
+     * 03-12-2026 (later, user request "drill-down report, District, Block and Cluster, filter by AJAX, Top 10 in a single
+     * report"): the Top 10 of one level with what the card needs to move around without a page reload: the level tabs
+     * (keeping the filters that still apply), the breadcrumb back up, each row's drill link to the next level, and the
+     * Coverage Report / Excel links for the same view. All hrefs point at dashboard.top (DashboardTopController).
+     */
+    public function drill(User $user, string $level, array $filter = [], ?array $f = null): array
+    {
+        $level = isset(self::TOP_KINDS[$level]) ? $level : 'districts';
+        $t = $this->topList($user, $level, $level === 'districts' ? [] : $filter, $f);
+        $d = $t['filter']['district_id'];
+        $b = $level === 'clusters' ? $t['filter']['block_id'] : null;
+        $href = fn (string $kind, ?int $district = null, ?int $block = null) => route('dashboard.top', array_filter(['kind' => $kind, 'district_id' => $district, 'block_id' => $block]));
+
+        // the breadcrumb: All districts › the district › the block (the last one is where you are)
+        $crumbs = [['label' => 'All districts', 'href' => $href('districts')]];
+        if ($d) {
+            $crumbs[] = ['label' => $t['filter']['districts'][$d], 'href' => $href('blocks', $d)];
+        }
+        if ($b) {
+            $crumbs[] = ['label' => $t['filter']['blocks'][$b], 'href' => $href('clusters', $d, $b)];
+        }
+        $coverageLevel = ['districts' => 'district', 'blocks' => 'block', 'clusters' => 'cluster'][$level];
+        $reportArgs = array_filter(['level' => $coverageLevel, 'district_id' => $d, 'block_id' => $b, 'sort' => 'pct']);
+
+        $t['level'] = $level;
+        $t['crumbs'] = $crumbs;
+        $t['tabs'] = ['districts' => $href('districts'), 'blocks' => $href('blocks', $d), 'clusters' => $href('clusters', $d, $b)];
+        $t['action'] = $href($level);
+        $t['report_url'] = route('reports.coverage', $reportArgs);
+        $t['export_url'] = route('reports.coverage.export', $reportArgs);
+        $t['top'] = array_map(fn ($r) => $r + ['drill_href' => match ($level) {
+            'districts' => $href('blocks', $r['id']),
+            'blocks' => $href('clusters', $r['district_id'], $r['id']),
+            default => null,
+        }], $t['top']);
+
+        return $t;
     }
 
     /** Coverage % of each of the last 6 months (schools with a submitted inspection that month ÷ active schools now). */

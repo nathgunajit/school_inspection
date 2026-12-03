@@ -68,8 +68,8 @@ class StateAdminDashboardChartsTest extends TestCase
             ->assertDontSee('Recent submissions')->assertDontSee('Continue where you left off')->assertDontSee('Drafts in progress')
             // 03-12-2026 (later, user request): the less relevant charts are gone; "No internet" replaces "Clusters by coverage"
             ->assertDontSee('Coverage by district')->assertDontSee('Inspections by level')->assertDontSee('Officers active by level')->assertDontSee('Clusters by coverage')
-            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'Top 10 clusters', 'No internet at the school', 'data-section="activity"', 'Ratings &amp; calendar'], false);
-        foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-top', 'dash-network', 'dash-clusters-top', 'dash-schools'] as $chart) {
+            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'Top 10 districts', 'No internet at the school', 'data-section="activity"', 'Ratings &amp; calendar'], false);
+        foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-top', 'dash-network', 'dash-top-districts', 'dash-schools'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
         foreach (['dash-coverage', 'dash-levels', 'dash-officers', 'dash-cluster-bands'] as $gone) {
@@ -136,9 +136,7 @@ class StateAdminDashboardChartsTest extends TestCase
             ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertSee('<span class="kpi-label">Clusters inspected', false)
             ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertDontSee('Not inspected')
             ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"'], false)
-            ->assertSee('How often schools were inspected')->assertSee('Top 10 clusters')
-            ->assertSee('class="top-clusters"', false)
-            ->assertSeeInOrder(['<th>Cluster</th><th>Block / District</th><th>Coverage</th>', $cluster->label, $cluster->block->label, $cluster->block->district->label], false)
+            ->assertSee('How often schools were inspected')->assertSee('Top 10 districts')
             // 03-12-2026 (later): no "Good morning / afternoon / evening" banner on the State Admin dashboard
             ->assertDontSee('class="dash-hero"', false)->assertDontSee('Good afternoon');
 
@@ -158,69 +156,61 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame([1, $cl['total']], [$ch['kpis']['clusters_inspected'], $ch['kpis']['clusters']]);
     }
 
-    /** 03-12-2026 (later): the Top 10 clusters can be narrowed to a District and a Block. */
-    public function test_top_10_clusters_filter_by_district_and_block(): void
+    /**
+     * 03-12-2026 (later): one Top 10 drill-down report (District → Block → Cluster): the dashboard opens it on the districts;
+     * tabs, breadcrumb, drill names and the District / Block filters come back from dashboard.top as one card (AJAX).
+     */
+    public function test_top_10_drill_down_report(): void
     {
         $cluster = Cluster::orderBy('id')->first();
         $other = $this->otherCluster($cluster); // another district
         $sameBlock = Cluster::where('block_id', $cluster->block_id)->where('id', '!=', $cluster->id)->orderBy('id')->first();
         foreach ([$cluster, $other] + ($sameBlock ? [2 => $sameBlock] : []) as $k => $c) {
-            $s = School::where('cluster_id', $c->id)->orderBy('id')->first();
-            $this->inspection($s, $this->officer(UserLevel::Cluster, $c, ['mobile' => '912340010'.$k]), '2026-11-1'.$k);
-        }
-        $admin = $this->admin();
-        $all = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
-        $this->assertCount($sameBlock ? 3 : 2, $all->viewData('charts')['clusters']['top']);
-        $all->assertSee('id="dash-top-clusters"', false)->assertSee('data-top-url="'.route('dashboard.top', 'clusters').'"', false)
-            ->assertSee('id="t10-clusters-d"', false)->assertSee('All districts')->assertDontSee('id="t10-clusters-b"', false);
-
-        $districtId = $cluster->block->district_id;
-        $res = $this->get(route('dashboard', ['top_district' => $districtId]))->assertOk()->assertSee('id="t10-clusters-b"', false);
-        $cl = $res->viewData('charts')['clusters'];
-        $this->assertSame($districtId, $cl['filter']['district_id']);
-        $this->assertSame([$cluster->block->district->label], array_values(array_unique(array_column($cl['top'], 'district'))));
-        $this->assertNotContains($other->label, array_column($cl['top'], 'name'));
-        $this->assertSame($all->viewData('charts')['clusters']['inspected'], $cl['inspected'], 'the section figures stay for the whole state');
-
-        $byBlock = $this->get(route('dashboard', ['top_district' => $districtId, 'top_block' => $cluster->block_id]))->viewData('charts')['clusters'];
-        $this->assertSame($cluster->block_id, $byBlock['filter']['block_id']);
-        $this->assertSame([$cluster->block->label], array_values(array_unique(array_column($byBlock['top'], 'block'))));
-
-        // a district or block that is not in view is ignored
-        $this->assertNull($this->get(route('dashboard', ['top_district' => 999999]))->viewData('charts')['clusters']['filter']['district_id']);
-        $this->assertNull($this->get(route('dashboard', ['top_block' => $cluster->block_id]))->viewData('charts')['clusters']['filter']['block_id'], 'a block needs its district');
-    }
-
-    /** 03-12-2026 (later): Top 10 blocks and districts, and every Top 10 card changes by AJAX (one card back, no page reload). */
-    public function test_top_10_blocks_and_districts_and_the_ajax_cards(): void
-    {
-        $cluster = Cluster::orderBy('id')->first();
-        $other = $this->otherCluster($cluster); // another district
-        foreach ([$cluster, $other] as $k => $c) {
-            foreach (School::where('cluster_id', $c->id)->orderBy('id')->take(2 - $k)->get() as $s) {
-                $this->inspection($s, $this->officer(UserLevel::Cluster, $c, ['mobile' => '91234002'.$k.$s->id % 10]), '2026-11-1'.$k);
+            foreach (School::where('cluster_id', $c->id)->orderBy('id')->take($k === 0 ? 2 : 1)->get() as $s) {
+                $this->inspection($s, $this->officer(UserLevel::Cluster, $c, ['mobile' => '91234003'.$k.$s->id % 10]), '2026-11-1'.$k);
             }
         }
         $admin = $this->admin();
+        $districtId = $cluster->block->district_id;
+
+        // the dashboard: one report, on the districts, with the level tabs and the Full report / Excel links
         $res = $this->actingAs($admin)->get(route('dashboard'))->assertOk()
-            ->assertSeeInOrder(['data-section="clusters"', 'data-section="areas"', 'Top 10 blocks', 'Top 10 districts', 'data-section="activity"'], false)
-            ->assertSee('id="dash-top-blocks"', false)->assertSee('id="dash-top-districts"', false);
-        $ch = $res->viewData('charts');
-        $this->assertSame([$cluster->block->label, $cluster->block->district->label, 2],
-            [$ch['top_blocks']['top'][0]['name'], $ch['top_blocks']['top'][0]['district'], $ch['top_blocks']['top'][0]['inspected']]);
-        $this->assertCount(2, $ch['top_districts']['top']);
-        $this->assertSame($cluster->block->district->label, $ch['top_districts']['top'][0]['name']);
-        $this->assertStringContainsString('block_id='.$cluster->block_id, $ch['top_blocks']['top'][0]['url']);
+            ->assertSee('id="dash-top"', false)->assertSee('data-top-level="districts"', false)
+            ->assertDontSee('id="dash-top-blocks"', false)->assertDontSee('Blocks &amp; districts', false)
+            ->assertSeeInOrder(['>Districts</button>', '>Blocks</button>', '>Clusters</button>'], false)
+            ->assertSee('Full report')->assertSee(route('reports.coverage.export', ['level' => 'district', 'sort' => 'pct']));
+        $d = $res->viewData('charts')['drill'];
+        $this->assertSame('districts', $d['level']);
+        $this->assertSame($cluster->block->district->label, $d['top'][0]['name']);
+        $this->assertSame(route('dashboard.top', ['kind' => 'blocks', 'district_id' => $districtId]), $d['top'][0]['drill_href'], 'a district drills to its blocks');
 
-        // the AJAX endpoint returns one card only (no layout), filtered
-        $card = $this->get(route('dashboard.top', ['blocks', 'district_id' => $other->block->district_id]))->assertOk()
-            ->assertSee('id="dash-top-blocks"', false)->assertSee($other->block->label)->assertDontSee($cluster->block->label)->assertDontSee('<html', false);
-        $this->assertSame(1, substr_count($card->getContent(), 'data-top-card'));
-        $this->get(route('dashboard.top', ['clusters', 'district_id' => $cluster->block->district_id, 'block_id' => $cluster->block_id]))->assertOk()
-            ->assertSee($cluster->label)->assertDontSee($other->label)->assertSee('id="t10-clusters-b"', false);
-        $this->get(route('dashboard.top', 'districts'))->assertOk()->assertSee('Top 10 districts')->assertDontSee('data-top-filter', false);
+        // drill: the district's blocks; each block drills to its clusters
+        $blocks = $this->get($d['top'][0]['drill_href'])->assertOk()->assertSee('id="dash-top"', false)->assertDontSee('<html', false)
+            ->assertSee('data-top-level="blocks"', false)->assertSee($cluster->block->label)->assertDontSee($other->block->label)
+            ->assertSeeInOrder(['All districts', $cluster->block->district->label], false)->assertSee('id="t10-d"', false);
+        $this->assertSame(1, substr_count($blocks->getContent(), 'data-top-card'));
+        $b = $blocks->viewData('t');
+        $this->assertSame(route('dashboard.top', ['kind' => 'clusters', 'district_id' => $districtId, 'block_id' => $cluster->block_id]), $b['top'][0]['drill_href']);
 
-        // State Admin only; unknown lists are not found
+        // the block's clusters, with the breadcrumb back up and the Block filter; a cluster opens its schools in the Coverage Report
+        $clusters = $this->get($b['top'][0]['drill_href'])->assertOk()->assertSee('data-top-level="clusters"', false)
+            ->assertSeeInOrder(['All districts', $cluster->block->district->label, $cluster->block->label], false)
+            ->assertSee($cluster->label)->assertDontSee($other->label)->assertSee('id="t10-b"', false);
+        $c = $clusters->viewData('t');
+        $this->assertNull($c['top'][0]['drill_href']);
+        $this->assertStringContainsString('cluster_id=', $c['top'][0]['url']);
+        $this->assertSame([$cluster->block->label, $cluster->block->district->label], [$c['top'][0]['block'], $c['top'][0]['district']]);
+        $this->assertStringContainsString('block_id='.$cluster->block_id, $c['export_url']);
+        $this->assertSame(route('dashboard.top', ['kind' => 'clusters', 'district_id' => $districtId, 'block_id' => $cluster->block_id]), $c['tabs']['clusters']);
+        $this->assertSame(route('dashboard.top', ['kind' => 'blocks', 'district_id' => $districtId]), $c['tabs']['blocks'], 'the Blocks tab keeps the district');
+
+        // the page itself opens at a view from the address; unknown or out-of-view values are ignored
+        $this->assertSame('clusters', $this->get(route('dashboard', ['top_level' => 'clusters', 'top_district' => $districtId]))->viewData('charts')['drill']['level']);
+        $this->assertSame('districts', $this->get(route('dashboard', ['top_level' => 'schools']))->viewData('charts')['drill']['level']);
+        $this->assertNull($this->get(route('dashboard.top', ['blocks', 'district_id' => 999999]))->viewData('t')['filter']['district_id']);
+        $this->assertNull($this->get(route('dashboard.top', ['clusters', 'block_id' => $cluster->block_id]))->viewData('t')['filter']['block_id'], 'a block needs its district');
+
+        // State Admin only; unknown levels are not found
         $this->actingAs($this->officer(UserLevel::District, $cluster, ['mobile' => '9123400299']))->get(route('dashboard.top', 'clusters'))->assertForbidden();
         $this->actingAs($admin)->get('/dashboard/top/schools')->assertNotFound();
     }
