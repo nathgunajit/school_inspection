@@ -182,21 +182,14 @@ if (el) {
     /* ---------- the area counts above the map ---------- */
     function renderCounts() {
         if (!countsBox || !area) return;
+        // 04-12-2026 (later, user request): one card only, the total schools, with how many have a blank Lat / Long
         const c = area.counts;
-        let within = null;
-        if (directions.position) { within = 0; pins.forEach((p) => { if (inside(p.s)) within += 1; }); }
-        const card = (key, tone, ico, label, val, sub) => `<div class="recent-card is-static tone-${tone}" data-stat="${key}">
-            <span class="recent-icon"><i class="bi ${ico}"></i></span>
-            <span class="recent-body"><span class="recent-label">${label}</span><b class="recent-count">${val}</b><span class="recent-dates">${sub}</span></span></div>`;
-        const cards = [
-            card('schools', 'slate', 'bi-building', 'Schools', num(c.schools), 'in your area'),
-            card('not_inspected', 'danger', 'bi-flag', 'Not inspected', num(c.not_inspected), 'yet'),
-            card('inspected_today', 'success', 'bi-check2-circle', 'Inspected today', num(c.inspected_today), 'in your area'),
-        ];
-        if (c.today_list !== null && c.today_list !== undefined) cards.push(card('today_list', 'warning', 'bi-signpost-2', "Today's Schools", num(c.today_list), 'on your list'));
-        cards.push(card('within', 'primary', 'bi-geo-alt', 'Within radius', within === null ? '—' : num(within), within === null ? 'turn on location' : `of ${fmtM(area.radius_m)}`));
-        countsBox.className = `stats-line near-counts mb-2 cols-${cards.length}`;
-        countsBox.innerHTML = cards.join('');
+        const blank = c.no_location || 0;
+        countsBox.className = 'stats-line near-counts mb-2';
+        countsBox.innerHTML = `<div class="recent-card is-static tone-slate" data-stat="schools">
+            <span class="recent-icon"><i class="bi bi-building"></i></span>
+            <span class="recent-body"><span class="recent-label">Total schools</span><b class="recent-count">${num(c.schools)}</b>
+            <span class="recent-dates${blank ? ' text-danger' : ''}" data-stat="no_location" title="Schools without latitude / longitude are counted but not drawn on the map">No Lat/Long: <b>${num(blank)}</b></span></span></div>`;
         countsBox.hidden = false;
     }
 

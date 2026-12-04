@@ -163,7 +163,6 @@ class SchoolController extends Controller
     public function areaPins(Request $request)
     {
         $user = $request->user();
-        $done = [InspectionStatus::Submitted, InspectionStatus::Unlocked];
         $mineToday = \App\Models\Inspection::where('officer_id', $user->id)->where('inspection_date', today()->toDateString())
             ->where('status', '!=', InspectionStatus::Cancelled)->pluck('school_id')->flip();
 
@@ -175,19 +174,15 @@ class SchoolController extends Controller
                 isset($mineToday[$s->id]) ? 't' : ($s->last_inspected_on ? 'i' : 'p'),
             ]);
 
-        $active = fn () => $this->j->schools($user)->where('schools.status', 'active');
+        // 04-12-2026 (later, user request): only the total schools of the area and how many have a blank Lat / Long
+        $c = $this->j->schools($user)->where('schools.status', 'active')->toBase()
+            ->selectRaw('count(*) as n, sum(case when schools.latitude is null or schools.longitude is null then 1 else 0 end) as blank')->first();
 
         return response()->json([
             'gate' => \App\Support\StartRadius::enabled(),
             'radius_m' => \App\Support\StartRadius::radiusFor(),
             'total' => $rows->count(),
-            'counts' => [
-                'schools' => $active()->count(),
-                'not_inspected' => $this->listQuery($user, new Request, false)->reorder()->where('schools.status', 'active')->whereNull('sv.school_id')->count(),
-                'inspected_today' => $this->j->inspections($user)->whereIn('status', $done)
-                    ->where('inspection_date', today()->toDateString())->distinct()->count('school_id'),
-                'today_list' => $user->can('own_lists') && \App\Models\DailyDisplaySetting::moduleOn() ? count(\App\Support\StartRadius::todaySchoolIds($user)) : null,
-            ],
+            'counts' => ['schools' => (int) ($c->n ?? 0), 'no_location' => (int) ($c->blank ?? 0)],
             'schools' => $rows,
         ]);
     }

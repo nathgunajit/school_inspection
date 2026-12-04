@@ -3223,7 +3223,8 @@ $recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b, indigo: #4f
     .recent-count { font-size: 1.35rem; }
 }
 // 03-12-2026: Inspections in My Area: all the cards on one single line (6 equal columns with All; below xl it scrolls sideways)
-.stats-line { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; &.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } &.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } } // cols-5: My Inspections; cols-4 / 5: Find School area counts (04-12-2026)
+.stats-line { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; &.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } &.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } } // cols-5: My Inspections; cols-4: four-card rows
+.stats-line.near-counts { display: flex; > .recent-card { flex: 0 0 auto; min-width: 14rem; } } // 04-12-2026 (later): Find School, one Total schools card
 .recent-card.is-static { cursor: default; &:hover { box-shadow: none; transform: none; } }
 .recent-card.tone-slate .recent-icon { background: rgba(#64748b, .1); color: #475569; }
 @include media-breakpoint-down(xl) {
@@ -3439,3 +3440,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .loc-prompt { left: .75rem; right: .75rem; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); } // above the phone bottom nav
     .loc-prompt-actions .btn { min-height: 44px; }
 }
+// 04-12-2026 (user request): Map View, the schools with a blank Lat / Long (map.js showNoGps)
+.map-nogps { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px;
+    background: rgba(#f39223, .14); color: #9a5300; border: 1px solid rgba(#f39223, .35); white-space: nowrap;
+    b { font-weight: 700; } &.is-zero { background: rgba(#1e9b4b, .1); color: #146c34; border-color: rgba(#1e9b4b, .3); } }

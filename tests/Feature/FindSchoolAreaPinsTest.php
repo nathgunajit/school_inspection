@@ -69,17 +69,11 @@ class FindSchoolAreaPinsTest extends TestCase
         $this->assertFalse($rows->has($schools[3]->udise_code));
         $this->assertStringNotContainsString('"id"', json_encode($d));
 
-        $active = School::where('cluster_id', $cluster->id)->where('status', 'active')->count();
-        $this->assertSame($active, $d['counts']['schools']);
-        $this->assertSame($active - 1, $d['counts']['not_inspected'], 'only the school inspected before has a visible inspection');
-        $this->assertSame(0, $d['counts']['inspected_today'], 'the Block officer\'s submission is not visible; my draft is not submitted');
-        $this->assertIsInt($d['counts']['today_list']);
-
-        // the Block officer sees their own submission today; the State Admin has no Today's Schools list
-        $this->assertSame(1, $this->pins($block)['counts']['inspected_today']);
-        $admin = $this->pins($this->admin());
-        $this->assertNull($admin['counts']['today_list']);
-        $this->assertSame(1, $admin['counts']['inspected_today']);
+        // 04-12-2026 (later, user request): only the total schools and how many have a blank Lat / Long
+        $active = School::where('cluster_id', $cluster->id)->where('status', 'active');
+        $this->assertSame(['schools' => $active->count(), 'no_location' => (clone $active)->where(fn ($q) => $q->whereNull('latitude')->orWhereNull('longitude'))->count()], $d['counts']);
+        $this->assertGreaterThanOrEqual(1, $d['counts']['no_location'], 'the school without a map location is counted');
+        $this->assertSame(School::where('status', 'active')->count(), $this->pins($this->admin())['counts']['schools']);
     }
 
     public function test_one_pin_gives_its_badges_inside_the_area_only(): void

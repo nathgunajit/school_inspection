@@ -164,6 +164,16 @@ if (el) {
         }
     }
 
+    // 04-12-2026 (user request): the schools with a blank Lat / Long as a clear badge above the map (0 too)
+    function showNoGps(n, title) {
+        const el = $('mapNoGps');
+        if (!el) return;
+        el.innerHTML = `<i class="bi bi-geo-alt"></i>No Lat/Long: <b>${fmt(n)}</b>`;
+        el.title = title;
+        el.classList.toggle('is-zero', !n);
+        el.hidden = false;
+    }
+
     function renderStats(t) {
         // Modification V8 item 2: the colour key above the map carries the counts (26-11-2026: the count tiles were removed)
         const key = (k, v) => { const n = document.querySelector(`[data-key="${k}"]`); if (n) n.textContent = fmt(v); };
@@ -175,8 +185,8 @@ if (el) {
         key('net_unknown', t.net_unknown || 0);
         const day = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '');
         $('mapKeyPeriod').textContent = `${day($('fFrom').value)} – ${day($('fTo').value)}`;
-        noGpsText = t.no_gps ? `${fmt(t.no_gps)} school(s) without GPS are counted but not drawn` : '';
-        $('mapNoGps').textContent = noGpsText;
+        noGpsCount = t.no_gps || 0;
+        showNoGps(noGpsCount, 'Schools of this area without latitude / longitude: counted but not drawn on the map');
     }
 
     function renderCrumbs(crumbs, level) {
@@ -399,7 +409,7 @@ if (el) {
 
     /* ---- 28-11-2026: Internet colour → the list is the surveyed schools of the area in view, No internet first ---- */
     let netSeq = 0;
-    let noGpsText = ''; // the level's own note (renderStats), put back when leaving the Internet colour
+    let noGpsCount = 0; // the level's own count (renderStats), put back when leaving the Internet colour
     // Excel / PDF of the list on screen (same level, parent and filters); hidden for the other colours
     const netDownloads = (show, empty = false) => {
         const box = document.querySelector('[data-net-downloads]');
@@ -445,7 +455,7 @@ if (el) {
             markers.set(s.id, m);
             pts.push([s.lat, s.lng]);
         });
-        $('mapNoGps').textContent = noGps ? `${fmt(noGps)} surveyed school(s) without GPS are listed but not drawn` : '';
+        showNoGps(noGps, 'Surveyed schools without latitude / longitude: listed but not drawn on the map');
         if (pts.length) fitTo(map, pts, cfg, 15);
         else if (current.level === 'district' && stateLayer) fitTo(map, stateLayer.getBounds(), cfg);
         if (picked && markers.has(picked.id)) { const m = markers.get(picked.id); setTimeout(() => schoolLayer.zoomToShowLayer(m, () => m.openPopup()), 300); }
@@ -491,7 +501,7 @@ if (el) {
         if (colourBy === 'net') { renderNetTable(); return; }
         netSeq++; // drop a list still loading
         netDownloads(false);
-        $('mapNoGps').textContent = noGpsText;
+        showNoGps(noGpsCount, 'Schools of this area without latitude / longitude: counted but not drawn on the map');
         $('mapTableTitle').textContent = level === 'school' ? 'Schools in this cluster' : `${levelName[level]}-wise coverage and registered officers`;
         const head = $('mapTableHead');
         const body = $('mapTableBody');

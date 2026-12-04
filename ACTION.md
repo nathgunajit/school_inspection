@@ -3930,3 +3930,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `resources/js/near-schools.js` rewritten: all pins from the start (shared icons, lazy tooltips / popups), nearest badges from `nearby`, search filters the pins, counts strip `#nearCounts`, quiet retry every 30 s / on page shown / on permission granted. `map-common.js` `createDirections().start({ quiet })` (no toast).
 - Sign-in: `LoginController` sets `ask_location` (conduct_inspections users); `partials/location-prompt.blade.php` (layout) + `resources/js/location-prompt.js` (imported in app.js): "Allow your location" card once, waits for the password popup, hidden when already allowed, instructions + Try again when blocked. Styles `.loc-prompt`, `.stats-line.cols-4`, tone `danger` in app.scss.
 - Tests: new `FindSchoolAreaPinsTest` (5: area per level, light rows / colours / counts with visibility, pin inside the area only, page URLs, prompt once and after the password popup). Full suite 458 passed; `npm run build` OK. Not checked in a real browser with a signed-in session.
+
+## 04-12-2026 — Find School: only Total schools + No Lat/Long; Map View No Lat/Long badge
+- Request: "Find a school – only display total school. No other card. Also count display Lat and long empty how many blank display on map view." Answer: the blank count on both pages.
+- `SchoolController::areaPins()`: `counts` = `{schools, no_location}` in one query (the Not inspected / Inspected today / Today's Schools queries are gone).
+- `resources/js/near-schools.js` `renderCounts()`: one card "Total schools" with "No Lat/Long: N" (red when > 0); Within radius card removed. `app.scss` `.stats-line.near-counts` (one card, auto width).
+- Map View: `#mapNoGps` is now a badge `.map-nogps` "No Lat/Long: N" (`map.js showNoGps()`; level totals, Internet colour = surveyed schools), shown at 0 too (green).
+- Tests: `FindSchoolAreaPinsTest` counts, `MapViewTest` badge markup and `totals.no_gps`. FEATURE_NOTES Find School updated.

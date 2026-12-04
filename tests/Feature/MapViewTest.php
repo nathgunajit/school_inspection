@@ -30,7 +30,8 @@ class MapViewTest extends TestCase
                 // 26-11-2026: map and filters only (no count tiles, no table), Full screen, selected-filter chips
                 ->assertSee('id="mapChips"', false)->assertSee('data-map-full', false)->assertSee('id="mapLayout"', false)
                 ->assertSee('id="mapTableBody"', false)->assertSee('map-list', false)->assertDontSee('data-stat="officers"', false) // the list is back below the map (hidden in Full screen)
-                ->assertSee('data-sidebar-mini', false)->assertSee('data-toggle-sidebar', false); // sidebar.js buttons (26-11-2026)
+                ->assertSee('data-sidebar-mini', false)->assertSee('data-toggle-sidebar', false) // sidebar.js buttons (26-11-2026)
+                ->assertSee('class="map-nogps" id="mapNoGps"', false); // 04-12-2026: the No Lat/Long badge
         }
     }
 
@@ -56,6 +57,11 @@ class MapViewTest extends TestCase
         $this->assertSame(2, $north['officers']['cluster']);
         $this->assertSame(School::where('status', 'active')->count(), $res->json('totals.schools'));
         $this->assertNotNull($north['lat']); // centre from the schools when the district has no coordinates
+        // 04-12-2026: the schools with a blank Lat / Long (the No Lat/Long badge)
+        School::whereKey($other->id)->update(['latitude' => null]);
+        $res = $this->actingAs($this->admin())->getJson(route('map.areas', 'district'))->assertOk();
+        $this->assertSame(School::where('status', 'active')->where(fn ($q) => $q->whereNull('latitude')->orWhereNull('longitude'))->count(), $res->json('totals.no_gps'));
+        $this->assertGreaterThanOrEqual(1, $res->json('totals.no_gps'));
     }
 
     public function test_school_markers_carry_status_and_last_inspection(): void
