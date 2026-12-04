@@ -4049,3 +4049,11 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Tests: `DashboardListLimitsTest`, `MapViewLayoutTest`, `MapViewTest`, `MapFiltersTest` (+2); FEATURE_NOTES.md.
 - Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 480 passed (6852 assertions). Not checked in a browser.
 
+
+## 04-12-2026: Map View, no header text, a filter panel that fits the screen, Layers button with Google layers
+- User request: "Map View top header text Remove. Filter as required space, more attractive, clean and elegant. As possible filter display without scroll. Google map layer add."
+- `components/layouts/app.blade.php`: pages without the sidebar show only the logos; the page title is visually hidden. `app.scss`: 52px top bar there on desktop.
+- `map/index.blade.php`, `map.js`, `app.scss`: fields with icons (`.mf-field`) instead of labels above them, two-column area rows, From / To only for a Custom period (`#mfDates`, `paintDates()`), slimmer header and sections; floating Layers button and card (base maps, Heat map, Assam layer) replacing the Leaflet layer control; tile `subdomains`.
+- `config/inspection.php` (`google_layers`, `google`: Google Streets / Satellite / Terrain), `MapController::baseLayers()`.
+- Tests: `MapViewLayoutTest`, `MapFiltersTest` (+1); FEATURE_NOTES.md. Icons regenerated (`npm run icons`).
+- Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 481 passed (6863 assertions). Not checked in a browser.

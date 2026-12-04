@@ -2300,11 +2300,11 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
    - top bar: the logos (no sidebar on this page)
    - the map card fills the screen below the top bar; the colour key and the legend float on the map
    - the filter panel: gradient header with the active-filter count, sections with captions, segmented controls */
-.topbar-brand { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; text-decoration: none; padding-right: .7rem; margin-right: .1rem; border-right: 1px solid $border-color;
-    img { height: 30px; width: auto; }
-    > span { flex-direction: column; line-height: 1.1; font-weight: 700; font-size: .8rem; color: #0d47a1; white-space: nowrap;
-        small { font-weight: 500; font-size: .64rem; color: #64748b; } }
-    @include media-breakpoint-down(md) { padding-right: .4rem; img { height: 26px; } img + img { display: none; } } }
+.topbar-brand { display: inline-flex; align-items: center; gap: .45rem; flex-shrink: 0; text-decoration: none; padding: 0 .3rem;
+    img { height: 32px; width: auto; }
+    @include media-breakpoint-down(md) { img { height: 28px; } img + img { display: none; } } }
+// 04-12-2026 (later): a slimmer top bar on a page without the sidebar (logos only, no header text)
+@include media-breakpoint-up(lg) { body.page-no-sidebar { --si-topbar-h: 52px; } }
 
 .app-content:has(.map-page) { padding: .5rem .5rem calc(var(--si-bottomnav-h) + .75rem);
     @include media-breakpoint-up(lg) { padding: .6rem .75rem 1rem; } }
@@ -2350,21 +2350,29 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
 
 // the filter panel
 .map-panel.card { border: 0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 32px -20px rgba(15, 23, 42, .35); scrollbar-width: thin;
-    > .card-body { display: block; padding: .1rem .95rem .9rem; } }
-.mp-panel-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: .6rem; padding: .7rem .8rem .7rem .95rem; color: #fff; font-weight: 600; font-size: .9rem;
+    > .card-body { display: block; padding: 0 .85rem .8rem; } }
+.mp-panel-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: .55rem; padding: .5rem .6rem .5rem .8rem; color: #fff; font-weight: 600; font-size: .9rem;
     background: linear-gradient(135deg, #0d47a1 0%, #1565c0 55%, #1e9b4b 130%); border-radius: 1rem 1rem 0 0;
-    .mp-panel-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255, 255, 255, .18); font-size: .9rem; }
+    .mp-panel-icon { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: rgba(255, 255, 255, .18); font-size: .9rem; }
     .mf-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 .35rem; margin-left: .3rem; border-radius: 999px; font-size: .68rem; font-weight: 700;
         background: $warning; color: #fff; vertical-align: 1px; &[hidden] { display: none; } }
     .mp-reset { display: inline-flex; align-items: center; gap: .3rem; border: 0; border-radius: 999px; padding: .3rem .7rem; font-size: .74rem; font-weight: 600;
         color: #fff; background: rgba(255, 255, 255, .16); transition: background .15s; &:hover { background: rgba(255, 255, 255, .3); } } }
-.mf-sec { display: grid; gap: .55rem; padding: .85rem 0 .2rem;
-    & + .mf-sec { border-top: 1px solid #eef2f7; margin-top: .6rem; } }
-.mf-cap { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748b;
-    i { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: rgba($primary, .1); color: $primary; font-size: .72rem; } }
-.mf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.mf-sec { display: grid; gap: .45rem; padding: .6rem 0 0;
+    & + .mf-sec { border-top: 1px dashed #e5eaf1; margin-top: .55rem; } }
+.mf-cap { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .64rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748b;
+    i { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: rgba($primary, .1); color: $primary; font-size: .64rem; } }
+.mf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; &[hidden] { display: none; } }
+// 04-12-2026 (later): a field with its icon inside instead of a label above it (the label is visually hidden)
+.mf-field { position: relative; min-width: 0;
+    > i { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); z-index: 2; color: #94a3b8; pointer-events: none; font-size: .85rem; transition: color .15s; }
+    .form-select, .form-control { padding-left: 2.05rem; text-overflow: ellipsis; }
+    &:focus-within > i { color: $primary; } }
+.mf-mini { display: block; font-size: .64rem; font-weight: 600; color: #64748b; margin: 0 0 .15rem .15rem; }
 .map-panel {
     .form-label { font-size: .72rem; font-weight: 600; color: #475569; margin-bottom: .25rem !important; }
+    // a selected value (not the "All …" option) is shown in the theme colour, so the active filters stand out
+    .mf-field .form-select:has(option:checked:not([value=""])) { color: #0d47a1; font-weight: 600; background-color: rgba($primary, .06); border-color: rgba($primary, .3); }
     .form-select, .form-control { background-color: #f6f8fb; border-color: #e3e8ef; border-radius: .6rem;
         &:hover:not(:disabled) { border-color: #cbd5e1; }
         &:focus { background-color: #fff; border-color: $primary; box-shadow: 0 0 0 .2rem rgba($primary, .12); }
@@ -2382,14 +2390,35 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .btn-check:disabled + label { opacity: .45; cursor: not-allowed; }
     .btn-check:focus-visible + label { outline: 2px solid rgba($primary, .5); outline-offset: 1px; }
     @include media-breakpoint-down(md) { label { min-height: 40px; } } }
+// 04-12-2026 (later, user request): the Layers button on the map (bottom right) and its card of base maps + overlays
+.map-layers { position: absolute; z-index: 600; right: .6rem; bottom: 1.6rem;
+    @include media-breakpoint-down(lg) { bottom: 1.9rem; } }
+.map-layers-fab { position: relative; display: block; width: 64px; height: 64px; padding: 0; overflow: hidden; border: 2px solid #fff; border-radius: .8rem;
+    box-shadow: 0 6px 18px -6px rgba(15, 23, 42, .5); cursor: pointer; transition: transform .15s, box-shadow .15s;
+    .ml-thumb { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+    .mlf-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: .2rem; padding: .7rem 0 .2rem;
+        color: #fff; font-size: .64rem; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); background: linear-gradient(transparent, rgba(15, 23, 42, .7)); }
+    &:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -8px rgba(15, 23, 42, .55); }
+    &:focus-visible { outline: 3px solid rgba($primary, .55); outline-offset: 2px; } }
+.map-layers.is-open .map-layers-fab { box-shadow: 0 0 0 2px $primary, 0 6px 18px -6px rgba(15, 23, 42, .5); }
+.map-layers-pop { position: absolute; right: 0; bottom: calc(100% + .5rem); width: min(19.5rem, calc(100vw - 2rem)); max-height: min(30rem, 70vh); overflow: auto; padding: .65rem;
+    background: rgba(255, 255, 255, .97); backdrop-filter: blur(10px); border-radius: .9rem; box-shadow: 0 16px 40px -12px rgba(15, 23, 42, .45); scrollbar-width: thin;
+    &[hidden] { display: none; }
+    .mlp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; font-weight: 700; font-size: .8rem; color: #1e293b;
+        span { display: inline-flex; align-items: center; gap: .4rem; } i { color: $primary; } .btn-close { font-size: .6rem; } }
+    .mlp-overlays { display: grid; gap: .25rem; margin-top: .6rem; padding-top: .55rem; border-top: 1px solid #eef2f7; }
+    .mf-switch { margin: 0; padding: .1rem 0 .1rem 2.6em; font-size: .8rem; label { display: inline-flex; align-items: center; gap: .35rem; } } }
 // base maps: picture tiles with the name on them
-.map-panel .map-layer-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
-.map-panel .map-layer-btn { position: relative; display: flex; align-items: flex-end; height: 50px; padding: 0; overflow: hidden; border-radius: .6rem;
+.map-layers-pop .map-layer-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.map-layers-pop .map-layer-btn { position: relative; display: flex; align-items: flex-end; height: 50px; padding: 0; overflow: hidden; border-radius: .6rem;
     .ml-thumb { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
     .ml-name { position: relative; width: 100%; padding: .55rem .3rem .2rem; color: #fff; font-size: .66rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
         background: linear-gradient(transparent, rgba(15, 23, 42, .6)); }
     &.active { border-color: $primary; box-shadow: 0 0 0 2px $primary; .ml-name { background: linear-gradient(transparent, rgba($primary, .85)); } } }
 .ml-voyager .ml-thumb { background: linear-gradient(35deg, transparent 46%, #f9c87c 46% 52%, transparent 52%), linear-gradient(-60deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(135deg, #dff0d6, #faf6ef 55%, #9fd0e8); }
+.ml-google .ml-thumb { background: linear-gradient(35deg, transparent 45%, #fbd35a 45% 51%, transparent 51%), linear-gradient(-60deg, transparent 47%, #fff 47% 53%, transparent 53%), radial-gradient(circle at 75% 25%, #c8e6c9 0 18%, transparent 19%), linear-gradient(135deg, #f1f3f4, #e8eaed 55%, #aadaff); }
+.ml-gsat .ml-thumb { background: linear-gradient(35deg, transparent 47%, rgba(255, 255, 255, .75) 47% 50%, transparent 50%), radial-gradient(circle at 25% 30%, #5d7f3a 0 20%, transparent 21%), radial-gradient(circle at 70% 70%, #7d6b45 0 22%, transparent 23%), linear-gradient(135deg, #2b4224, #3b5a2e 55%, #1c3a52); }
+.ml-gterrain .ml-thumb { background: repeating-radial-gradient(circle at 60% 40%, #e3eed3 0 5px, #cbdcb0 5px 6px), linear-gradient(35deg, transparent 46%, #fff 46% 51%, transparent 51%), #e3eed3; }
 .ml-dark .ml-thumb { background: linear-gradient(35deg, transparent 47%, #4b5563 47% 52%, transparent 52%), linear-gradient(-60deg, transparent 48%, #374151 48% 52%, transparent 52%), linear-gradient(135deg, #1f2937, #111827 60%, #0b1220); }
 
 // ---------- Map View: school and area popups (item 1) ----------

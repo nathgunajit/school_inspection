@@ -19,18 +19,24 @@ if (el) {
     /* ---- 04-12-2026 (user request "attractive layer"): base maps (Street / Light / Satellite / Terrain), from the panel
        buttons or the layer control on the map; the choice is remembered in localStorage si-map-base ---- */
     const bases = {};
-    let layerCtl = null; // 04-12-2026: base maps + the Heat map and Assam districts overlays
     Object.entries(cfg.layers || {}).forEach(([key, l]) => {
-        const base = L.tileLayer(l.url, { maxZoom: l.maxZoom || 18, maxNativeZoom: l.maxZoom || 18, attribution: l.attribution, crossOrigin: true, zIndex: 1 });
+        // 04-12-2026 (later): Google layers use the subdomains mt0–mt3 (Leaflet's default is a, b, c)
+        const base = L.tileLayer(l.url, { maxZoom: l.maxZoom || 18, maxNativeZoom: l.maxZoom || 18, attribution: l.attribution, crossOrigin: true, zIndex: 1,
+            ...(l.subdomains ? { subdomains: l.subdomains } : {}) });
         bases[key] = l.labels ? L.layerGroup([base, L.tileLayer(l.labels, { maxZoom: l.maxZoom || 18, zIndex: 2 })]) : base;
     });
     const baseKeys = Object.keys(bases);
     let baseNow = null;
-    const paintBase = (key) => document.querySelectorAll('[data-map-layer]').forEach((b) => {
-        const on = b.dataset.mapLayer === key;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    const paintBase = (key) => {
+        document.querySelectorAll('[data-map-layer]').forEach((b) => {
+            const on = b.dataset.mapLayer === key;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        // the Layers button shows the current base map's picture
+        const thumb = document.querySelector('[data-layer-thumb]');
+        if (thumb) thumb.parentElement.className = `map-layers-fab ml-${key}`;
+    };
     const baseChosen = (key) => {
         baseNow = key;
         paintBase(key);
@@ -39,7 +45,7 @@ if (el) {
     const setBase = (key) => {
         if (!bases[key] || key === baseNow) return;
         if (baseNow) map.removeLayer(bases[baseNow]);
-        bases[key].addTo(map); // the layer control follows (it watches its layers)
+        bases[key].addTo(map);
         baseChosen(key);
     };
     if (baseKeys.length) {
@@ -49,9 +55,27 @@ if (el) {
         bases[first].addTo(map);
         baseNow = first;
         paintBase(first);
-        layerCtl = L.control.layers(Object.fromEntries(baseKeys.map((k) => [cfg.layers[k].label, bases[k]])), null, { position: 'topright' }).addTo(map);
-        map.on('baselayerchange', (e) => { const key = baseKeys.find((k) => bases[k] === e.layer); if (key) baseChosen(key); });
         document.querySelectorAll('[data-map-layer]').forEach((b) => b.addEventListener('click', () => setBase(b.dataset.mapLayer)));
+    }
+
+    /* ---- 04-12-2026 (later, user request): the Layers button on the map opens the base maps (Google first), the Heat
+       map and the Assam layer; closes on a click outside or Esc ---- */
+    const layersBox = document.getElementById('mapLayers');
+    const layersPop = document.getElementById('mapLayersPop');
+    const layersBtn = document.getElementById('mapLayersBtn');
+    const showLayers = (open) => {
+        if (!layersPop) return;
+        layersPop.hidden = !open;
+        layersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        layersBox.classList.toggle('is-open', open);
+    };
+    if (layersBox) {
+        L.DomEvent.disableClickPropagation(layersBox);
+        L.DomEvent.disableScrollPropagation(layersBox);
+        layersBtn.addEventListener('click', () => showLayers(layersPop.hidden));
+        layersBox.querySelector('[data-layers-close]')?.addEventListener('click', () => showLayers(false));
+        document.addEventListener('click', (e) => { if (!layersPop.hidden && !layersBox.contains(e.target)) showLayers(false); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !layersPop.hidden) { showLayers(false); layersBtn.focus(); } });
     }
 
     // 25-11-2026: /map#mapCard (the dashboard's Map view button) opens with the map in view
@@ -652,10 +676,13 @@ if (el) {
         $('fFrom').value = from; $('fTo').value = to;
         ['fFrom', 'fTo'].forEach((id) => $(id).dispatchEvent(new Event('fp-sync')));
     };
+    // 04-12-2026 (later): From / To are shown only for a Custom period (Year = Custom)
+    const paintDates = () => { const box = $('mfDates'); if (box) box.hidden = !!$('fYear')?.value; };
     const defaultOf = (sel) => [...sel.options].find((o) => o.defaultSelected)?.value ?? '';
     function applyYearMonth(e) {
         const ySel = $('fYear'); const mSel = $('fMonth');
         if (e.target === mSel && !ySel.value && mSel.value) ySel.value = String(new Date().getFullYear());
+        paintDates();
         const y = +ySel.value;
         if (!y) return; // Custom: the dates stay as typed
         const m = +mSel.value;
@@ -673,7 +700,9 @@ if (el) {
     const resetPeriod = () => {
         setDates($('fFrom').defaultValue, $('fTo').defaultValue);
         if ($('fYear')) { $('fYear').value = defaultOf($('fYear')); $('fMonth').value = defaultOf($('fMonth')); }
+        paintDates();
     };
+    paintDates();
 
     $('fReset').addEventListener('click', () => {
         $('fOfficer').value = '';
@@ -949,17 +978,6 @@ if (el) {
         paintAssam();
     };
     $('fAssam')?.addEventListener('change', (e) => chooseAssam(e.target.checked));
-    // the same two switches in the layer control on the map
-    if (layerCtl) {
-        layerCtl.addOverlay(heatLayer, 'Heat map');
-        layerCtl.addOverlay(assamLayer, 'Assam districts');
-        map.on('overlayadd overlayremove', (e) => {
-            // the control also reports our own add / remove: act only when it differs from the panel switch (a click on the map)
-            const on = e.type === 'overlayadd';
-            if (e.layer === heatLayer && on !== !!$('fHeat')?.checked) chooseHeat(on);
-            if (e.layer === assamLayer && on !== assamOn) chooseAssam(on);
-        });
-    }
 
     (async () => {
         // boundaries are optional: the map works without them. The state outline is drawn first; the district

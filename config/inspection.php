@@ -71,6 +71,17 @@ return [
         // 04-12-2026 (user request "attractive layer"): base maps the Map View can switch between (the first is the default).
         // 'labels' = an optional overlay drawn above the imagery (place names, boundaries).
         // 04-12-2026: the first layer is the default for a new user (Voyager: colourful and clean); the choice is remembered
+        // 04-12-2026 (later, user request): Google Streets / Satellite / Terrain first (Google Streets is the default for a new
+        // user). These are Google's public tile servers without an API key: MAP_GOOGLE_LAYERS=false leaves them out.
+        'google_layers' => (bool) env('MAP_GOOGLE_LAYERS', true),
+        'google' => [
+            'google' => ['label' => 'Google Streets', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en',
+                'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
+            'gsat' => ['label' => 'Google Satellite', 'url' => 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=en',
+                'attribution' => 'Imagery &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
+            'gterrain' => ['label' => 'Google Terrain', 'url' => 'https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}&hl=en',
+                'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
+        ],
         'layers' => [
             'voyager' => ['label' => 'Voyager', 'url' => 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
                 'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>', 'maxZoom' => 19],

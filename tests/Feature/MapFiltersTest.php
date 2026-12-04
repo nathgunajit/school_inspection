@@ -29,6 +29,21 @@ class MapFiltersTest extends TestCase
         }
     }
 
+    /** 04-12-2026 (later, user request): Google Streets / Satellite / Terrain first; MAP_GOOGLE_LAYERS=false leaves them out. */
+    public function test_google_layers_come_first_and_can_be_switched_off(): void
+    {
+        $layers = \App\Http\Controllers\MapController::baseLayers();
+        $this->assertSame(['google', 'gsat', 'gterrain'], array_slice(array_keys($layers), 0, 3));
+        $this->assertSame(['0', '1', '2', '3'], $layers['google']['subdomains']);
+        $this->actingAs($this->officer(UserLevel::State))->get(route('map.index'))->assertOk()
+            ->assertSee('data-map-layer="google"', false)->assertSee('mt{s}.google.com', false);
+
+        config(['inspection.map.google_layers' => false]);
+        $this->assertSame('voyager', array_key_first(\App\Http\Controllers\MapController::baseLayers()));
+        $this->actingAs($this->officer(UserLevel::State))->get(route('map.index'))->assertOk()
+            ->assertDontSee('data-map-layer="google"', false)->assertDontSee('google.com', false);
+    }
+
     public function test_page_lists_the_lacs_of_the_jurisdiction_and_the_layers(): void
     {
         $cluster = Cluster::orderBy('id')->first();

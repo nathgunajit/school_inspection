@@ -19,6 +19,9 @@
                             <span class="flex-grow-1">Filters <span class="mf-count" id="mfCount" hidden>0</span></span>
                             <button type="button" class="mp-reset" id="fReset" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i><span>Reset</span></button>
                         </div>
+                        {{-- 04-12-2026 (later, user request): fits the screen without scrolling: an icon in each field instead of a
+                             label above it (the label stays for screen readers), From / To only for a custom period; the base maps,
+                             Heat map and Assam layer are in the Layers button on the map --}}
                         <div class="card-body">
                             <section class="mf-sec">
                                 <h6 class="mf-cap"><i class="bi bi-geo-alt"></i>Area</h6>
@@ -26,17 +29,21 @@
                                     <input type="radio" class="btn-check" name="mfGroup" id="fGroupArea" value="area" checked><label for="fGroupArea"><i class="bi bi-diagram-3"></i>District-wise</label>
                                     <input type="radio" class="btn-check" name="mfGroup" id="fGroupAc" value="ac" @disabled(! count($acs))><label for="fGroupAc"><i class="bi bi-bank"></i>LAC-wise</label>
                                 </div>
-                                <div><label class="form-label" for="fDistrict">District</label><select id="fDistrict" class="form-select" data-level="district"><option value="">All districts</option></select></div>
-                                <div><label class="form-label" for="fAc" title="Assembly constituency">LAC</label>
-                                    <select id="fAc" class="form-select" @disabled(! count($acs))><option value="">All LACs</option>
-                                        @foreach ($acs as $a)<option value="{{ $a['id'] }}" data-districts="{{ implode(',', $a['districts']) }}">{{ $a['label'] }}</option>@endforeach
-                                    </select></div>
                                 <div class="mf-two">
-                                    <div><label class="form-label" for="fBlock">Block</label><select id="fBlock" class="form-select" data-level="block" disabled><option value="">All blocks</option></select></div>
-                                    <div><label class="form-label" for="fCluster">Cluster</label><select id="fCluster" class="form-select" data-level="cluster" disabled><option value="">All clusters</option></select></div>
+                                    <div class="mf-field" title="District"><i class="bi bi-geo-alt"></i><label class="visually-hidden" for="fDistrict">District</label>
+                                        <select id="fDistrict" class="form-select" data-level="district"><option value="">All districts</option></select></div>
+                                    <div class="mf-field" title="LAC (Assembly constituency)"><i class="bi bi-bank"></i><label class="visually-hidden" for="fAc">LAC</label>
+                                        <select id="fAc" class="form-select" @disabled(! count($acs))><option value="">All LACs</option>
+                                            @foreach ($acs as $a)<option value="{{ $a['id'] }}" data-districts="{{ implode(',', $a['districts']) }}">{{ $a['label'] }}</option>@endforeach
+                                        </select></div>
+                                    <div class="mf-field" title="Block"><i class="bi bi-grid-3x3-gap"></i><label class="visually-hidden" for="fBlock">Block</label>
+                                        <select id="fBlock" class="form-select" data-level="block" disabled><option value="">All blocks</option></select></div>
+                                    <div class="mf-field" title="Cluster"><i class="bi bi-diagram-3"></i><label class="visually-hidden" for="fCluster">Cluster</label>
+                                        <select id="fCluster" class="form-select" data-level="cluster" disabled><option value="">All clusters</option></select></div>
                                 </div>
-                                <div class="position-relative"><label class="form-label" for="fSchool">School / UDISE</label>
-                                    <div class="mf-search"><i class="bi bi-search"></i><input id="fSchool" class="form-control" placeholder="Name or UDISE (3+ letters)" autocomplete="off"></div>
+                                <div class="position-relative">
+                                    <div class="mf-field" title="School name or UDISE"><i class="bi bi-search"></i><label class="visually-hidden" for="fSchool">School / UDISE</label>
+                                        <input id="fSchool" class="form-control" placeholder="School name or UDISE" autocomplete="off"></div>
                                     <div class="list-group map-search-results shadow-sm d-none" id="fSchoolResults"></div>
                                 </div>
                             </section>
@@ -44,31 +51,32 @@
                             <section class="mf-sec">
                                 <h6 class="mf-cap"><i class="bi bi-calendar3"></i>Period</h6>
                                 <div class="mf-two">
-                                    <div><label class="form-label" for="fYear">Year</label>
+                                    <div class="mf-field" title="Year (Custom = choose the dates)"><i class="bi bi-calendar3"></i><label class="visually-hidden" for="fYear">Year</label>
                                         <select id="fYear" class="form-select"><option value="">Custom</option>
                                             @for ($y = now()->year; $y >= 2024; $y--)<option value="{{ $y }}" @selected($y === now()->year)>{{ $y }}</option>@endfor
                                         </select></div>
-                                    <div><label class="form-label" for="fMonth">Month</label>
+                                    <div class="mf-field" title="Month"><i class="bi bi-calendar-month"></i><label class="visually-hidden" for="fMonth">Month</label>
                                         <select id="fMonth" class="form-select"><option value="">All months</option>
                                             @foreach (range(1, 12) as $m)<option value="{{ $m }}" @selected($m === now()->month)>{{ \Illuminate\Support\Carbon::create(2000, $m, 1)->format('F') }}</option>@endforeach
                                         </select></div>
-                                    <div><label class="form-label" for="fFrom">From</label><input type="date" id="fFrom" class="form-control" value="{{ now()->startOfMonth()->toDateString() }}"></div>
-                                    <div><label class="form-label" for="fTo">To</label><input type="date" id="fTo" class="form-control" value="{{ now()->toDateString() }}"></div>
+                                </div>
+                                <div class="mf-two mf-dates" id="mfDates" hidden>
+                                    <div><label class="mf-mini" for="fFrom">From</label><input type="date" id="fFrom" class="form-control" value="{{ now()->startOfMonth()->toDateString() }}"></div>
+                                    <div><label class="mf-mini" for="fTo">To</label><input type="date" id="fTo" class="form-control" value="{{ now()->toDateString() }}"></div>
                                 </div>
                             </section>
 
                             <section class="mf-sec">
                                 <h6 class="mf-cap"><i class="bi bi-clipboard-check"></i>Inspection</h6>
-                                <div><label class="form-label" for="fOfficer">Officer</label>
+                                <div class="mf-field" title="Officer"><i class="bi bi-person-badge"></i><label class="visually-hidden" for="fOfficer">Officer</label>
                                     <select id="fOfficer" class="form-select"><option value="">All officers</option>
                                         @foreach ($officers as $o)<option value="{{ $o['id'] }}">{{ $o['name'] }} · {{ $o['level'] }}</option>@endforeach
                                     </select></div>
-                                <div><span class="form-label d-block">Status</span>
-                                    <div class="mf-seg mf-seg-3" id="fStatus" role="group" aria-label="Inspection status">
-                                        <input type="radio" class="btn-check" name="mfStatus" id="fStatusAll" value="" checked><label for="fStatusAll">All</label>
-                                        <input type="radio" class="btn-check" name="mfStatus" id="fStatusDone" value="inspected"><label for="fStatusDone">Inspected</label>
-                                        <input type="radio" class="btn-check" name="mfStatus" id="fStatusPending" value="pending"><label for="fStatusPending" title="Pending (not inspected) in the period">Pending</label>
-                                    </div></div>
+                                <div class="mf-seg mf-seg-3" id="fStatus" role="group" aria-label="Inspection status">
+                                    <input type="radio" class="btn-check" name="mfStatus" id="fStatusAll" value="" checked><label for="fStatusAll">All</label>
+                                    <input type="radio" class="btn-check" name="mfStatus" id="fStatusDone" value="inspected"><label for="fStatusDone">Inspected</label>
+                                    <input type="radio" class="btn-check" name="mfStatus" id="fStatusPending" value="pending"><label for="fStatusPending" title="Pending (not inspected) in the period">Pending</label>
+                                </div>
                                 <div class="form-check form-switch mf-switch">
                                     <input class="form-check-input" type="checkbox" role="switch" id="fNoNet">
                                     <label class="form-check-label" for="fNoNet"><i class="bi bi-wifi-off text-danger"></i>No internet schools only</label>
@@ -77,33 +85,17 @@
 
                             {{-- V6 Module 9 / 28-11-2026: colour the school pins by status, rating (when shown) or internet --}}
                             <section class="mf-sec">
-                                <h6 class="mf-cap"><i class="bi bi-layers"></i>Map</h6>
-                                <div><span class="form-label d-block">Colour schools by</span>
-                                    <div class="mf-seg mf-seg-3 map-colour-switch" role="group" aria-label="Colour schools by">
-                                        <input type="radio" class="btn-check" name="colourBy" id="colourStatus" value="status" @checked($colour === 'status')>
-                                        <label for="colourStatus">Status</label>
-                                        @if ($showRating)
-                                        <input type="radio" class="btn-check" name="colourBy" id="colourRating" value="rating" @checked($colour === 'rating')>
-                                        <label for="colourRating">Rating</label>
-                                        @endif
-                                        <input type="radio" class="btn-check" name="colourBy" id="colourNet" value="net" @checked($colour === 'net')>
-                                        <label for="colourNet" title="Internet connectivity at the schools"><i class="bi bi-wifi"></i>Internet</label>
-                                    </div></div>
-                                <div class="form-check form-switch mf-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="fHeat">
-                                    <label class="form-check-label" for="fHeat"><i class="bi bi-fire text-warning"></i>Heat map of schools</label>
+                                <h6 class="mf-cap"><i class="bi bi-palette"></i>Colour schools by</h6>
+                                <div class="mf-seg mf-seg-3 map-colour-switch" role="group" aria-label="Colour schools by">
+                                    <input type="radio" class="btn-check" name="colourBy" id="colourStatus" value="status" @checked($colour === 'status')>
+                                    <label for="colourStatus">Status</label>
+                                    @if ($showRating)
+                                    <input type="radio" class="btn-check" name="colourBy" id="colourRating" value="rating" @checked($colour === 'rating')>
+                                    <label for="colourRating">Rating</label>
+                                    @endif
+                                    <input type="radio" class="btn-check" name="colourBy" id="colourNet" value="net" @checked($colour === 'net')>
+                                    <label for="colourNet" title="Internet connectivity at the schools"><i class="bi bi-wifi"></i>Internet</label>
                                 </div>
-                                <div class="form-check form-switch mf-switch">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="fAssam" checked>
-                                    <label class="form-check-label" for="fAssam"><i class="bi bi-map text-primary"></i>Assam districts layer</label>
-                                </div>
-                                {{-- 04-12-2026 (user request "attractive layer"): base map --}}
-                                <div><span class="form-label d-block">Base map</span>
-                                    <div class="map-layer-pick" role="group" aria-label="Base map">
-                                        @foreach ($layers as $key => $l)
-                                            <button type="button" class="map-layer-btn ml-{{ $key }}" data-map-layer="{{ $key }}" aria-pressed="false"><span class="ml-thumb"></span><span class="ml-name">{{ $l['label'] }}</span></button>
-                                        @endforeach
-                                    </div></div>
                             </section>
                         </div>
                     </form>
@@ -188,6 +180,30 @@
                                 <div><span class="dot cov-low"></span>Below 40 %</div>
                             </div>
                         </details>
+                        {{-- 04-12-2026 (later, user request): Layers button on the map (base maps incl. Google, Heat map, Assam layer) --}}
+                        <div class="map-layers" id="mapLayers">
+                            <button type="button" class="map-layers-fab" id="mapLayersBtn" aria-expanded="false" aria-controls="mapLayersPop" title="Map layers">
+                                <span class="ml-thumb" data-layer-thumb></span><span class="mlf-name"><i class="bi bi-stack"></i>Layers</span></button>
+                            <div class="map-layers-pop" id="mapLayersPop" hidden>
+                                <div class="mlp-head"><span><i class="bi bi-stack"></i>Map layers</span>
+                                    <button type="button" class="btn-close" data-layers-close aria-label="Close"></button></div>
+                                <div class="map-layer-pick" role="group" aria-label="Base map">
+                                    @foreach ($layers as $key => $l)
+                                        <button type="button" class="map-layer-btn ml-{{ $key }}" data-map-layer="{{ $key }}" aria-pressed="false"><span class="ml-thumb"></span><span class="ml-name">{{ $l['label'] }}</span></button>
+                                    @endforeach
+                                </div>
+                                <div class="mlp-overlays">
+                                    <div class="form-check form-switch mf-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="fHeat">
+                                        <label class="form-check-label" for="fHeat"><i class="bi bi-fire text-warning"></i>Heat map of schools</label>
+                                    </div>
+                                    <div class="form-check form-switch mf-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="fAssam" checked>
+                                        <label class="form-check-label" for="fAssam"><i class="bi bi-map text-primary"></i>Assam districts layer</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="map-loading d-none" id="mapLoading"><span class="spinner-border spinner-border-sm"></span> Loading…</div>
                     </div>
                 </div>

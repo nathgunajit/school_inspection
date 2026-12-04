@@ -134,15 +134,14 @@
             <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="Samagra Shiksha Axom">
                 <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
                 <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async">
-                <span class="d-none d-md-flex">School Inspection<small>Samagra Shiksha Axom</small></span>
-            </a>
+            </a>{{-- 04-12-2026 (later, user request): logos only, no header text --}}
         @else
             <button class="btn btn-light btn-icon d-lg-none" data-toggle-sidebar aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
         @endif
         @isset($back)
             <a href="{{ $back }}" class="btn btn-light btn-icon" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
         @endisset
-        <h1 class="page-title flex-grow-1">{{ $title ?? 'Dashboard' }}</h1>
+        <h1 class="page-title flex-grow-1">@if ($noSidebar)<span class="visually-hidden">{{ $title ?? 'Dashboard' }}</span>@else{{ $title ?? 'Dashboard' }}@endif</h1>
         {{ $actions ?? '' }}
         <div class="topbar-right">
             {{-- 04-12-2026 (user request): one notification bell for everything: unread notices, pending approvals and the

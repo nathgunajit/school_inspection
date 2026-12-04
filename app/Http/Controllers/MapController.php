@@ -25,6 +25,8 @@ class MapController extends Controller
 
         $showRating = $this->showRatings($user);
 
+        $layers = self::baseLayers();
+
         return view('map.index', [
             'showRating' => $showRating,
             // V13: Rating Report "Map view"; 28-11-2026: ?colour=net = internet connectivity
@@ -36,14 +38,14 @@ class MapController extends Controller
             'start' => $this->map->startView($user),
             'officers' => $this->map->officers($user, 'district', null),
             'acs' => $this->map->acs($user), // 04-12-2026: LAC filter
-            'layers' => config('inspection.map.layers'), // 04-12-2026: base maps
+            'layers' => $layers, // 04-12-2026: base maps
             'bands' => app(\App\Services\RatingService::class)->activeScheme()->bands, // V6 Module 9: legend
             'config' => [
                 'tiles' => config('inspection.map.tiles'),
                 'attribution' => config('inspection.map.attribution'),
                 'center' => config('inspection.map.center'),
                 'zoom' => config('inspection.map.zoom'),
-                'layers' => config('inspection.map.layers'),
+                'layers' => $layers,
                 'heatAuto' => (int) config('inspection.map.heat_auto', 2000), // 04-12-2026: heat map on above this many schools
                 'geojson' => ['state' => $geo('state'), 'districts' => $geo('districts')],
                 'urls' => [
@@ -283,5 +285,13 @@ class MapController extends Controller
             'status' => $data['status'] ?? null,
             'nonet' => (bool) ($data['nonet'] ?? false),
         ];
+    }
+
+    /** 04-12-2026 (later): the base maps, Google Streets / Satellite / Terrain first unless MAP_GOOGLE_LAYERS=false. */
+    public static function baseLayers(): array
+    {
+        $google = config('inspection.map.google_layers') ? (array) config('inspection.map.google', []) : [];
+
+        return $google + (array) config('inspection.map.layers', []);
     }
 }
