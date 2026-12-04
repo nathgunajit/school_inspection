@@ -2302,8 +2302,12 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
    - the filter panel: gradient header with the active-filter count, sections with captions, segmented controls */
 .topbar-brand { display: inline-flex; align-items: center; gap: .45rem; flex-shrink: 0; text-decoration: none; padding: 0 .3rem;
     img { height: 32px; width: auto; }
+    // 04-12-2026 (later): the project name beside the logos
+    .topbar-brand-text { flex-direction: column; justify-content: center; line-height: 1.1; margin-left: .2rem; padding-left: .6rem;
+        border-left: 1px solid rgba(15, 23, 42, .12); font-weight: 700; font-size: .95rem; color: #0f3f86; letter-spacing: .01em; white-space: nowrap;
+        small { font-weight: 600; font-size: .68rem; color: #1e9b4b; letter-spacing: .04em; text-transform: uppercase; margin-top: 2px; } }
     @include media-breakpoint-down(md) { img { height: 28px; } img + img { display: none; } } }
-// 04-12-2026 (later): a slimmer top bar on a page without the sidebar (logos only, no header text)
+// 04-12-2026 (later): a slimmer top bar on a page without the sidebar (the page title is for screen readers only)
 @include media-breakpoint-up(lg) { body.page-no-sidebar { --si-topbar-h: 52px; } }
 
 .app-content:has(.map-page) { padding: .5rem .5rem calc(var(--si-bottomnav-h) + .75rem);
@@ -2417,7 +2421,11 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     &.active { border-color: $primary; box-shadow: 0 0 0 2px $primary; .ml-name { background: linear-gradient(transparent, rgba($primary, .85)); } } }
 .ml-voyager .ml-thumb { background: linear-gradient(35deg, transparent 46%, #f9c87c 46% 52%, transparent 52%), linear-gradient(-60deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(135deg, #dff0d6, #faf6ef 55%, #9fd0e8); }
 .ml-google .ml-thumb { background: linear-gradient(35deg, transparent 45%, #fbd35a 45% 51%, transparent 51%), linear-gradient(-60deg, transparent 47%, #fff 47% 53%, transparent 53%), radial-gradient(circle at 75% 25%, #c8e6c9 0 18%, transparent 19%), linear-gradient(135deg, #f1f3f4, #e8eaed 55%, #aadaff); }
-.ml-gsat .ml-thumb { background: linear-gradient(35deg, transparent 47%, rgba(255, 255, 255, .75) 47% 50%, transparent 50%), radial-gradient(circle at 25% 30%, #5d7f3a 0 20%, transparent 21%), radial-gradient(circle at 70% 70%, #7d6b45 0 22%, transparent 23%), linear-gradient(135deg, #2b4224, #3b5a2e 55%, #1c3a52); }
+// 04-12-2026 (later): Hybrid = imagery with roads (yellow / white lines); Satellite = imagery only
+.ml-ghybrid .ml-thumb { background: linear-gradient(35deg, transparent 46%, #fbd35a 46% 50%, transparent 50%), linear-gradient(-55deg, transparent 47%, rgba(255, 255, 255, .8) 47% 50%, transparent 50%), radial-gradient(circle at 25% 30%, #5d7f3a 0 20%, transparent 21%), radial-gradient(circle at 70% 70%, #7d6b45 0 22%, transparent 23%), linear-gradient(135deg, #2b4224, #3b5a2e 55%, #1c3a52); }
+.ml-gsat .ml-thumb { background: radial-gradient(circle at 25% 30%, #6a8f42 0 20%, transparent 21%), radial-gradient(circle at 72% 68%, #8a7550 0 22%, transparent 23%), radial-gradient(circle at 60% 20%, #2f5f78 0 12%, transparent 13%), linear-gradient(135deg, #25391f, #36532a 55%, #183247); }
+// the school popup: Google Maps place and Street View under the directions buttons
+.si-dir-google .btn { font-size: .78rem; }
 .ml-gterrain .ml-thumb { background: repeating-radial-gradient(circle at 60% 40%, #e3eed3 0 5px, #cbdcb0 5px 6px), linear-gradient(35deg, transparent 46%, #fff 46% 51%, transparent 51%), #e3eed3; }
 .ml-dark .ml-thumb { background: linear-gradient(35deg, transparent 47%, #4b5563 47% 52%, transparent 52%), linear-gradient(-60deg, transparent 48%, #374151 48% 52%, transparent 52%), linear-gradient(135deg, #1f2937, #111827 60%, #0b1220); }
 

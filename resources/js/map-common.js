@@ -128,6 +128,10 @@ export function directionsUrl(to, from = null) {
     return `https://www.google.com/maps/dir/?${q}`;
 }
 
+/** 04-12-2026 (later, user request): the place on Google Maps, and Google Street View at it (no API key needed). */
+export const googleMapsUrl = (lat, lng) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: `${lat},${lng}` })}`;
+export const streetViewUrl = (lat, lng) => `https://www.google.com/maps/@?${new URLSearchParams({ api: '1', map_action: 'pano', viewpoint: `${lat},${lng}` })}`;
+
 /** Why the position is not available, in words an officer can act on. */
 function locationError(err) {
     if (!window.isSecureContext) return 'Your browser shares location only over HTTPS (or on localhost). Open the app with https:// to use My location.';
@@ -262,7 +266,11 @@ export function directionsPanelHtml(lat, lng) {
         <div class="si-dir-distance text-xs" data-dir-distance></div>
         <div class="d-flex gap-2 mt-2">
             <button type="button" class="btn btn-soft-primary btn-sm flex-fill" data-dir-route><i class="bi bi-signpost-split"></i>Show route</button>
-            <a class="btn btn-light btn-sm flex-fill" data-dir-google target="_blank" rel="noopener noreferrer" href="${directionsUrl([lat, lng])}"><i class="bi bi-google"></i>Google Maps</a>
+            <a class="btn btn-light btn-sm flex-fill" data-dir-google target="_blank" rel="noopener noreferrer" href="${directionsUrl([lat, lng])}" title="Turn-by-turn directions in Google Maps"><i class="bi bi-sign-turn-right"></i>Directions</a>
+        </div>
+        <div class="d-flex gap-2 mt-2 si-dir-google">
+            <a class="btn btn-light btn-sm flex-fill" data-google-place target="_blank" rel="noopener noreferrer" href="${googleMapsUrl(lat, lng)}" title="Open this place on Google Maps"><i class="bi bi-google"></i>Google Maps</a>
+            <a class="btn btn-light btn-sm flex-fill" data-street-view target="_blank" rel="noopener noreferrer" href="${streetViewUrl(lat, lng)}" title="Google Street View at the school (where Google has imagery)"><i class="bi bi-person-walking"></i>Street View</a>
         </div>
     </div>`;
 }

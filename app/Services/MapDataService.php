@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * Hierarchy: State → District → Block → Cluster → School. Every query starts from
  * JurisdictionService, so an officer only ever sees the schools and officers of their own area.
  *
- * School status in the period (default: this month):
+ * School status in the period (default: all time, MapDataService::ALL_FROM to today):
  *  inspected   = a submitted inspection dated in the period
  *  in_progress = an open draft or an unlocked inspection (any date)
  *  pending     = neither of the above
@@ -30,7 +30,39 @@ class MapDataService
 {
     public const LEVELS = ['district', 'block', 'cluster', 'ac']; // 04-12-2026: 'ac' = LAC-wise (no parent)
 
+    /** 04-12-2026 (later, user request): no period chosen = all time (the lower bound of the period). */
+    public const ALL_FROM = '2000-01-01';
+
     public function __construct(private JurisdictionService $j) {}
+
+    /**
+     * 04-12-2026 (later, user request): every active district, block and cluster of the user's jurisdiction, for the
+     * filter selects (blocks grouped by district, clusters by block). State-wide users get the whole state.
+     */
+    public function areaOptions(User $user): array
+    {
+        $jur = $this->j->current($user);
+        $wide = $user->level->isStateWide();
+        if (! $wide && ! $jur) {
+            return ['districts' => [], 'blocks' => [], 'clusters' => []];
+        }
+        $d = $wide ? null : $jur->district_id;
+        $b = $wide || $user->level->value === 'district' ? null : $jur->block_id;
+        $c = $wide || in_array($user->level->value, ['district', 'block'], true) ? null : $jur->cluster_id;
+
+        $districts = District::query()->where('is_active', true)->when($d, fn ($q) => $q->whereKey($d))
+            ->orderBy('name')->get(['id', 'code', 'name']);
+        $blocks = Block::query()->where('is_active', true)->whereIn('district_id', $districts->pluck('id'))
+            ->when($b, fn ($q) => $q->whereKey($b))->orderBy('name')->get(['id', 'code', 'name', 'district_id']);
+        $clusters = Cluster::query()->where('is_active', true)->whereIn('block_id', $blocks->pluck('id'))
+            ->when($c, fn ($q) => $q->whereKey($c))->orderBy('name')->get(['id', 'code', 'name', 'block_id']);
+
+        return [
+            'districts' => $districts->map(fn ($x) => ['id' => $x->id, 'label' => $x->label])->all(),
+            'blocks' => $blocks->map(fn ($x) => ['id' => $x->id, 'label' => $x->label, 'district_id' => (int) $x->district_id])->all(),
+            'clusters' => $clusters->map(fn ($x) => ['id' => $x->id, 'label' => $x->label, 'block_id' => (int) $x->block_id])->all(), // district: from its block (map.js)
+        ];
+    }
 
     /** The level and parent the map opens at for this user. */
     public function startView(User $user): array

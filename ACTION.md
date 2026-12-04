@@ -4057,3 +4057,11 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `config/inspection.php` (`google_layers`, `google`: Google Streets / Satellite / Terrain), `MapController::baseLayers()`.
 - Tests: `MapViewLayoutTest`, `MapFiltersTest` (+1); FEATURE_NOTES.md. Icons regenerated (`npm run icons`).
 - Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 481 passed (6863 assertions). Not checked in a browser.
+
+## 04-12-2026: Map View, project name beside the logos, All time period by default, all area options grouped, more Google features
+- User request: "Any other idea for Google Maps? Filter default period not selected. Logo with the name of the project. All options populated, grouped by district / block / cluster / LAC." (Answers: no period = all time; Street View, Open in Google Maps, Hybrid + roads-only layers.)
+- `components/layouts/app.blade.php`, `app.scss`: `.topbar-brand-text` (School Inspection / Samagra Shiksha Axom).
+- `map/index.blade.php`, `map.js`: Year All time / years / Custom dates, Month disabled for All time, empty From / To; selects built from `config.areas` with optgroups (blocks by district, clusters by block, LACs by district), Officer grouped by level; `#fGRoads` overlay.
+- `MapDataService.php` (`ALL_FROM`, `areaOptions()`), `MapController.php` (`areas`, `googleRoads`, all-time default, PDF chip / file name), `config/inspection.php` (`ghybrid`, `gsat` = `lyrs=s`, `google_roads`), `map-common.js` (`googleMapsUrl`, `streetViewUrl`, popup buttons).
+- Tests: `MapFiltersTest` (+2, Google test updated), `MapViewLayoutTest`, `SchoolRatingDisplayTest` (explicit `from`); FEATURE_NOTES.md. Icons regenerated.
+- Verified: `npm run icons` + `npm run build`; `php artisan config:clear` + full `php artisan test`: 482 passed, 1 failed by chance (`InspectionFlowTest::evidence checks`: the random file name ended in "p.jpg"), passed on rerun. Not checked in a browser.

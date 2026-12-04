@@ -18,12 +18,14 @@ class MapViewLayoutTest extends TestCase
             ->assertDontSee('data-sidebar-mini', false)
             ->assertDontSee("classList.add('sidebar-mini')", false)
             ->assertSee('data-topbar-brand', false)->assertSee('logo/ASSAM GOVT LOGO.png', false) // 04-12-2026 (later): logos in the top bar
-            ->assertDontSee('<span class="d-none d-md-flex">School Inspection', false) // 04-12-2026 (later): no header text, the title is for screen readers only
+            ->assertSee('<span class="topbar-brand-text d-none d-md-flex">School Inspection<small>Samagra Shiksha Axom</small></span>', false) // 04-12-2026 (later): logos with the project name; the title is for screen readers only
             ->assertSee('<span class="visually-hidden">Map View</span>', false)
             ->assertSeeInOrder(['id="mapFilters"', 'map-panel', 'id="mfCount"', 'id="fReset"', 'id="fGroup"', 'id="fDistrict"', 'id="fAc"', 'id="fBlock"', 'id="fCluster"', 'id="fSchool"',
                 'id="fYear"', 'id="fMonth"', 'id="mfDates"', 'id="fFrom"', 'id="fTo"', 'id="fOfficer"', 'id="fStatus"', 'name="mfStatus"', 'id="fNoNet"',
                 'name="colourBy"', 'id="mapCard"', 'class="map-stage"', 'id="map"', 'map-float-key', 'id="mapLegend"',
-                'id="mapLayersBtn"', 'data-map-layer="google"', 'data-map-layer="gsat"', 'data-map-layer="gterrain"', 'data-map-layer="voyager"', 'id="fHeat"', 'id="fAssam"'], false)
+                'id="mapLayersBtn"', 'data-map-layer="google"', 'data-map-layer="ghybrid"', 'data-map-layer="gsat"', 'data-map-layer="gterrain"', 'data-map-layer="voyager"', 'id="fHeat"', 'id="fAssam"', 'id="fGRoads"'], false)
+            ->assertSee('<select id="fBlock" class="form-select" data-level="block">', false) // 04-12-2026 (later): filled from config.areas, not disabled
+            ->assertSee('"areas":{"districts":', false)
             ->assertSee('Hide filters')->assertSee('No internet schools only')->assertSee('LAC-wise')->assertSee('Heat map of schools');
     }
 

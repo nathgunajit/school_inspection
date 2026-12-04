@@ -33,15 +33,59 @@ class MapFiltersTest extends TestCase
     public function test_google_layers_come_first_and_can_be_switched_off(): void
     {
         $layers = \App\Http\Controllers\MapController::baseLayers();
-        $this->assertSame(['google', 'gsat', 'gterrain'], array_slice(array_keys($layers), 0, 3));
+        $this->assertSame(['google', 'ghybrid', 'gsat', 'gterrain'], array_slice(array_keys($layers), 0, 4));
         $this->assertSame(['0', '1', '2', '3'], $layers['google']['subdomains']);
+        // 04-12-2026 (later): Hybrid = lyrs=y, Satellite = lyrs=s (imagery only), roads overlay = lyrs=h
+        $this->assertStringContainsString('lyrs=y', $layers['ghybrid']['url']);
+        $this->assertStringContainsString('lyrs=s', $layers['gsat']['url']);
         $this->actingAs($this->officer(UserLevel::State))->get(route('map.index'))->assertOk()
-            ->assertSee('data-map-layer="google"', false)->assertSee('mt{s}.google.com', false);
+            ->assertSee('data-map-layer="google"', false)->assertSee('data-map-layer="ghybrid"', false)->assertSee('mt{s}.google.com', false)
+            ->assertSee('id="fGRoads"', false)->assertSee('lyrs=h', false);
 
         config(['inspection.map.google_layers' => false]);
         $this->assertSame('voyager', array_key_first(\App\Http\Controllers\MapController::baseLayers()));
         $this->actingAs($this->officer(UserLevel::State))->get(route('map.index'))->assertOk()
-            ->assertDontSee('data-map-layer="google"', false)->assertDontSee('google.com', false);
+            ->assertDontSee('data-map-layer="google"', false)->assertDontSee('mt{s}.google.com', false)->assertDontSee('id="fGRoads"', false);
+    }
+
+    /** 04-12-2026 (later, user request): no period = all time (an inspection of last year counts). */
+    public function test_no_period_means_all_time(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $officer = $this->officer(UserLevel::Cluster, $cluster);
+        $school = School::where('cluster_id', $cluster->id)->where('status', 'active')->orderBy('id')->first();
+        $i = $this->startInspection($officer, $school);
+        $this->submit($i);
+        $i->update(['inspection_date' => now()->subYear()->toDateString()]);
+
+        $rows = $this->actingAs($this->admin())->getJson(route('map.schools', ['cluster' => $cluster->id]))->assertOk()->json('rows');
+        $this->assertSame('inspected', collect($rows)->firstWhere('id', $school->id)['status']);
+        $rows = $this->actingAs($this->admin())->getJson(route('map.schools', ['cluster' => $cluster->id, 'from' => now()->startOfMonth()->toDateString()]))->assertOk()->json('rows');
+        $this->assertSame('pending', collect($rows)->firstWhere('id', $school->id)['status']);
+
+        $this->actingAs($this->admin())->get(route('map.index'))->assertOk()
+            ->assertSee('<option value="all" selected>All time</option>', false)
+            ->assertSee('id="fFrom" class="form-control" value=""', false);
+    }
+
+    /** 04-12-2026 (later, user request): every district / block / cluster of the jurisdiction for the selects. */
+    public function test_area_options_follow_the_jurisdiction(): void
+    {
+        $cluster = Cluster::with('block')->orderBy('id')->first();
+        $map = app(\App\Services\MapDataService::class);
+
+        $all = $map->areaOptions($this->admin());
+        $this->assertSame(\App\Models\District::where('is_active', true)->count(), count($all['districts']));
+        $this->assertSame(\App\Models\Cluster::where('is_active', true)->count(), count($all['clusters']));
+
+        $block = $map->areaOptions($this->officer(UserLevel::Block, $cluster));
+        $this->assertSame([$cluster->block->district_id], array_column($block['districts'], 'id'));
+        $this->assertSame([$cluster->block_id], array_column($block['blocks'], 'id'));
+        $this->assertEqualsCanonicalizing(\App\Models\Cluster::where('block_id', $cluster->block_id)->where('is_active', true)->pluck('id')->all(),
+            array_column($block['clusters'], 'id'));
+
+        $mine = $map->areaOptions($this->officer(UserLevel::Cluster, $cluster));
+        $this->assertSame([$cluster->id], array_column($mine['clusters'], 'id'));
     }
 
     public function test_page_lists_the_lacs_of_the_jurisdiction_and_the_layers(): void

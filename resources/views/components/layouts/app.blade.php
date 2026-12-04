@@ -134,7 +134,8 @@
             <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="Samagra Shiksha Axom">
                 <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
                 <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async">
-            </a>{{-- 04-12-2026 (later, user request): logos only, no header text --}}
+                <span class="topbar-brand-text d-none d-md-flex">School Inspection<small>Samagra Shiksha Axom</small></span>
+            </a>{{-- 04-12-2026 (later, user request): logos with the project name; the page title is for screen readers only --}}
         @else
             <button class="btn btn-light btn-icon d-lg-none" data-toggle-sidebar aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
         @endif

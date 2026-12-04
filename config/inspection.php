@@ -77,11 +77,16 @@ return [
         'google' => [
             'google' => ['label' => 'Google Streets', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
-            'gsat' => ['label' => 'Google Satellite', 'url' => 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=en',
+            // 04-12-2026 (later): Hybrid = satellite with roads and names; Satellite = imagery only
+            'ghybrid' => ['label' => 'Google Hybrid', 'url' => 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=en',
+                'attribution' => 'Imagery &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
+            'gsat' => ['label' => 'Google Satellite', 'url' => 'https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Imagery &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
             'gterrain' => ['label' => 'Google Terrain', 'url' => 'https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
         ],
+        // 04-12-2026 (later): Google roads and place names only (transparent), an overlay switch in the Layers button
+        'google_roads' => ['url' => 'https://mt{s}.google.com/vt/lyrs=h&x={x}&y={y}&z={z}&hl=en', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
         'layers' => [
             'voyager' => ['label' => 'Voyager', 'url' => 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
                 'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>', 'maxZoom' => 19],

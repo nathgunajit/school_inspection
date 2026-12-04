@@ -39,6 +39,7 @@ class MapController extends Controller
             'officers' => $this->map->officers($user, 'district', null),
             'acs' => $this->map->acs($user), // 04-12-2026: LAC filter
             'layers' => $layers, // 04-12-2026: base maps
+            'googleRoads' => (bool) config('inspection.map.google_layers'), // 04-12-2026 (later): Google roads overlay switch
             'bands' => app(\App\Services\RatingService::class)->activeScheme()->bands, // V6 Module 9: legend
             'config' => [
                 'tiles' => config('inspection.map.tiles'),
@@ -46,6 +47,8 @@ class MapController extends Controller
                 'center' => config('inspection.map.center'),
                 'zoom' => config('inspection.map.zoom'),
                 'layers' => $layers,
+                'googleRoads' => config('inspection.map.google_layers') ? config('inspection.map.google_roads') : null,
+                'areas' => $this->map->areaOptions($user), // 04-12-2026 (later): every district / block / cluster, grouped in the selects
                 'heatAuto' => (int) config('inspection.map.heat_auto', 2000), // 04-12-2026: heat map on above this many schools
                 'geojson' => ['state' => $geo('state'), 'districts' => $geo('districts')],
                 'urls' => [
@@ -141,8 +144,8 @@ class MapController extends Controller
         $f = $s['filters'];
         $chips = array_values(array_filter([
             'Area: '.$s['area'],
-            'From: '.Carbon::parse($f['from'])->format('d-m-Y'),
-            'To: '.Carbon::parse($f['to'])->format('d-m-Y'),
+            $f['from'] === MapDataService::ALL_FROM ? 'Period: All time (to '.Carbon::parse($f['to'])->format('d-m-Y').')' : 'From: '.Carbon::parse($f['from'])->format('d-m-Y'),
+            $f['from'] === MapDataService::ALL_FROM ? null : 'To: '.Carbon::parse($f['to'])->format('d-m-Y'),
             ($f['officer_id'] ?? null) ? 'Officer: '.User::whereKey($f['officer_id'])->value('name') : null,
             ($f['ac_id'] ?? null) ? 'LAC: '.\App\Models\AssemblyConstituency::whereKey($f['ac_id'])->first()?->label : null,
             ($f['status'] ?? null) ? 'Status: '.($f['status'] === 'inspected' ? 'Inspected' : 'Pending') : null,
@@ -202,7 +205,7 @@ class MapController extends Controller
 
     private function netFileName(array $s, string $ext): string
     {
-        return 'internet-schools-'.(Str::slug($s['area']) ?: 'area').'-'.$s['filters']['from'].'-to-'.$s['filters']['to'].'.'.$ext;
+        return 'internet-schools-'.(Str::slug($s['area']) ?: 'area').'-'.($s['filters']['from'] === MapDataService::ALL_FROM ? 'all-time' : $s['filters']['from'].'-to-'.$s['filters']['to']).'.'.$ext;
     }
 
     private function netAudit(array $s, array $list, string $format): void
@@ -278,7 +281,8 @@ class MapController extends Controller
         }
 
         return [
-            'from' => $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString(),
+            // 04-12-2026 (later, user request): no period = all time
+            'from' => $request->date('from')?->toDateString() ?? MapDataService::ALL_FROM,
             'to' => $request->date('to')?->toDateString() ?? now()->toDateString(),
             'officer_id' => $officer,
             'ac_id' => $ac,

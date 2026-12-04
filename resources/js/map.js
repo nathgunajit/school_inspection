@@ -199,7 +199,7 @@ if (el) {
             level === 'school' ? renderSchools(data.rows, focusSchool) : renderAreas(data.rows, level);
             renderOffices();
             renderTable(data.rows, level); // 26-11-2026: the report list below the map
-            syncSelects(data.breadcrumb, level, data.rows);
+            syncSelects(data.breadcrumb);
             crumbsNow = data.breadcrumb;
             if (focusSchool === null) picked = null; // a school chip only for the school picked in the search
             renderChips();
@@ -256,7 +256,9 @@ if (el) {
         const cov = document.querySelector('[data-key="coverage"]');
         if (cov) cov.textContent = `${t.coverage ?? 0}% of ${fmt(t.schools)}`;
         const day = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '');
-        $('mapKeyPeriod').innerHTML = `<i class="bi bi-calendar3"></i>${day($('fFrom').value)} – ${day($('fTo').value)}`;
+        // 04-12-2026 (later): no dates = all time
+        $('mapKeyPeriod').innerHTML = `<i class="bi bi-calendar3"></i>${!$('fFrom').value && !$('fTo').value ? 'All time'
+            : `${$('fFrom').value ? day($('fFrom').value) : 'Start'} – ${$('fTo').value ? day($('fTo').value) : 'Today'}`}`;
         noGpsCount = t.no_gps || 0;
         showNoGps(noGpsCount, 'Schools of this area without latitude / longitude: counted but not drawn on the map');
     }
@@ -616,9 +618,28 @@ if (el) {
         }
     }
 
-    /* ---- the District / Block / Cluster selects follow the current drill-down ---- */
-    function fill(select, rows, value, placeholder) {
-        select.innerHTML = `<option value="">${placeholder}</option>` + rows.map((r) => `<option value="${r.id}">${esc(r.label ?? r.name)}</option>`).join('');
+    /* ---- the District / Block / Cluster selects follow the current drill-down ----
+       04-12-2026 (later, user request): every option of the jurisdiction is listed from the start (config.areas):
+       blocks grouped by district, clusters by block and LACs by district; a chosen parent narrows the list */
+    const areas = cfg.areas || { districts: [], blocks: [], clusters: [] };
+    const districtLabel = new Map(areas.districts.map((d) => [d.id, d.label]));
+    const blockOf = new Map(areas.blocks.map((b) => [b.id, b]));
+    const opt = (r) => `<option value="${r.id}">${esc(r.label ?? r.name)}</option>`;
+    // rows → options; with groupOf (row → [key, label]) and more than one group, inside <optgroup>s (in the rows' order)
+    function fill(select, rows, value, placeholder, groupOf = null) {
+        let html = '';
+        if (groupOf) {
+            const groups = new Map();
+            rows.forEach((r) => {
+                const [k, label] = groupOf(r);
+                if (!groups.has(k)) groups.set(k, { label, rows: [] });
+                groups.get(k).rows.push(r);
+            });
+            html = groups.size > 1
+                ? [...groups.values()].map((g) => `<optgroup label="${esc(g.label)}">${g.rows.map(opt).join('')}</optgroup>`).join('')
+                : rows.map(opt).join('');
+        } else html = rows.map(opt).join('');
+        select.innerHTML = `<option value="">${placeholder}</option>${html}`;
         select.value = value ?? '';
         select.disabled = rows.length === 0;
     }
@@ -628,46 +649,63 @@ if (el) {
         select.innerHTML = `<option value="${crumb.parent}">${esc(crumb.name)}</option>`;
         select.disabled = true;
     }
-    const cache = { district: null, block: {}, cluster: {} };
-    function syncSelects(crumbs, level, rows) {
-        if (level === 'district') { cache.district = rows; }
-        if (level === 'block') { cache.block[current.parent] = rows; }
-        if (level === 'cluster') { cache.cluster[current.parent] = rows; }
+    // what the user may choose: State-wide → districts, a District officer → blocks, a Block officer → clusters
+    const may = { district: start.level === 'district', block: ['district', 'block'].includes(start.level), cluster: start.level !== 'school' };
+    const byDistrict = (b) => [b.district_id, districtLabel.get(b.district_id) || 'District'];
+    // clusters in district → block order, so each block's group stays together
+    const districtOrder = new Map(areas.districts.map((d, n) => [d.id, n]));
+    const blockOrder = new Map(areas.blocks.map((b, n) => [b.id, n]));
+    const clustersSorted = [...areas.clusters].sort((x, y) => {
+        const bx = blockOf.get(x.block_id); const by = blockOf.get(y.block_id);
+        return (districtOrder.get(bx?.district_id) ?? 0) - (districtOrder.get(by?.district_id) ?? 0) || (blockOrder.get(x.block_id) ?? 0) - (blockOrder.get(y.block_id) ?? 0);
+    });
+    const blocksSorted = [...areas.blocks].sort((x, y) => (districtOrder.get(x.district_id) ?? 0) - (districtOrder.get(y.district_id) ?? 0));
+    function syncSelects(crumbs) {
         const crumb = (l) => crumbs.find((x) => x.level === l);
         const d = crumb('block')?.parent ?? null;
         const b = crumb('cluster')?.parent ?? null;
         const c = crumb('school')?.parent ?? null;
-        if (cache.district) fill($('fDistrict'), cache.district, d, 'All districts');
+        if (may.district) fill($('fDistrict'), areas.districts, d, 'All districts');
         else lock($('fDistrict'), crumb('block'));
         syncAcs(d ?? (+$('fDistrict').value || null));
-        if (d && cache.block[d]) fill($('fBlock'), cache.block[d], b, 'All blocks');
-        else if (b) lock($('fBlock'), crumb('cluster'));
+        if (may.block) {
+            const rows = d ? blocksSorted.filter((x) => x.district_id === d) : blocksSorted;
+            fill($('fBlock'), rows, b, 'All blocks', d ? null : byDistrict);
+        } else if (b) lock($('fBlock'), crumb('cluster'));
         else fill($('fBlock'), [], null, 'All blocks');
-        if (b && cache.cluster[b]) fill($('fCluster'), cache.cluster[b], c, 'All clusters');
-        else if (c) lock($('fCluster'), crumb('school'));
+        if (may.cluster) {
+            const rows = b ? clustersSorted.filter((x) => x.block_id === b)
+                : d ? clustersSorted.filter((x) => blockOf.get(x.block_id)?.district_id === d) : clustersSorted;
+            fill($('fCluster'), rows, c, 'All clusters', b ? null : (x) => [x.block_id, blockOf.get(x.block_id)?.label || 'Block']);
+        } else if (c) lock($('fCluster'), crumb('school'));
         else fill($('fCluster'), [], null, 'All clusters');
     }
+    // a block or cluster may be picked without its parent; the breadcrumb then sets the parent selects
+    const upFromBlock = () => { const d = +$('fDistrict').value; return d && may.district ? load('block', d) : load(start.level, start.parent); };
+    const upFromCluster = () => { const b = +$('fBlock').value; return b && may.block ? load('cluster', b) : upFromBlock(); };
 
     $('fDistrict').addEventListener('change', (e) => (e.target.value ? load('block', +e.target.value) : load('district', null)));
-    $('fBlock').addEventListener('change', (e) => (e.target.value ? load('cluster', +e.target.value) : load('block', +$('fDistrict').value || start.parent)));
-    $('fCluster').addEventListener('change', (e) => (e.target.value ? load('school', +e.target.value) : load('cluster', +$('fBlock').value || start.parent)));
+    $('fBlock').addEventListener('change', (e) => (e.target.value ? load('cluster', +e.target.value) : upFromBlock()));
+    $('fCluster').addEventListener('change', (e) => (e.target.value ? load('school', +e.target.value) : upFromCluster()));
     ['fOfficer', 'fFrom', 'fTo', 'fAc', 'fStatus', 'fNoNet'].forEach((id) => $(id)?.addEventListener('change', () => load(current.level, current.parent)));
     // 04-12-2026 (later): Group by District-wise (the officer's own start view) or LAC-wise
     $('fGroup')?.addEventListener('change', () => (document.querySelector('input[name="mfGroup"]:checked')?.value === 'ac'
         ? load('ac', null) : load(start.level, start.parent)));
 
-    /* ---- 04-12-2026 (user request): the LAC select lists the LACs of the district in view (all when none) ---- */
+    /* ---- 04-12-2026 (user request): the LAC select lists the LACs of the district in view (all when none);
+       (later) grouped by district ---- */
+    const acList = $('fAc') ? [...$('fAc').options].filter((o) => o.value).map((o) => ({ id: +o.value, label: o.textContent.trim(),
+        districts: (o.dataset.districts || '').split(',').filter(Boolean).map(Number) })) : [];
+    const acsSorted = [...acList].sort((x, y) => (districtOrder.get(x.districts[0]) ?? 999) - (districtOrder.get(y.districts[0]) ?? 999) || x.label.localeCompare(y.label));
     function syncAcs(districtId) {
         const sel = $('fAc');
-        if (!sel) return;
-        let dropped = false;
-        [...sel.options].forEach((o) => {
-            if (!o.value) return;
-            const show = !districtId || (o.dataset.districts || '').split(',').includes(String(districtId));
-            o.hidden = !show; o.disabled = !show;
-            if (!show && o.selected) dropped = true;
-        });
-        if (dropped) { sel.value = ''; load(current.level, current.parent); }
+        if (!sel || !acList.length) return;
+        const was = +sel.value || null;
+        const rows = districtId ? acsSorted.filter((a) => a.districts.includes(districtId)) : acsSorted;
+        fill(sel, rows, null, 'All LACs', districtId ? null : (a) => [a.districts[0] ?? 0, districtLabel.get(a.districts[0]) || 'Other']);
+        [...sel.options].forEach((o) => { const a = acList.find((x) => x.id === +o.value); if (a) o.dataset.districts = a.districts.join(','); });
+        if (was && rows.some((a) => a.id === was)) sel.value = String(was);
+        else if (was) { sel.value = ''; load(current.level, current.parent); }
     }
 
     /* ---- 04-12-2026 (user request): Year / Month set From / To (To never after today); typed dates = Custom ---- */
@@ -676,13 +714,24 @@ if (el) {
         $('fFrom').value = from; $('fTo').value = to;
         ['fFrom', 'fTo'].forEach((id) => $(id).dispatchEvent(new Event('fp-sync')));
     };
-    // 04-12-2026 (later): From / To are shown only for a Custom period (Year = Custom)
-    const paintDates = () => { const box = $('mfDates'); if (box) box.hidden = !!$('fYear')?.value; };
+    // 04-12-2026 (later): From / To are shown only for a Custom period (Year = Custom dates); Month needs a year
+    const paintDates = () => {
+        const y = $('fYear')?.value;
+        const box = $('mfDates'); if (box) box.hidden = y !== '';
+        if ($('fMonth')) $('fMonth').disabled = y === 'all';
+    };
     const defaultOf = (sel) => [...sel.options].find((o) => o.defaultSelected)?.value ?? '';
     function applyYearMonth(e) {
         const ySel = $('fYear'); const mSel = $('fMonth');
-        if (e.target === mSel && !ySel.value && mSel.value) ySel.value = String(new Date().getFullYear());
+        if (e.target === mSel && (!ySel.value || ySel.value === 'all') && mSel.value) ySel.value = String(new Date().getFullYear());
+        if (ySel.value === 'all') mSel.value = '';
         paintDates();
+        if (ySel.value === 'all') { // 04-12-2026 (later, user request): no period = all time
+            setDates('', '');
+            load(current.level, current.parent);
+            renderChips();
+            return;
+        }
         const y = +ySel.value;
         if (!y) return; // Custom: the dates stay as typed
         const m = +mSel.value;
@@ -696,7 +745,7 @@ if (el) {
         renderChips();
     }
     ['fYear', 'fMonth'].forEach((id) => $(id)?.addEventListener('change', applyYearMonth));
-    ['fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => { if ($('fYear')) { $('fYear').value = ''; $('fMonth').value = ''; } }));
+    ['fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => { if ($('fYear')) { $('fYear').value = ''; $('fMonth').value = ''; paintDates(); } }));
     const resetPeriod = () => {
         setDates($('fFrom').defaultValue, $('fTo').defaultValue);
         if ($('fYear')) { $('fYear').value = defaultOf($('fYear')); $('fMonth').value = defaultOf($('fMonth')); }
@@ -814,9 +863,9 @@ if (el) {
         if (picked) chips.push({ cls: 'school', label: 'School', value: picked.name, clear: () => { picked = null; $('fSchool').value = ''; renderChips(); } });
         const off = $('fOfficer');
         if (off.value) chips.push({ cls: 'officer', label: 'Officer', value: off.selectedOptions[0]?.textContent.trim(), clear: () => { off.value = ''; off.dispatchEvent(new Event('change')); } });
-        const changedDates = $('fFrom').value !== $('fFrom').defaultValue || $('fTo').value !== $('fTo').defaultValue;
+        const changedDates = !!($('fFrom').value || $('fTo').value); // 04-12-2026 (later): the default is all time (no dates)
         // 04-12-2026: the period is always on the map (key bar); a chip only when it was changed
-        if (changedDates) chips.push({ cls: 'period', label: 'Period', value: `${longDay($('fFrom').value)} – ${longDay($('fTo').value)}`,
+        if (changedDates) chips.push({ cls: 'period', label: 'Period', value: `${$('fFrom').value ? longDay($('fFrom').value) : 'Start'} – ${$('fTo').value ? longDay($('fTo').value) : 'Today'}`,
             clear: () => { resetPeriod(); load(current.level, current.parent); } });
         // 04-12-2026: LAC, status, No internet
         const ac = $('fAc');
@@ -978,6 +1027,20 @@ if (el) {
         paintAssam();
     };
     $('fAssam')?.addEventListener('change', (e) => chooseAssam(e.target.checked));
+
+    /* ---- 04-12-2026 (later, user request): Google roads and place names over any base map; localStorage si-map-groads ---- */
+    if (cfg.googleRoads && $('fGRoads')) {
+        const g = cfg.googleRoads;
+        const roads = L.tileLayer(g.url, { maxZoom: g.maxZoom || 20, maxNativeZoom: g.maxZoom || 20, subdomains: g.subdomains || 'abc', zIndex: 3 });
+        const paintRoads = (on) => { $('fGRoads').checked = on; if (on) roads.addTo(map); else map.removeLayer(roads); };
+        let roadsOn = false;
+        try { roadsOn = localStorage.getItem('si-map-groads') === 'on'; } catch { /* private mode */ }
+        paintRoads(roadsOn);
+        $('fGRoads').addEventListener('change', (e) => {
+            try { localStorage.setItem('si-map-groads', e.target.checked ? 'on' : 'off'); } catch { /* private mode */ }
+            paintRoads(e.target.checked);
+        });
+    }
 
     (async () => {
         // boundaries are optional: the map works without them. The state outline is drawn first; the district

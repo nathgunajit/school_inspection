@@ -35,11 +35,11 @@
                                     <div class="mf-field" title="LAC (Assembly constituency)"><i class="bi bi-bank"></i><label class="visually-hidden" for="fAc">LAC</label>
                                         <select id="fAc" class="form-select" @disabled(! count($acs))><option value="">All LACs</option>
                                             @foreach ($acs as $a)<option value="{{ $a['id'] }}" data-districts="{{ implode(',', $a['districts']) }}">{{ $a['label'] }}</option>@endforeach
-                                        </select></div>
+                                        </select></div>{{-- 04-12-2026 (later): map.js groups the LACs, blocks and clusters (optgroups) from config.areas --}}
                                     <div class="mf-field" title="Block"><i class="bi bi-grid-3x3-gap"></i><label class="visually-hidden" for="fBlock">Block</label>
-                                        <select id="fBlock" class="form-select" data-level="block" disabled><option value="">All blocks</option></select></div>
+                                        <select id="fBlock" class="form-select" data-level="block"><option value="">All blocks</option></select></div>
                                     <div class="mf-field" title="Cluster"><i class="bi bi-diagram-3"></i><label class="visually-hidden" for="fCluster">Cluster</label>
-                                        <select id="fCluster" class="form-select" data-level="cluster" disabled><option value="">All clusters</option></select></div>
+                                        <select id="fCluster" class="form-select" data-level="cluster"><option value="">All clusters</option></select></div>
                                 </div>
                                 <div class="position-relative">
                                     <div class="mf-field" title="School name or UDISE"><i class="bi bi-search"></i><label class="visually-hidden" for="fSchool">School / UDISE</label>
@@ -51,18 +51,20 @@
                             <section class="mf-sec">
                                 <h6 class="mf-cap"><i class="bi bi-calendar3"></i>Period</h6>
                                 <div class="mf-two">
-                                    <div class="mf-field" title="Year (Custom = choose the dates)"><i class="bi bi-calendar3"></i><label class="visually-hidden" for="fYear">Year</label>
-                                        <select id="fYear" class="form-select"><option value="">Custom</option>
-                                            @for ($y = now()->year; $y >= 2024; $y--)<option value="{{ $y }}" @selected($y === now()->year)>{{ $y }}</option>@endfor
+                                    {{-- 04-12-2026 (later, user request): no period by default (All time); Custom dates shows From / To --}}
+                                    <div class="mf-field" title="Year (Custom dates = choose From / To)"><i class="bi bi-calendar3"></i><label class="visually-hidden" for="fYear">Year</label>
+                                        <select id="fYear" class="form-select"><option value="all" selected>All time</option>
+                                            @for ($y = now()->year; $y >= 2024; $y--)<option value="{{ $y }}">{{ $y }}</option>@endfor
+                                            <option value="">Custom dates</option>
                                         </select></div>
                                     <div class="mf-field" title="Month"><i class="bi bi-calendar-month"></i><label class="visually-hidden" for="fMonth">Month</label>
-                                        <select id="fMonth" class="form-select"><option value="">All months</option>
-                                            @foreach (range(1, 12) as $m)<option value="{{ $m }}" @selected($m === now()->month)>{{ \Illuminate\Support\Carbon::create(2000, $m, 1)->format('F') }}</option>@endforeach
+                                        <select id="fMonth" class="form-select" disabled><option value="" selected>All months</option>
+                                            @foreach (range(1, 12) as $m)<option value="{{ $m }}">{{ \Illuminate\Support\Carbon::create(2000, $m, 1)->format('F') }}</option>@endforeach
                                         </select></div>
                                 </div>
                                 <div class="mf-two mf-dates" id="mfDates" hidden>
-                                    <div><label class="mf-mini" for="fFrom">From</label><input type="date" id="fFrom" class="form-control" value="{{ now()->startOfMonth()->toDateString() }}"></div>
-                                    <div><label class="mf-mini" for="fTo">To</label><input type="date" id="fTo" class="form-control" value="{{ now()->toDateString() }}"></div>
+                                    <div><label class="mf-mini" for="fFrom">From</label><input type="date" id="fFrom" class="form-control" value=""></div>
+                                    <div><label class="mf-mini" for="fTo">To</label><input type="date" id="fTo" class="form-control" value=""></div>
                                 </div>
                             </section>
 
@@ -70,7 +72,11 @@
                                 <h6 class="mf-cap"><i class="bi bi-clipboard-check"></i>Inspection</h6>
                                 <div class="mf-field" title="Officer"><i class="bi bi-person-badge"></i><label class="visually-hidden" for="fOfficer">Officer</label>
                                     <select id="fOfficer" class="form-select"><option value="">All officers</option>
-                                        @foreach ($officers as $o)<option value="{{ $o['id'] }}">{{ $o['name'] }} · {{ $o['level'] }}</option>@endforeach
+                                        {{-- 04-12-2026 (later): grouped by level --}}
+                                        @php($lvlOrder = ['State Level', 'District Level', 'Block Level', 'Cluster Level'])
+                                        @foreach (collect($officers)->groupBy('level')->sortBy(fn ($g, $lvl) => array_search($lvl, $lvlOrder, true) === false ? 9 : array_search($lvl, $lvlOrder, true)) as $lvl => $group)
+                                            <optgroup label="{{ $lvl }}">@foreach ($group as $o)<option value="{{ $o['id'] }}">{{ $o['name'] }} · {{ $o['area'] }}</option>@endforeach</optgroup>
+                                        @endforeach
                                     </select></div>
                                 <div class="mf-seg mf-seg-3" id="fStatus" role="group" aria-label="Inspection status">
                                     <input type="radio" class="btn-check" name="mfStatus" id="fStatusAll" value="" checked><label for="fStatusAll">All</label>
@@ -201,6 +207,13 @@
                                         <input class="form-check-input" type="checkbox" role="switch" id="fAssam" checked>
                                         <label class="form-check-label" for="fAssam"><i class="bi bi-map text-primary"></i>Assam districts layer</label>
                                     </div>
+                                    @if ($googleRoads)
+                                    {{-- 04-12-2026 (later): Google roads and place names over any base map (e.g. the Esri satellite) --}}
+                                    <div class="form-check form-switch mf-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="fGRoads">
+                                        <label class="form-check-label" for="fGRoads"><i class="bi bi-signpost-split text-success"></i>Roads &amp; place names (Google)</label>
+                                    </div>
+                                    @endif
                                 </div>
                             </div>
                         </div>

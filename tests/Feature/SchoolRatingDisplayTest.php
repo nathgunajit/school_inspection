@@ -74,8 +74,9 @@ class SchoolRatingDisplayTest extends TestCase
         $row = collect($this->actingAs($officer)->getJson(route('map.schools', ['cluster' => $cluster->id]))->json('rows'))->firstWhere('id', $school->id);
         $this->assertSame(['score' => (float) $score, 'band' => $latest->rating->band, 'color' => $latest->rating->color], $row['rating']);
 
-        // area rows: average of the ratings submitted in the period (this month: only the latest one)
-        $area = collect($this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'cluster', 'parent' => $cluster->block_id]))->json('rows'))->firstWhere('id', $cluster->id);
+        // area rows: average of the ratings submitted in the period (this month: only the latest one; 04-12-2026: no period = all time)
+        $area = collect($this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'cluster', 'parent' => $cluster->block_id,
+            'from' => now()->startOfMonth()->toDateString()]))->json('rows'))->firstWhere('id', $cluster->id);
         $this->assertSame(['avg' => round($score, 1), 'count' => 1, 'band' => $latest->rating->band, 'color' => $latest->rating->color], $area['rating']);
         $wide = collect($this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'cluster', 'parent' => $cluster->block_id,
             'from' => now()->subMonths(2)->toDateString()]))->json('rows'))->firstWhere('id', $cluster->id);
