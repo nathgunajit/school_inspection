@@ -49,9 +49,11 @@
                 <span><i class="dot st-in_progress"></i>Your inspection today</span>
                 <span><i class="dot st-available"></i>Taken by another officer</span>
                 <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
-                <span><i class="bi bi-person-standing near-me-key"></i>You</span>
+                <span><i class="near-me-pin" aria-hidden="true"></i>You</span>
+                {{-- 04-12-2026 (later, user request): the keys match the map: the district line is orange on a white casing
+                     with a soft glow (drawDistrictOutline), the state line blue --}}
                 @if ($nearConfig['outline'])<span><i class="near-bound-key"></i>Your district boundary</span>
-                @elseif ($nearConfig['stateOutline'])<span><i class="near-bound-key"></i>State boundary</span>@endif {{-- 04-12-2026: KML --}}
+                @elseif ($nearConfig['stateOutline'])<span><i class="near-bound-key is-state"></i>State boundary</span>@endif
             </div>
         </section>
 
