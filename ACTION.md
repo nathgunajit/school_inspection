@@ -4077,3 +4077,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - User request: "If select AC then district are remove on map".
 - `map.js`: `lacMode()` (LAC picked or LAC-wise group) skips the district polygons, hides the dashed district lines (now their own `districtLines` group, `paintDistrictLines()`) and the district outline (`syncOutline`). Assam outline / mask, pins and offices stay. FEATURE_NOTES.md updated.
 - Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 483 passed. Not checked in a browser.
+
+## 04-12-2026: Map View: District HQ icons hidden once an LAC is chosen
+- User request: "if select AC map view District HQ icon hide all". `renderOffices()` in `resources/js/map.js` drops the District HQ offices when `lacMode()` (an LAC picked or LAC-wise group); Block offices stay; count / key button / panel use the shown list.
+- Files: `resources/js/map.js`, `FEATURE_NOTES.md`, `ACTION.md`.
+- Verification: `npm run build`, `php artisan config:clear`, `php artisan test`.

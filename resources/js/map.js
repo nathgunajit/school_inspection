@@ -406,15 +406,17 @@ if (el) {
     function renderOffices() {
         officeLayer.clearLayers();
         const on = $('fOffices')?.checked !== false;
+        // 04-12-2026 (later, user request): no District HQ icons once an LAC is chosen (an LAC crosses district borders)
+        const shown = lacMode() ? offices.filter((o) => o.type !== 'district') : offices;
         // 04-12-2026 (later): the key-bar button stays while the view has offices; pressed = shown
         const key = document.querySelector('[data-office-key]');
-        if (key) { key.classList.toggle('d-none', !offices.length); key.setAttribute('aria-pressed', on ? 'true' : 'false'); key.classList.toggle('is-off', !on); }
+        if (key) { key.classList.toggle('d-none', !shown.length); key.setAttribute('aria-pressed', on ? 'true' : 'false'); key.classList.toggle('is-off', !on); }
         // V14: offices without a location are never listed, and the panel hides when the view has none
-        document.querySelector('[data-office-panel]')?.classList.toggle('d-none', !offices.length);
+        document.querySelector('[data-office-panel]')?.classList.toggle('d-none', !shown.length);
         const note = $('officeNote');
-        if (note) note.textContent = offices.length ? `${offices.length} office(s) in this view` : '';
+        if (note) note.textContent = shown.length ? `${shown.length} office(s) in this view` : '';
         if (!on) return;
-        offices.forEach((o) => {
+        shown.forEach((o) => {
             L.marker([o.lat, o.lng], { icon: officeIcon(o.type, OFFICE_PX, true), pane: 'offices', riseOnHover: true, alt: `${officeName(o)} · ${o.label}` })
                 .bindTooltip(`${OFFICE[o.type].short} · ${esc(o.name)}`, { direction: 'bottom', offset: [0, 4], className: `si-office-label office-${o.type}` })
                 .bindPopup(officePopup(o))
