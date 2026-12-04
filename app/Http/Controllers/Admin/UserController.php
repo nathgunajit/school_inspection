@@ -18,7 +18,6 @@ use App\Services\AuditLogger;
 use App\Services\JurisdictionService;
 use App\Services\PermissionService;
 use App\Support\DesignationMaster;
-use App\Support\InspectionVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,11 +32,9 @@ class UserController extends Controller
     {
         $f = $request->only(['q', 'level', 'status', 'district_id', 'block_id']);
 
-        $users = $this->j->users($request->user())
+        // V16: a District Programmer lists the Block / Cluster officers of their district, a Block MIS the Cluster officers of their block
+        $users = $this->j->managedUsers($request->user())
             ->with(['designation', 'currentJurisdiction.district', 'currentJurisdiction.block', 'currentJurisdiction.cluster', 'currentJurisdiction.state'])
-            ->where('level', '!=', UserLevel::StateAdmin->value)
-            // V16: a District Programmer lists the Block / Cluster officers of their district, a Block MIS the Cluster officers of their block
-            ->when(InspectionVisibility::levelsBelow($request->user()), fn ($q, $levels) => $q->whereIn('level', $levels))
             ->when($f['q'] ?? null, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('mobile', 'like', "%$s%")->orWhere('employee_id', 'like', "%$s%")))
             ->when($f['level'] ?? null, fn ($q, $v) => $q->where('level', $v))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
@@ -173,13 +170,11 @@ class UserController extends Controller
         return back()->with('success', 'Jurisdiction changed. Past inspections remain with the old jurisdiction.');
     }
 
-    /** Reset: temporary password, forced change at next login. V16: also a District Programmer / Block MIS for the officers they list. */
+    /** Reset: temporary password, forced change at next login. V16: also a District Programmer, and since 03-12-2026 a Block MIS, for the officers they list. */
     public function resetPassword(Request $request, User $user)
     {
         $this->authorizeManage($request->user(), $user);
         abort_if($user->id === $request->user()->id, 403, 'Use Change password for your own account.');
-        // V16: the Block MIS only views the user list; resets are for the State Admin and the District Programmer
-        abort_unless($request->user()->isStateAdmin() || $request->user()->isDistrictProgrammer(), 403);
         $temp = 'Si@'.Str::upper(Str::random(3)).random_int(1000, 9999).Str::lower(Str::random(2));
         $user->forceFill([
             'password' => $temp, 'must_change_password' => true,
@@ -208,10 +203,7 @@ class UserController extends Controller
     /** View a user / reset their password: the State Admin, or a District Programmer / Block MIS for an officer below them in their area. */
     private function authorizeManage(User $actor, User $target): void
     {
-        $below = InspectionVisibility::levelsBelow($actor);
-        abort_unless($actor->can('manage_users') && ! $target->isStateAdmin()
-            && ($below === null || in_array($target->level->value, $below, true))
-            && $this->j->contains($actor, $target->currentJurisdiction()->first() ?? new UserJurisdiction), 403);
+        abort_unless($this->j->managesUser($actor, $target), 403);
     }
 
     private function authorizeAdmin(User $actor, User $target): void

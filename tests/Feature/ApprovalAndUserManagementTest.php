@@ -43,7 +43,7 @@ class ApprovalAndUserManagementTest extends TestCase
         app()->forgetScopedInstances(); // drop the per-request permission cache
         $r = app(ApproverResolver::class);
         $this->assertTrue($r->canApprove($district->fresh(), $applicant), 'even though the block has a Block MIS');
-        $this->assertFalse($r->canApprove($block->fresh(), $applicant), 'the Block MIS does not approve');
+        $this->assertTrue($r->canApprove($block->fresh(), $applicant), 'the Block MIS of that block approves too (03-12-2026)');
         $this->assertFalse($r->canApprove($otherBlock, $applicant), 'outside jurisdiction');
     }
 

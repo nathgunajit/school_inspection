@@ -26,10 +26,8 @@ class PermissionService
             return true;
         }
         if (in_array($slug, self::USER_MANAGER_SLUGS, true)) {
-            // V16: the District Programmer approves and manages; the Block MIS only views the user list
-            return $slug === Permission::MANAGE_USERS
-                ? $user->isDistrictProgrammer() || $user->isBlockMis()
-                : $user->isDistrictProgrammer();
+            // V16: the District Programmer (district) and, since 03-12-2026, the Block MIS (block) approve and manage
+            return $user->isDistrictProgrammer() || $user->isBlockMis();
         }
 
         return in_array($slug, $this->slugsFor($user), true);

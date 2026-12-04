@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Registration approval chain (PRD 3.3).
  *
- * V16 item 1 (27-11-2026): only the State Admin and District Programmers approve (the Block MIS only views the user list).
+ * V16 item 1 (27-11-2026): only the State Admin, District Programmers and (03-12-2026) Block MIS approve.
  *  State    -> State Admin
  *  District -> State Admin
  *  Block    -> the District Programmer of that district, otherwise the State Admin
- *  Cluster  -> the District Programmer of that district, otherwise the State Admin
+ *  Cluster  -> the Block MIS of that block or the District Programmer of that district (either), otherwise the State Admin
  */
 class ApproverResolver
 {
@@ -47,7 +47,8 @@ class ApproverResolver
         }
 
         return match ($applicant->level) {
-            UserLevel::Block, UserLevel::Cluster => $approver->isDistrictProgrammer(),
+            UserLevel::Block => $approver->isDistrictProgrammer(),
+            UserLevel::Cluster => $approver->isDistrictProgrammer() || $approver->isBlockMis(), // contains() keeps a Block MIS to their block
             default => false, // State and District level: State Admin only
         };
     }

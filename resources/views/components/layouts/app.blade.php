@@ -41,7 +41,7 @@
     $usersNav = array_values(array_filter([
         $u->can('approve_registrations') ? ['admin.approvals.index', 'admin.approvals.*', 'bi-person-check', 'Pending Approvals', 'pending'] : null,
         $u->can('manage_users') ? ['admin.users.index', 'admin.users.*', 'bi-people', 'User List', null] : null,
-        $u->can('state_admin') ? ['admin.mobile-requests.index', 'admin.mobile-requests.*', 'bi-phone', 'Mobile Changes', null] : null,
+        $u->can('manage_users') ? ['admin.mobile-requests.index', 'admin.mobile-requests.*', 'bi-phone', 'Mobile Changes', null] : null,
     ]));
     // 25-11-2026: Masters (data) and Admin Settings (settings and monitoring) are separate groups
     // V16 (27-11-2026): District Programmers / Block MIS see the Location and School Master of their area (read-only)

@@ -28,8 +28,8 @@ class LocationController extends Controller
     /** Location types that carry latitude / longitude. */
     public const WITH_COORDINATES = ['districts', 'blocks'];
 
-    /** V16 item 1 (27-11-2026): below the State Admin (District Programmer / Block MIS) only these lists, own area, read-only. */
-    public const AREA_TYPES = ['districts', 'blocks'];
+    /** V16 item 1 (27-11-2026): below the State Admin (District Programmer / Block MIS) only these lists, own area, read-only. Clusters since 03-12-2026. */
+    public const AREA_TYPES = ['districts', 'blocks', 'clusters'];
 
     public function index(Request $request, string $type = 'districts')
     {
@@ -45,7 +45,8 @@ class LocationController extends Controller
         return view('admin.locations.index', [
             'type' => $type, 'label' => $label, 'items' => $items, 'fk' => $fk,
             'geo' => in_array($type, self::WITH_COORDINATES, true),
-            'parents' => $parentModel ? $this->scoped($request, $parentModel === District::class ? 'districts' : null, $parentModel::query())->orderBy('name')->get() : collect(),
+            // the parent filter lists only the area's districts / blocks (03-12-2026: blocks for the Clusters tab)
+            'parents' => $parentModel ? $this->scoped($request, [District::class => 'districts', Block::class => 'blocks'][$parentModel] ?? null, $parentModel::query())->orderBy('name')->get() : collect(),
             'counts' => collect(self::TYPES)->map(fn ($t, $k) => $this->scoped($request, $k, $t[0]::query())->count()),
             'tabs' => $canEdit ? array_keys(self::TYPES) : self::AREA_TYPES,
             'canEdit' => $canEdit,
@@ -66,7 +67,7 @@ class LocationController extends Controller
             ->orderBy('name')->orderBy('id');
     }
 
-    /** V16: a District Programmer sees their district and its blocks, a Block MIS their district and their block. */
+    /** V16: a District Programmer sees their district, its blocks and clusters; a Block MIS their district, their block and its clusters. */
     private function scoped(Request $request, ?string $type, $query)
     {
         $user = $request->user();
@@ -79,6 +80,8 @@ class LocationController extends Controller
         return match ($type) {
             'districts' => $query->whereKey($district),
             'blocks' => $query->where('district_id', $district)->when($user->isBlockMis(), fn ($q) => $q->whereKey((int) $j?->block_id ?: -1)),
+            'clusters' => $query->whereIn('block_id', Block::where('district_id', $district)->select('id'))
+                ->when($user->isBlockMis(), fn ($q) => $q->where('block_id', (int) $j?->block_id ?: -1)),
             default => $query->whereRaw('1 = 0'),
         };
     }

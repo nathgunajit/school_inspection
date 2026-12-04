@@ -96,7 +96,7 @@
             {{-- ============ Change mobile (the form folds open from "Request a new number") ============ --}}
             @php $mobileOpen = $errors->has('new_mobile') || $errors->has('reason') || old('new_mobile'); @endphp
             <section class="card pf-card tone-green" id="mobile-change">
-                <div class="pf-card-head"><span class="pf-card-icon"><i class="bi bi-phone-vibrate"></i></span><div><h3>Change mobile number</h3><p>The State Administrator approves the change</p></div></div>
+                <div class="pf-card-head"><span class="pf-card-icon"><i class="bi bi-phone-vibrate"></i></span><div><h3>Change mobile number</h3><p>Your approving officer approves the change</p></div></div>
                 <div class="pf-card-body">
                     @if ($pendingMobile)
                         <div class="pf-pending">

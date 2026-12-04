@@ -243,11 +243,12 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::post('/users/{user}/transfer', [Admin\UserController::class, 'transfer'])->name('users.transfer');
                 Route::post('/users/{user}/reset-password', [Admin\UserController::class, 'resetPassword'])->name('users.reset-password');
                 Route::put('/users/{user}/permissions', [Admin\UserController::class, 'permissions'])->name('users.permissions');
+                // 03-12-2026: the District Programmer / Block MIS decide the mobile changes of the officers they manage
+                Route::get('/mobile-requests', [Admin\MobileRequestController::class, 'index'])->name('mobile-requests.index');
+                Route::post('/mobile-requests/{mobileRequest}', [Admin\MobileRequestController::class, 'decide'])->name('mobile-requests.decide');
             });
 
             Route::middleware('can:state_admin')->group(function () {
-                Route::get('/mobile-requests', [Admin\MobileRequestController::class, 'index'])->name('mobile-requests.index');
-                Route::post('/mobile-requests/{mobileRequest}', [Admin\MobileRequestController::class, 'decide'])->name('mobile-requests.decide');
                 Route::get('/audit', [Admin\AuditLogController::class, 'index'])->name('audit.index');
                 // Modification V13 item 4: audit / cache clean-up
                 Route::post('/audit/purge', [Admin\AuditLogController::class, 'purge'])->middleware('throttle:5,1')->name('audit.purge');

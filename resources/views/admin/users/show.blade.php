@@ -33,7 +33,7 @@
                             @endif
                         </form>
                     @endif
-                    @if ($admin || auth()->user()->isDistrictProgrammer()){{-- V16: the District Programmer too (the Block MIS only views) --}}
+                    @if ($admin || auth()->user()->isUserManager()){{-- V16: the District Programmer and (03-12-2026) the Block MIS too --}}
                         <form method="POST" action="{{ route('admin.users.reset-password', $user) }}" class="d-grid" data-confirm="Generate a temporary password for this user?">
                             @csrf
                             <button class="btn btn-soft-primary"><i class="bi bi-key"></i>Reset password</button>

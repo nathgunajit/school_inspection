@@ -16,9 +16,10 @@ use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 /**
- * Modification V16 item 1 (27-11-2026): only the State Admin and District Programmers (District level) list users,
- * approve registrations and reset passwords; the Block MIS (Block level) only views the user list of their block; they see the School Master and Location Master
- * (District / Block) of their own area read-only; one District Programmer per district and one Block MIS per block.
+ * Modification V16 item 1 (27-11-2026): only the State Admin, District Programmers (District level) and Block MIS (Block level)
+ * list users, approve registrations, reset passwords and (03-12-2026) decide mobile changes, each in their own area (the Block MIS:
+ * the Cluster officers of their block); they see the School Master and Location Master (District / Block / Cluster) of their own
+ * area read-only; one District Programmer per district and one Block MIS per block.
  */
 class ModificationV16Test extends TestCase
 {
@@ -55,14 +56,17 @@ class ModificationV16Test extends TestCase
             $this->get(route('admin.schools.index'))->assertForbidden();
             $this->get(route('dashboard'))->assertOk()->assertDontSee(route('admin.users.index'), false);
         }
+        foreach ([UserLevel::Cluster, UserLevel::Block] as $level) {
+            $this->actingAs($this->officer($level, $this->cluster))->get(route('admin.mobile-requests.index'))->assertForbidden();
+        }
+        // 03-12-2026: the Block MIS approves, resets passwords and decides mobile changes too (own block)
         foreach ([$this->districtProgrammer($this->cluster), $this->blockMis($this->cluster)] as $manager) {
             $this->actingAs($manager)->get(route('admin.users.index'))->assertOk();
-            $this->get(route('dashboard'))->assertOk()->assertSee(route('admin.users.index'), false)->assertSee(route('admin.schools.index'), false);
+            $this->get(route('admin.approvals.index'))->assertOk();
+            $this->get(route('admin.mobile-requests.index'))->assertOk();
+            $this->get(route('dashboard'))->assertOk()->assertSee(route('admin.users.index'), false)->assertSee(route('admin.schools.index'), false)
+                ->assertSee(route('admin.approvals.index'), false)->assertSee(route('admin.mobile-requests.index'), false);
         }
-        $this->actingAs($this->districtProgrammer($this->cluster))->get(route('admin.approvals.index'))->assertOk();
-        // the Block MIS only views the user list: no approvals
-        $this->actingAs($this->blockMis($this->cluster))->get(route('admin.approvals.index'))->assertForbidden();
-        $this->get(route('dashboard'))->assertOk()->assertDontSee(route('admin.approvals.index'), false);
         $this->assertTrue(Gate::forUser($this->districtProgrammer($this->otherCluster($this->cluster)))->allows('configure_coverage'));
         $this->assertFalse(Gate::forUser($this->officer(UserLevel::District, $this->cluster))->allows('configure_coverage'));
         $this->assertFalse(Gate::forUser($this->blockMis($this->otherCluster($this->cluster)))->allows('configure_coverage'));
@@ -82,15 +86,20 @@ class ModificationV16Test extends TestCase
 
         $cluster = $this->applicant(UserLevel::Cluster, $this->cluster);
         $this->assertTrue($r->canApprove($dp, $cluster), 'Cluster: the District Programmer, even where the block has a Block MIS');
-        $this->assertFalse($r->canApprove($mis, $cluster), 'the Block MIS only views the user list');
+        $this->assertTrue($r->canApprove($mis, $cluster), 'Cluster: or the Block MIS of that block (03-12-2026)');
+        $this->assertFalse($r->canApprove($this->blockMis($this->otherBlockCluster()), $cluster), 'not the Block MIS of another block');
         $this->assertFalse($r->canApprove($farDp, $cluster));
+        $this->actingAs($mis)->get(route('admin.approvals.index'))->assertOk()->assertSee($cluster->name)->assertDontSee($block->name);
 
         $this->assertFalse($r->canApprove($dp, $this->applicant(UserLevel::District, $this->cluster)), 'District: State Admin only');
         $this->assertTrue($r->canApprove($this->admin(), $this->applicant(UserLevel::District, $this->cluster)));
 
-        $this->actingAs($mis)->post(route('admin.approvals.approve', RegistrationRequest::where('user_id', $cluster->id)->first()))->assertForbidden();
-        $this->actingAs($dp)->post(route('admin.approvals.approve', RegistrationRequest::where('user_id', $cluster->id)->first()))->assertRedirect();
+        $this->actingAs($mis)->post(route('admin.approvals.approve', RegistrationRequest::where('user_id', $block->id)->first()))->assertForbidden();
+        $this->actingAs($mis)->post(route('admin.approvals.approve', RegistrationRequest::where('user_id', $cluster->id)->first()))->assertRedirect();
         $this->assertSame(UserStatus::Active, $cluster->fresh()->status);
+        $this->assertSame($mis->id, RegistrationRequest::where('user_id', $cluster->id)->first()->approver_id);
+        $this->actingAs($dp)->post(route('admin.approvals.approve', RegistrationRequest::where('user_id', $block->id)->first()))->assertRedirect();
+        $this->assertSame(UserStatus::Active, $block->fresh()->status);
     }
 
     public function test_user_list_and_password_reset_stay_inside_the_area(): void
@@ -113,10 +122,13 @@ class ModificationV16Test extends TestCase
         $this->assertTrue($beo->fresh()->must_change_password);
         $this->post(route('admin.users.reset-password', $deo))->assertForbidden();
         $this->post(route('admin.users.reset-password', $far))->assertForbidden();
-        // the Block MIS only views: the officer page opens, without Reset password
-        $this->actingAs($mis)->get(route('admin.users.show', $crcc))->assertOk()->assertDontSee(route('admin.users.reset-password', $crcc), false);
-        $this->post(route('admin.users.reset-password', $crcc))->assertForbidden();
+        // 03-12-2026: the Block MIS resets the passwords of their block's Cluster officers
+        $this->actingAs($mis)->get(route('admin.users.show', $crcc))->assertOk()->assertSee(route('admin.users.reset-password', $crcc), false)
+            ->assertDontSee(route('admin.users.status', $crcc), false)->assertDontSee(route('admin.users.transfer', $crcc), false);
+        $this->post(route('admin.users.reset-password', $crcc))->assertRedirect()->assertSessionHas('success');
+        $this->assertTrue($crcc->fresh()->must_change_password);
         $this->post(route('admin.users.reset-password', $otherBlockCrcc))->assertForbidden();
+        $this->post(route('admin.users.reset-password', $beo))->assertForbidden();
         $this->actingAs($mis)->get(route('admin.users.show', $otherBlockCrcc))->assertForbidden();
 
         // list, approve and reset only: no edit, status or transfer
@@ -124,6 +136,36 @@ class ModificationV16Test extends TestCase
         $this->put(route('admin.users.update', $crcc), ['name' => 'Changed', 'designation_id' => $crcc->designation_id])->assertForbidden();
         $this->get(route('admin.users.show', $crcc))->assertOk()->assertSee(route('admin.users.reset-password', $crcc), false)
             ->assertDontSee(route('admin.users.status', $crcc), false)->assertDontSee(route('admin.users.transfer', $crcc), false);
+    }
+
+    /** 03-12-2026: the District Programmer / Block MIS decide the mobile changes of the officers they manage. */
+    public function test_mobile_changes_are_decided_inside_the_area(): void
+    {
+        $dp = $this->districtProgrammer($this->cluster);
+        $mis = $this->blockMis($this->cluster);
+        $ask = function (User $u, string $new) {
+            return \App\Models\MobileChangeRequest::create(['user_id' => $u->id, 'old_mobile' => $u->mobile, 'new_mobile' => $new, 'status' => 'pending', 'reason' => 'New SIM']);
+        };
+        $crcc = $ask($this->officer(UserLevel::Cluster, $this->cluster), '9811111111');
+        $nextBlock = $ask($this->officer(UserLevel::Cluster, $this->otherBlockCluster()), '9822222222');
+        $beo = $ask($this->officer(UserLevel::Block, $this->otherBlockCluster()), '9833333333');
+        $far = $ask($this->officer(UserLevel::Cluster, $this->otherCluster($this->cluster)), '9844444444');
+
+        $this->actingAs($mis)->get(route('admin.mobile-requests.index'))->assertOk()
+            ->assertSee('9811111111')->assertDontSee('9822222222')->assertDontSee('9833333333')->assertDontSee('9844444444');
+        $this->post(route('admin.mobile-requests.decide', $nextBlock), ['decision' => 'approved'])->assertForbidden();
+        $this->post(route('admin.mobile-requests.decide', $crcc), ['decision' => 'approved'])->assertRedirect()->assertSessionHas('success');
+        $this->assertSame('9811111111', $crcc->user->fresh()->mobile);
+        $this->assertDatabaseHas('mobile_change_requests', ['id' => $crcc->id, 'status' => 'approved', 'decided_by' => $mis->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'mobile_change_approved', 'user_id' => $mis->id]);
+
+        $this->actingAs($dp)->get(route('admin.mobile-requests.index'))->assertOk()
+            ->assertSee('9822222222')->assertSee('9833333333')->assertDontSee('9844444444');
+        $this->post(route('admin.mobile-requests.decide', $beo), ['decision' => 'rejected'])->assertRedirect();
+        $this->assertSame('rejected', $beo->fresh()->status);
+        $this->post(route('admin.mobile-requests.decide', $far), ['decision' => 'approved'])->assertForbidden();
+
+        $this->actingAs($this->admin())->get(route('admin.mobile-requests.index'))->assertOk()->assertSee('9844444444');
     }
 
     public function test_masters_are_read_only_and_limited_to_the_area(): void
@@ -146,8 +188,19 @@ class ModificationV16Test extends TestCase
         $this->actingAs($dp)->get(route('admin.locations.index', 'blocks'))->assertOk()
             ->assertSee($ownBlock->name)->assertSee($nextBlockModel->name)->assertDontSee('Add block')->assertDontSee($farDistrict->blocks()->first()->name);
         $this->get(route('admin.locations.index', 'districts'))->assertOk()->assertDontSee($farDistrict->name);
-        $this->get(route('admin.locations.index', 'clusters'))->assertForbidden();
         $this->get(route('admin.locations.index', 'states'))->assertForbidden();
+        // 03-12-2026: the Clusters tab, read-only, own district (DP) / own block (MIS)
+        $nextBlockCluster = $this->otherBlockCluster();
+        $farCluster = $this->otherCluster($this->cluster);
+        $this->get(route('admin.locations.index', 'clusters'))->assertOk()
+            ->assertSee($this->cluster->name)->assertSee($nextBlockCluster->name)->assertDontSee($farCluster->name)->assertDontSee('Add cluster');
+        $this->actingAs($mis)->get(route('admin.locations.index', 'clusters'))->assertOk()
+            ->assertSee($this->cluster->name)->assertDontSee($nextBlockCluster->name)->assertDontSee($farCluster->name)
+            ->assertDontSee($nextBlockModel->name); // the Block filter lists only the own block
+        $this->get(route('admin.locations.index', ['type' => 'clusters', 'parent' => $nextBlockModel->id]))->assertOk()->assertDontSee($nextBlockCluster->name);
+        $this->get(route('admin.locations.export', ['type' => 'clusters', 'format' => 'excel']))->assertOk();
+        $this->post(route('admin.locations.store', 'clusters'), ['block_id' => $ownBlock->id, 'code' => '99999999', 'name' => 'New'])->assertForbidden();
+        $this->actingAs($dp);
         $this->post(route('admin.locations.store', 'blocks'), ['district_id' => $ownBlock->district_id, 'code' => '999999', 'name' => 'New'])->assertForbidden();
         $this->get(route('admin.schools.edit', $mine))->assertForbidden();
         $this->actingAs($mis)->get(route('admin.locations.index', 'blocks'))->assertOk()->assertSee($ownBlock->name)->assertDontSee($nextBlockModel->name);

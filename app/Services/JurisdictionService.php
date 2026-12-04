@@ -114,4 +114,25 @@ class JurisdictionService
             default => false,
         };
     }
+
+    /**
+     * V16 (03-12-2026: shared by the user pages and Mobile Changes): may $actor manage $target? A `manage_users` holder
+     * (State Admin, District Programmer, Block MIS), a target of a lower level, inside the actor's area.
+     */
+    public function managesUser(User $actor, User $target): bool
+    {
+        $below = \App\Support\InspectionVisibility::levelsBelow($actor);
+
+        return $actor->can('manage_users') && ! $target->isStateAdmin()
+            && ($below === null || in_array($target->level->value, $below, true))
+            && $this->contains($actor, $target->currentJurisdiction()->first() ?? new UserJurisdiction);
+    }
+
+    /** The users $actor manages (see managesUser()): their area, lower levels only, never the State Admin. */
+    public function managedUsers(User $actor): Builder
+    {
+        return $this->users($actor)
+            ->where('level', '!=', UserLevel::StateAdmin->value)
+            ->when(\App\Support\InspectionVisibility::levelsBelow($actor), fn ($q, $levels) => $q->whereIn('level', $levels));
+    }
 }
