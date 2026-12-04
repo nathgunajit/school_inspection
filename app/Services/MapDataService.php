@@ -145,14 +145,15 @@ class MapDataService
             $fk = ['district' => 'state_id', 'block' => 'district_id', 'cluster' => 'block_id'][$level];
             $areas = $model::query()->where('is_active', true)
                 ->when($parent !== null, fn ($q) => $q->where($fk, $parent))
-                ->whereIn('id', $rows->keys()->merge($this->visibleAreaIds($user, $level)))
+                // 04-12-2026: with a LAC / status / No internet filter only the areas that have matching schools
+                ->whereIn('id', self::narrowed($filters) ? $rows->keys() : $rows->keys()->merge($this->visibleAreaIds($user, $level)))
                 ->orderBy('name')->get(['id', 'code', 'name', 'latitude', 'longitude', ...($level === 'district' ? ['boundary_name'] : [])]);
             $boundaries = app(DistrictBoundaryService::class);
 
             $officers = $this->officerCounts($user, $level, $areas->pluck('id')->all());
             $ratings = $this->areaRatings($col, $areas->pluck('id')->all(), $filters, $user);
             // 28-11-2026: schools with / without internet (ConnectivitySurvey, NET_01 of the inspections in the period)
-            $net = app(ConnectivitySurvey::class)->areaCounts($user, $col, $areas->pluck('id')->all(), $filters['from'], $filters['to']);
+            $net = app(ConnectivitySurvey::class)->areaCounts($user, $col, $areas->pluck('id')->all(), $filters['from'], $filters['to'], $this->narrowSchoolIds($user, $filters));
 
             return $areas->map(function ($a) use ($rows, $officers, $level, $boundaries, $ratings, $net) {
                 $r = $rows->get($a->id);
@@ -207,6 +208,7 @@ class MapDataService
             ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user)) // 25-11-2026: own + lower levels
             ->whereNotNull('inspection_ratings.score_percent')
             ->whereIn("schools.$col", $areaIds)
+            ->when($this->narrowSchoolIds($user, $filters), fn ($q, $ids) => $q->whereIn('schools.id', $ids)) // 04-12-2026
             ->groupBy("schools.$col")
             ->selectRaw("schools.$col as area_id, avg(inspection_ratings.score_percent) as avg_score, count(*) as n")
             ->get()
@@ -405,7 +407,66 @@ class MapDataService
                 ->tap(fn ($w) => \App\Support\InspectionVisibility::apply($w, $user))
                 ->where('inspections.status', '!=', InspectionStatus::Cancelled->value)
                 ->where('inspections.inspection_date', '>=', $filters['from'])
-                ->where('inspections.inspection_date', '<=', $filters['to'])));
+                ->where('inspections.inspection_date', '<=', $filters['to'])))
+            // 04-12-2026 (user request): LAC (Assembly constituency), status in the period, No internet only
+            ->when($filters['ac_id'] ?? null, fn ($q, $ac) => $q->where('schools.ac_id', $ac))
+            ->when($filters['status'] ?? null, function ($q, $status) use ($filters, $user) {
+                [$insp, , $ib] = $this->statusSql($filters, $user);
+
+                return $status === 'inspected' ? $q->whereRaw($insp, $ib) : $q->whereRaw("not ($insp)", $ib); // pending = not inspected (in progress too)
+            })
+            ->when($filters['nonet'] ?? false, fn ($q) => $q->whereIn('schools.id', $this->noInternetIds($user, $filters['from'], $filters['to'])));
+    }
+
+    /** 04-12-2026: true when a filter narrows the schools themselves (LAC, status, No internet). */
+    private static function narrowed(array $filters): bool
+    {
+        return ($filters['ac_id'] ?? null) || ($filters['status'] ?? null) || ($filters['nonet'] ?? false);
+    }
+
+    /**
+     * 04-12-2026: the IDs of the schools matching the LAC / status / No internet filters, as a subquery for the rating
+     * and internet figures and the Internet list; null when none of them is set.
+     */
+    public function narrowSchoolIds(User $user, array $filters): ?Builder
+    {
+        return self::narrowed($filters) ? $this->schoolsQuery($user, 'district', null, $filters)->select('schools.id') : null;
+    }
+
+    /** @var array<string, int[]> */
+    private array $noNet = [];
+
+    /** 04-12-2026: schools whose latest internet answer in the period says No internet (ConnectivitySurvey). */
+    private function noInternetIds(User $user, string $from, string $to): array
+    {
+        return $this->noNet["$user->id|$from|$to"] ??= array_keys(array_filter(
+            app(ConnectivitySurvey::class)->forSchools($user, null, $from, $to), fn ($n) => $n['state'] === 'no')) ?: [0];
+    }
+
+    /** @var array<int, array> */
+    private array $acCache = [];
+
+    /**
+     * 04-12-2026 (user request): the LACs (Assembly constituencies) of the active schools in the user's jurisdiction,
+     * each with the districts it has schools in (the LAC select follows the District select).
+     *
+     * @return list<array{id: int, label: string, districts: int[]}>
+     */
+    public function acs(User $user): array
+    {
+        return $this->acCache[$user->id] ??= (function () use ($user) {
+            $pairs = $this->j->schools($user)->where('schools.status', 'active')->whereNotNull('schools.ac_id')
+                ->toBase()->distinct()->get(['schools.ac_id', 'schools.district_id'])->groupBy('ac_id');
+            if ($pairs->isEmpty()) {
+                return [];
+            }
+
+            return \App\Models\AssemblyConstituency::query()->where('is_active', true)->whereIn('id', $pairs->keys())
+                ->orderBy('name')->get(['id', 'code', 'name'])
+                ->map(fn ($a) => ['id' => $a->id, 'label' => $a->label,
+                    'districts' => $pairs[$a->id]->pluck('district_id')->map(fn ($d) => (int) $d)->unique()->values()->all()])
+                ->all();
+        })();
     }
 
     /** SQL for "inspected in the period" and "in progress", with their bindings (one list per occurrence). */

@@ -28,7 +28,7 @@ class DashboardController extends Controller
 
         $drafts = $charts ? collect() : $user->inspections()->with('school')
             ->whereIn('status', [InspectionStatus::Draft, InspectionStatus::Unlocked])
-            ->latest('updated_at')->take(3)->get();
+            ->latest('updated_at')->take(5)->get(); // 04-12-2026 (user request): at most 5
 
         $recent = $charts ? collect() : $user->inspections()->with('school')
             ->where('status', InspectionStatus::Submitted)
@@ -44,11 +44,11 @@ class DashboardController extends Controller
         $noticesSent = $user->isStateAdmin();
         $notices = $noticesSent
             ? \App\Models\Notice::query()->with('creator:id,name')->withCount(['reads as read_count' => fn ($r) => $r->whereNotNull('read_at')])
-                ->orderByDesc('notice_date')->orderByDesc('id')->take(4)->get()
+                ->orderByDesc('notice_date')->orderByDesc('id')->take(5)->get() // 04-12-2026: at most 5
             : \App\Models\Notice::query()->for($user)
                 ->with(['reads' => fn ($r) => $r->where('user_id', $user->id), 'creator:id,name'])
-                ->orderByDesc('notice_date')->orderByDesc('id')->take(6)->get()
-                ->sortBy(fn ($n) => $n->reads->first()?->read_at ? 1 : 0)->values()->take(4);
+                ->orderByDesc('notice_date')->orderByDesc('id')->take(8)->get()
+                ->sortBy(fn ($n) => $n->reads->first()?->read_at ? 1 : 0)->values()->take(5);
         $noticeUnread = app(\App\Services\NoticeService::class)->unreadCount($user); // cached 60 s
 
         // 25-11-2026: "Latest notices" news ticker at the top: only the newest live notice (published, not expired)
@@ -78,8 +78,14 @@ class DashboardController extends Controller
         $daily = app(\App\Services\DailySchoolListService::class);
         $todaySchools = $user->can('own_lists') && $daily->appliesTo($user) ? $daily->forOfficer($user) : null; // 04-12-2026: never for the State Admin
         $todayDrafts = $todaySchools ? $daily->openDrafts($user, $todaySchools['rows']->where('status', 'pending')->pluck('school_id')) : collect(); // 25-11-2026
+        // 04-12-2026 (user request): Today's schools 10 per page (?ts_page=); the heading still counts every school
+        $tsAll = $todaySchools ? $todaySchools['rows']->whereIn('status', ['pending', 'visited', 'skipped'])->values() : collect();
+        $tsPage = new \Illuminate\Pagination\LengthAwarePaginator(
+            $tsAll->forPage($p = \Illuminate\Pagination\Paginator::resolveCurrentPage('ts_page'), 10)->values(), $tsAll->count(), 10, $p,
+            ['path' => route('dashboard'), 'pageName' => 'ts_page', 'fragment' => 'today-schools'],
+        );
 
-        return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts') + [
+        return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts', 'tsAll', 'tsPage') + [
             'jurisdiction' => $j->current($user)?->loadMissing('district', 'block', 'cluster'), // 04-12-2026: no state name shown (areaLabel)
         ]);
     }

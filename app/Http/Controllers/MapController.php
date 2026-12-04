@@ -35,12 +35,15 @@ class MapController extends Controller
             },
             'start' => $this->map->startView($user),
             'officers' => $this->map->officers($user, 'district', null),
+            'acs' => $this->map->acs($user), // 04-12-2026: LAC filter
+            'layers' => config('inspection.map.layers'), // 04-12-2026: base maps
             'bands' => app(\App\Services\RatingService::class)->activeScheme()->bands, // V6 Module 9: legend
             'config' => [
                 'tiles' => config('inspection.map.tiles'),
                 'attribution' => config('inspection.map.attribution'),
                 'center' => config('inspection.map.center'),
                 'zoom' => config('inspection.map.zoom'),
+                'layers' => config('inspection.map.layers'),
                 'geojson' => ['state' => $geo('state'), 'districts' => $geo('districts')],
                 'urls' => [
                     'areas' => route('map.areas', ['level' => '__L__']),
@@ -126,6 +129,9 @@ class MapController extends Controller
             'From: '.Carbon::parse($f['from'])->format('d-m-Y'),
             'To: '.Carbon::parse($f['to'])->format('d-m-Y'),
             ($f['officer_id'] ?? null) ? 'Officer: '.User::whereKey($f['officer_id'])->value('name') : null,
+            ($f['ac_id'] ?? null) ? 'LAC: '.\App\Models\AssemblyConstituency::whereKey($f['ac_id'])->first()?->label : null,
+            ($f['status'] ?? null) ? 'Status: '.($f['status'] === 'inspected' ? 'Inspected' : 'Pending') : null,
+            ($f['nonet'] ?? false) ? 'No internet schools only' : null,
             'Schools surveyed: '.number_format($list['total']).' · No internet: '.number_format($list['no']).' · Internet OK: '.number_format($list['ok']),
             'Downloaded by: '.$request->user()->name,
         ]));
@@ -164,7 +170,8 @@ class MapController extends Controller
     {
         $f = $s['filters'];
 
-        return app(ConnectivitySurvey::class)->surveyedSchools($s['user'], $s['col'], $s['parent'], $f['from'], $f['to'], $f['officer_id'] ?? null, $limit);
+        return app(ConnectivitySurvey::class)->surveyedSchools($s['user'], $s['col'], $s['parent'], $f['from'], $f['to'], $f['officer_id'] ?? null, $limit,
+            $this->map->narrowSchoolIds($s['user'], $f)); // 04-12-2026: LAC / status / No internet
     }
 
     private function netExportRows(array $rows): array
@@ -240,7 +247,15 @@ class MapController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'officer' => ['nullable', 'integer'],
+            // 04-12-2026 (user request): LAC, status and No internet
+            'ac' => ['nullable', 'integer'],
+            'status' => ['nullable', 'in:inspected,pending'],
+            'nonet' => ['nullable', 'boolean'],
         ]);
+        $ac = isset($data['ac']) ? (int) $data['ac'] : null;
+        if ($ac !== null) {
+            abort_unless(in_array($ac, array_column($this->map->acs($request->user()), 'id'), true), 403, 'This LAC is outside your jurisdiction.');
+        }
         $officer = isset($data['officer']) ? (int) $data['officer'] : null;
         if ($officer !== null) {
             abort_unless(app(\App\Services\JurisdictionService::class)->users($request->user())->whereKey($officer)->exists()
@@ -251,6 +266,9 @@ class MapController extends Controller
             'from' => $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString(),
             'to' => $request->date('to')?->toDateString() ?? now()->toDateString(),
             'officer_id' => $officer,
+            'ac_id' => $ac,
+            'status' => $data['status'] ?? null,
+            'nonet' => (bool) ($data['nonet'] ?? false),
         ];
     }
 }

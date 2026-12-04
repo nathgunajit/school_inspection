@@ -4030,3 +4030,12 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `resources/views/map/index.blade.php`: filter bar (same field IDs) at the top of the map card, a drawer on phones; legend-only side panel. `resources/js/map.js`: Show / Hide legend labels.
 - Tests: new `MapViewLayoutTest`, `MapViewTest` (no rail button); FEATURE_NOTES.md.
 - Verified: `npm run icons` + `npm run build`; `php artisan config:clear` + full `php artisan test`: 473 passed (6788 assertions).
+
+## 04-12-2026: Dashboard list limits, compact Find School search, Map View left filter panel with LAC / Year / Month / Status / No internet and map layers
+- User request: Today's schools paginated over 10; Recent submissions, Continue where you left off, Notices & orders at most 5; Find School search section to standard size; Map View left filter panel (District, LAC, Block, Cluster, Name / UDISE, Year, Month, From / To, Officer, Status, No internet) and attractive map layers.
+- `app/Http/Controllers/DashboardController.php`, `resources/views/dashboard.blade.php`: `ts_page` pagination (10), drafts 5 + View all, notices 5.
+- `resources/scss/app.scss`: compact `.find-hero`; `.map-panel`, `.map-layer-pick`, `.map-legend-box`; Full screen rules for the left panel (filter bar styles removed).
+- `resources/views/map/index.blade.php`: left `offcanvas-lg` filter panel with the new fields, layer buttons and the legend. `resources/js/map.js`: new filters in every request, `syncAcs()`, Year / Month, chips, Hide / Show filters (default shown), base layers + layer control. `resources/js/map-common.js`: `createMap()` skips its tiles when `cfg.layers`.
+- `app/Http/Controllers/MapController.php` (`ac`, `status`, `nonet` validated; `acs`, `layers`; Internet list / PDF follow them), `app/Services/MapDataService.php` (`acs()`, `narrowSchoolIds()`, `noInternetIds()`, `schoolsQuery()` filters), `app/Services/ConnectivitySurvey.php` (optional school-ID subquery), `config/inspection.php` (`map.layers`).
+- Tests: new `MapFiltersTest`, `DashboardListLimitsTest`; `MapViewLayoutTest` updated; FEATURE_NOTES.md.
+- Verified: `npm run icons` + `npm run build`; `php artisan config:clear` + full `php artisan test`: 478 passed (6835 assertions).

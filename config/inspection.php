@@ -68,6 +68,19 @@ return [
     'map' => [
         'tiles' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
+        // 04-12-2026 (user request "attractive layer"): base maps the Map View can switch between (the first is the default).
+        // 'labels' = an optional overlay drawn above the imagery (place names, boundaries).
+        'layers' => [
+            'street' => ['label' => 'Street', 'url' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+                'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'), 'maxZoom' => 19],
+            'light' => ['label' => 'Light', 'url' => 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+                'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>', 'maxZoom' => 19],
+            'satellite' => ['label' => 'Satellite', 'url' => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                'attribution' => 'Imagery &copy; Esri, Maxar, Earthstar Geographics', 'maxZoom' => 19,
+                'labels' => 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
+            'terrain' => ['label' => 'Terrain', 'url' => 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+                'attribution' => 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)', 'maxZoom' => 17],
+        ],
         'center' => [26.2, 92.9],   // Assam
         'zoom' => 7,
         'cache_seconds' => (int) env('MAP_CACHE_SECONDS', 60),

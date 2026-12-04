@@ -47,10 +47,11 @@ class ConnectivitySurvey
      *
      * @return array{rows: array<int, array>, total: int, no: int, ok: int, limit: int}
      */
-    public function surveyedSchools(User $viewer, ?string $col, ?int $areaId, ?string $from, ?string $to, ?int $officerId = null, int $limit = 500): array
+    public function surveyedSchools(User $viewer, ?string $col, ?int $areaId, ?string $from, ?string $to, ?int $officerId = null, int $limit = 500, ?Builder $schoolIds = null): array
     {
         abort_if($col !== null && ! in_array($col, ['district_id', 'block_id', 'cluster_id'], true), 404);
         $rows = $this->base($viewer, $from, $to, $officerId)
+            ->when($schoolIds, fn ($q, $ids) => $q->whereIn('inspections.school_id', $ids)) // 04-12-2026: Map View LAC / status / No internet
             ->when($col !== null, fn ($q) => $q->join('schools', 'schools.id', '=', 'inspections.school_id')->where("schools.$col", $areaId))
             ->get(['inspection_answers.value', 'inspection_answers.remarks', 'inspections.id as iid', 'inspections.school_id', 'inspections.inspection_date as idate']);
 
@@ -111,12 +112,13 @@ class ConnectivitySurvey
      *
      * @return array<int, array{no: int, ok: int}>
      */
-    public function areaCounts(User $viewer, string $col, array $areaIds, ?string $from = null, ?string $to = null): array
+    public function areaCounts(User $viewer, string $col, array $areaIds, ?string $from = null, ?string $to = null, ?Builder $schoolIds = null): array
     {
         if (! $areaIds || ! in_array($col, ['district_id', 'block_id', 'cluster_id'], true)) {
             return [];
         }
         $rows = $this->base($viewer, $from, $to)
+            ->when($schoolIds, fn ($q, $ids) => $q->whereIn('inspections.school_id', $ids)) // 04-12-2026: Map View filters
             ->join('schools', 'schools.id', '=', 'inspections.school_id')
             ->whereIn("schools.$col", $areaIds)
             ->get(['inspection_answers.value', 'inspection_answers.remarks', 'inspections.id as iid', 'inspections.school_id', 'inspections.inspection_date as idate', "schools.$col as area_id"]);

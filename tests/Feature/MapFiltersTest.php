@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\InspectionStatus;
+use App\Enums\UserLevel;
+use App\Models\AssemblyConstituency;
+use App\Models\Cluster;
+use App\Models\InspectionAnswer;
+use App\Models\ParliamentaryConstituency;
+use App\Models\School;
+use Tests\TestCase;
+
+/** 04-12-2026 (user request): Map View filters LAC, Status (Inspected / Pending) and No internet only, and the base map layers. */
+class MapFiltersTest extends TestCase
+{
+    private function ac(string $code): AssemblyConstituency
+    {
+        $pc = ParliamentaryConstituency::firstOrCreate(['code' => 'PC01'], ['name' => 'Test PC', 'is_active' => true]);
+
+        return AssemblyConstituency::create(['code' => $code, 'name' => 'LAC '.$code, 'pc_id' => $pc->id, 'is_active' => true]);
+    }
+
+    private function submit($i, ?string $net = null): void
+    {
+        $i->update(['status' => InspectionStatus::Submitted, 'submitted_at' => now(), 'inspection_no' => 'SI/MF/'.$i->id]);
+        if ($net) {
+            InspectionAnswer::create(['inspection_id' => $i->id, 'step' => 1, 'question_code' => 'NET_01', 'value' => $net]);
+        }
+    }
+
+    public function test_page_lists_the_lacs_of_the_jurisdiction_and_the_layers(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $mine = $this->ac('AC9001');
+        $foreign = $this->ac('AC9002');
+        School::where('cluster_id', $cluster->id)->update(['ac_id' => $mine->id]);
+        School::where('cluster_id', $this->otherCluster($cluster)->id)->update(['ac_id' => $foreign->id]);
+
+        $this->actingAs($this->officer(UserLevel::Cluster, $cluster))->get(route('map.index'))->assertOk()
+            ->assertSee('LAC AC9001 · AC9001')->assertDontSee('LAC AC9002')
+            ->assertSee('data-map-layer="street"', false)->assertSee('data-map-layer="satellite"', false)
+            ->assertSee('data-map-layer="terrain"', false)->assertSee('data-map-layer="light"', false)
+            ->assertSee('arcgisonline', false); // the layers go to map.js in the config
+
+        // an LAC outside the jurisdiction is refused
+        $this->actingAs($this->officer(UserLevel::Cluster, $cluster))
+            ->getJson(route('map.schools', ['cluster' => $cluster->id, 'ac' => $foreign->id]))->assertForbidden();
+    }
+
+    public function test_lac_filter_limits_areas_and_schools(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $ac = $this->ac('AC9101');
+        $inAc = School::where('cluster_id', $cluster->id)->where('status', 'active')->orderBy('id')->take(2)->pluck('id');
+        School::whereIn('id', $inAc)->update(['ac_id' => $ac->id]);
+
+        $res = $this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'district', 'ac' => $ac->id]))->assertOk();
+        $this->assertSame(2, $res->json('totals.schools'));
+        $this->assertCount(1, $res->json('rows')); // only the district that has the LAC's schools
+
+        $rows = $this->actingAs($this->admin())->getJson(route('map.schools', ['cluster' => $cluster->id, 'ac' => $ac->id]))->assertOk()->json('rows');
+        $this->assertEqualsCanonicalizing($inAc->all(), array_column($rows, 'id'));
+    }
+
+    public function test_status_and_no_internet_filters(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $officer = $this->officer(UserLevel::Cluster, $cluster);
+        [$a, $b] = School::where('cluster_id', $cluster->id)->where('status', 'active')->orderBy('id')->take(2)->get()->all();
+        $this->submit($this->startInspection($officer, $a), 'yes'); // inspected, no internet
+        $this->submit($this->startInspection($officer, $b), 'no');  // inspected, internet OK
+        $total = School::where('cluster_id', $cluster->id)->where('status', 'active')->count();
+
+        $ids = fn (array $q) => array_column($this->actingAs($this->admin())
+            ->getJson(route('map.schools', ['cluster' => $cluster->id] + $q))->assertOk()->json('rows'), 'id');
+
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], $ids(['status' => 'inspected']));
+        $pending = $ids(['status' => 'pending']);
+        $this->assertCount($total - 2, $pending);
+        $this->assertNotContains($a->id, $pending);
+        $this->assertSame([$a->id], $ids(['nonet' => 1]));
+        $this->assertSame([], $ids(['nonet' => 1, 'status' => 'pending']));
+
+        $res = $this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'district', 'status' => 'inspected']))->assertOk();
+        $this->assertSame(2, $res->json('totals.schools'));
+        $this->assertSame(2, $res->json('totals.inspected'));
+        $res = $this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'district', 'nonet' => 1]))->assertOk();
+        $this->assertSame(1, $res->json('totals.schools'));
+        $this->assertSame(1, $res->json('totals.net_no'));
+        $this->assertSame(0, $res->json('totals.net_ok'));
+
+        // the Internet list follows the filters
+        $net = $this->actingAs($this->admin())->getJson(route('map.net-schools', ['level' => 'district', 'nonet' => 1]))->assertOk();
+        $this->assertSame([$a->id], array_column($net->json('rows'), 'id'));
+        $this->actingAs($this->admin())->getJson(route('map.schools', ['cluster' => $cluster->id, 'status' => 'other']))->assertUnprocessable();
+    }
+}

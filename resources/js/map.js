@@ -15,6 +15,43 @@ if (el) {
     const start = JSON.parse(el.dataset.start);
     const map = createMap(el, cfg);
 
+    /* ---- 04-12-2026 (user request "attractive layer"): base maps (Street / Light / Satellite / Terrain), from the panel
+       buttons or the layer control on the map; the choice is remembered in localStorage si-map-base ---- */
+    const bases = {};
+    Object.entries(cfg.layers || {}).forEach(([key, l]) => {
+        const base = L.tileLayer(l.url, { maxZoom: l.maxZoom || 18, maxNativeZoom: l.maxZoom || 18, attribution: l.attribution, crossOrigin: true, zIndex: 1 });
+        bases[key] = l.labels ? L.layerGroup([base, L.tileLayer(l.labels, { maxZoom: l.maxZoom || 18, zIndex: 2 })]) : base;
+    });
+    const baseKeys = Object.keys(bases);
+    let baseNow = null;
+    const paintBase = (key) => document.querySelectorAll('[data-map-layer]').forEach((b) => {
+        const on = b.dataset.mapLayer === key;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const baseChosen = (key) => {
+        baseNow = key;
+        paintBase(key);
+        try { localStorage.setItem('si-map-base', key); } catch { /* private mode */ }
+    };
+    const setBase = (key) => {
+        if (!bases[key] || key === baseNow) return;
+        if (baseNow) map.removeLayer(bases[baseNow]);
+        bases[key].addTo(map); // the layer control follows (it watches its layers)
+        baseChosen(key);
+    };
+    if (baseKeys.length) {
+        let saved = null;
+        try { saved = localStorage.getItem('si-map-base'); } catch { /* private mode */ }
+        const first = bases[saved] ? saved : baseKeys[0];
+        bases[first].addTo(map);
+        baseNow = first;
+        paintBase(first);
+        L.control.layers(Object.fromEntries(baseKeys.map((k) => [cfg.layers[k].label, bases[k]])), null, { position: 'topright' }).addTo(map);
+        map.on('baselayerchange', (e) => { const key = baseKeys.find((k) => bases[k] === e.layer); if (key) baseChosen(key); });
+        document.querySelectorAll('[data-map-layer]').forEach((b) => b.addEventListener('click', () => setBase(b.dataset.mapLayer)));
+    }
+
     // 25-11-2026: /map#mapCard (the dashboard's Map view button) opens with the map in view
     const showMap = (smooth = true) => {
         window.bootstrap?.Offcanvas.getInstance(document.getElementById('mapFilters'))?.hide();
@@ -49,7 +86,9 @@ if (el) {
     const officeOf = (type, id) => offices.find((o) => o.type === type && o.id === id);
 
     const $ = (id) => document.getElementById(id);
-    const filters = () => ({ from: $('fFrom').value, to: $('fTo').value, officer: $('fOfficer').value });
+    // 04-12-2026 (user request): + LAC, status (inspected / pending) and No internet only
+    const filters = () => ({ from: $('fFrom').value, to: $('fTo').value, officer: $('fOfficer').value,
+        ac: $('fAc')?.value, status: $('fStatus')?.value, nonet: $('fNoNet')?.checked ? 1 : null });
     const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== '' && v !== undefined))).toString();
     const loading = (on) => $('mapLoading').classList.toggle('d-none', !on);
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -567,6 +606,7 @@ if (el) {
         const c = crumb('school')?.parent ?? null;
         if (cache.district) fill($('fDistrict'), cache.district, d, 'All districts');
         else lock($('fDistrict'), crumb('block'));
+        syncAcs(d ?? (+$('fDistrict').value || null));
         if (d && cache.block[d]) fill($('fBlock'), cache.block[d], b, 'All blocks');
         else if (b) lock($('fBlock'), crumb('cluster'));
         else fill($('fBlock'), [], null, 'All blocks');
@@ -578,12 +618,57 @@ if (el) {
     $('fDistrict').addEventListener('change', (e) => (e.target.value ? load('block', +e.target.value) : load('district', null)));
     $('fBlock').addEventListener('change', (e) => (e.target.value ? load('cluster', +e.target.value) : load('block', +$('fDistrict').value || start.parent)));
     $('fCluster').addEventListener('change', (e) => (e.target.value ? load('school', +e.target.value) : load('cluster', +$('fBlock').value || start.parent)));
-    ['fOfficer', 'fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => load(current.level, current.parent)));
+    ['fOfficer', 'fFrom', 'fTo', 'fAc', 'fStatus', 'fNoNet'].forEach((id) => $(id)?.addEventListener('change', () => load(current.level, current.parent)));
+
+    /* ---- 04-12-2026 (user request): the LAC select lists the LACs of the district in view (all when none) ---- */
+    function syncAcs(districtId) {
+        const sel = $('fAc');
+        if (!sel) return;
+        let dropped = false;
+        [...sel.options].forEach((o) => {
+            if (!o.value) return;
+            const show = !districtId || (o.dataset.districts || '').split(',').includes(String(districtId));
+            o.hidden = !show; o.disabled = !show;
+            if (!show && o.selected) dropped = true;
+        });
+        if (dropped) { sel.value = ''; load(current.level, current.parent); }
+    }
+
+    /* ---- 04-12-2026 (user request): Year / Month set From / To (To never after today); typed dates = Custom ---- */
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const setDates = (from, to) => {
+        $('fFrom').value = from; $('fTo').value = to;
+        ['fFrom', 'fTo'].forEach((id) => $(id).dispatchEvent(new Event('fp-sync')));
+    };
+    const defaultOf = (sel) => [...sel.options].find((o) => o.defaultSelected)?.value ?? '';
+    function applyYearMonth(e) {
+        const ySel = $('fYear'); const mSel = $('fMonth');
+        if (e.target === mSel && !ySel.value && mSel.value) ySel.value = String(new Date().getFullYear());
+        const y = +ySel.value;
+        if (!y) return; // Custom: the dates stay as typed
+        const m = +mSel.value;
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const from = new Date(y, m ? m - 1 : 0, 1);
+        let to = m ? new Date(y, m, 0) : new Date(y, 11, 31);
+        if (from > today) { window.toast?.('That period has not started yet.', 'warning'); return; }
+        if (to > today) to = today;
+        setDates(iso(from), iso(to));
+        load(current.level, current.parent);
+        renderChips();
+    }
+    ['fYear', 'fMonth'].forEach((id) => $(id)?.addEventListener('change', applyYearMonth));
+    ['fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => { if ($('fYear')) { $('fYear').value = ''; $('fMonth').value = ''; } }));
+    const resetPeriod = () => {
+        setDates($('fFrom').defaultValue, $('fTo').defaultValue);
+        if ($('fYear')) { $('fYear').value = defaultOf($('fYear')); $('fMonth').value = defaultOf($('fMonth')); }
+    };
+
     $('fReset').addEventListener('click', () => {
         $('fOfficer').value = '';
-        $('fFrom').value = $('fFrom').defaultValue;
-        $('fTo').value = $('fTo').defaultValue;
-        ['fFrom', 'fTo'].forEach((id) => $(id).dispatchEvent(new Event('fp-sync')));
+        resetPeriod();
+        if ($('fAc')) $('fAc').value = '';
+        if ($('fStatus')) $('fStatus').value = '';
+        if ($('fNoNet')) $('fNoNet').checked = false;
         $('fSchool').value = '';
         load(start.level, start.parent);
     });
@@ -681,7 +766,14 @@ if (el) {
         if (off.value) chips.push({ cls: 'officer', label: 'Officer', value: off.selectedOptions[0]?.textContent.trim(), clear: () => { off.value = ''; off.dispatchEvent(new Event('change')); } });
         const changedDates = $('fFrom').value !== $('fFrom').defaultValue || $('fTo').value !== $('fTo').defaultValue;
         chips.push({ cls: 'period', label: 'Period', value: `${longDay($('fFrom').value)} – ${longDay($('fTo').value)}`,
-            clear: changedDates ? () => { $('fFrom').value = $('fFrom').defaultValue; $('fTo').value = $('fTo').defaultValue; ['fFrom', 'fTo'].forEach((id) => $(id).dispatchEvent(new Event('fp-sync'))); load(current.level, current.parent); } : null });
+            clear: changedDates ? () => { resetPeriod(); load(current.level, current.parent); } : null });
+        // 04-12-2026: LAC, status, No internet
+        const ac = $('fAc');
+        if (ac?.value) chips.push({ cls: 'area', label: 'LAC', value: ac.selectedOptions[0]?.textContent.trim(), clear: () => { ac.value = ''; ac.dispatchEvent(new Event('change')); } });
+        const st = $('fStatus');
+        if (st?.value) chips.push({ cls: 'officer', label: 'Status', value: st.selectedOptions[0]?.textContent.trim(), clear: () => { st.value = ''; st.dispatchEvent(new Event('change')); } });
+        const nn = $('fNoNet');
+        if (nn?.checked) chips.push({ cls: 'net', label: 'Internet', value: 'No internet only', clear: () => { nn.checked = false; nn.dispatchEvent(new Event('change')); } });
         if (colourBy === 'rating' || colourBy === 'net') chips.push({ cls: colourBy === 'net' ? 'net' : 'rating', label: 'Colour', value: colourBy === 'net' ? 'Internet' : 'Rating', clear: () => { const r = $('colourStatus'); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } } });
         const anything = chips.some((c) => c.clear) || current.level !== start.level || current.parent !== start.parent;
         box.innerHTML = '<span class="map-chips-label"><i class="bi bi-funnel"></i>Showing</span>'
@@ -699,23 +791,22 @@ if (el) {
             }
         };
     }
-    ['fOfficer', 'fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', renderChips));
+    ['fOfficer', 'fFrom', 'fTo', 'fAc', 'fStatus', 'fNoNet'].forEach((id) => $(id)?.addEventListener('change', renderChips));
     document.querySelectorAll('input[name="colourBy"]').forEach((r) => r.addEventListener('change', renderChips));
 
-    /* ---- 04-12-2026 (user request): desktop shows the map full width with the filter bar above it; Show / Hide legend
-       opens the legend panel beside it ---- */
+    /* ---- 04-12-2026 (user request): the filter panel on the left (shown by default); Hide / Show filters on desktop ---- */
     const filtersBtn = document.querySelector('[data-map-filters]');
     const paintFilters = (on) => {
         $('mapLayout').classList.toggle('filters-off', !on);
         if (filtersBtn) {
             filtersBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            filtersBtn.innerHTML = on ? '<i class="bi bi-info-circle-fill"></i><span>Hide legend</span>' : '<i class="bi bi-info-circle"></i><span>Show legend</span>';
+            filtersBtn.innerHTML = on ? '<i class="bi bi-layout-sidebar-inset"></i><span>Hide filters</span>' : '<i class="bi bi-funnel"></i><span>Show filters</span>';
         }
         setTimeout(() => map.invalidateSize(), 60);
     };
-    let filtersOn = false;
-    try { filtersOn = localStorage.getItem('si-map-filters') === 'on'; } catch { /* private mode */ }
-    if (filtersOn) paintFilters(true);
+    let filtersOn = true;
+    try { filtersOn = localStorage.getItem('si-map-filters') !== 'off'; } catch { /* private mode */ }
+    paintFilters(filtersOn);
     filtersBtn?.addEventListener('click', () => {
         filtersOn = !filtersOn;
         try { localStorage.setItem('si-map-filters', filtersOn ? 'on' : 'off'); } catch { /* private mode */ }

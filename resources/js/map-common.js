@@ -3,7 +3,8 @@ import L from 'leaflet';
 
 export function createMap(el, cfg) {
     const map = L.map(el, { zoomControl: true, preferCanvas: true }).setView(cfg.center, cfg.zoom);
-    L.tileLayer(cfg.tiles, { maxZoom: 18, attribution: cfg.attribution, crossOrigin: true }).addTo(map);
+    // 04-12-2026: the Map View passes cfg.layers and adds its own base map (map.js, layer switcher)
+    if (!cfg.layers) L.tileLayer(cfg.tiles, { maxZoom: 18, attribution: cfg.attribution, crossOrigin: true }).addTo(map);
     // the map sits in a card that may change size (sidebar collapse, offcanvas)
     new ResizeObserver(() => map.invalidateSize()).observe(el);
     return map;

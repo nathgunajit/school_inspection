@@ -96,8 +96,8 @@
             <div class="dash-stack">
                 {{-- V14 item 5: Today's schools --}}
                 @if ($todaySchools)
-                    @php $tsRows = $todaySchools['rows']->whereIn('status', ['pending', 'visited', 'skipped']); @endphp
-                    <div class="dash-panel tone-success">
+                    @php $tsRows = $tsAll; @endphp
+                    <div class="dash-panel tone-success" id="today-schools">
                         <div class="dash-panel-head">
                             <h3><i class="bi bi-signpost-2"></i>Today's schools @if ($todaySchools['state'] === 'list')· {{ $tsRows->where('status', 'visited')->count() }} of {{ $tsRows->count() }} visited @endif</h3>
                             <a href="{{ route('today.index') }}">Open <i class="bi bi-arrow-right"></i></a>
@@ -108,9 +108,9 @@
                         @if ($todaySchools['state'] === 'off')
                             <div class="dash-empty"><i class="bi bi-calendar-heart"></i>{{ $todaySchools['reason'] }}. No schools today.</div>
                         @else
-                            @forelse ($tsRows as $r)
+                            @forelse ($tsPage as $r)
                                 <a href="{{ route('today.index') }}" class="dash-row">
-                                    <span class="plan-no {{ $r->status === 'visited' ? 'is-done' : ($r->status === 'skipped' ? 'is-skipped' : '') }}">{{ $loop->iteration }}</span>
+                                    <span class="plan-no {{ $r->status === 'visited' ? 'is-done' : ($r->status === 'skipped' ? 'is-skipped' : '') }}">{{ $tsPage->firstItem() + $loop->index }}</span>
                                     <span class="flex-grow-1 min-w-0">
                                         <span class="d-block fw-semibold text-sm text-truncate text-body">{{ $r->school->name }}</span>
                                         <span class="d-block text-xs text-secondary">@if ($r->status === 'pending' && ($dr = $todayDrafts->get($r->school_id)))<span class="badge-soft badge-soft-warning">Draft {{ (int) $dr->completion_pct }}%</span> @endif{{ $r->reasonLabel() }} · {{ ['pending' => 'To visit', 'visited' => 'Visited', 'skipped' => 'Not visited'][$r->status] ?? ucfirst($r->status) }}</span>
@@ -120,6 +120,8 @@
                             @empty
                                 <div class="dash-empty"><i class="bi bi-check2-all"></i>No schools listed for today.</div>
                             @endforelse
+                            {{-- 04-12-2026 (user request): 10 per page --}}
+                            @if ($tsPage->hasPages())<div class="dash-pager px-3 py-2">{{ $tsPage->onEachSide(1)->links() }}</div>@endif
                         @endif
                     </div>
                 @endif
@@ -173,6 +175,7 @@
                         <div class="dash-panel h-100">
                             <div class="dash-panel-head">
                                 <h3><i class="bi bi-pencil-square"></i>Continue where you left off</h3>
+                                <a href="{{ route('inspections.mine', ['status' => 'draft']) }}">View all <i class="bi bi-arrow-right"></i></a>
                             </div>
                             @forelse ($drafts as $d)
                                 <a href="{{ route('inspections.step', [$d, 1]) }}" class="dash-row">
