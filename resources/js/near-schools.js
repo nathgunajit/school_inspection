@@ -15,7 +15,7 @@ import L from './leaflet-global';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
-import { createMap, schoolIcon, esc, createDirections, haversineKm, fmtKm, directionsUrl, drawDistrictOutline } from './map-common';
+import { createMap, schoolIcon, esc, createDirections, haversineKm, fmtKm, directionsUrl, drawDistrictOutline, bindGroupTips } from './map-common';
 
 const el = document.getElementById('nearMap');
 if (el) {
@@ -48,12 +48,19 @@ if (el) {
         children.forEach((m) => { const k = m.options.siStatus || 'pending'; n[k] = (n[k] || 0) + 1; });
         const cls = `st-${Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'pending'}`;
         return L.divIcon({ className: '', iconSize: [GROUP, GROUP], iconAnchor: [GROUP / 2, GROUP / 2],
-            html: `<span class="si-cluster si-cluster-std ${cls}" title="${count} schools"><i class="bi bi-building"></i><b>${count.toLocaleString('en-IN')}</b></span>` });
+            html: `<span class="si-cluster si-cluster-std ${cls}"><i class="bi bi-building"></i><b>${count.toLocaleString('en-IN')}</b></span>` });
     };
     const layer = L.markerClusterGroup({
         showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 16, chunkedLoading: true,
         iconCreateFunction: (c) => clusterIcon(c.getAllChildMarkers(), c.getChildCount()),
     }).addTo(map);
+    // 05-12-2026 (user request): hovering a group shows the count and its District / Block / Cluster (areaPins `areas`)
+    bindGroupTips(layer, (m) => {
+        const c = area?.areas?.c?.[m.options.siCluster];
+        if (!c) return null;
+        const b = area.areas.b?.[c[1]];
+        return { cluster: c[0], block: b?.[0], district: b ? area.areas.d?.[b[1]] : null };
+    }, GROUP / 2);
 
     const ST = { t: 'in_progress', i: 'inspected', p: 'pending' };
     const pins = new Map(); // udise -> { m, s, out }; s.full = badges loaded (nearby / pin)
@@ -120,7 +127,7 @@ if (el) {
 
     function addPin(s) {
         const out = isOut(s);
-        const m = L.marker([s.lat, s.lng], { icon: icon(s, out), title: s.name, keyboard: true, riseOnHover: true, siStatus: s.status });
+        const m = L.marker([s.lat, s.lng], { icon: icon(s, out), title: s.name, keyboard: true, riseOnHover: true, siStatus: s.status, siCluster: s.cluster });
         m.siUdise = s.udise;
         const p = { m, s, out };
         pins.set(s.udise, p);
@@ -234,10 +241,10 @@ if (el) {
             area = await r.json();
             const keep = new Map(pins); // nearest schools that arrived first keep their badges
             pins.clear();
-            area.schools.forEach(([name, udise, lat, lng, st]) => {
+            area.schools.forEach(([name, udise, lat, lng, st, cluster]) => {
                 const had = keep.get(udise);
-                if (had) pins.set(udise, had);
-                else addPin({ name, udise, lat, lng, status: ST[st] || 'pending', radius_m: area.radius_m, full: false });
+                if (had) { had.m.options.siCluster = cluster; pins.set(udise, had); }
+                else addPin({ name, udise, lat, lng, status: ST[st] || 'pending', radius_m: area.radius_m, full: false, cluster });
             });
             applyFilter();
             renderCounts();

@@ -62,12 +62,19 @@ class FindSchoolAreaPinsTest extends TestCase
 
         $d = $this->pins($crcc);
         $rows = collect($d['schools'])->keyBy(1);
-        $this->assertCount(5, $d['schools'][0], '[name, udise, lat, lng, st]: no keys or IDs');
+        $this->assertCount(6, $d['schools'][0], '[name, udise, lat, lng, st, cluster_id]: no keys');
+        // 05-12-2026 (user request): the group hover names the District / Block / Cluster (labels "NAME (code)")
+        $this->assertSame($cluster->id, $d['schools'][0][5]);
+        $this->assertSame([$cluster->label, $cluster->block_id], $d['areas']['c'][$cluster->id]);
+        $this->assertSame([$cluster->block->label, $cluster->block->district_id], $d['areas']['b'][$cluster->block_id]);
+        $this->assertSame($cluster->block->district->label, $d['areas']['d'][$cluster->block->district_id]);
+        $this->assertCount(1, $d['areas']['c'], 'only the clusters of the area');
         $this->assertSame('t', $rows[$schools[0]->udise_code][4]);
         $this->assertSame('i', $rows[$schools[1]->udise_code][4]);
         $this->assertSame('p', $rows[$schools[2]->udise_code][4], 'the Block officer\'s inspection is not visible to a Cluster officer');
         $this->assertFalse($rows->has($schools[3]->udise_code));
         $this->assertStringNotContainsString('"id"', json_encode($d));
+        $this->assertStringNotContainsString('"key"', json_encode($d));
 
         // 04-12-2026 (later, user request): only the total schools and how many have a blank Lat / Long
         $active = School::where('cluster_id', $cluster->id)->where('status', 'active');

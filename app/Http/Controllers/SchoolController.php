@@ -156,7 +156,8 @@ class SchoolController extends Controller
     /**
      * 04-12-2026: every active school with a map location in the officer's area (State all, District its district,
      * Block its block, Cluster its cluster: JurisdictionService) for the Find School map, as light rows
-     * [name, udise, lat, lng, st] (st: t = my inspection today, i = inspected before, p = not yet), plus the
+     * [name, udise, lat, lng, st, cluster_id] (st: t = my inspection today, i = inspected before, p = not yet; 05-12-2026
+     * cluster_id + `areas` labels c / b / d for the group hover), plus the
      * area counts. The badges and the link of one school come from pin() (by UDISE) when its popup opens: badges and
      * encrypted keys for 44,000 rows were too heavy (4.8 MB, 3.8 s for the State Admin).
      */
@@ -168,11 +169,17 @@ class SchoolController extends Controller
 
         $rows = $this->listQuery($user, new Request, false)->reorder()
             ->where('schools.status', 'active')->whereNotNull('schools.latitude')->whereNotNull('schools.longitude')
-            ->toBase()->get(['schools.id', 'schools.name', 'schools.udise_code', 'schools.latitude', 'schools.longitude', 'sv.last_inspected_on'])
+            ->toBase()->get(['schools.id', 'schools.name', 'schools.udise_code', 'schools.latitude', 'schools.longitude', 'schools.cluster_id', 'sv.last_inspected_on'])
             ->map(fn ($s) => [
                 $s->name, $s->udise_code, round((float) $s->latitude, 6), round((float) $s->longitude, 6),
                 isset($mineToday[$s->id]) ? 't' : ($s->last_inspected_on ? 'i' : 'p'),
+                (int) $s->cluster_id,
             ]);
+
+        // 05-12-2026 (user request): the District / Block / Cluster names for the hover of a group of schools (near-schools.js)
+        $clusters = Cluster::whereIn('id', $rows->pluck(5)->unique()->values())->get(['id', 'name', 'code', 'block_id']);
+        $blocks = Block::whereIn('id', $clusters->pluck('block_id')->unique()->values())->get(['id', 'name', 'code', 'district_id']);
+        $districts = District::whereIn('id', $blocks->pluck('district_id')->unique()->values())->get(['id', 'name', 'code']);
 
         // 04-12-2026 (later, user request): only the total schools of the area and how many have a blank Lat / Long
         $c = $this->j->schools($user)->where('schools.status', 'active')->toBase()
@@ -184,6 +191,11 @@ class SchoolController extends Controller
             'total' => $rows->count(),
             'counts' => ['schools' => (int) ($c->n ?? 0), 'no_location' => (int) ($c->blank ?? 0)],
             'schools' => $rows,
+            'areas' => [
+                'c' => (object) $clusters->mapWithKeys(fn ($c) => [$c->id => [$c->label, (int) $c->block_id]])->all(),
+                'b' => (object) $blocks->mapWithKeys(fn ($b) => [$b->id => [$b->label, (int) $b->district_id]])->all(),
+                'd' => (object) $districts->mapWithKeys(fn ($d) => [$d->id => $d->label])->all(),
+            ],
         ]);
     }
 

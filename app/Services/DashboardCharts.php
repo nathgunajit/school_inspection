@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\InspectionStatus;
 use App\Enums\UserLevel;
+use App\Enums\UserStatus;
 use App\Models\Block;
 use App\Models\Cluster;
 use App\Models\District;
@@ -183,6 +184,47 @@ class DashboardCharts
     }
 
     /**
+     * 05-12-2026 (user request "Inspections by officer level: a pie chart, officers registered and officers who started
+     * an inspection, level-wise"): per level (State, District, Block, Cluster), for the State Admin:
+     *  - registered: Active or Locked officers of the level, not the District Programmers / Block MIS (they do not inspect);
+ *    the State Admin counts with State (their inspections do too);
+     *  - started: officers with an inspection (any status but Cancelled, drafts too) dated in the period;
+     *  - inspections: the period's submitted inspections ($levels).
+     * Two grouped queries.
+     *
+     * @param  array<string, int>  $levels
+     * @return array<string, array{registered: int, started: int, inspections: int}>
+     */
+    private function officerLevels(User $user, Carbon $from, Carbon $to, array $levels): array
+    {
+        $skip = array_values(array_filter([User::designationIdFor(User::DISTRICT_PROGRAMMER), User::designationIdFor(User::BLOCK_MIS)]));
+        $registered = User::query()->toBase()
+            ->whereIn('level', [...array_keys(self::LEVELS), UserLevel::StateAdmin->value])
+            ->whereIn('status', [UserStatus::Active->value, UserStatus::Locked->value])
+            ->when($skip, fn ($q) => $q->where(fn ($w) => $w->whereNull('designation_id')->orWhereNotIn('designation_id', $skip)))
+            ->selectRaw('level as lv, count(*) as n')->groupBy('level')->pluck('n', 'lv')->all();
+        $registered['state'] = ($registered['state'] ?? 0) + ($registered[UserLevel::StateAdmin->value] ?? 0); // with the State officers, as their inspections
+
+        $started = [];
+        $this->j->inspections($user)->toBase()
+            ->where('inspections.status', '!=', InspectionStatus::Cancelled->value)
+            ->whereBetween('inspections.inspection_date', [$from->toDateString(), $to->toDateString()])
+            ->selectRaw('inspections.officer_level as lv, count(distinct inspections.officer_id) as n')
+            ->groupBy('inspections.officer_level')->get()
+            ->each(function ($r) use (&$started) {
+                $lv = $r->lv === 'state_admin' ? 'state' : (string) $r->lv; // the State Admin counts with the State officers
+                $started[$lv] = ($started[$lv] ?? 0) + (int) $r->n;
+            });
+
+        $out = [];
+        foreach (array_keys(self::LEVELS) as $k) {
+            $out[$k] = ['registered' => (int) ($registered[$k] ?? 0), 'started' => (int) ($started[$k] ?? 0), 'inspections' => (int) ($levels[$k] ?? 0)];
+        }
+
+        return $out;
+    }
+
+    /**
      * @param  array{level?: string, district_id?: ?int, block_id?: ?int}  $drill  the Top 10 drill-down view (see drill())
      * @param  string  $period  04-12-2026 (later): the Block MIS period filter (see PERIODS); ignored for everyone else
      */
@@ -279,6 +321,7 @@ class DashboardCharts
             // 04-12-2026 (later, user request): Top officers removed; the Block MIS gets "Schools inspected this month" instead of the status card
             'status' => $user->isBlockMis() ? null : $this->status($user, $from, $to, $coverageTotal),
             'levels' => $levels,
+            'level_officers' => $admin ? $this->officerLevels($user, $from, $to, $levels) : null, // 05-12-2026 (user request)
             'bands' => config('inspection.rating.display') ? $this->bands($user, $from, $to) : null,
         ];
     }

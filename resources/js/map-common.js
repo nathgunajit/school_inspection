@@ -30,6 +30,39 @@ export function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/**
+ * 05-12-2026 (user request): the hover text of a numbered group of schools (Find School map, Map View): the count, then
+ * the District / Block / Cluster it covers: the name when there is one, else "3 blocks: A, B +1".
+ * `areaOf(marker)` returns { district, block, cluster } labels for one school marker.
+ */
+export function groupTipHtml(markers, count, areaOf) {
+    const sets = { district: new Set(), block: new Set(), cluster: new Set() };
+    markers.forEach((m) => {
+        const a = areaOf(m);
+        if (!a) return;
+        Object.keys(sets).forEach((k) => { if (a[k]) sets[k].add(a[k]); });
+    });
+    const line = (title, many, set) => {
+        const n = [...set];
+        if (!n.length) return '';
+        const v = n.length === 1 ? esc(n[0]) : `${n.length} ${many}: ${n.slice(0, 2).map(esc).join(', ')}${n.length > 2 ? ` +${n.length - 2}` : ''}`;
+        return `<span class="grp-tip-row"><em>${title}</em><span>${v}</span></span>`;
+    };
+    return `<b class="grp-tip-count">${Number(count).toLocaleString('en-IN')} school${count === 1 ? '' : 's'}</b>`
+        + line('District', 'districts', sets.district) + line('Block', 'blocks', sets.block) + line('Cluster', 'clusters', sets.cluster);
+}
+
+/** Bind the group hover (groupTipHtml) on a markerClusterGroup; not on touch screens (tap zooms in). */
+export function bindGroupTips(layer, areaOf, offsetY = 15) {
+    if (window.matchMedia('(hover: none)').matches) return;
+    layer.on('clustermouseover', (e) => {
+        const c = e.layer;
+        c.unbindTooltip();
+        c.bindTooltip(groupTipHtml(c.getAllChildMarkers(), c.getChildCount(), areaOf), { direction: 'top', offset: [0, -offsetY], className: 'si-area-label grp-tip' }).openTooltip();
+    });
+    layer.on('clustermouseout', (e) => e.layer.unbindTooltip());
+}
+
 /** Fit the view to points or bounds; fall back to the configured centre. */
 export function fitTo(map, pts, cfg, maxZoom = 12) {
     if (pts && typeof pts.isValid === 'function') {

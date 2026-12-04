@@ -98,7 +98,11 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame([2, 1, 1, 0, 0], [$days[3], $days[18], $days[20], $days[19], $days[25]]);
         $this->assertSame(4, $act['total'], 'October 30 is not in November');
         $this->assertSame('month', $ch['period']['key']);
-        $res->assertSee('<span class="level-tile-name">State</span>', false)->assertSeeInOrder(['level-tile lv-state', 'level-tile lv-district', 'level-tile lv-block', 'level-tile lv-cluster'], false);
+        // 05-12-2026 (user request): a donut + one row per level: officers registered, started an inspection, inspections
+        $res->assertSee('class="level-donut"', false)->assertSee('class="level-officers"', false)
+            ->assertSeeInOrder(['<tr class="lv-state', '<tr class="lv-district', '<tr class="lv-block', '<tr class="lv-cluster'], false);
+        $this->assertSame(['state' => 0, 'district' => 1, 'block' => 1, 'cluster' => 1], array_map(fn ($o) => $o['started'], $ch['level_officers']), 'the draft officer already counts; October does not');
+        $this->assertSame($ch['levels'], array_map(fn ($o) => $o['inspections'], $ch['level_officers']));
         $this->assertSame(2, $ch['bands']['rated']);
         $this->assertSame(80.0, $ch['bands']['avg']);
         $bands = collect($ch['bands']['list'])->pluck('count', 'label');
@@ -126,6 +130,37 @@ class StateAdminDashboardChartsTest extends TestCase
 
         // 'no internet' by district
         $this->assertSame([['id' => $cluster->block->district_id, 'name' => $cluster->block->district->label, 'count' => 1]], $ch['network']);
+    }
+
+    /** 05-12-2026 (user request): officers registered by level: Active / Locked, not District Programmer / Block MIS; started counts drafts, not cancelled. */
+    public function test_officer_level_counts(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $other = $this->otherCluster($cluster);
+        $admin = $this->admin();
+        $reg = fn () => array_map(fn ($o) => $o['registered'], $this->actingAs($admin)->get(route('dashboard'))->viewData('charts')['level_officers']);
+        $before = $reg();
+
+        $crcc = $this->officer(UserLevel::Cluster, $cluster, ['mobile' => '9123400101']);
+        $this->officer(UserLevel::Cluster, $other, ['mobile' => '9123400102', 'status' => \App\Enums\UserStatus::Locked]);
+        $this->officer(UserLevel::Cluster, $other, ['mobile' => '9123400103', 'status' => \App\Enums\UserStatus::Pending]);
+        $this->officer(UserLevel::Cluster, $other, ['mobile' => '9123400104', 'status' => \App\Enums\UserStatus::Inactive]);
+        $this->officer(UserLevel::Block, $other, ['mobile' => '9123400105', 'designation_id' => User::designationIdFor(User::BLOCK_MIS)]);
+        $this->officer(UserLevel::District, $other, ['mobile' => '9123400106', 'designation_id' => User::designationIdFor(User::DISTRICT_PROGRAMMER)]);
+        $state = $this->officer(UserLevel::State, $cluster, ['mobile' => '9123400107']);
+
+        $after = $reg();
+        $this->assertSame([$before['state'] + 1, $before['district'], $before['block'], $before['cluster'] + 2], array_values($after));
+        $this->assertGreaterThanOrEqual(2, $after['state'], 'the State Admin counts with State');
+
+        $s = School::where('cluster_id', $cluster->id)->orderBy('id')->first();
+        $this->inspection($s, $crcc, '2026-11-05', 'draft');
+        $this->inspection($s, $state, '2026-11-06', 'cancelled');
+        $ch = $this->actingAs($admin)->get(route('dashboard'))->viewData('charts');
+        $this->assertSame(1, $ch['level_officers']['cluster']['started']);
+        $this->assertSame(0, $ch['level_officers']['state']['started'], 'a cancelled inspection does not count');
+        $this->assertSame(0, $ch['level_officers']['cluster']['inspections'], 'a draft is not an inspection');
+        $this->assertNull($this->actingAs($this->officer(UserLevel::Block, $cluster, ['mobile' => '9123400108']))->get(route('dashboard'))->viewData('charts')['level_officers'] ?? null);
     }
 
     /** 03-12-2026 (later): schools and clusters first; no "Pending approvals" tile for the State Admin. */

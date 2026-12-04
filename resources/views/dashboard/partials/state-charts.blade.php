@@ -65,7 +65,7 @@
     {{-- ================= 3 Top 10 ================= --}}
     <section class="dash-section" data-section="top">
         {!! $section(3, 'bi-trophy', 'Top 10 & clusters', $p['label'].' · highest coverage, cluster coverage and network problems') !!}
-        <div class="row g-3 align-items-xl-start">
+        <div class="row g-3">
             <div class="col-xl-8">@include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $p['label']])</div>
             <div class="col-xl-4">
                 <div class="dash-stack dash-cov-stack">

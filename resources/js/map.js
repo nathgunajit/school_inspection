@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.heat'; // 04-12-2026: heat map of the schools (extends the global L like markercluster)
-import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel } from './map-common';
+import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel, bindGroupTips } from './map-common';
 
 const el = document.getElementById('map');
 if (el) {
@@ -170,7 +170,7 @@ if (el) {
         // 28-11-2026: one standard size for every group; the count is in the badge
         return L.divIcon({
             className: '', iconSize: [GROUP, GROUP], iconAnchor: [GROUP / 2, GROUP / 2],
-            html: `<span class="si-cluster si-cluster-std ${cls}" title="${count} schools"><i class="bi bi-building"></i><b>${count.toLocaleString('en-IN')}</b></span>`,
+            html: `<span class="si-cluster si-cluster-std ${cls}"><i class="bi bi-building"></i><b>${count.toLocaleString('en-IN')}</b></span>`,
         });
     }
 
@@ -477,7 +477,7 @@ if (el) {
             const hint = colourBy === 'net' ? netOf(s).label
                 : colourBy === 'rating' ? (s.rating ? `${pct(s.rating.score)} · ${s.rating.band || ''}` : 'Not rated yet')
                     : { inspected: 'Inspected', in_progress: 'In progress', pending: 'Not inspected' }[s.status];
-            const m = L.marker([s.lat, s.lng], { icon: pinIcon(s), alt: s.name, siStatus: s.status, siRating: s.rating, siNet: s.net?.state || 'none' })
+            const m = L.marker([s.lat, s.lng], { icon: pinIcon(s), alt: s.name, siStatus: s.status, siRating: s.rating, siNet: s.net?.state || 'none', siArea: [s.district_id, s.block_id, s.cluster_id] })
                 .bindTooltip(`${esc(s.name)} · ${esc(hint || '')}`, { direction: 'top', offset: [0, -(PIN + 2)], className: 'si-area-label' })
                 .bindPopup(schoolPopup(s));
             schoolLayer.addLayer(m);
@@ -632,6 +632,13 @@ if (el) {
        blocks grouped by district, clusters by block and LACs by district; a chosen parent narrows the list */
     const areas = cfg.areas || { districts: [], blocks: [], clusters: [] };
     const districtLabel = new Map(areas.districts.map((d) => [d.id, d.label]));
+    // 05-12-2026 (user request): hovering a group of schools shows the count and its District / Block / Cluster
+    const clusterLabel = new Map(areas.clusters.map((c) => [c.id, c.label]));
+    const blockLabel = new Map(areas.blocks.map((b) => [b.id, b.label]));
+    bindGroupTips(schoolLayer, (m) => {
+        const [d, b, c] = m.options.siArea || [];
+        return d || b || c ? { district: districtLabel.get(d), block: blockLabel.get(b), cluster: clusterLabel.get(c) } : null;
+    }, GROUP / 2);
     const districtOutline = new Map(areas.districts.filter((d) => d.outline).map((d) => [d.id, d.outline]));
     const blockOf = new Map(areas.blocks.map((b) => [b.id, b]));
     const opt = (r) => `<option value="${r.id}">${esc(r.label ?? r.name)}</option>`;
