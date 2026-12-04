@@ -3903,3 +3903,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Request: "Find School map same height as Map View page" (follow-up to "increase as standard").
 - `resources/scss/app.scss`: `.near-map` = `max(420px, calc(100vh - 15.5rem))`, below lg `max(360px, calc(100vh - 13rem))`, the values of `.map-card-full .si-map`; the stepped clamps of the morning are gone. FEATURE_NOTES Find School updated.
 - Checked in headless Edge with the built CSS: Find School map = Map View map at 390×844 (544 px), 768×1024 (724), 1366×768 (428), 1920×1080 (740), 2560×1440 (1100). Full suite 453 passed; `npm run build` OK.
+
+## 04-12-2026 — Find School map: full page width
+- Request: "Find a school increase map width and responsive for all screen".
+- `resources/views/schools/index.blade.php`: the "Schools near you" card moved out of the centred `col-xl-9` column; the search box and the results keep that column. From xl up the map spans the whole content width (like Map View); below xl nothing changes (the column was already 100 %). Height unchanged (= Map View). No JS / SCSS change (Leaflet redraws via the `ResizeObserver` in `map-common.js`). FEATURE_NOTES Find School updated.
+- `npm run build` OK; full suite 453 passed.

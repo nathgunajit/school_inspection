@@ -29,27 +29,32 @@
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
 
-            {{-- 01-12-2026: schools around the officer's current position (resources/js/near-schools.js) --}}
-            <section class="near-card" aria-labelledby="near-title">
-                <div class="near-head">
-                    <div class="min-w-0">
-                        <h2 class="near-title" id="near-title"><i class="bi bi-geo-alt-fill"></i>Schools near you</h2>
-                        <p class="near-status" id="nearStatus" aria-live="polite">Finding your location…</p>
-                    </div>
-                    <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
-                </div>
-                <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
-                <div class="near-legend" aria-hidden="true">
-                    <span><i class="dot st-pending"></i>Not inspected</span>
-                    <span><i class="dot st-inspected"></i>Inspected before</span>
-                    <span><i class="dot st-in_progress"></i>Your inspection today</span>
-                    <span><i class="dot st-available"></i>Taken by another officer</span>
-                    <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
-                    <span><i class="bi bi-person-standing near-me-key"></i>You</span>
-                </div>
-            </section>
+    {{-- 01-12-2026: schools around the officer's current position (resources/js/near-schools.js)
+         04-12-2026: the map card spans the full page width on every screen (like Map View); search and results stay centred --}}
+    <section class="near-card" aria-labelledby="near-title">
+        <div class="near-head">
+            <div class="min-w-0">
+                <h2 class="near-title" id="near-title"><i class="bi bi-geo-alt-fill"></i>Schools near you</h2>
+                <p class="near-status" id="nearStatus" aria-live="polite">Finding your location…</p>
+            </div>
+            <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
+        </div>
+        <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
+        <div class="near-legend" aria-hidden="true">
+            <span><i class="dot st-pending"></i>Not inspected</span>
+            <span><i class="dot st-inspected"></i>Inspected before</span>
+            <span><i class="dot st-in_progress"></i>Your inspection today</span>
+            <span><i class="dot st-available"></i>Taken by another officer</span>
+            <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
+            <span><i class="bi bi-person-standing near-me-key"></i>You</span>
+        </div>
+    </section>
 
+    <div class="row justify-content-center">
+        <div class="col-xl-9">
             <div id="find-results" aria-live="polite">
                 @include('schools._results')
             </div>
