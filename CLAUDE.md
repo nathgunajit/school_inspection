@@ -70,6 +70,7 @@ Full per-module notes (what each feature does, files, routes, settings, dates) a
 - A new NOT NULL timestamp column on MySQL must not get `on update` (check `information_schema.COLUMNS.EXTRA`). Stored times are Asia/Kolkata.
 - Any new wizard save endpoint must be safe to replay (`row_uid`, offline queue).
 - Settings that change Today's Schools picks go into `DailyDisplaySetting::listStamp()`.
+- `throttle:N,M` counts **per route** per user (04-12-2026, `App\Http\Middleware\ThrottlePerRoute`, aliased in `bootstrap/app.php`). Laravel's own key was the user id alone, so the badge polls used up the 6/min of the downloads (429). Tests that skip throttling must name `ThrottlePerRoute::class`.
 
 ## Domain rules (do not break)
 1. **Jurisdiction scoping.** Every school, user or inspection query a non-admin can reach goes through `JurisdictionService`. Never trust location IDs from the client.

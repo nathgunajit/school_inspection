@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
             'password.fresh' => \App\Http\Middleware\ForcePasswordChange::class,
+            'throttle' => \App\Http\Middleware\ThrottlePerRoute::class, // 04-12-2026: throttle:N,M counts per route, not per user
         ]);
         // 26-11-2026: download buttons stay busy until the file arrives (cookie read by resources/js/download-busy.js)
         $middleware->web(prepend: [\App\Http\Middleware\MarkDownloadDone::class]);

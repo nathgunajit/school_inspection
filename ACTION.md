@@ -4112,3 +4112,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Fix: `ReportController::exportPdf()` (Cluster officer: `clusterArea()` lines, no Block / Cluster columns; own cap `inspection.list_pdf_max_rows` = 1000 with a clearer warning), `App\Support\MasterPdf` (`$area` lines), `resources/views/admin/exports/master-pdf.blade.php` (area lines; 40-row tables: 600 rows 20 s instead of 29 s), `config/inspection.php`, `.env.example` (`LIST_PDF_MAX_ROWS`).
 - Tests: `ReportPdfTest::test_cluster_officer_list_pdf_has_the_area_on_top`, `test_list_pdf_has_its_own_row_cap`.
 - Verification: `php artisan config:clear`, `php artisan test` (486 passed). The PDF page itself was not viewed (no renderer installed).
+
+## 04-12-2026: Download PDFs answered "Too Many Requests" (429): throttle counts per route
+- User report: Inspections in My Area → PDF shows Too Many Requests (429), after updating the server to `5d99685`.
+- Found (`Illuminate\Routing\Middleware\ThrottleRequests::resolveRequestSignature()`): a plain `throttle:N,M` is keyed on the user id alone, so every throttled route of a user shared one counter. Each page load calls `alerts.count` and `notices.unread-count` (and again every 60 s), and the filters call `schools.suggest`; by the time PDF was pressed, the counter was past the download limit of 6 a minute.
+- Fix: `app/Http/Middleware/ThrottlePerRoute.php` (adds the route name, else the URI, to the key), aliased as `throttle` in `bootstrap/app.php`; no route edits, limits unchanged. Also fixes the other `throttle:6,1` downloads. CLAUDE.md cross-cutting rule added.
+- Test: `tests/Feature/ThrottlePerRouteTest.php` (10 badge calls, then the PDF still downloads; the 7th PDF in a minute is still 429).
+- Verification: `php artisan config:clear`, `php artisan route:clear`, `php artisan test` (488 passed). On the server run `php artisan route:clear` (and `optimize:clear` if routes / config are cached).
