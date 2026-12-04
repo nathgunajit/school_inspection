@@ -24,7 +24,7 @@ class MapViewTest extends TestCase
                 ->assertOk()->assertSee('id="map"', false)->assertSee('Map View')
                 // Modification V8 items 2 and 4: colour key on top of the map, compact filter fields
                 ->assertSee('map-keybar', false)->assertSee('data-key="inspected"', false)->assertSee('Not inspected')
-                ->assertSee('form-select form-select-sm', false)->assertSee('map-filters', false)
+                ->assertSee('class="form-select"', false)->assertSee('map-filters', false) // 04-12-2026: standard 40 px fields
                 // 25-11-2026: no Map view button on this page; #mapCard is the dashboard button's target
                 ->assertDontSee('data-map-jump', false)->assertSee('id="mapCard"', false)
                 // 26-11-2026: map and filters only (no count tiles, no table), Full screen, selected-filter chips

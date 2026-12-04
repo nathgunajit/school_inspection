@@ -41,6 +41,7 @@ class MapFiltersTest extends TestCase
             ->assertSee('LAC AC9001 · AC9001')->assertDontSee('LAC AC9002')
             ->assertSee('data-map-layer="street"', false)->assertSee('data-map-layer="satellite"', false)
             ->assertSee('data-map-layer="terrain"', false)->assertSee('data-map-layer="light"', false)
+            ->assertSee('data-map-layer="voyager"', false)->assertSee('data-map-layer="dark"', false)
             ->assertSee('arcgisonline', false); // the layers go to map.js in the config
 
         // an LAC outside the jurisdiction is refused
@@ -94,5 +95,44 @@ class MapFiltersTest extends TestCase
         $net = $this->actingAs($this->admin())->getJson(route('map.net-schools', ['level' => 'district', 'nonet' => 1]))->assertOk();
         $this->assertSame([$a->id], array_column($net->json('rows'), 'id'));
         $this->actingAs($this->admin())->getJson(route('map.schools', ['cluster' => $cluster->id, 'status' => 'other']))->assertUnprocessable();
+    }
+
+    /** 04-12-2026 (later): LAC-wise view (areas level "ac"), scoped to the jurisdiction. */
+    public function test_lac_wise_areas_follow_the_jurisdiction(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $mine = $this->ac('AC9201');
+        $foreign = $this->ac('AC9202');
+        School::where('cluster_id', $cluster->id)->update(['ac_id' => $mine->id]);
+        School::where('cluster_id', $this->otherCluster($cluster)->id)->update(['ac_id' => $foreign->id]);
+
+        $res = $this->actingAs($this->officer(UserLevel::Cluster, $cluster))->getJson(route('map.areas', ['level' => 'ac']))->assertOk();
+        $this->assertSame([$mine->id], array_column($res->json('rows'), 'id'));
+        $this->assertSame('LAC-wise', $res->json('breadcrumb.1.name'));
+        $this->assertSame(School::where('cluster_id', $cluster->id)->where('status', 'active')->count(), $res->json('totals.schools'));
+
+        $all = $this->actingAs($this->admin())->getJson(route('map.areas', ['level' => 'ac']))->assertOk()->json('rows');
+        $this->assertEqualsCanonicalizing([$mine->id, $foreign->id], array_column($all, 'id'));
+    }
+
+    /** 04-12-2026 (later): heat map points follow the filters and the jurisdiction. */
+    public function test_heat_points_follow_filters_and_jurisdiction(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $other = $this->otherCluster($cluster);
+        $ac = $this->ac('AC9301');
+        School::query()->update(['latitude' => 26.1, 'longitude' => 91.7]);
+        $two = School::where('cluster_id', $cluster->id)->where('status', 'active')->orderBy('id')->take(2)->pluck('id');
+        School::whereIn('id', $two)->update(['ac_id' => $ac->id]);
+
+        $heat = $this->actingAs($this->admin())->getJson(route('map.heat', ['level' => 'district', 'ac' => $ac->id]))->assertOk();
+        $this->assertSame(2, $heat->json('count'));
+        $this->assertSame([26.1, 91.7, 1], $heat->json('points.0'));
+
+        $mine = School::where('cluster_id', $cluster->id)->where('status', 'active')->count();
+        $this->actingAs($this->officer(UserLevel::Cluster, $cluster))
+            ->getJson(route('map.heat', ['level' => 'school', 'parent' => $cluster->id]))->assertOk()->assertJsonPath('count', $mine);
+        $this->actingAs($this->officer(UserLevel::Cluster, $cluster))
+            ->getJson(route('map.heat', ['level' => 'school', 'parent' => $other->id]))->assertForbidden();
     }
 }

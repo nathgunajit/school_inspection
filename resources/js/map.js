@@ -7,6 +7,7 @@ import L from './leaflet-global';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
+import 'leaflet.heat'; // 04-12-2026: heat map of the schools (extends the global L like markercluster)
 import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, directionsUrl, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel } from './map-common';
 
 const el = document.getElementById('map');
@@ -18,6 +19,7 @@ if (el) {
     /* ---- 04-12-2026 (user request "attractive layer"): base maps (Street / Light / Satellite / Terrain), from the panel
        buttons or the layer control on the map; the choice is remembered in localStorage si-map-base ---- */
     const bases = {};
+    let layerCtl = null; // 04-12-2026: base maps + the Heat map and Assam districts overlays
     Object.entries(cfg.layers || {}).forEach(([key, l]) => {
         const base = L.tileLayer(l.url, { maxZoom: l.maxZoom || 18, maxNativeZoom: l.maxZoom || 18, attribution: l.attribution, crossOrigin: true, zIndex: 1 });
         bases[key] = l.labels ? L.layerGroup([base, L.tileLayer(l.labels, { maxZoom: l.maxZoom || 18, zIndex: 2 })]) : base;
@@ -47,7 +49,7 @@ if (el) {
         bases[first].addTo(map);
         baseNow = first;
         paintBase(first);
-        L.control.layers(Object.fromEntries(baseKeys.map((k) => [cfg.layers[k].label, bases[k]])), null, { position: 'topright' }).addTo(map);
+        layerCtl = L.control.layers(Object.fromEntries(baseKeys.map((k) => [cfg.layers[k].label, bases[k]])), null, { position: 'topright' }).addTo(map);
         map.on('baselayerchange', (e) => { const key = baseKeys.find((k) => bases[k] === e.layer); if (key) baseChosen(key); });
         document.querySelectorAll('[data-map-layer]').forEach((b) => b.addEventListener('click', () => setBase(b.dataset.mapLayer)));
     }
@@ -87,13 +89,16 @@ if (el) {
 
     const $ = (id) => document.getElementById(id);
     // 04-12-2026 (user request): + LAC, status (inspected / pending) and No internet only
+    // 04-12-2026 (later): Status is a segmented control (radios mfStatus)
+    const statusVal = () => document.querySelector('input[name="mfStatus"]:checked')?.value || '';
+    const setStatus = (v) => { const r = document.querySelector(`input[name="mfStatus"][value="${v}"]`); if (r) r.checked = true; };
     const filters = () => ({ from: $('fFrom').value, to: $('fTo').value, officer: $('fOfficer').value,
-        ac: $('fAc')?.value, status: $('fStatus')?.value, nonet: $('fNoNet')?.checked ? 1 : null });
+        ac: $('fAc')?.value, status: statusVal(), nonet: $('fNoNet')?.checked ? 1 : null });
     const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== '' && v !== undefined))).toString();
     const loading = (on) => $('mapLoading').classList.toggle('d-none', !on);
     const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
     const nextLevel = { district: 'block', block: 'cluster', cluster: 'school' };
-    const levelName = { district: 'District', block: 'Block', cluster: 'Cluster', school: 'School' };
+    const levelName = { district: 'District', block: 'Block', cluster: 'Cluster', school: 'School', ac: 'LAC' };
     // V6 Module 9: school ratings
     let colourBy = document.querySelector('input[name="colourBy"]:checked')?.value || 'status'; // V13: ?colour=rating from the Rating Report
     const showRating = cfg.showRating !== false; // Modification V9: ratings hidden unless RATING_DISPLAY=true
@@ -163,6 +168,7 @@ if (el) {
                 : await getJson(cfg.urls.areas.replace('__L__', level) + '?' + qs({ parent, ...filters() }));
             current = { level, parent };
             lastRows = data.rows;
+            const g = $(level === 'ac' ? 'fGroupAc' : 'fGroupArea'); if (g) g.checked = true; // 04-12-2026: Group by follows the view
             offices = data.offices || [];
             renderStats(data.totals);
             renderCrumbs(data.breadcrumb, level);
@@ -174,6 +180,7 @@ if (el) {
             if (focusSchool === null) picked = null; // a school chip only for the school picked in the search
             renderChips();
             syncOutline(data.outline || null, level);
+            refreshHeat(data.totals?.schools ?? data.rows.length);
         } catch (e) {
             window.toast?.(e.message, 'danger');
         } finally {
@@ -222,8 +229,10 @@ if (el) {
         key('net_no', t.net_no || 0); // 28-11-2026: internet connectivity
         key('net_ok', t.net_ok || 0);
         key('net_unknown', t.net_unknown || 0);
+        const cov = document.querySelector('[data-key="coverage"]');
+        if (cov) cov.textContent = `${t.coverage ?? 0}% of ${fmt(t.schools)}`;
         const day = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '');
-        $('mapKeyPeriod').textContent = `${day($('fFrom').value)} – ${day($('fTo').value)}`;
+        $('mapKeyPeriod').innerHTML = `<i class="bi bi-calendar3"></i>${day($('fFrom').value)} – ${day($('fTo').value)}`;
         noGpsCount = t.no_gps || 0;
         showNoGps(noGpsCount, 'Schools of this area without latitude / longitude: counted but not drawn on the map');
     }
@@ -272,13 +281,13 @@ if (el) {
                 ${showRating ? `<div class="mp-row"><i class="bi bi-star-half"></i><span>Average rating</span><span class="ms-auto">${r.rating ? ratingPill(r.rating) : '<span class="text-muted">Not rated</span>'}</span></div>
                 ${r.rating ? `<div class="mp-note">${fmt(r.rating.count)} rated inspection(s)</div>` : ''}` : ''}
                 ${r.net ? `<div class="mp-row"><i class="bi bi-wifi-off"></i><span>Internet</span><span class="ms-auto text-end"><b class="text-danger">${fmt(r.net.no)}</b> no · <b class="text-success">${fmt(r.net.ok)}</b> OK · ${fmt(r.net.unknown)} not surveyed</span></div>` : ''}
-                <div class="mp-row"><i class="bi bi-person-badge"></i><span>Officers</span><b class="ms-auto">${fmt(r.officers.total)}</b></div>
-                <button type="button" class="btn btn-primary btn-sm w-100 mt-2" data-drill="${r.id}"><i class="bi bi-zoom-in"></i>Open ${levelName[nextLevel[level]].toLowerCase()}s</button>
+                ${level === 'ac' ? '' : `<div class="mp-row"><i class="bi bi-person-badge"></i><span>Officers</span><b class="ms-auto">${fmt(r.officers.total)}</b></div>`}
+                <button type="button" class="btn btn-primary btn-sm w-100 mt-2" data-drill="${r.id}"><i class="bi bi-zoom-in"></i>${level === 'ac' ? 'Show this LAC' : `Open ${levelName[nextLevel[level]].toLowerCase()}s`}</button>
             </div></div>`;
     }
 
     function renderAreas(rows, level) {
-        if (level === 'district' && !districtsLoading && cfg.geojson?.districts) {
+        if (level === 'district' && !geo.districts && cfg.geojson?.districts) { // 04-12-2026: also when the Assam layer started the download
             loadDistricts().then(() => { if (geo.districts && current.level === 'district' && colourBy !== 'net') renderAreas(rows, level); }); // never over the Internet pins
         }
         schoolLayer.clearLayers();
@@ -541,7 +550,7 @@ if (el) {
         netSeq++; // drop a list still loading
         netDownloads(false);
         showNoGps(noGpsCount, 'Schools of this area without latitude / longitude: counted but not drawn on the map');
-        $('mapTableTitle').textContent = level === 'school' ? 'Schools in this cluster' : `${levelName[level]}-wise coverage and registered officers`;
+        $('mapTableTitle').textContent = level === 'school' ? 'Schools in this cluster' : level === 'ac' ? 'LAC-wise coverage' : `${levelName[level]}-wise coverage and registered officers`;
         const head = $('mapTableHead');
         const body = $('mapTableBody');
         if (level === 'school') {
@@ -567,7 +576,7 @@ if (el) {
             // 28-11-2026: merged columns: Inspected = count · % with the bar; Not done = pending (+ in progress); Officers = total (D · B · C)
             const heads = [`<th>${levelName[level]}</th>`, '<th class="text-end">Schools</th>', '<th class="map-cov-head">Inspected</th>',
                 '<th class="text-end" title="Not inspected yet in the period (of them, in progress shown below)">Not done</th>', showRating && '<th class="text-end">Avg rating</th>',
-                '<th class="text-end" title="Schools with no internet (of the schools surveyed)">No internet</th>', '<th class="text-end">Officers</th>'].filter(Boolean);
+                '<th class="text-end" title="Schools with no internet (of the schools surveyed)">No internet</th>', level !== 'ac' && '<th class="text-end">Officers</th>'].filter(Boolean);
             const officers = (o) => [['D', o.district], ['B', o.block], ['C', o.cluster]].filter(([, n]) => n).map(([k, n]) => `${k} ${fmt(n)}`).join(' · ');
             head.innerHTML = `<tr>${heads.join('')}</tr>`;
             body.innerHTML = rows.length ? rows.map((r) => `<tr data-row="${r.id}" class="cursor-pointer">
@@ -578,7 +587,7 @@ if (el) {
                 <td class="text-end">${fmt(r.pending + r.in_progress)}${r.in_progress ? `<div class="map-cell-sub">${fmt(r.in_progress)} in progress</div>` : ''}</td>
                 ${showRating ? `<td class="text-end">${r.rating ? ratingPill(r.rating) : '—'}</td>` : ''}
                 <td class="text-end">${r.net ? `<span class="${r.net.no ? 'text-danger fw-semibold' : ''}">${fmt(r.net.no)}</span><span class="text-muted"> / ${fmt(r.net.no + r.net.ok)}</span>` : '—'}</td>
-                <td class="text-end"><b>${fmt(r.officers.total)}</b>${officers(r.officers) ? `<div class="map-cell-sub">${officers(r.officers)}</div>` : ''}</td></tr>`).join('')
+                ${level === 'ac' ? '' : `<td class="text-end"><b>${fmt(r.officers.total)}</b>${officers(r.officers) ? `<div class="map-cell-sub">${officers(r.officers)}</div>` : ''}</td>`}</tr>`).join('')
                 : `<tr><td colspan="${heads.length}" class="text-muted p-3">No areas with schools here.</td></tr>`;
         }
     }
@@ -619,6 +628,9 @@ if (el) {
     $('fBlock').addEventListener('change', (e) => (e.target.value ? load('cluster', +e.target.value) : load('block', +$('fDistrict').value || start.parent)));
     $('fCluster').addEventListener('change', (e) => (e.target.value ? load('school', +e.target.value) : load('cluster', +$('fBlock').value || start.parent)));
     ['fOfficer', 'fFrom', 'fTo', 'fAc', 'fStatus', 'fNoNet'].forEach((id) => $(id)?.addEventListener('change', () => load(current.level, current.parent)));
+    // 04-12-2026 (later): Group by District-wise (the officer's own start view) or LAC-wise
+    $('fGroup')?.addEventListener('change', () => (document.querySelector('input[name="mfGroup"]:checked')?.value === 'ac'
+        ? load('ac', null) : load(start.level, start.parent)));
 
     /* ---- 04-12-2026 (user request): the LAC select lists the LACs of the district in view (all when none) ---- */
     function syncAcs(districtId) {
@@ -667,7 +679,7 @@ if (el) {
         $('fOfficer').value = '';
         resetPeriod();
         if ($('fAc')) $('fAc').value = '';
-        if ($('fStatus')) $('fStatus').value = '';
+        setStatus('');
         if ($('fNoNet')) $('fNoNet').checked = false;
         $('fSchool').value = '';
         load(start.level, start.parent);
@@ -712,7 +724,16 @@ if (el) {
     $('fOffices')?.addEventListener('change', renderOffices);
 
     /* ---- drill-down from popups and table rows ---- */
-    const drill = (id) => (current.level === 'school' ? null : load(nextLevel[current.level], id));
+    const drill = (id) => {
+        if (current.level === 'school') return null;
+        // 04-12-2026: an LAC → the usual District → Block → Cluster view, filtered to that LAC
+        if (current.level === 'ac') {
+            const ac = $('fAc');
+            if (ac) { ac.value = String(id); }
+            return load(start.level, start.parent).then(renderChips);
+        }
+        return load(nextLevel[current.level], id);
+    };
     map.on('popupopen', (e) => {
         e.popup.getElement()?.querySelector('[data-drill]')?.addEventListener('click', (ev) => drill(+ev.currentTarget.dataset.drill));
         bindDirectionsPanel(e.popup.getElement()?.querySelector('.si-dir'), directions);
@@ -759,23 +780,29 @@ if (el) {
             if (!i || !areaKind[c.level]) return;
             const back = crumbsNow[i - 1];
             const locked = order.indexOf(back.level) < order.indexOf(start.level); // above the officer's own area
-            chips.push({ cls: 'area', label: areaKind[c.level], value: c.name, clear: locked ? null : () => load(back.level, back.parent) });
+            if (!locked) chips.push({ cls: 'area', label: areaKind[c.level], value: c.name, clear: () => load(back.level, back.parent) }); // 04-12-2026: fixed areas are in the breadcrumb only
         });
         if (picked) chips.push({ cls: 'school', label: 'School', value: picked.name, clear: () => { picked = null; $('fSchool').value = ''; renderChips(); } });
         const off = $('fOfficer');
         if (off.value) chips.push({ cls: 'officer', label: 'Officer', value: off.selectedOptions[0]?.textContent.trim(), clear: () => { off.value = ''; off.dispatchEvent(new Event('change')); } });
         const changedDates = $('fFrom').value !== $('fFrom').defaultValue || $('fTo').value !== $('fTo').defaultValue;
-        chips.push({ cls: 'period', label: 'Period', value: `${longDay($('fFrom').value)} – ${longDay($('fTo').value)}`,
-            clear: changedDates ? () => { resetPeriod(); load(current.level, current.parent); } : null });
+        // 04-12-2026: the period is always on the map (key bar); a chip only when it was changed
+        if (changedDates) chips.push({ cls: 'period', label: 'Period', value: `${longDay($('fFrom').value)} – ${longDay($('fTo').value)}`,
+            clear: () => { resetPeriod(); load(current.level, current.parent); } });
         // 04-12-2026: LAC, status, No internet
         const ac = $('fAc');
         if (ac?.value) chips.push({ cls: 'area', label: 'LAC', value: ac.selectedOptions[0]?.textContent.trim(), clear: () => { ac.value = ''; ac.dispatchEvent(new Event('change')); } });
-        const st = $('fStatus');
-        if (st?.value) chips.push({ cls: 'officer', label: 'Status', value: st.selectedOptions[0]?.textContent.trim(), clear: () => { st.value = ''; st.dispatchEvent(new Event('change')); } });
+        if (statusVal()) chips.push({ cls: 'officer', label: 'Status', value: statusVal() === 'inspected' ? 'Inspected' : 'Pending', clear: () => { setStatus(''); $('fStatus').dispatchEvent(new Event('change')); } });
+        if (current.level === 'ac') chips.push({ cls: 'area', label: 'Group', value: 'LAC-wise', clear: () => load(start.level, start.parent) });
         const nn = $('fNoNet');
         if (nn?.checked) chips.push({ cls: 'net', label: 'Internet', value: 'No internet only', clear: () => { nn.checked = false; nn.dispatchEvent(new Event('change')); } });
         if (colourBy === 'rating' || colourBy === 'net') chips.push({ cls: colourBy === 'net' ? 'net' : 'rating', label: 'Colour', value: colourBy === 'net' ? 'Internet' : 'Rating', clear: () => { const r = $('colourStatus'); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } } });
         const anything = chips.some((c) => c.clear) || current.level !== start.level || current.parent !== start.parent;
+        // 04-12-2026 (later): the number of active filters on the panel header; the chips row only when there is a chip
+        const n = chips.filter((c) => c.clear).length;
+        const cnt = $('mfCount');
+        if (cnt) { cnt.textContent = String(n); cnt.hidden = !n; }
+        box.hidden = !chips.length;
         box.innerHTML = '<span class="map-chips-label"><i class="bi bi-funnel"></i>Showing</span>'
             + chips.map((c, i) => `<span class="map-chip is-${c.cls}"><span class="map-chip-k">${esc(c.label)}</span><b>${esc(c.value || '')}</b>${c.clear
                 ? `<button type="button" class="map-chip-x" data-chip="${i}" aria-label="Clear ${esc(c.label)}" title="Clear"><i class="bi bi-x-lg"></i></button>` : ''}</span>`).join('')
@@ -800,7 +827,8 @@ if (el) {
         $('mapLayout').classList.toggle('filters-off', !on);
         if (filtersBtn) {
             filtersBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            filtersBtn.innerHTML = on ? '<i class="bi bi-layout-sidebar-inset"></i><span>Hide filters</span>' : '<i class="bi bi-funnel"></i><span>Show filters</span>';
+            filtersBtn.innerHTML = on ? '<i class="bi bi-layout-sidebar-inset"></i><span class="visually-hidden">Hide filters</span>' : '<i class="bi bi-funnel"></i><span class="visually-hidden">Show filters</span>';
+            filtersBtn.title = on ? 'Hide the filter panel' : 'Show the filter panel';
         }
         setTimeout(() => map.invalidateSize(), 60);
     };
@@ -823,7 +851,8 @@ if (el) {
         document.body.classList.toggle('map-full-open', on);
         if (fullBtn) {
             fullBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            fullBtn.innerHTML = on ? '<i class="bi bi-fullscreen-exit"></i><span>Exit full screen</span>' : '<i class="bi bi-arrows-fullscreen"></i><span>Full screen</span>';
+            fullBtn.innerHTML = on ? '<i class="bi bi-fullscreen-exit"></i><span class="visually-hidden">Exit full screen</span>' : '<i class="bi bi-arrows-fullscreen"></i><span class="visually-hidden">Full screen</span>';
+            fullBtn.title = on ? 'Exit full screen' : 'Show the map on the full screen';
         }
         setTimeout(() => map.invalidateSize(), 120);
     };
@@ -849,6 +878,89 @@ if (el) {
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && layout.classList.contains('map-full-fixed')) { layout.classList.remove('map-full-fixed'); paintFull(); } });
     window.addEventListener('resize', () => map.invalidateSize());
 
+    /* ---- 04-12-2026 (user request): heat map of the schools in view (on by itself above cfg.heatAuto schools, unless the
+       user chose; localStorage si-map-heat) ---- */
+    const heatLayer = L.heatLayer([], { radius: 18, blur: 15, maxZoom: 12, minOpacity: 0.3,
+        gradient: { 0.2: '#1e9b4b', 0.45: '#c0ca33', 0.65: '#f39223', 0.85: '#e8590c', 1: '#d93025' } });
+    let heatPref = null;
+    try { heatPref = localStorage.getItem('si-map-heat'); } catch { /* private mode */ }
+    let heatSeq = 0;
+    const heatWanted = (n) => (heatPref ? heatPref === 'on' : n > (cfg.heatAuto || 2000));
+    const paintHeat = (on) => {
+        if ($('fHeat')) $('fHeat').checked = on;
+        document.querySelector('[data-heat-legend]')?.classList.toggle('d-none', !on);
+    };
+    async function refreshHeat(n) {
+        const on = heatWanted(n);
+        paintHeat(on);
+        if (!on) { map.removeLayer(heatLayer); return; }
+        const seq = ++heatSeq;
+        try {
+            const data = await getJson(cfg.urls.heat + '?' + qs({ level: current.level, parent: current.parent, ...filters() }));
+            if (seq !== heatSeq) return;
+            heatLayer.setLatLngs(data.points);
+            if (!map.hasLayer(heatLayer)) heatLayer.addTo(map);
+        } catch (e) { /* the map works without the heat layer */ }
+    }
+    const lastCount = () => Number(document.querySelector('[data-key="coverage"]')?.textContent.split('of ')[1]?.replace(/,/g, '')) || 0;
+    const chooseHeat = (on) => {
+        heatPref = on ? 'on' : 'off';
+        try { localStorage.setItem('si-map-heat', heatPref); } catch { /* private mode */ }
+        refreshHeat(lastCount());
+    };
+    $('fHeat')?.addEventListener('change', (e) => chooseHeat(e.target.checked));
+
+    /* ---- 04-12-2026 (user request): Assam layer for everyone: the land outside Assam greyed, the district lines
+       (the State-wide view keeps its coloured districts on top); localStorage si-map-assam ---- */
+    map.createPane('assamMask').style.zIndex = 350;
+    map.getPane('assamMask').style.pointerEvents = 'none';
+    const assamLayer = L.featureGroup();
+    let assamOn = true;
+    try { assamOn = localStorage.getItem('si-map-assam') !== 'off'; } catch { /* private mode */ }
+    let assamDrawn = false;
+    function drawAssam() {
+        if (assamDrawn || !geo.state) return;
+        assamDrawn = true;
+        const rings = [];
+        (geo.state.features || [geo.state]).forEach((f) => {
+            const g = f.geometry || f;
+            const polys = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : [];
+            polys.forEach((p) => rings.push(p[0].map(([lng, lat]) => [lat, lng])));
+        });
+        if (rings.length) {
+            L.polygon([[[-89, -179], [-89, 179], [89, 179], [89, -179]], ...rings],
+                { pane: 'assamMask', interactive: false, stroke: false, fillColor: '#334155', fillOpacity: 0.28 }).addTo(assamLayer);
+        }
+        loadDistricts().then(() => {
+            if (!geo.districts) return;
+            L.geoJSON(geo.districts, {
+                interactive: false,
+                style: { color: '#1565c0', weight: 0.8, opacity: 0.55, fill: false, dashArray: '3 3' },
+            }).addTo(assamLayer);
+        });
+    }
+    const paintAssam = () => {
+        if ($('fAssam')) $('fAssam').checked = assamOn;
+        if (assamOn) { drawAssam(); if (!map.hasLayer(assamLayer)) assamLayer.addTo(map); } else map.removeLayer(assamLayer);
+    };
+    const chooseAssam = (on) => {
+        assamOn = on;
+        try { localStorage.setItem('si-map-assam', on ? 'on' : 'off'); } catch { /* private mode */ }
+        paintAssam();
+    };
+    $('fAssam')?.addEventListener('change', (e) => chooseAssam(e.target.checked));
+    // the same two switches in the layer control on the map
+    if (layerCtl) {
+        layerCtl.addOverlay(heatLayer, 'Heat map');
+        layerCtl.addOverlay(assamLayer, 'Assam districts');
+        map.on('overlayadd overlayremove', (e) => {
+            // the control also reports our own add / remove: act only when it differs from the panel switch (a click on the map)
+            const on = e.type === 'overlayadd';
+            if (e.layer === heatLayer && on !== !!$('fHeat')?.checked) chooseHeat(on);
+            if (e.layer === assamLayer && on !== assamOn) chooseAssam(on);
+        });
+    }
+
     (async () => {
         // boundaries are optional: the map works without them. The state outline is drawn first; the district
         // polygons load alongside it only when the map opens state-wide (otherwise on first use, see renderAreas)
@@ -857,8 +969,9 @@ if (el) {
             try { geo.state = await getJson(cfg.geojson.state); } catch (e) { geo.state = null; }
         }
         if (geo.state) {
-            stateLayer = L.geoJSON(geo.state, { interactive: false, style: { color: '#1565c0', weight: 2, fill: false, opacity: 0.8 } }).addTo(map);
+            stateLayer = L.geoJSON(geo.state, { interactive: false, style: { color: '#0d47a1', weight: 2.5, fill: false, opacity: 0.9 } }).addTo(map);
         }
+        paintAssam();
         // state-wide users also get the district list for the select, other users start lower
         if (start.level !== 'district') {
             $('fDistrict').disabled = true;

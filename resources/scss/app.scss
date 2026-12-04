@@ -836,6 +836,17 @@ $ticker-red: #e53935;
     span { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: .62rem; font-weight: 600; color: #1565c0; } }
 .dash-empty { text-align: center; color: #64748b; font-size: .8rem; padding: 1.5rem 1rem;
     i { display: block; font-size: 1.6rem; color: #b6c6dc; margin-bottom: .35rem; } }
+// 04-12-2026 (user request "all boxes aligned"): panels are flex columns (pager / footer at the bottom); Today's schools keeps
+// the height of 5 rows on every page; on xl the last box of each column stretches so both columns end on one line
+.dash-panel-flex { display: flex; flex-direction: column; min-width: 0; }
+.dash-panel-body.is-5 { min-height: calc(5 * 3.55rem); }
+.dash-panel-flex > .dash-pager { margin-top: auto; }
+.dash-pager .pagination { margin: 0; justify-content: center; }
+@include media-breakpoint-up(xl) {
+    .dash-stack-fill { height: 100%; }
+    .dash-stack-fill > :last-child { flex: 1 1 auto; }
+    .dash-stack-fill > .row:last-child > [class*="col-"] > .dash-panel { height: 100%; }
+}
 // ---------- Location Master: coordinates ----------
 .geo-chip { align-items: center; gap: .3rem; padding: .25rem .6rem; border-radius: 999px; font-size: .72rem; white-space: nowrap;
     background: rgba($primary, .06); color: $primary; text-decoration: none; font-variant-numeric: tabular-nums;
@@ -2284,6 +2295,102 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     &[open] > summary::after { transform: rotate(-135deg); } }
 // Leaflet layer control in the theme
 .si-map .leaflet-control-layers { border: 0; border-radius: .6rem; box-shadow: 0 4px 14px -4px rgba(15, 23, 42, .3); font-size: .8rem; }
+
+/* ---------- 04-12-2026 (user request, later): Map View, cleaner and as tall as the screen ----------
+   - top bar: the logos (no sidebar on this page)
+   - the map card fills the screen below the top bar; the colour key and the legend float on the map
+   - the filter panel: gradient header with the active-filter count, sections with captions, segmented controls */
+.topbar-brand { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; text-decoration: none; padding-right: .7rem; margin-right: .1rem; border-right: 1px solid $border-color;
+    img { height: 30px; width: auto; }
+    > span { flex-direction: column; line-height: 1.1; font-weight: 700; font-size: .8rem; color: #0d47a1; white-space: nowrap;
+        small { font-weight: 500; font-size: .64rem; color: #64748b; } }
+    @include media-breakpoint-down(md) { padding-right: .4rem; img { height: 26px; } img + img { display: none; } } }
+
+.app-content:has(.map-page) { padding: .5rem .5rem calc(var(--si-bottomnav-h) + .75rem);
+    @include media-breakpoint-up(lg) { padding: .6rem .75rem 1rem; } }
+.map-page {
+    .map-card { border: 0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 32px -20px rgba(15, 23, 42, .35); }
+    .map-card > .card-body { padding: .5rem; display: flex; flex-direction: column; min-height: 0; }
+    .map-toolbar { display: flex; align-items: center; gap: .4rem; margin-bottom: .4rem; min-height: 34px; flex: 0 0 auto; }
+    .btn-icon-sm { width: 34px; height: 34px; min-height: 34px; padding: 0; justify-content: center; align-items: center; }
+    .map-crumbs { font-size: .8rem; font-weight: 500; }
+    .map-chips { flex: 0 0 auto; margin-bottom: .4rem; &[hidden] { display: none; } }
+    .map-stage { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .map-stage .si-map { flex: 1 1 auto; height: auto; min-height: 0; border-radius: .75rem; }
+    .map-list { border: 0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 32px -20px rgba(15, 23, 42, .3); overflow: hidden; }
+}
+// desktop: the map card is exactly the screen height below the top bar; the panel beside it the same
+@include media-breakpoint-up(lg) {
+    .map-page:not(.is-full) .map-card { height: calc(100vh - var(--si-topbar-h) - 1.6rem); height: calc(100dvh - var(--si-topbar-h) - 1.6rem); min-height: 420px; }
+    .map-page:not(.is-full) .map-panel { top: calc(var(--si-topbar-h) + .6rem); height: calc(100vh - var(--si-topbar-h) - 1.6rem); height: calc(100dvh - var(--si-topbar-h) - 1.6rem);
+        max-height: none; min-height: 420px; }
+}
+@include media-breakpoint-down(lg) {
+    .map-page:not(.is-full) .map-stage { flex: 0 0 auto; height: calc(100dvh - var(--si-topbar-h) - var(--si-bottomnav-h) - 5.5rem); min-height: 340px; }
+}
+.map-layout.is-full .map-card > .card-body > .map-stage { flex: 1 1 auto; min-height: 240px; }
+.map-layout.is-full .map-stage .si-map { height: auto !important; }
+
+// the colour key and counts floating on the map (top left, beside the zoom buttons)
+.map-keybar.map-float-key { position: absolute; z-index: 500; top: .6rem; left: 3.3rem; max-width: calc(100% - 7rem); margin: 0; padding: .3rem; gap: .3rem;
+    background: rgba(255, 255, 255, .88); backdrop-filter: saturate(180%) blur(8px); border: 0; border-radius: .8rem; box-shadow: 0 4px 16px -6px rgba(15, 23, 42, .35);
+    .key { padding: .18rem .55rem; font-size: .72rem; gap: .3rem; }
+    .key-cov { background: linear-gradient(135deg, #0d47a1, #1565c0); color: #fff; border: 0; b { color: #fff; } }
+    .key-period { color: #475569; background: #f1f5f9; border: 0; i { font-size: .7rem; } }
+    @include media-breakpoint-down(md) { left: .5rem; top: 4.6rem; max-width: calc(100% - 1rem); .key { font-size: .68rem; padding: .15rem .45rem; } } }
+// the legend floating at the bottom left
+.map-legend-box.map-float-legend { position: absolute; z-index: 500; left: .6rem; bottom: 1.6rem; max-width: 15.5rem; max-height: 62%; overflow: auto; padding: .45rem .75rem;
+    border: 0; background: rgba(255, 255, 255, .95); backdrop-filter: blur(8px); border-radius: .8rem; box-shadow: 0 6px 20px -8px rgba(15, 23, 42, .4); font-size: .74rem;
+    > summary { margin: 0; font-size: .76rem; gap: .35rem; }
+    &[open] > summary { margin-bottom: .3rem; }
+    .map-legend > div > div { margin-bottom: .15rem; } }
+.mf-legend-cap { font-weight: 700; font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin: .45rem 0 .2rem; }
+.heat-scale { height: 8px; border-radius: 999px; margin: .25rem 0 .15rem; background: linear-gradient(90deg, #1e9b4b, #c0ca33, #f39223, #e8590c, #d93025); }
+.map-stage .map-loading { top: auto; bottom: 1.6rem; right: 50%; transform: translateX(50%); }
+
+// the filter panel
+.map-panel.card { border: 0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 32px -20px rgba(15, 23, 42, .35); scrollbar-width: thin;
+    > .card-body { display: block; padding: .1rem .95rem .9rem; } }
+.mp-panel-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: .6rem; padding: .7rem .8rem .7rem .95rem; color: #fff; font-weight: 600; font-size: .9rem;
+    background: linear-gradient(135deg, #0d47a1 0%, #1565c0 55%, #1e9b4b 130%); border-radius: 1rem 1rem 0 0;
+    .mp-panel-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(255, 255, 255, .18); font-size: .9rem; }
+    .mf-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 .35rem; margin-left: .3rem; border-radius: 999px; font-size: .68rem; font-weight: 700;
+        background: $warning; color: #fff; vertical-align: 1px; &[hidden] { display: none; } }
+    .mp-reset { display: inline-flex; align-items: center; gap: .3rem; border: 0; border-radius: 999px; padding: .3rem .7rem; font-size: .74rem; font-weight: 600;
+        color: #fff; background: rgba(255, 255, 255, .16); transition: background .15s; &:hover { background: rgba(255, 255, 255, .3); } } }
+.mf-sec { display: grid; gap: .55rem; padding: .85rem 0 .2rem;
+    & + .mf-sec { border-top: 1px solid #eef2f7; margin-top: .6rem; } }
+.mf-cap { display: flex; align-items: center; gap: .45rem; margin: 0; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #64748b;
+    i { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: rgba($primary, .1); color: $primary; font-size: .72rem; } }
+.mf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.map-panel {
+    .form-label { font-size: .72rem; font-weight: 600; color: #475569; margin-bottom: .25rem !important; }
+    .form-select, .form-control { background-color: #f6f8fb; border-color: #e3e8ef; border-radius: .6rem;
+        &:hover:not(:disabled) { border-color: #cbd5e1; }
+        &:focus { background-color: #fff; border-color: $primary; box-shadow: 0 0 0 .2rem rgba($primary, .12); }
+        &:disabled { background-color: #f1f4f8; } }
+    .mf-switch { padding: .1rem 0 .1rem 2.6em; }
+}
+.mf-search { position: relative;
+    > i { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; font-size: .85rem; }
+    .form-control { padding-left: 2.1rem; } }
+.mf-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px; background: #eef2f7; border-radius: .7rem;
+    label { display: flex; align-items: center; justify-content: center; gap: .3rem; min-height: 34px; padding: .25rem .35rem; margin: 0; border-radius: .55rem;
+        font-size: .78rem; font-weight: 600; color: #475569; cursor: pointer; text-align: center; line-height: 1.15; transition: background .15s, color .15s, box-shadow .15s;
+        &:hover { color: $primary; } }
+    .btn-check:checked + label { background: #fff; color: $primary; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+    .btn-check:disabled + label { opacity: .45; cursor: not-allowed; }
+    .btn-check:focus-visible + label { outline: 2px solid rgba($primary, .5); outline-offset: 1px; }
+    @include media-breakpoint-down(md) { label { min-height: 40px; } } }
+// base maps: picture tiles with the name on them
+.map-panel .map-layer-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.map-panel .map-layer-btn { position: relative; display: flex; align-items: flex-end; height: 50px; padding: 0; overflow: hidden; border-radius: .6rem;
+    .ml-thumb { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+    .ml-name { position: relative; width: 100%; padding: .55rem .3rem .2rem; color: #fff; font-size: .66rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+        background: linear-gradient(transparent, rgba(15, 23, 42, .6)); }
+    &.active { border-color: $primary; box-shadow: 0 0 0 2px $primary; .ml-name { background: linear-gradient(transparent, rgba($primary, .85)); } } }
+.ml-voyager .ml-thumb { background: linear-gradient(35deg, transparent 46%, #f9c87c 46% 52%, transparent 52%), linear-gradient(-60deg, transparent 47%, #fff 47% 53%, transparent 53%), linear-gradient(135deg, #dff0d6, #faf6ef 55%, #9fd0e8); }
+.ml-dark .ml-thumb { background: linear-gradient(35deg, transparent 47%, #4b5563 47% 52%, transparent 52%), linear-gradient(-60deg, transparent 48%, #374151 48% 52%, transparent 52%), linear-gradient(135deg, #1f2937, #111827 60%, #0b1220); }
 
 // ---------- Map View: school and area popups (item 1) ----------
 .leaflet-popup-content-wrapper:has(.map-pop) { padding: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .3); }

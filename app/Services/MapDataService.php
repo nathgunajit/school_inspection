@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  */
 class MapDataService
 {
-    public const LEVELS = ['district', 'block', 'cluster'];
+    public const LEVELS = ['district', 'block', 'cluster', 'ac']; // 04-12-2026: 'ac' = LAC-wise (no parent)
 
     public function __construct(private JurisdictionService $j) {}
 
@@ -90,6 +90,9 @@ class MapDataService
     public function breadcrumb(string $level, ?int $parent): array
     {
         $crumbs = [['level' => 'district', 'parent' => null, 'name' => 'Assam']];
+        if ($level === 'ac') {
+            return [...$crumbs, ['level' => 'ac', 'parent' => null, 'name' => 'LAC-wise']];
+        }
         if ($parent === null) {
             return $crumbs;
         }
@@ -141,16 +144,17 @@ class MapDataService
                     avg(schools.latitude) as lat, avg(schools.longitude) as lng", array_merge($ib, $ib, $pb))
                 ->groupBy("schools.$col")->get()->keyBy('area_id');
 
-            $model = ['district' => District::class, 'block' => Block::class, 'cluster' => Cluster::class][$level];
-            $fk = ['district' => 'state_id', 'block' => 'district_id', 'cluster' => 'block_id'][$level];
+            $model = ['district' => District::class, 'block' => Block::class, 'cluster' => Cluster::class, 'ac' => \App\Models\AssemblyConstituency::class][$level];
+            $fk = ['district' => 'state_id', 'block' => 'district_id', 'cluster' => 'block_id', 'ac' => null][$level];
+            $isAc = $level === 'ac'; // 04-12-2026 (user request): LAC-wise view, every LAC with schools in the jurisdiction
             $areas = $model::query()->where('is_active', true)
-                ->when($parent !== null, fn ($q) => $q->where($fk, $parent))
+                ->when($parent !== null && $fk, fn ($q) => $q->where($fk, $parent))
                 // 04-12-2026: with a LAC / status / No internet filter only the areas that have matching schools
-                ->whereIn('id', self::narrowed($filters) ? $rows->keys() : $rows->keys()->merge($this->visibleAreaIds($user, $level)))
-                ->orderBy('name')->get(['id', 'code', 'name', 'latitude', 'longitude', ...($level === 'district' ? ['boundary_name'] : [])]);
+                ->whereIn('id', self::narrowed($filters) || $isAc ? $rows->keys()->filter() : $rows->keys()->merge($this->visibleAreaIds($user, $level)))
+                ->orderBy('name')->get(['id', 'code', 'name', ...($isAc ? [] : ['latitude', 'longitude']), ...($level === 'district' ? ['boundary_name'] : [])]);
             $boundaries = app(DistrictBoundaryService::class);
 
-            $officers = $this->officerCounts($user, $level, $areas->pluck('id')->all());
+            $officers = $isAc ? [] : $this->officerCounts($user, $level, $areas->pluck('id')->all());
             $ratings = $this->areaRatings($col, $areas->pluck('id')->all(), $filters, $user);
             // 28-11-2026: schools with / without internet (ConnectivitySurvey, NET_01 of the inspections in the period)
             $net = app(ConnectivitySurvey::class)->areaCounts($user, $col, $areas->pluck('id')->all(), $filters['from'], $filters['to'], $this->narrowSchoolIds($user, $filters));
@@ -167,8 +171,8 @@ class MapDataService
                     'name' => $a->name, // matched to boundary names in map.js
                     'label' => $a->label,
                     // the centre of the area's schools; a district / block point is its office (offices()), used only when there are no schools with GPS
-                    'lat' => $r?->lat !== null ? round((float) $r->lat, 6) : $a->latitude,
-                    'lng' => $r?->lng !== null ? round((float) $r->lng, 6) : $a->longitude,
+                    'lat' => $r?->lat !== null ? round((float) $r->lat, 6) : ($a->latitude ?? null),
+                    'lng' => $r?->lng !== null ? round((float) $r->lng, 6) : ($a->longitude ?? null),
                     'schools' => $total,
                     'inspected' => $inspected,
                     'in_progress' => $progress,
@@ -390,6 +394,33 @@ class MapDataService
 
         return ['no' => $n['no'], 'ok' => $n['ok'], 'unknown' => max(0, $schools - $surveyed), 'no_pct' => $surveyed ? round($n['no'] * 100 / $surveyed, 1) : null];
     }
+
+    /**
+     * 04-12-2026 (user request): heat map points of the schools in view, [lat, lng, weight] (weight 1; 0.6 for an inspected
+     * school when no status filter is set, so the heat shows where uninspected schools gather). Jurisdiction-scoped and
+     * filtered like the pins (schoolsQuery), at most HEAT_MAX points.
+     *
+     * @return array{points: list<array{0: float, 1: float, 2: float}>, count: int}
+     */
+    public function heatPoints(User $user, string $level, ?int $parent, array $filters): array
+    {
+        return $this->remember($user, ['heat', $level, $parent, $filters], function () use ($user, $level, $parent, $filters) {
+            [$insp, , $ib] = $this->statusSql($filters, $user);
+            $weighted = ! ($filters['status'] ?? null);
+            $rows = $this->schoolsQuery($user, $level, $parent, $filters)->toBase()
+                ->whereNotNull('schools.latitude')->whereNotNull('schools.longitude')
+                ->limit(self::HEAT_MAX)
+                ->selectRaw('schools.latitude as lat, schools.longitude as lng'.($weighted ? ", case when $insp then 1 else 0 end as done" : ''), $weighted ? $ib : [])
+                ->get();
+
+            return [
+                'points' => $rows->map(fn ($r) => [round((float) $r->lat, 5), round((float) $r->lng, 5), $weighted && $r->done ? 0.6 : 1])->all(),
+                'count' => $rows->count(),
+            ];
+        });
+    }
+
+    public const HEAT_MAX = 60000;
 
     // ------------------------------------------------------------------
 

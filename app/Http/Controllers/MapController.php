@@ -44,11 +44,13 @@ class MapController extends Controller
                 'center' => config('inspection.map.center'),
                 'zoom' => config('inspection.map.zoom'),
                 'layers' => config('inspection.map.layers'),
+                'heatAuto' => (int) config('inspection.map.heat_auto', 2000), // 04-12-2026: heat map on above this many schools
                 'geojson' => ['state' => $geo('state'), 'districts' => $geo('districts')],
                 'urls' => [
                     'areas' => route('map.areas', ['level' => '__L__']),
                     'schools' => route('map.schools'),
                     'netSchools' => route('map.net-schools'), // 28-11-2026: Internet colour list
+                    'heat' => route('map.heat'), // 04-12-2026: heat map
                     'netExport' => route('map.net-schools.export'),
                     'netPdf' => route('map.net-schools.export-pdf'),
                     'school' => route('schools.show', ['school' => '__ID__']),
@@ -89,6 +91,17 @@ class MapController extends Controller
             'totals' => $this->map->totals($rows, count($this->map->officers($user, $level, $parent))),
             'offices' => $this->map->offices($user, $level, $parent), // 23-11-2026: District / Block offices
         ]);
+    }
+
+    /**
+     * 04-12-2026 (user request): heat map points of the schools in view (level + parent as for areas(), 'school' = a
+     * cluster), with the same jurisdiction checks and filters.
+     */
+    public function heat(Request $request)
+    {
+        $s = $this->netScope($request);
+
+        return response()->json($this->map->heatPoints($s['user'], $s['level'], $s['parent'], $s['filters']));
     }
 
     /**

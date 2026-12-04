@@ -78,10 +78,10 @@ class DashboardController extends Controller
         $daily = app(\App\Services\DailySchoolListService::class);
         $todaySchools = $user->can('own_lists') && $daily->appliesTo($user) ? $daily->forOfficer($user) : null; // 04-12-2026: never for the State Admin
         $todayDrafts = $todaySchools ? $daily->openDrafts($user, $todaySchools['rows']->where('status', 'pending')->pluck('school_id')) : collect(); // 25-11-2026
-        // 04-12-2026 (user request): Today's schools 10 per page (?ts_page=); the heading still counts every school
+        // 04-12-2026 (user request): Today's schools 5 per page (was 10) (?ts_page=); the heading still counts every school
         $tsAll = $todaySchools ? $todaySchools['rows']->whereIn('status', ['pending', 'visited', 'skipped'])->values() : collect();
         $tsPage = new \Illuminate\Pagination\LengthAwarePaginator(
-            $tsAll->forPage($p = \Illuminate\Pagination\Paginator::resolveCurrentPage('ts_page'), 10)->values(), $tsAll->count(), 10, $p,
+            $tsAll->forPage($p = \Illuminate\Pagination\Paginator::resolveCurrentPage('ts_page'), 5)->values(), $tsAll->count(), 5, $p,
             ['path' => route('dashboard'), 'pageName' => 'ts_page', 'fragment' => 'today-schools'],
         );
 

@@ -130,6 +130,12 @@
             {{-- 04-12-2026 (user request): a page without the sidebar offers the menu (as an overlay) and the way home --}}
             <button type="button" class="btn btn-light topbar-nav-btn" data-toggle-sidebar aria-label="Open menu" title="Open the menu"><i class="bi bi-list fs-5"></i><span class="d-none d-lg-inline">Menu</span></button>
             <a href="{{ route('dashboard') }}" class="btn btn-light topbar-nav-btn" data-home-link aria-label="Home" title="Go to the home page (dashboard)"><i class="bi bi-house"></i><span class="d-none d-lg-inline">Home</span></a>
+            {{-- 04-12-2026 (user request): the logos in the top bar of a page without the sidebar --}}
+            <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="Samagra Shiksha Axom">
+                <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
+                <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async">
+                <span class="d-none d-md-flex">School Inspection<small>Samagra Shiksha Axom</small></span>
+            </a>
         @else
             <button class="btn btn-light btn-icon d-lg-none" data-toggle-sidebar aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
         @endif

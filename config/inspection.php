@@ -70,10 +70,15 @@ return [
         'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
         // 04-12-2026 (user request "attractive layer"): base maps the Map View can switch between (the first is the default).
         // 'labels' = an optional overlay drawn above the imagery (place names, boundaries).
+        // 04-12-2026: the first layer is the default for a new user (Voyager: colourful and clean); the choice is remembered
         'layers' => [
+            'voyager' => ['label' => 'Voyager', 'url' => 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+                'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>', 'maxZoom' => 19],
             'street' => ['label' => 'Street', 'url' => env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
                 'attribution' => env('MAP_TILE_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'), 'maxZoom' => 19],
             'light' => ['label' => 'Light', 'url' => 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+                'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>', 'maxZoom' => 19],
+            'dark' => ['label' => 'Dark', 'url' => 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
                 'attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>', 'maxZoom' => 19],
             'satellite' => ['label' => 'Satellite', 'url' => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
                 'attribution' => 'Imagery &copy; Esri, Maxar, Earthstar Geographics', 'maxZoom' => 19,
@@ -84,6 +89,7 @@ return [
         'center' => [26.2, 92.9],   // Assam
         'zoom' => 7,
         'cache_seconds' => (int) env('MAP_CACHE_SECONDS', 60),
+        'heat_auto' => (int) env('MAP_HEAT_AUTO', 2000), // 04-12-2026: the heat map turns on by itself above this many schools in view
         // Boundaries drawn when the files exist. Built from the KML files by `php artisan map:boundaries`.
         // District features match the District Master by property "code" or "name".
         'geojson' => [

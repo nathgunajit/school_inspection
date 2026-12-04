@@ -93,11 +93,11 @@
     {{-- 25-11-2026: work on the left, Calendar & Notices in the right rail --}}
     <div class="row g-4">
         <div class="col-xl-8">
-            <div class="dash-stack">
+            <div class="dash-stack dash-stack-fill">
                 {{-- V14 item 5: Today's schools --}}
                 @if ($todaySchools)
                     @php $tsRows = $tsAll; @endphp
-                    <div class="dash-panel tone-success" id="today-schools">
+                    <div class="dash-panel dash-panel-flex tone-success" id="today-schools">
                         <div class="dash-panel-head">
                             <h3><i class="bi bi-signpost-2"></i>Today's schools @if ($todaySchools['state'] === 'list')· {{ $tsRows->where('status', 'visited')->count() }} of {{ $tsRows->count() }} visited @endif</h3>
                             <a href="{{ route('today.index') }}">Open <i class="bi bi-arrow-right"></i></a>
@@ -108,6 +108,7 @@
                         @if ($todaySchools['state'] === 'off')
                             <div class="dash-empty"><i class="bi bi-calendar-heart"></i>{{ $todaySchools['reason'] }}. No schools today.</div>
                         @else
+                            <div class="dash-panel-body is-5">
                             @forelse ($tsPage as $r)
                                 <a href="{{ route('today.index') }}" class="dash-row">
                                     <span class="plan-no {{ $r->status === 'visited' ? 'is-done' : ($r->status === 'skipped' ? 'is-skipped' : '') }}">{{ $tsPage->firstItem() + $loop->index }}</span>
@@ -120,8 +121,9 @@
                             @empty
                                 <div class="dash-empty"><i class="bi bi-check2-all"></i>No schools listed for today.</div>
                             @endforelse
-                            {{-- 04-12-2026 (user request): 10 per page --}}
-                            @if ($tsPage->hasPages())<div class="dash-pager px-3 py-2">{{ $tsPage->onEachSide(1)->links() }}</div>@endif
+                            </div>
+                            {{-- 04-12-2026 (user request): 5 per page; the pager sits at the bottom of the box --}}
+                            @if ($tsPage->hasPages())<div class="dash-pager px-3 pt-2">{{ $tsPage->onEachSide(1)->links() }}</div>@endif
                         @endif
                     </div>
                 @endif
@@ -149,8 +151,8 @@
 
                 <div class="row g-4">
                     {{-- Recent submissions --}}
-                    <div class="col-md-7">
-                        <div class="dash-panel tone-success h-100">
+                    <div class="col-md-6">
+                        <div class="dash-panel dash-panel-flex tone-success h-100">
                             <div class="dash-panel-head">
                                 <h3><i class="bi bi-clock-history"></i>Recent submissions</h3>
                                 <a href="{{ route($user->can('own_lists') ? 'inspections.mine' : 'inspections.area') }}">View all <i class="bi bi-arrow-right"></i></a>
@@ -171,8 +173,8 @@
                     </div>
 
                     {{-- Drafts --}}
-                    <div class="col-md-5">
-                        <div class="dash-panel h-100">
+                    <div class="col-md-6">
+                        <div class="dash-panel dash-panel-flex h-100">
                             <div class="dash-panel-head">
                                 <h3><i class="bi bi-pencil-square"></i>Continue where you left off</h3>
                                 <a href="{{ route('inspections.mine', ['status' => 'draft']) }}">View all <i class="bi bi-arrow-right"></i></a>
@@ -197,7 +199,7 @@
 
         {{-- Right rail: Calendar & Notices --}}
         <div class="col-xl-4">
-            <div class="dash-stack">
+            <div class="dash-stack dash-stack-fill">
                 @include('dashboard.partials.calendar')
                 @include('dashboard.partials.notices')
             </div>

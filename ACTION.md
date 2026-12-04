@@ -4039,3 +4039,13 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `app/Http/Controllers/MapController.php` (`ac`, `status`, `nonet` validated; `acs`, `layers`; Internet list / PDF follow them), `app/Services/MapDataService.php` (`acs()`, `narrowSchoolIds()`, `noInternetIds()`, `schoolsQuery()` filters), `app/Services/ConnectivitySurvey.php` (optional school-ID subquery), `config/inspection.php` (`map.layers`).
 - Tests: new `MapFiltersTest`, `DashboardListLimitsTest`; `MapViewLayoutTest` updated; FEATURE_NOTES.md.
 - Verified: `npm run icons` + `npm run build`; `php artisan config:clear` + full `php artisan test`: 478 passed (6835 assertions).
+
+## 04-12-2026: Dashboard 5 per page and aligned boxes; Map View full height with logos, LAC-wise view, heat map, Assam layer and a new filter panel
+- User request: Today's schools at most 5 with pagination, all boxes aligned; Map View logo in the top bar, map as tall as the screen, Assam map layer, less space and text, State-style view for District / Block / Cluster / LAC (option chosen: LAC-wise view + outlines), attractive layers, heat map for many schools, a cleaner filter sidebar.
+- `DashboardController.php` (5 a page), `dashboard.blade.php` + `app.scss` (`.dash-panel-flex`, `.dash-panel-body.is-5`, `.dash-stack-fill`, 6 / 6 columns).
+- `components/layouts/app.blade.php`: `.topbar-brand` logos on no-sidebar pages.
+- `map/index.blade.php`, `map.js`, `app.scss`: full-height `.map-page`, floating key (coverage pill) and legend, panel sections, segmented Status (`mfStatus`) and Group by (`mfGroup`), Heat map / Assam districts switches and layer-control overlays.
+- `MapDataService.php` (`ac` level, `heatPoints()`), `MapController.php` (`heat()`, `heatAuto`), `ConnectivitySurvey.php` (`ac_id`), `routes/web.php` (`map.heat`), `config/inspection.php` (Voyager, Dark, `heat_auto`), `package.json` (`leaflet.heat`).
+- Tests: `DashboardListLimitsTest`, `MapViewLayoutTest`, `MapViewTest`, `MapFiltersTest` (+2); FEATURE_NOTES.md.
+- Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 480 passed (6852 assertions). Not checked in a browser.
+

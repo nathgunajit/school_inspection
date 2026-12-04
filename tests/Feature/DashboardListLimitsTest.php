@@ -8,7 +8,7 @@ use App\Models\DailyDisplaySetting;
 use App\Models\School;
 use Tests\TestCase;
 
-/** 04-12-2026 (user request): Today's schools 10 per page; Continue where you left off at most 5. */
+/** 04-12-2026 (user request): Today's schools 5 per page; Continue where you left off at most 5. */
 class DashboardListLimitsTest extends TestCase
 {
     private function moreSchools(Cluster $cluster, int $n): void
@@ -19,7 +19,7 @@ class DashboardListLimitsTest extends TestCase
         }
     }
 
-    public function test_todays_schools_show_ten_per_page(): void
+    public function test_todays_schools_show_five_per_page(): void
     {
         $cluster = Cluster::orderBy('id')->firstOrFail();
         $this->moreSchools($cluster, 12);
@@ -29,12 +29,12 @@ class DashboardListLimitsTest extends TestCase
 
         $page1 = $this->actingAs($crcc)->get(route('dashboard'))->assertOk()
             ->assertSee('0 of 12 visited')->assertSee('ts_page=2', false)->assertSee('id="today-schools"', false);
-        $this->assertSame(10, substr_count(explode('Today\'s plan', explode('id="today-schools"', $page1->getContent())[1])[0], 'class="plan-no'));
+        $this->assertSame(5, substr_count(explode('Today\'s plan', explode('id="today-schools"', $page1->getContent())[1])[0], 'class="plan-no'));
 
-        $page2 = $this->get(route('dashboard', ['ts_page' => 2]))->assertOk()->assertSee('0 of 12 visited');
-        $panel = explode('id="today-schools"', $page2->getContent())[1];
+        $page3 = $this->get(route('dashboard', ['ts_page' => 3]))->assertOk()->assertSee('0 of 12 visited');
+        $panel = explode('id="today-schools"', $page3->getContent())[1];
         $this->assertSame(2, substr_count(explode('Recent submissions', $panel)[0], 'class="plan-no'));
-        $this->assertStringContainsString('>11</span>', $panel); // numbering goes on from page 1
+        $this->assertStringContainsString('>11</span>', $panel); // numbering goes on from pages 1 and 2
     }
 
     public function test_continue_where_you_left_off_shows_at_most_five(): void
