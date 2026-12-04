@@ -178,8 +178,10 @@ class TodaySchoolsController extends Controller
         }
 
         if ($districtId && $request->boolean('reset')) {
-            DailyDisplaySetting::where('district_id', $districtId)->delete();
-            AuditLogger::log('daily_settings_reset', null, ['district_id' => $districtId]);
+            \Illuminate\Support\Facades\DB::transaction(function () use ($districtId) { // 04-12-2026
+                DailyDisplaySetting::where('district_id', $districtId)->delete();
+                AuditLogger::log('daily_settings_reset', null, ['district_id' => $districtId]);
+            });
             $this->refreshLists($districtId);
 
             return back()->with('success', 'This district now follows the state default.');
@@ -217,10 +219,14 @@ class TodaySchoolsController extends Controller
         }
 
         // 03-12-2026: weekly_off is no longer set here (Holiday Calendar); a new row still needs the NOT NULL column filled
-        $new = ! DailyDisplaySetting::where('district_id', $districtId)->exists();
-        $row = DailyDisplaySetting::updateOrCreate(['district_id' => $districtId], $data + ['updated_by' => $user->id]
-            + ($new ? ['weekly_off' => \App\Models\CalendarSetting::current()->weekly_off ?? [0]] : []));
-        AuditLogger::log('daily_settings_updated', $row, ['district_id' => $districtId] + $data);
+        $row = \Illuminate\Support\Facades\DB::transaction(function () use ($districtId, $data, $user) { // 04-12-2026: the settings row and its audit entry together
+            $new = ! DailyDisplaySetting::where('district_id', $districtId)->exists();
+            $row = DailyDisplaySetting::updateOrCreate(['district_id' => $districtId], $data + ['updated_by' => $user->id]
+                + ($new ? ['weekly_off' => \App\Models\CalendarSetting::current()->weekly_off ?? [0]] : []));
+            AuditLogger::log('daily_settings_updated', $row, ['district_id' => $districtId] + $data);
+
+            return $row;
+        });
         $this->refreshLists($districtId); // V15 item 8: every list made already follows the change at once
 
         return back()->with('success', "Today's schools settings saved".($districtId ? ' for the district' : '').'. Lists already made for today and the next day follow at once (schools already visited, skipped, started or assigned stay; a list locked by a started inspection is not changed).');

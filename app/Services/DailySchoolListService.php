@@ -337,12 +337,14 @@ class DailySchoolListService
         if (! DailyDisplaySetting::moduleOn()) {
             return;
         }
-        DailySchoolList::where('officer_id', $inspection->officer_id)->where('school_id', $inspection->school_id)
-            ->where('status', 'pending')->where('list_date', '<=', $inspection->inspection_date->toDateString())
-            ->update(['status' => 'visited', 'inspection_id' => $inspection->id, 'updated_at' => now()]);
-        // V15: a later list made ahead (next-day notice) no longer needs this school; that day's first view fills the gap
-        DailySchoolList::where('officer_id', $inspection->officer_id)->where('school_id', $inspection->school_id)->where('status', 'pending')
-            ->where('list_date', '>', $inspection->inspection_date->toDateString())->whereIn('source', ['auto', 'carried'])->delete();
+        DB::transaction(function () use ($inspection) { // 04-12-2026: visited and the later copies removed together
+            DailySchoolList::where('officer_id', $inspection->officer_id)->where('school_id', $inspection->school_id)
+                ->where('status', 'pending')->where('list_date', '<=', $inspection->inspection_date->toDateString())
+                ->update(['status' => 'visited', 'inspection_id' => $inspection->id, 'updated_at' => now()]);
+            // V15: a later list made ahead (next-day notice) no longer needs this school; that day's first view fills the gap
+            DailySchoolList::where('officer_id', $inspection->officer_id)->where('school_id', $inspection->school_id)->where('status', 'pending')
+                ->where('list_date', '>', $inspection->inspection_date->toDateString())->whereIn('source', ['auto', 'carried'])->delete();
+        });
     }
 
     public function skip(User $actor, DailySchoolList $row, string $reason): void
@@ -416,8 +418,10 @@ class DailySchoolListService
     public function remove(User $actor, DailySchoolList $row): void
     {
         $this->ensureChangeable($actor, $row);
-        AuditLogger::log('daily_list_removed', $row, ['officer_id' => $row->officer_id, 'school_id' => $row->school_id, 'date' => $row->list_date, 'source' => $row->source]);
-        $row->delete();
+        DB::transaction(function () use ($row) { // 04-12-2026: the audit entry and the delete together (the notice after)
+            AuditLogger::log('daily_list_removed', $row, ['officer_id' => $row->officer_id, 'school_id' => $row->school_id, 'date' => $row->list_date, 'source' => $row->source]);
+            $row->delete();
+        });
         $this->tell($row->officer, $row->list_date, ($row->school?->name ?? 'A school').' removed from your list', $actor);
     }
 
@@ -480,9 +484,11 @@ class DailySchoolListService
             throw ValidationException::withMessages(['unlock_reason' => 'This list is not locked.']);
         }
         $reason = trim($reason);
-        DB::table('daily_school_list_days')->where('officer_id', $officer->id)->where('list_date', $day)
-            ->update(['unlocked_at' => now(), 'unlocked_by' => $admin->id, 'unlock_reason' => mb_substr($reason, 0, 200), 'updated_at' => now()]);
-        AuditLogger::log('daily_list_unlocked', null, ['officer_id' => $officer->id, 'date' => $day, 'reason' => $reason]);
+        DB::transaction(function () use ($officer, $day, $admin, $reason) { // 04-12-2026: the unlock and its audit entry together
+            DB::table('daily_school_list_days')->where('officer_id', $officer->id)->where('list_date', $day)
+                ->update(['unlocked_at' => now(), 'unlocked_by' => $admin->id, 'unlock_reason' => mb_substr($reason, 0, 200), 'updated_at' => now()]);
+            AuditLogger::log('daily_list_unlocked', null, ['officer_id' => $officer->id, 'date' => $day, 'reason' => $reason]);
+        });
         $this->tell($officer, $day, 'Changes to your list were allowed: '.$reason, $admin);
     }
 

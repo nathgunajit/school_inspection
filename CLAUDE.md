@@ -66,6 +66,7 @@ Full per-module notes (what each feature does, files, routes, settings, dates) a
 - JS: import Bootstrap plugins only from `resources/js/bootstrap-lite.js`, never `from 'bootstrap'`; never import from `./app` in a module `app.js` imports (shared helpers in `util.js`). A new icon must be in the generated subset (`npm run icons`, `IconSubsetTest`).
 - Anything that deletes evidence files deletes `EvidenceStorage::withThumbs($paths)`.
 - Lazy loading throws in tests (N+1 guard): eager-load what a list prints. `QueryBudgetTest` caps main pages; raise a budget only with a reason in ACTION.md.
+- Multi-step writes and their audit entry go in one `DB::transaction` (04-12-2026). A new CHECK constraint follows migration `2026_12_04_000001` (MySQL only, skip a rule existing rows break). PDF views include `pdf/partials/header-styles` + `pdf/partials/header` (one header and footer for every report).
 - A new NOT NULL timestamp column on MySQL must not get `on update` (check `information_schema.COLUMNS.EXTRA`). Stored times are Asia/Kolkata.
 - Any new wizard save endpoint must be safe to replay (`row_uid`, offline queue).
 - Settings that change Today's Schools picks go into `DailyDisplaySetting::listStamp()`.

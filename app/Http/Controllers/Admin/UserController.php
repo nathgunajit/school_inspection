@@ -194,8 +194,10 @@ class UserController extends Controller
         $data = $request->validate(['permissions' => ['array'], 'permissions.*' => [Rule::in($allowed)]]);
 
         $ids = Permission::whereIn('slug', $data['permissions'] ?? [])->pluck('id');
-        $user->directPermissions()->sync($ids->mapWithKeys(fn ($id) => [$id => ['granted_by' => $request->user()->id, 'granted_at' => now()]])->all());
-        AuditLogger::log('permissions_changed', $user, ['permissions' => $data['permissions'] ?? []]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $ids, $request, $data) { // 04-12-2026: the sync (deletes + inserts) and the audit entry together
+            $user->directPermissions()->sync($ids->mapWithKeys(fn ($id) => [$id => ['granted_by' => $request->user()->id, 'granted_at' => now()]])->all());
+            AuditLogger::log('permissions_changed', $user, ['permissions' => $data['permissions'] ?? []]);
+        });
 
         return back()->with('success', 'Permissions updated.');
     }

@@ -57,9 +57,11 @@ class InspectionRuleController extends Controller
         $display = SchoolDisplaySetting::current();
         $near = ['radius_check' => $request->boolean('radius_check'), 'radius_m' => (int) ($data['radius_m'] ?? $display->radius_m)];
         $old = $row->only(['repeat_window', 'cross_level']) + $display->only(['radius_check', 'radius_m']);
-        $row->update($rules + ['updated_by' => $request->user()->id]);
-        $display->update($near + ['updated_by' => $request->user()->id]);
-        AuditLogger::log('inspection_rules_updated', $row, ['old' => $old, 'new' => $rules + $near]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($row, $display, $rules, $near, $old, $request) { // 04-12-2026: both settings rows and the audit entry together
+            $row->update($rules + ['updated_by' => $request->user()->id]);
+            $display->update($near + ['updated_by' => $request->user()->id]);
+            AuditLogger::log('inspection_rules_updated', $row, ['old' => $old, 'new' => $rules + $near]);
+        });
 
         return back()->with('success', 'Inspection rules saved. '.self::sentence($row).' '.$display->sentence());
     }

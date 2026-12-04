@@ -80,6 +80,8 @@ class RatingService
     }
 
     /** Rate every submitted v2 inspection (all, or only those not rated yet). Returns the number rated. */
+    // 04-12-2026: deliberately chunked, not one transaction: every rating is its own small write (rate() has its own
+    // transaction) and a re-run picks up where a stopped run left off; one transaction over every inspection would be too big.
     public function recalculate(bool $all = true): int
     {
         $scheme = $this->activeScheme();

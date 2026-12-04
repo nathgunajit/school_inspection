@@ -246,8 +246,10 @@ class ScheduleService
     public function reject(User $actor, InspectionSchedule $schedule, string $note): void
     {
         $this->review($actor, $schedule);
-        $schedule->update(['status' => ScheduleStatus::Rejected, 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'review_note' => $note]);
-        AuditLogger::log('schedule_rejected', $schedule, ['note' => $note]);
+        DB::transaction(function () use ($schedule, $actor, $note) { // 04-12-2026
+            $schedule->update(['status' => ScheduleStatus::Rejected, 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'review_note' => $note]);
+            AuditLogger::log('schedule_rejected', $schedule, ['note' => $note]);
+        });
     }
 
     /** Cancel a plan: its schools are freed for that day. */
@@ -319,11 +321,20 @@ class ScheduleService
                 'attachment_mime' => $file->getMimeType(),
             ];
         }
-        $schedule->update($attrs);
+        try { // 04-12-2026: the row and its audit entry together; a failed save removes the file just stored
+            DB::transaction(function () use ($schedule, $attrs, $ref) {
+                $schedule->update($attrs);
+                AuditLogger::log('schedule_order_attached', $schedule, ['order_ref' => $ref, 'file' => $attrs['attachment_name'] ?? $schedule->attachment_name]);
+            });
+        } catch (\Throwable $e) {
+            if (! empty($attrs['attachment_path'])) {
+                $disk->delete($attrs['attachment_path']);
+            }
+            throw $e;
+        }
         if ($file && $old && $old !== $schedule->attachment_path) {
             $disk->delete($old);
         }
-        AuditLogger::log('schedule_order_attached', $schedule, ['order_ref' => $ref, 'file' => $attrs['attachment_name'] ?? $schedule->attachment_name]);
     }
 
     /** Mark a planned school as skipped (by the officer or a higher officer), with a reason. */
@@ -333,9 +344,11 @@ class ScheduleService
         if (! $this->canManage($actor, $schedule->officer) || $schedule->status !== ScheduleStatus::Published || $item->status !== InspectionScheduleItem::PLANNED) {
             throw ValidationException::withMessages(['reason' => 'This visit cannot be skipped.']);
         }
-        $item->update(['status' => InspectionScheduleItem::SKIPPED]);
-        AuditLogger::log('schedule_item_skipped', $schedule, ['school_id' => $item->school_id, 'reason' => $reason]);
-        $this->completeIfDone($schedule);
+        DB::transaction(function () use ($item, $schedule, $reason) { // 04-12-2026: the visit and the plan's completion together
+            $item->update(['status' => InspectionScheduleItem::SKIPPED]);
+            AuditLogger::log('schedule_item_skipped', $schedule, ['school_id' => $item->school_id, 'reason' => $reason]);
+            $this->completeIfDone($schedule);
+        });
     }
 
     /** Called when an inspection is submitted: the matching visit of the officer's published plan that day is done. */
@@ -350,9 +363,11 @@ class ScheduleService
         if (! $item) {
             return;
         }
-        $item->update(['status' => InspectionScheduleItem::INSPECTED, 'inspection_id' => $inspection->id]);
-        AuditLogger::log('schedule_item_inspected', $item->schedule, ['school_id' => $item->school_id, 'inspection_id' => $inspection->id]);
-        $this->completeIfDone($item->schedule);
+        DB::transaction(function () use ($item, $inspection) { // 04-12-2026: the visit and the plan's completion together
+            $item->update(['status' => InspectionScheduleItem::INSPECTED, 'inspection_id' => $inspection->id]);
+            AuditLogger::log('schedule_item_inspected', $item->schedule, ['school_id' => $item->school_id, 'inspection_id' => $inspection->id]);
+            $this->completeIfDone($item->schedule);
+        });
     }
 
     /* ======================= Helpers ======================= */

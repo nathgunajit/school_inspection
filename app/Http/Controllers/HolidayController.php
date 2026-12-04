@@ -372,16 +372,21 @@ class HolidayController extends Controller
             return back()->with('import_errors', array_slice($errors, 0, 50))->with('error', count($errors).' problem(s) found. Nothing was imported: correct the file and upload it again.');
         }
 
-        $added = 0;
-        foreach ($clean as $row) {
-            $exists = Holiday::where('date', $row['date'])->where('name', $row['name'])
-                ->where(fn ($q) => $row['district_id'] ? $q->where('district_id', $row['district_id']) : $q->whereNull('district_id'))->exists();
-            if (! $exists) {
-                Holiday::create($row + ['created_by' => $user->id]);
-                $added++;
+        // 04-12-2026: all rows or none (a failure part-way leaves no half import)
+        $added = \Illuminate\Support\Facades\DB::transaction(function () use ($clean, $user, $request) {
+            $added = 0;
+            foreach ($clean as $row) {
+                $exists = Holiday::where('date', $row['date'])->where('name', $row['name'])
+                    ->where(fn ($q) => $row['district_id'] ? $q->where('district_id', $row['district_id']) : $q->whereNull('district_id'))->exists();
+                if (! $exists) {
+                    Holiday::create($row + ['created_by' => $user->id]);
+                    $added++;
+                }
             }
-        }
-        AuditLogger::log('holidays_imported', null, ['file' => mb_substr($request->file('file')->getClientOriginalName(), 0, 150), 'rows' => count($clean), 'added' => $added]);
+            AuditLogger::log('holidays_imported', null, ['file' => mb_substr($request->file('file')->getClientOriginalName(), 0, 150), 'rows' => count($clean), 'added' => $added]);
+
+            return $added;
+        });
 
         return back()->with('success', "Imported $added holiday(s)".($added < count($clean) ? ' ('.(count($clean) - $added).' already in the calendar)' : '').'.');
     }

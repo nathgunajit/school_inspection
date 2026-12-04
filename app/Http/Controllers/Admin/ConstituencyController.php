@@ -65,12 +65,14 @@ class ConstituencyController extends Controller
             throw $e->errorBag('edit');
         }
         $old = $ac->only(['code', 'name', 'pc_id']);
-        $ac->update($data);
-        // schools follow their AC's PC
-        if ($old['pc_id'] !== $ac->pc_id) {
-            $ac->schools()->update(['pc_id' => $ac->pc_id]);
-        }
-        AuditLogger::log('ac_updated', $ac, ['old' => $old, 'new' => $data]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($ac, $data, $old) { // 04-12-2026: the AC, its schools and the audit entry together
+            $ac->update($data);
+            // schools follow their AC's PC
+            if ($old['pc_id'] !== $ac->pc_id) {
+                $ac->schools()->update(['pc_id' => $ac->pc_id]);
+            }
+            AuditLogger::log('ac_updated', $ac, ['old' => $old, 'new' => $data]);
+        });
 
         return back()->with('success', 'Updated '.$ac->label.'.');
     }

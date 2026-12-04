@@ -117,6 +117,8 @@ class SchoolMasterController extends Controller
      * Modification V13 item 3: remove the schools of one district that have no inspection and no schedule.
      * The district name must be typed to confirm. Schools in use are kept and counted.
      */
+    // 04-12-2026: deliberately not one transaction: a district's schools are deleted in chunks (thousands of rows; one
+    // transaction would hold the locks for minutes). Running it again finishes a stopped removal.
     public function removeDistrict(Request $request)
     {
         $data = $request->validate(['district_id' => ['required', 'exists:districts,id'], 'confirm_name' => ['required', 'string']]);

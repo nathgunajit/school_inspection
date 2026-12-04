@@ -125,11 +125,13 @@ class NoticeService
 
     public function acknowledge(User $user, Notice $notice): void
     {
-        $read = $this->markRead($user, $notice);
-        if (! $read->acknowledged_at) {
-            $read->update(['acknowledged_at' => now()]);
-            AuditLogger::log('notice_acknowledged', $notice, ['title' => $notice->title]);
-        }
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $notice) { // 04-12-2026: read, acknowledged and the audit entry together
+            $read = $this->markRead($user, $notice);
+            if (! $read->acknowledged_at) {
+                $read->update(['acknowledged_at' => now()]);
+                AuditLogger::log('notice_acknowledged', $notice, ['title' => $notice->title]);
+            }
+        });
     }
 
     /** May this user manage (see the read report, withdraw) this notice? */

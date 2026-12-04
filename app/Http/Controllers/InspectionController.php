@@ -234,44 +234,47 @@ class InspectionController extends Controller
             }
         }
 
-        $answer = InspectionAnswer::firstOrNew(['inspection_id' => $inspection->id, 'question_code' => $code]);
-        $answer->step = $q['step'];
-        if ($request->has('value')) {
-            $answer->value = $value;
-        }
-        if ($request->has('remarks')) {
-            $answer->remarks = $remarks ?: null;
-        }
-        $answer->save();
+        // 04-12-2026: the answer, the cleared child answers, the absentee rows and the inspection's progress are saved together
+        return DB::transaction(function () use ($inspection, $code, $q, $request, $value, $remarks) {
+            $answer = InspectionAnswer::firstOrNew(['inspection_id' => $inspection->id, 'question_code' => $code]);
+            $answer->step = $q['step'];
+            if ($request->has('value')) {
+                $answer->value = $value;
+            }
+            if ($request->has('remarks')) {
+                $answer->remarks = $remarks ?: null;
+            }
+            $answer->save();
 
-        // Parent changed (e.g. Internet Facility = No): clear the answers of questions it now disables or hides (show_if since 26-11-2026)
-        if ($request->has('value')) {
-            foreach (Q::all() as $child) {
-                if ((($child['enable_if'][0] ?? null) === $code && ! InspectionValidator::enabled($child, [$code => $value]))
-                    || (($child['show_if'][0] ?? null) === $code && ! InspectionValidator::visible($child, [$code => $value]))) {
-                    $inspection->answers()->where('question_code', $child['code'])->update(['value' => null]);
+            // Parent changed (e.g. Internet Facility = No): clear the answers of questions it now disables or hides (show_if since 26-11-2026)
+            if ($request->has('value')) {
+                foreach (Q::all() as $child) {
+                    if ((($child['enable_if'][0] ?? null) === $code && ! InspectionValidator::enabled($child, [$code => $value]))
+                        || (($child['show_if'][0] ?? null) === $code && ! InspectionValidator::visible($child, [$code => $value]))) {
+                        $inspection->answers()->where('question_code', $child['code'])->update(['value' => null]);
+                    }
                 }
             }
-        }
 
-        if ($code === 'BAS_PERSON_NAME') {
-            $inspection->person_met_name = is_string($value) ? mb_substr($value, 0, 120) : null;
-        } elseif ($code === 'BAS_PERSON_DESIG') {
-            $inspection->person_met_designation = is_string($value) ? mb_substr($value, 0, 120) : null;
-        }
+            if ($code === 'BAS_PERSON_NAME') {
+                $inspection->person_met_name = is_string($value) ? mb_substr($value, 0, 120) : null;
+            } elseif ($code === 'BAS_PERSON_DESIG') {
+                $inspection->person_met_designation = is_string($value) ? mb_substr($value, 0, 120) : null;
+            }
 
-        // V12 item 2: all teachers present (Total = Present on step 2) -> the absentee list is removed
-        // (only when Present is exactly equal to Total: a mistyped Present above Total removes nothing)
-        $removed = 0;
-        $map = $request->has('value') && in_array($code, ['TSI_09', ...Q::TEACHER_TOTAL_CODES], true) ? $inspection->unsetRelation('answers')->answerMap() : null;
-        $total = $map !== null ? Q::totalTeachers($map) : null;
-        if ($total !== null && is_numeric($map['TSI_09'] ?? null) && (int) $map['TSI_09'] === $total
-            && ($removed = $inspection->absentTeachers()->count()) > 0) {
-            $inspection->absentTeachers()->delete();
-            AuditLogger::log('absent_teachers_cleared', $inspection, ['rows' => $removed, 'reason' => 'all teachers present']);
-        }
+            // V12 item 2: all teachers present (Total = Present on step 2) -> the absentee list is removed
+            // (only when Present is exactly equal to Total: a mistyped Present above Total removes nothing)
+            $removed = 0;
+            $map = $request->has('value') && in_array($code, ['TSI_09', ...Q::TEACHER_TOTAL_CODES], true) ? $inspection->unsetRelation('answers')->answerMap() : null;
+            $total = $map !== null ? Q::totalTeachers($map) : null;
+            if ($total !== null && is_numeric($map['TSI_09'] ?? null) && (int) $map['TSI_09'] === $total
+                && ($removed = $inspection->absentTeachers()->count()) > 0) {
+                $inspection->absentTeachers()->delete();
+                AuditLogger::log('absent_teachers_cleared', $inspection, ['rows' => $removed, 'reason' => 'all teachers present']);
+            }
 
-        return $this->progressResponse($inspection, $removed ? ['absent_removed' => $removed, 'teachers' => []] : []);
+            return $this->progressResponse($inspection, $removed ? ['absent_removed' => $removed, 'teachers' => []] : []);
+        });
     }
 
     /** Teachers Absentee Form row (v2 step 3). */
@@ -365,9 +368,12 @@ class InspectionController extends Controller
     {
         $this->authorize('update', $inspection);
         [$data, $tlm] = $this->classroomData($request, $inspection);
-        $this->addRow($inspection->classroomObservations(), $data, $request)->tlmItems()->sync($tlm); // a replay syncs the same ids
+        // 04-12-2026: the row, its TLM items and the progress together
+        return DB::transaction(function () use ($inspection, $data, $tlm, $request) {
+            $this->addRow($inspection->classroomObservations(), $data, $request)->tlmItems()->sync($tlm); // a replay syncs the same ids
 
-        return $this->progressResponse($inspection, ['classrooms' => $this->classroomRows($inspection)]);
+            return $this->progressResponse($inspection, ['classrooms' => $this->classroomRows($inspection)]);
+        });
     }
 
     public function updateClassroom(Request $request, Inspection $inspection, InspectionClassroomObservation $classroom)
@@ -375,10 +381,12 @@ class InspectionController extends Controller
         $this->authorize('update', $inspection);
         abort_unless($classroom->inspection_id === $inspection->id, 404);
         [$data, $tlm] = $this->classroomData($request, $inspection, $classroom);
-        $classroom->update($data);
-        $classroom->tlmItems()->sync($tlm);
+        return DB::transaction(function () use ($inspection, $classroom, $data, $tlm) { // 04-12-2026
+            $classroom->update($data);
+            $classroom->tlmItems()->sync($tlm);
 
-        return $this->progressResponse($inspection, ['classrooms' => $this->classroomRows($inspection)]);
+            return $this->progressResponse($inspection, ['classrooms' => $this->classroomRows($inspection)]);
+        });
     }
 
     public function removeClassroom(Inspection $inspection, InspectionClassroomObservation $classroom)
