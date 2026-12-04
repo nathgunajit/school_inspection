@@ -100,7 +100,8 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame('month', $ch['period']['key']);
         // 05-12-2026 (later, user request "simple and clean"): three totals (registered, started, inspections), then the donut by level
         $res->assertSeeInOrder(['class="level-totals"', 'Officers registered', 'Started inspection', 'Inspections', 'class="level-donut"'], false)
-            ->assertDontSee('class="level-officers"', false);
+            ->assertDontSee('class="level-officers"', false)
+            ->assertSeeInOrder(['class="level-legend"', '>Officers<', '>Started<', '>Insp.<', '<tr class="lv-state', '<tr class="lv-district', '<tr class="lv-block', '<tr class="lv-cluster'], false); // per level: registered, started, inspections
         $this->assertSame(['state' => 0, 'district' => 1, 'block' => 1, 'cluster' => 1], array_map(fn ($o) => $o['started'], $ch['level_officers']), 'the draft officer already counts; October does not');
         $this->assertSame($ch['levels'], array_map(fn ($o) => $o['inspections'], $ch['level_officers']));
         $this->assertSame(2, $ch['bands']['rated']);

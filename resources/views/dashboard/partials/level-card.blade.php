@@ -7,6 +7,8 @@
     ($ch['level_officers'], DashboardCharts::officerLevels()).
     05-12-2026 (later, user request "simple and clean, in a pie chart"): three totals on top (officers registered, started an
     inspection, inspections), then the donut by level; the per-level table is gone (each legend row's title names its officers).
+    05-12-2026 (later, user request "officer level wise officers registered"): the legend is a small table, per level: Officers
+    registered · Started · Insp. (+ %), also shown under the empty text when there is no inspection.
 --}}
 @php
     $levels = $ch['levels'];
@@ -30,18 +32,27 @@
             <div class="is-insp"><dt>Inspections</dt><dd>{{ number_format($total) }}</dd></div>
         </dl>
     @endif
+    @php
+        $fig = fn ($k, $key) => isset($officers[$k]) ? number_format($officers[$k][$key]) : '—';
+        $legend = '<table class="level-legend"><caption class="visually-hidden">Officers registered, officers who started an inspection and inspections by level, '.e($p['when']).'</caption>'
+            .'<thead><tr><th scope="col">Level</th><th scope="col">Officers</th><th scope="col">Started</th><th scope="col">Insp.</th></tr></thead><tbody>';
+        foreach ($levels as $k => $n) {
+            $quiet = ! $n && empty($officers[$k]['registered']) && empty($officers[$k]['started']);
+            $legend .= '<tr class="lv-'.$k.($quiet ? ' is-empty' : '').'"><th scope="row"><i class="chart-key lv-'.$k.'"></i>'.e($names[$k]).'</th>'
+                .'<td>'.$fig($k, 'registered').'</td><td>'.$fig($k, 'started').'</td>'
+                .'<td><b>'.number_format($n).'</b><small>'.$share($n, $total).'%</small></td></tr>';
+        }
+        $legend .= '</tbody></table>';
+    @endphp
     @if ($total)
         <div class="level-donut">
             <x-chart.pie unit="inspection(s)" :center="number_format($total)" caption="inspections"
                 :parts="collect($levels)->map(fn ($n, $k) => ['label' => $names[$k], 'value' => $n, 'class' => 'lv-'.$k])->values()->all()" />
-            <ul class="chart-legend-list">
-                @foreach ($levels as $k => $n)
-                    <li class="{{ $n ? '' : 'is-empty' }}" @isset($officers[$k]) title="{{ $names[$k] }}: {{ number_format($officers[$k]['registered']) }} registered · {{ number_format($officers[$k]['started']) }} started an inspection" @endisset><i class="chart-key lv-{{ $k }}"></i><span class="text-truncate">{{ $names[$k] }}</span><b>{{ number_format($n) }}</b><small>{{ $share($n, $total) }}%</small></li>
-                @endforeach
-            </ul>
+            {!! $legend !!}
         </div>
     @else
         <div class="dash-empty level-empty"><i class="bi bi-person-badge"></i>No inspection submitted {{ $p['when'] }}.</div>
+        {!! $legend !!}
     @endif
     <a href="{{ route('inspections.area', ['from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()]) }}" class="chart-link">Open the inspections <i class="bi bi-arrow-right"></i></a>
 </section>
