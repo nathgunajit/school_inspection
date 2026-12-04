@@ -3982,3 +3982,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Map View: the map takes the full width on desktop; a Show / Hide filters button opens the filter panel (localStorage `si-map-filters`).
 - Files: `app/Models/UserJurisdiction.php`, `app/Http/Controllers/DashboardController.php`, `app/Services/CoverageReportService.php`, `resources/views/{components/layouts/app,profile,dashboard,schools/index,map/index}.blade.php`, `resources/js/{near-schools,map}.js`, `resources/scss/app.scss`, tests `StateAdminDashboardChartsTest`, `CoverageReportTest`; FEATURE_NOTES.
 - Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 465 passed (QueryBudget unchanged).
+
+## 04-12-2026: Coverage Report Excel summary without explanation text
+- User request: remove the explanation text from the Excel too (the PDF summary was already figures only).
+- `app/Services/CoverageReportService.php`: one `summaryRows($user, $f, $forPdf)` and `SUMMARY_HEADS` = Item, Value for both the PDF and the Excel Summary sheet (rows: Report period, Area, Schools in this area, Schools inspected, Not inspected, Coverage). Removed the "What it means" column, the "How it is counted" / "Colour bands" rows and `PDF_SUMMARY_HEADS` / `pdfSummaryRows()`. The Excel keeps counts as numbers.
+- `tests/Feature/CoverageReportTest.php` updated; FEATURE_NOTES.md (Coverage) updated.
+- Verified: `php artisan config:clear`, full `php artisan test`: 465 passed (6724 assertions).

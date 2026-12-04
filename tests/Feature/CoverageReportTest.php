@@ -85,9 +85,9 @@ class CoverageReportTest extends TestCase
         $this->assertSame('It shows this month (01 Nov 2026 – 30 Nov 2026). A school counts as covered when an inspection of it is submitted in this period.', $text);
         $svc = app(\App\Services\CoverageReportService::class);
         $admin = $this->admin();
-        // 04-12-2026 (user request): the PDF summary is labels and figures only; the Excel summary keeps the explanation
+        // 04-12-2026 (user request): the PDF and Excel summaries are labels and figures only (no explanation text)
         $this->assertSame(['Report period', 'Monthly · November 2026 (01-11-2026 to 30-11-2026)'], $svc->pdfSections($admin, $svc->filters(new \Illuminate\Http\Request, $admin))[0]['rows'][0]);
-        $this->assertSame(['How it is counted', $text, 'The rules behind every figure below.'], $svc->export($admin, $svc->filters(new \Illuminate\Http\Request, $admin))->sheets()[0]->array()[0]);
+        $this->assertSame(['Report period', 'Monthly · November 2026 (01-11-2026 to 30-11-2026)'], $svc->export($admin, $svc->filters(new \Illuminate\Http\Request, $admin))->sheets()[0]->array()[0]);
         $this->actingAs($this->admin())->get(route('reports.ranking'))->assertOk()->assertSee('How this report is counted:');
     }
 
@@ -233,13 +233,13 @@ class CoverageReportTest extends TestCase
         $this->assertStringContainsString('has a submitted inspection in November 2026 (01 Nov to 30 Nov 2026). 2 schools still need one.', $say['coverage']);
         $res->assertSee($say['coverage']);
 
-        // downloads carry the same sentences in a "What it means" column
+        // 04-12-2026 (user request): the Excel summary is labels and figures only, like the PDF
         $rows = app(CoverageReportService::class)->export($o, $this->filters($o))->sheets()[0];
-        $this->assertSame(CoverageReportService::SUMMARY_HEADS, $rows->headings());
+        $this->assertSame(['Item', 'Value'], $rows->headings());
         $byItem = collect($rows->array())->keyBy(0);
-        $this->assertStringEndsWith($say['coverage'], $byItem['Coverage %'][2]);
-        $this->assertSame(['How it is counted', 'Report period type', 'Area', 'Coverage period', 'Schools in this area', 'Schools inspected', 'Not inspected', 'Coverage %', 'Colour bands'],
+        $this->assertSame(['Report period', 'Area', 'Schools in this area', 'Schools inspected', 'Not inspected', 'Coverage'],
             $byItem->keys()->all(), 'only the relevant rows, none repeated');
+        $this->assertSame([3, 1, 2, '33.3 %'], array_column(array_slice($rows->array(), 2), 1));
         $res->assertDontSee('Inspections submitted')->assertDontSee('Officers who submitted');
         $this->assertArrayNotHasKey('Visit Coverage', $byItem->all());
         $this->assertArrayNotHasKey('Verification radius', $byItem->all());
@@ -310,13 +310,13 @@ class CoverageReportTest extends TestCase
         };
 
         $daily = $summary(['type' => 'daily', 'ref' => '2026-11-10']);
-        $this->assertSame('Daily', $daily['Report period type']);
-        $this->assertStringContainsString('10-11-2026 to 10-11-2026', $daily['Coverage period']);
+        $this->assertStringStartsWith('Daily · ', $daily['Report period']);
+        $this->assertStringContainsString('10-11-2026 to 10-11-2026', $daily['Report period']);
         $this->assertSame(1, $daily['Schools inspected'], 'only the inspection of that day');
 
         $monthly = $summary(['type' => 'monthly', 'ref' => '2026-11-10']);
-        $this->assertSame('Monthly', $monthly['Report period type']);
-        $this->assertStringContainsString('01-11-2026 to 30-11-2026', $monthly['Coverage period']);
+        $this->assertStringStartsWith('Monthly · ', $monthly['Report period']);
+        $this->assertStringContainsString('01-11-2026 to 30-11-2026', $monthly['Report period']);
         $this->assertSame(2, $monthly['Schools inspected']);
         $sheets = collect($svc->export($admin, $this->filters($admin, ['type' => 'monthly', 'ref' => '2026-11-10']))->sheets());
         $this->assertSame(CoverageReportService::AREA_HEADS, $sheets[1]->headings());

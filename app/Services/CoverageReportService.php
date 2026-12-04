@@ -383,7 +383,7 @@ class CoverageReportService
      */
     public function export(User $user, array $f): SchoolTemplateExport
     {
-        $sheets = [[new ArrayExport(self::SUMMARY_HEADS, $this->summaryRows($user, $f)), 'Summary']];
+        $sheets = [[new ArrayExport(self::SUMMARY_HEADS, $this->summaryRows($user, $f, false)), 'Summary']];
 
         if ($level = $this->level($user, $f)) {
             $sheets[] = [new ArrayExport(self::AREA_HEADS, $this->areaRows($user, $f, $level)), self::LEVELS[$level]];
@@ -414,8 +414,8 @@ class CoverageReportService
      */
     public function pdfSections(User $user, array $f): array
     {
-        // 04-12-2026 (user request): the PDF summary is figures and labels only (no explanation text; the Excel keeps it)
-        $sections = [['title' => 'Summary', 'headings' => self::PDF_SUMMARY_HEADS, 'rows' => $this->pdfSummaryRows($user, $f)]];
+        // 04-12-2026 (user request): the summary is figures and labels only (no explanation text), PDF and Excel alike
+        $sections = [['title' => 'Summary', 'headings' => self::SUMMARY_HEADS, 'rows' => $this->summaryRows($user, $f)]];
         if ($level = $this->level($user, $f)) {
             $sections[] = ['title' => self::LEVELS[$level], 'headings' => self::AREA_HEADS_SHORT, 'rows' => $this->areaRows($user, $f, $level)];
         } elseif ($f['cluster_id']) {
@@ -452,23 +452,25 @@ class CoverageReportService
         return $f['cluster_id'] ? (clone $this->schoolQuery($user, $f))->count() : 0;
     }
 
-    public const SUMMARY_HEADS = ['Item', 'Value', 'What it means'];
+    public const SUMMARY_HEADS = ['Item', 'Value'];
 
-    public const PDF_SUMMARY_HEADS = ['Item', 'Value'];
-
-    /** 04-12-2026: the PDF summary, one label and its figure per row; no text-only rows ("How it is counted", "Colour bands"). */
-    private function pdfSummaryRows(User $user, array $f): array
+    /**
+     * 04-12-2026 (user request): the Summary of the PDF and the Excel, one label and its figure per row; no
+     * explanation text ("What it means", "How it is counted", "Colour bands"). The Excel keeps counts as numbers.
+     */
+    private function summaryRows(User $user, array $f, bool $forPdf = true): array
     {
         $period = $this->period($f);
         $s = $this->summary($user, $f);
         $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').' %';
+        $num = fn ($v) => $forPdf ? number_format($v) : (int) $v;
 
         return [
             ['Report period', $period->typeLabel().' · '.$period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')'],
             ['Area', $this->areaTitle($f)],
-            ['Schools in this area', number_format($s['schools'])],
-            ['Schools inspected', number_format($s['inspected'])],
-            ['Not inspected', number_format($s['due'])],
+            ['Schools in this area', $num($s['schools'])],
+            ['Schools inspected', $num($s['inspected'])],
+            ['Not inspected', $num($s['due'])],
             ['Coverage', $pct($s['pct'])],
         ];
     }
@@ -521,7 +523,6 @@ class CoverageReportService
         return implode(' · ', $out);
     }
 
-    /** Summary as Item / Value / What it means rows (Excel Summary sheet and PDF). */
     /**
      * 27-11-2026: the "how this report is counted" sentence for the period in view (shown to every report user, and in
      * the Summary of the downloads), in the words of the Coverage Settings preview. Pieces, so the page can bold them.
@@ -542,7 +543,7 @@ class CoverageReportService
         ];
     }
 
-    /** The same sentence as plain text (Excel / PDF Summary). */
+    /** The same sentence as plain text (since 04-12-2026 no longer in the downloads' Summary). */
     public function howCountedText(array $f): string
     {
         $h = $this->howCounted($f);
@@ -550,25 +551,6 @@ class CoverageReportService
         return "It shows {$h['period_name']} ({$h['period_dates']}). A school counts as covered when an inspection of it is submitted in this period.";
     }
 
-    private function summaryRows(User $user, array $f): array
-    {
-        $period = $this->period($f);
-        $s = $this->summary($user, $f);
-        $pct = fn ($v) => $v === null ? '' : $v;
-        $say = $this->explain($user, $f);
-
-        return [
-            ['How it is counted', $this->howCountedText($f), 'The rules behind every figure below.'], // 27-11-2026
-            ['Report period type', $period->typeLabel(), 'The period picked on the report screen.'], // 25-11-2026
-            ['Area', $this->areaTitle($f), 'The schools of this area are counted.'],
-            ['Coverage period', $period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')', 'Inspections submitted between these dates are counted.'],
-            ['Schools in this area', $s['schools'], 'Active schools in the School Master.'],
-            ['Schools inspected', $s['inspected'], 'Schools with a submitted inspection in the period.'],
-            ['Not inspected', $s['due'], 'Schools without a submitted inspection in the period.'],
-            ['Coverage %', $pct($s['pct']), 'Schools inspected ÷ schools in this area × 100. '.$say['coverage']],
-            ['Colour bands', '', $say['bands']],
-        ];
-    }
 
     /** One level's areas (sorted) with a Total row, in the AREA_HEADS order. */
     private function areaRows(User $user, array $f, string $level): array
