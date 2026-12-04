@@ -322,7 +322,11 @@ class CoverageReportTest extends TestCase
         $this->assertSame(CoverageReportService::AREA_HEADS, $sheets[1]->headings());
         $this->assertSame(['Sl.', 'Area', 'Parent', 'Total schools', 'Schools inspected', 'Not inspected', 'Coverage %', 'Band', 'Last inspection'], CoverageReportService::AREA_HEADS);
         $this->assertSame(['Sl.', 'UDISE', 'School', 'Inspection Status', 'Last Visit Date', 'Last visited by'], CoverageReportService::CLUSTER_SCHOOL_HEADS);
-        $this->assertSame(['UDISE', 'School', 'Cluster', 'Block', 'District'], $sheets->last()->headings());
+        $this->assertSame(['UDISE', 'School', 'Cluster', 'Block', 'District', 'Inspection Status', 'Last Visit Date'], $sheets->last()->headings());
+        // 04-12-2026 (user request): inspected and not inspected schools in the same list
+        $list = collect($sheets->last()->array())->keyBy(1);
+        $this->assertSame(['Inspected', '10-11-2026'], array_slice($list[$s1->name], 5));
+        $this->assertSame(['Not inspected', '—'], array_slice($list[$this->schools()[2]->name], 5));
 
         $xlsx = $this->actingAs($admin)->get(route('reports.coverage.export', ['type' => 'daily', 'ref' => '2026-11-10']))->assertOk();
         $this->assertStringContainsString('coverage-daily-district-wise-2026-11-10-to-2026-11-10.xlsx', $xlsx->headers->get('content-disposition'));

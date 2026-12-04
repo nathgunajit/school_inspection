@@ -3997,3 +3997,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Sidebar "New inspection" and phone "+" hidden for the State Admin, District Programmers and Block MIS (`resources/views/components/layouts/app.blade.php`).
 - Tests: `CoverageReportTest` (heads + new last-visit test), `ReportPdfTest` (drafts left out), `TodaySchoolsTest` (dates), new `SidebarNewInspectionTest`; FEATURE_NOTES.md.
 - Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 469 passed (6758 assertions).
+
+## 04-12-2026: Coverage Report Excel, one school list
+- User request: remove the "Schools not inspected" sheet; list inspected and not inspected schools together in the same file.
+- `app/Services/CoverageReportService.php`: `export()` ends with a "Schools" sheet (every school of the area: UDISE, School, Cluster, Block, District, Inspection Status, Last Visit Date; `SCHOOL_LIST_HEADS`) for district / block / state views; a cluster view has only Summary + "Schools of the cluster" (already every school). `schoolsForExport()` adds the last visit date (one grouped query, `InspectionVisibility` applied, up to the period end).
+- Tests: `ModificationV14FollowUpTest` (sheet titles), `CoverageReportTest` (headings, inspected + not inspected rows); FEATURE_NOTES.md.
+- Verified: `php artisan config:clear` + full `php artisan test`: 469 passed (6760 assertions).

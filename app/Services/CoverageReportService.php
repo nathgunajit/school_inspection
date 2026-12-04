@@ -391,13 +391,18 @@ class CoverageReportService
             $sheets[] = [new ArrayExport(self::CLUSTER_SCHOOL_HEADS, $this->clusterSchoolRows($user, $f)), 'Schools of the cluster'];
         }
 
-        $schoolRows = $this->schoolsForExport($user, $f);
-        // 03-12-2026: one list (was "Schools not visited" + "Not inspected in period")
-        $sheets[] = [new ArrayExport(['UDISE', 'School', 'Cluster', 'Block', 'District'],
-            $schoolRows->where('inspected', false)->map(fn ($r) => [$r['udise'], $r['name'], $r['cluster'], $r['block'], $r['district']])->values()->all()), 'Schools not inspected'];
+        // 04-12-2026 (user request): no separate "Schools not inspected" sheet; inspected and not inspected schools are
+        // listed together. One cluster in view: its "Schools of the cluster" sheet already lists every school.
+        if ($level) {
+            $sheets[] = [new ArrayExport(self::SCHOOL_LIST_HEADS, $this->schoolsForExport($user, $f)->map(fn ($r) => [$r['udise'], $r['name'], $r['cluster'], $r['block'], $r['district'],
+                $r['inspected'] ? 'Inspected' : 'Not inspected', $r['last'] ? Carbon::parse($r['last'])->format('d-m-Y') : '—'])->all()), 'Schools'];
+        }
 
         return new SchoolTemplateExport($sheets);
     }
+
+    /** 04-12-2026: the Excel "Schools" sheet (every school of the area, inspected or not). */
+    public const SCHOOL_LIST_HEADS = ['UDISE', 'School', 'Cluster', 'Block', 'District', 'Inspection Status', 'Last Visit Date'];
 
     /* ======================= PDF (23-11-2026) ======================= */
 
@@ -598,6 +603,15 @@ class CoverageReportService
     private function schoolsForExport(User $user, array $f): Collection
     {
         $data = $this->data($user, $f);
+        // 04-12-2026: the last visit (any date up to the period's end), one grouped query, light for the whole state
+        $last = (clone $this->schoolQuery($user, $f))->toBase()
+            ->join('inspections', 'inspections.school_id', '=', 'schools.id')
+            ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user))
+            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
+            ->where('inspections.inspection_date', '<=', $this->period($f)->toDate())
+            ->groupBy('inspections.school_id')
+            ->selectRaw('inspections.school_id, max(inspections.inspection_date) as last')
+            ->pluck('last', 'school_id')->all();
         $out = collect();
         (clone $this->schoolQuery($user, $f))->toBase()
             ->join('clusters', 'clusters.id', '=', 'schools.cluster_id')
@@ -605,11 +619,11 @@ class CoverageReportService
             ->join('districts', 'districts.id', '=', 'schools.district_id')
             ->select('schools.id', 'schools.udise_code', 'schools.name', 'clusters.name as cluster', 'blocks.name as block', 'districts.name as district', 'clusters.code as cluster_code', 'blocks.code as block_code', 'districts.code as district_code')
             ->orderBy('districts.name')->orderBy('blocks.name')->orderBy('clusters.name')->orderBy('schools.name')
-            ->chunk(2000, function ($rows) use (&$out, $data) {
+            ->chunk(2000, function ($rows) use (&$out, $data, $last) {
                 foreach ($rows as $r) {
                     $v = $data['schools'][$r->id] ?? null;
                     $out->push(['udise' => $r->udise_code, 'name' => $r->name, 'cluster' => Cluster::labelFor($r->cluster, $r->cluster_code), 'block' => Block::labelFor($r->block, $r->block_code), 'district' => District::labelFor($r->district, $r->district_code),
-                        'inspected' => $v !== null]);
+                        'inspected' => $v !== null, 'last' => isset($last[$r->id]) ? substr((string) $last[$r->id], 0, 10) : null]);
                 }
             });
 

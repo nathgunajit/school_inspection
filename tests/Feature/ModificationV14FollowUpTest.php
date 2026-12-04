@@ -42,11 +42,12 @@ class ModificationV14FollowUpTest extends TestCase
         $titles = fn (array $q) => array_map(fn ($s) => $s->title(),
             $svc->export($state, $svc->filters(\Illuminate\Http\Request::create('/', 'GET', $q), $state))->sheets());
 
-        $this->assertSame(['Summary', 'District-wise', 'Schools not inspected'], $titles([]));
-        $this->assertSame(['Summary', 'Block-wise', 'Schools not inspected'], $titles(['district_id' => $district->id]));
-        $this->assertSame(['Summary', 'Cluster-wise', 'Schools not inspected'], $titles(['district_id' => $district->id, 'level' => 'cluster']));
+        // 04-12-2026 (user request): one "Schools" sheet (inspected and not inspected), no "Schools not inspected"
+        $this->assertSame(['Summary', 'District-wise', 'Schools'], $titles([]));
+        $this->assertSame(['Summary', 'Block-wise', 'Schools'], $titles(['district_id' => $district->id]));
+        $this->assertSame(['Summary', 'Cluster-wise', 'Schools'], $titles(['district_id' => $district->id, 'level' => 'cluster']));
         $cluster = Cluster::whereHas('block', fn ($q) => $q->where('district_id', $district->id))->orderBy('id')->first();
-        $this->assertSame('Schools of the cluster', $titles(['cluster_id' => $cluster->id])[1]);
+        $this->assertSame(['Summary', 'Schools of the cluster'], $titles(['cluster_id' => $cluster->id]));
 
         // the buttons name the view and carry it
         $this->actingAs($state)->get(route('reports.coverage', ['district_id' => $district->id, 'level' => 'cluster']))->assertOk()
