@@ -110,7 +110,10 @@ class ModificationV13Test extends TestCase
 
         $this->actingAs($admin)->get(route('admin.schools.index'))->assertOk()->assertSee(number_format(School::count()).'</strong> schools in the School Master', false);
         $this->get(route('admin.schools.index', ['ac_id' => $ac->id]))->assertOk()->assertSee($s->name)->assertDontSee($other->name)->assertSee('<strong class="text-body">1</strong> of', false);
-        $this->get(route('admin.schools.index', ['pc_id' => $ac->pc_id, 'area_type' => 'urban']))->assertOk()->assertSee($s->name)->assertDontSee($other->name);
+        // 04-12-2026 (user request): the Type, PC, Area and Management filters are gone (ignored) and not shown
+        $this->get(route('admin.schools.index', ['pc_id' => $ac->pc_id, 'area_type' => 'urban']))->assertOk()->assertSee($s->name)->assertSee($other->name)
+            ->assertDontSee('name="pc_id"', false)->assertDontSee('name="area_type"', false)->assertDontSee('name="school_type"', false)->assertDontSee('name="management_id"', false)
+            ->assertDontSee('Type · Area')->assertDontSee('Category / Management');
         $this->get(route('admin.schools.index', ['block_id' => $other->block_id, 'district_id' => $other->district_id]))->assertOk()->assertSee($other->name);
 
         Excel::fake();

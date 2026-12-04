@@ -268,7 +268,7 @@ class ReportController extends Controller
     /** The report data (web report, PDF, declaration form). */
     public function reportData(Inspection $inspection): array
     {
-        $inspection->load(['school.district', 'school.block', 'school.cluster', 'school.management', 'school.category', 'officer.designation',
+        $inspection->load(['school.district', 'school.block', 'school.cluster', 'school.category', 'officer.designation',
             'answers', 'absentTeachers', 'classroomObservations.tlmItems', 'fundPositions', 'evidence.category', 'remarks', 'unlocker']);
 
         return [

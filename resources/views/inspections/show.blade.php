@@ -40,7 +40,6 @@
         <div class="rp-place"><span class="rp-udise"><i class="bi bi-upc-scan"></i>UDISE <b class="font-monospace">{{ $s->udise_code }}</b></span><span><i class="bi bi-geo-alt"></i>{{ collect([$s->cluster?->label, $s->block?->label, $s->district?->label])->filter()->implode(', ') }}</span></div>
         <div class="rp-tags">
             @if ($s->category)<span>{{ $s->category->label }}</span>@endif
-            @if ($s->management)<span>{{ $s->management->label }}</span>@endif
             @if ($inspection->questionnaire_version < QD::VERSION)<span>Questionnaire v{{ $inspection->questionnaire_version }} (legacy)</span>@endif
         </div>
         <div class="rp-stats">

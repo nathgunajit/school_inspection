@@ -5,7 +5,7 @@
         @can('manage_masters')<a href="{{ route('admin.schools.create') }}" class="btn btn-primary d-none d-sm-inline-flex"><i class="bi bi-plus-lg"></i>Add school</a>@endcan
     </x-slot:actions>
 
-    {{-- Modification V13 item 2: filters by location, AC / PC, management, category and area --}}
+    {{-- Modification V13 item 2: filters by location, AC and category (04-12-2026: Type, PC, Area and Management removed) --}}
     <form method="GET" id="sm-form" class="filter-bar mb-3 row g-2" data-filter data-filter-region data-loader-text="Loading schools…">
         <div class="col-12 col-md-4"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="UDISE code or school name" aria-label="Search" maxlength="100" data-school-suggest="{{ route('schools.suggest', ['all' => 1]) }}"></div>
         <div class="col-6 col-md-2">
@@ -25,28 +25,12 @@
                 <option value="active" @selected(request('status') === 'active')>Active</option><option value="closed" @selected(request('status') === 'closed')>Closed</option></select>
         </div>
         <div class="col-6 col-md-2">
-            <select name="pc_id" class="form-select" data-autosubmit aria-label="Lok Sabha (PC)"><option value="">All PCs</option>
-                @foreach ($pcs as $p)<option value="{{ $p->id }}" @selected(request('pc_id') == $p->id)>{{ $p->name }}</option>@endforeach</select>
-        </div>
-        <div class="col-6 col-md-2">
             <select name="ac_id" class="form-select" data-autosubmit aria-label="Assembly (AC)"><option value="">All ACs</option>
                 @foreach ($acs as $a)<option value="{{ $a->id }}" @selected(request('ac_id') == $a->id)>{{ $a->name }} · {{ $a->code }}</option>@endforeach</select>
         </div>
         <div class="col-6 col-md-2">
-            <select name="management_id" class="form-select" data-autosubmit aria-label="Management"><option value="">Any management</option>
-                @foreach ($managements as $m)<option value="{{ $m->id }}" @selected(request('management_id') == $m->id)>{{ $m->label }}</option>@endforeach</select>
-        </div>
-        <div class="col-6 col-md-2">
             <select name="category_id" class="form-select" data-autosubmit aria-label="Category"><option value="">Any category</option>
                 @foreach ($categories as $m)<option value="{{ $m->id }}" @selected(request('category_id') == $m->id)>{{ $m->label }}</option>@endforeach</select>
-        </div>
-        <div class="col-6 col-md-1">
-            <select name="area_type" class="form-select" data-autosubmit aria-label="Rural / Urban"><option value="">Area</option>
-                @foreach (\App\Models\School::AREA_TYPES as $k => $l)<option value="{{ $k }}" @selected(request('area_type') === $k)>{{ $l }}</option>@endforeach</select>
-        </div>
-        <div class="col-6 col-md-1">
-            <select name="school_type" class="form-select" data-autosubmit aria-label="School type"><option value="">Type</option>
-                @foreach (\App\Models\School::SCHOOL_TYPES as $k => $l)<option value="{{ $k }}" @selected(request('school_type') === $k)>{{ $l }}</option>@endforeach</select>
         </div>
         <div class="col-12 col-md-auto ms-md-auto"><x-filter-buttons :reset="route('admin.schools.index')" /></div>
     </form>
@@ -68,16 +52,15 @@
     <div class="card">
         <div class="table-responsive">
             <table class="table align-middle mb-0">
-                <thead><tr><th>UDISE</th><th>School</th><th class="d-none d-md-table-cell">Block / Cluster</th><th class="d-none d-lg-table-cell">Category / Management</th><th class="d-none d-xl-table-cell">Type · Area</th><th class="d-none d-xl-table-cell">AC / PC</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th>UDISE</th><th>School</th><th class="d-none d-md-table-cell">Block / Cluster</th><th class="d-none d-lg-table-cell">Category</th><th class="d-none d-xl-table-cell">AC</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($schools as $s)
                     <tr>
                         <td class="font-monospace text-sm">{{ $s->udise_code }}</td>
                         <td><div class="fw-semibold">{{ $s->name }}</div><div class="text-xs text-secondary">{{ $s->district?->label }}</div></td>
                         <td class="d-none d-md-table-cell text-sm">{{ $s->block?->label }}<div class="text-xs text-secondary">{{ $s->cluster?->label }}</div></td>
-                        <td class="d-none d-lg-table-cell text-sm">{{ $s->category?->label }}<div class="text-xs text-secondary">{{ $s->management?->label }}</div></td>
-                        <td class="d-none d-xl-table-cell text-sm">{{ collect([$s->school_type_label, $s->area_type_label])->filter()->join(' · ') ?: '—' }}</td>
-                        <td class="d-none d-xl-table-cell text-sm">{{ $s->ac?->name ?? '—' }}<div class="text-xs text-secondary">{{ $s->pc?->name }}</div></td>
+                        <td class="d-none d-lg-table-cell text-sm">{{ $s->category?->label ?? '—' }}</td>
+                        <td class="d-none d-xl-table-cell text-sm">{{ $s->ac?->name ?? '—' }}</td>
                         <td><span class="badge-soft badge-soft-{{ $s->status === 'active' ? 'success' : 'secondary' }}">{{ ucfirst($s->status) }}</span></td>
                         <td class="text-end">
                             @can('manage_masters'){{-- V16: read-only for District Programmers / Block MIS --}}
@@ -98,7 +81,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><x-empty-state icon="bi-building" title="No schools found" text="{{ $filtered ? 'No school matches these filters.' : 'Upload the School Master from Excel to get started.' }}" /></td></tr>
+                    <tr><td colspan="6"><x-empty-state icon="bi-building" title="No schools found" text="{{ $filtered ? 'No school matches these filters.' : 'Upload the School Master from Excel to get started.' }}" /></td></tr>
                 @endforelse
                 </tbody>
             </table>

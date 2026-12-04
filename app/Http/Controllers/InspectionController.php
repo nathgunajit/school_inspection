@@ -144,7 +144,7 @@ class InspectionController extends Controller
             $inspection->update(['questionnaire_version' => Q::VERSION]);
         }
 
-        $inspection->load(['school.district', 'school.block', 'school.cluster', 'school.management', 'school.category', 'officer.designation',
+        $inspection->load(['school.district', 'school.block', 'school.cluster', 'school.category', 'officer.designation',
             'answers', 'absentTeachers', 'classroomObservations.tlmItems', 'fundPositions', 'evidence.category', 'remarks']);
         $progress = (new InspectionValidator($inspection))->progress();
 

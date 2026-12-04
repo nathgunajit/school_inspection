@@ -21,7 +21,7 @@ class InspectionVerifyController extends Controller
             return $this->noindex(response()->view('inspections.verify', ['inspection' => null], 404));
         }
 
-        $inspection->load(['school.district:id,code,name', 'school.block:id,code,name', 'school.cluster:id,code,name', 'school.management', 'school.category',
+        $inspection->load(['school.district:id,code,name', 'school.block:id,code,name', 'school.cluster:id,code,name', 'school.category',
             'officer.designation', 'answers', 'absentTeachers', 'classroomObservations.tlmItems', 'fundPositions', 'evidence', 'remarks']);
         AuditLogger::log('inspection_verified_view', $inspection, ['status' => $inspection->status->value]);
 

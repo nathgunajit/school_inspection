@@ -251,7 +251,7 @@ class SchoolController extends Controller
         $done = [InspectionStatus::Submitted, InspectionStatus::Unlocked];
 
         $schools = $this->inspectedFilter($this->listQuery($user, $request), $request)
-            ->with(['block:id,name,code', 'cluster:id,name,code', 'category:id,label', 'management:id,label'])
+            ->with(['block:id,name,code', 'cluster:id,name,code', 'category:id,label'])
             ->paginate(config('inspection.per_page'))->withQueryString();
 
         // the tiles count the whole jurisdiction (the filters only narrow the list)
@@ -440,7 +440,7 @@ class SchoolController extends Controller
     {
         $user = $request->user();
         abort_unless($this->j->coversSchool($user, $school), 404);
-        $school->load(['state', 'district', 'block', 'cluster', 'management', 'category', 'ac', 'pc', 'latestRatedInspection.rating']);
+        $school->load(['state', 'district', 'block', 'cluster', 'category', 'ac', 'latestRatedInspection.rating']);
 
         $today = $school->inspections()->where('officer_id', $user->id)->where('inspection_date', today()->toDateString())->first();
         // own draft (any date), own submission today, or blocked by another officer (Modification V3)

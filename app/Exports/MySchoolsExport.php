@@ -27,11 +27,12 @@ use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
  */
 class MySchoolsExport implements FromQuery, WithHeadings, WithMapping, WithCustomStartCell, WithEvents, WithDrawings
 {
-    public const HEADINGS = ['UDISE Code', 'School', 'District', 'Block', 'Cluster', 'Category', 'Management', 'Status', 'Times inspected', 'Last inspected'];
+    /** 04-12-2026 (user request): no Management column */
+    public const HEADINGS = ['UDISE Code', 'School', 'District', 'Block', 'Cluster', 'Category', 'Status', 'Times inspected', 'Last inspected'];
 
-    public const RELATIONS = ['district:id,name,code', 'block:id,name,code', 'cluster:id,name,code', 'category:id,label', 'management:id,label'];
+    public const RELATIONS = ['district:id,name,code', 'block:id,name,code', 'cluster:id,name,code', 'category:id,label'];
 
-    private const LAST_COL = 'J';
+    private const LAST_COL = 'I';
 
     private const HEAD_ROW = 6;
 
@@ -79,7 +80,7 @@ class MySchoolsExport implements FromQuery, WithHeadings, WithMapping, WithCusto
     {
         return [
             $s->udise_code, $s->name, $s->district?->label, $s->block?->label, $s->cluster?->label,
-            $s->category?->label, $s->management?->label, ucfirst((string) $s->status),
+            $s->category?->label, ucfirst((string) $s->status),
             (int) $s->visits,
             $s->last_inspected_on ? Carbon::parse($s->last_inspected_on)->format('d-m-Y') : 'Not inspected yet',
         ];

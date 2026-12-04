@@ -94,8 +94,9 @@ class SchoolUdiseImportTest extends TestCase
         $this->assertSame($categories, MasterValue::where('type', 'category')->count());
         $this->assertSame($managements, MasterValue::where('type', 'management')->count());
 
-        $this->get(route('schools.show', $b))->assertOk()->assertSee('Girls · Urban')->assertSee('Arts, Science')
-            ->assertSee('DOTMA (ST) · AC18002')->assertSee('KOKRAJHAR (ST) · PC1801');
+        // 04-12-2026 (user request): School type, Rural / Urban, PC and Management are kept but not shown on the school page
+        $this->get(route('schools.show', $b))->assertOk()->assertDontSee('Girls · Urban')->assertSee('Arts, Science')
+            ->assertSee('DOTMA (ST) · AC18002')->assertDontSee('KOKRAJHAR (ST) · PC1801')->assertDontSee('<dt>Management</dt>', false);
 
         // the seeded master already has every AC / PC of the file: nothing new is added
         $this->assertSame(126, AssemblyConstituency::count());

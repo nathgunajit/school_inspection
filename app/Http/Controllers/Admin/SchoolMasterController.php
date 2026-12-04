@@ -17,14 +17,17 @@ use Illuminate\Validation\Rule;
 /** School Master screens (PRD 7.2). */
 class SchoolMasterController extends Controller
 {
-    /** Modification V13 item 2: list filters (query string, numeric IDs), shared by the list and its Excel export. */
-    public const FILTERS = ['q', 'district_id', 'block_id', 'cluster_id', 'ac_id', 'pc_id', 'management_id', 'category_id', 'area_type', 'school_type', 'status'];
+    /**
+     * Modification V13 item 2: list filters (query string, numeric IDs), shared by the list and its Excel export.
+     * 04-12-2026 (user request): the Type, PC, Area (Rural / Urban) and Management filters and columns removed.
+     */
+    public const FILTERS = ['q', 'district_id', 'block_id', 'cluster_id', 'ac_id', 'category_id', 'status'];
 
     public function index(Request $request)
     {
         [$lockDistrict, $lockBlock] = $this->lockArea($request);
         $base = $this->filtered($request);
-        $schools = (clone $base)->with(['district:id,name', 'block:id,name', 'cluster:id,name', 'category:id,label', 'management:id,label', 'ac:id,code,name', 'pc:id,code,name'])
+        $schools = (clone $base)->with(['district:id,name', 'block:id,name', 'cluster:id,name', 'category:id,label', 'ac:id,code,name'])
             ->orderBy('name')->orderBy('id')->paginate(config('inspection.per_page'))->withQueryString();
 
         $districtId = (int) $request->district_id;
@@ -39,8 +42,6 @@ class SchoolMasterController extends Controller
             'locked' => (bool) $lockDistrict,
             'clusters' => $blockId ? Cluster::where('block_id', $blockId)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
             'acs' => AssemblyConstituency::orderBy('code')->get(['id', 'code', 'name']),
-            'pcs' => ParliamentaryConstituency::orderBy('code')->get(['id', 'code', 'name']),
-            'managements' => MasterValue::ofType('management')->get(),
             'categories' => MasterValue::ofType('category')->get(),
         ]);
     }
@@ -79,10 +80,10 @@ class SchoolMasterController extends Controller
             @ini_set('memory_limit', (string) $mem);
         }
 
-        $rows = $base->with(['district:id,code,name', 'block:id,code,name', 'cluster:id,code,name', 'category:id,label', 'management:id,label'])
+        $rows = $base->with(['district:id,code,name', 'block:id,code,name', 'cluster:id,code,name', 'category:id,label'])
             ->orderBy('name')->orderBy('id')->get()->values()
             ->map(fn (School $s, $i) => [$i + 1, $s->udise_code, $s->name, $s->cluster?->label, $s->block?->label, $s->district?->label,
-                $s->category?->label, $s->management?->label, ucfirst((string) $s->status)])->all();
+                $s->category?->label, ucfirst((string) $s->status)])->all();
 
         $id = fn (string $k) => (int) $request->query($k) ?: null;
         $filters = array_values(array_filter([
@@ -91,17 +92,13 @@ class SchoolMasterController extends Controller
             ($v = $id('block_id')) ? 'Block: '.Block::find($v)?->label : null,
             ($v = $id('cluster_id')) ? 'Cluster: '.Cluster::find($v)?->label : null,
             ($v = $id('ac_id')) ? 'AC: '.AssemblyConstituency::find($v)?->name : null,
-            ($v = $id('pc_id')) ? 'PC: '.ParliamentaryConstituency::find($v)?->name : null,
-            ($v = $id('management_id')) ? 'Management: '.MasterValue::find($v)?->label : null,
             ($v = $id('category_id')) ? 'Category: '.MasterValue::find($v)?->label : null,
-            ($v = $request->query('area_type')) ? 'Area: '.(School::AREA_TYPES[$v] ?? $v) : null,
-            ($v = $request->query('school_type')) ? 'Type: '.(School::SCHOOL_TYPES[$v] ?? $v) : null,
             ($v = $request->query('status')) ? 'Status: '.ucfirst((string) $v) : null,
         ]));
         AuditLogger::log('school_list_exported', null, ['format' => 'pdf', 'filters' => array_filter($request->only(self::FILTERS)), 'rows' => count($rows)]);
 
         return \App\Support\MasterPdf::download('School Master',
-            ['Sl', 'UDISE', 'School name', 'Cluster', 'Block', 'District', 'Category', 'Management', 'Status'],
+            ['Sl', 'UDISE', 'School name', 'Cluster', 'Block', 'District', 'Category', 'Status'],
             $rows, $filters, 'school_master_'.now()->format('Y-m-d').'.pdf');
     }
 
@@ -173,11 +170,7 @@ class SchoolMasterController extends Controller
             ->when($id('block_id'), fn ($q, $v) => $q->where('block_id', $v))
             ->when($id('cluster_id'), fn ($q, $v) => $q->where('cluster_id', $v))
             ->when($id('ac_id'), fn ($q, $v) => $q->where('ac_id', $v))
-            ->when($id('pc_id'), fn ($q, $v) => $q->where('pc_id', $v))
-            ->when($id('management_id'), fn ($q, $v) => $q->where('management_id', $v))
             ->when($id('category_id'), fn ($q, $v) => $q->where('category_id', $v))
-            ->when($request->query('area_type'), fn ($q, $v) => $q->where('area_type', $v))
-            ->when($request->query('school_type'), fn ($q, $v) => $q->where('school_type', $v))
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v));
     }
 

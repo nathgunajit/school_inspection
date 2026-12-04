@@ -288,7 +288,7 @@ class MapDataService
                 'udise' => $s->udise_code,
                 'name' => $s->name,
                 'address' => $s->address,
-                'info' => collect([$s->school_type_label, $s->area_type_label])->filter()->implode(' · ') ?: null, // UDISE+ details
+                'info' => null, // 04-12-2026 (user request): School type and Rural / Urban are no longer shown
                 'lat' => $s->latitude,
                 'lng' => $s->longitude,
                 'status' => $s->map_status,

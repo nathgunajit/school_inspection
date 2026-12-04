@@ -285,7 +285,10 @@ class DashboardCharts
         $t['tabs'] = ['districts' => $href('districts'), 'blocks' => $href('blocks', $d), 'clusters' => $href('clusters', $d, $b)];
         $t['action'] = $href($level);
         $t['report_url'] = route('reports.coverage', $reportArgs);
-        $t['export_url'] = route('reports.coverage.export', $reportArgs);
+        // 04-12-2026 (fix): the card's own Top 10 downloads (the Coverage Report Excel listed every school of the state)
+        $exportArgs = array_filter(['kind' => $level, 'district_id' => $d, 'block_id' => $b]);
+        $t['export_url'] = route('dashboard.top.export', $exportArgs + ['format' => 'xlsx']);
+        $t['pdf_url'] = route('dashboard.top.export', $exportArgs + ['format' => 'pdf']);
         $t['top'] = array_map(fn ($r) => $r + ['drill_href' => match ($level) {
             'districts' => $href('blocks', $r['id']),
             'blocks' => $href('clusters', $r['district_id'], $r['id']),

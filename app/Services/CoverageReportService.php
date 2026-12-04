@@ -664,12 +664,12 @@ class CoverageReportService
             ->join('districts', 'districts.id', '=', 'schools.district_id')
             ->select('schools.id', 'schools.udise_code', 'schools.name', 'clusters.name as cluster', 'blocks.name as block', 'districts.name as district', 'clusters.code as cluster_code', 'blocks.code as block_code', 'districts.code as district_code')
             ->orderBy('districts.name')->orderBy('blocks.name')->orderBy('clusters.name')->orderBy('schools.name')
-            ->chunk(2000, function ($rows) use (&$out, $data, $last) {
-                foreach ($rows as $r) {
-                    $v = $data['schools'][$r->id] ?? null;
-                    $out->push(['udise' => $r->udise_code, 'name' => $r->name, 'cluster' => Cluster::labelFor($r->cluster, $r->cluster_code), 'block' => Block::labelFor($r->block, $r->block_code), 'district' => District::labelFor($r->district, $r->district_code),
-                        'inspected' => $v !== null, 'last' => isset($last[$r->id]) ? substr((string) $last[$r->id], 0, 10) : null]);
-                }
+            // 04-12-2026 (fix, "Top 10 Excel not working"): one query read row by row; chunk(2000) re-sorted the whole join
+            // for every page (OFFSET), 32 s of the state-wide download instead of 2 s
+            ->cursor()->each(function ($r) use (&$out, $data, $last) {
+                $v = $data['schools'][$r->id] ?? null;
+                $out->push(['udise' => $r->udise_code, 'name' => $r->name, 'cluster' => Cluster::labelFor($r->cluster, $r->cluster_code), 'block' => Block::labelFor($r->block, $r->block_code), 'district' => District::labelFor($r->district, $r->district_code),
+                    'inspected' => $v !== null, 'last' => isset($last[$r->id]) ? substr((string) $last[$r->id], 0, 10) : null]);
             });
 
         return $out;

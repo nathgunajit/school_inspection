@@ -2,7 +2,7 @@
     03-12-2026: the Top 10 drill-down report of the State Admin dashboard, $t = DashboardCharts::drill(): one card for the
     District, Block and Cluster levels. Level tabs, a breadcrumb back up, District / Block filters and the drill names all
     move it by AJAX (resources/js/dashboard-top.js, dashboard.top): the page is not reloaded. A drill name is a real link to
-    the Coverage Report too (used without JS); a cluster name opens its schools there. Full report / Excel: same view.
+    the Coverage Report too (used without JS); a cluster name opens its schools there. Full report: same view. Excel / PDF (04-12-2026 fix): this Top 10 only (dashboard.top.export).
 --}}
 @php
     $level = $t['level'];
@@ -31,7 +31,10 @@
         </div>
         <div class="top-actions">
             <a href="{{ $t['report_url'] }}" class="btn btn-sm btn-light" title="The full list in the Coverage Report"><i class="bi bi-box-arrow-up-right"></i>Full report</a>
-            @can('export_excel')<a href="{{ $t['export_url'] }}" class="btn btn-sm btn-soft-primary" download data-no-loader title="Download this view as Excel"><i class="bi bi-file-earmark-excel"></i>Excel</a>@endcan
+            @can('export_excel')
+                <a href="{{ $t['export_url'] }}" class="btn btn-sm btn-soft-primary" download data-no-loader title="Download this Top 10 as Excel"><i class="bi bi-file-earmark-excel"></i>Excel</a>
+                <a href="{{ $t['pdf_url'] }}" class="btn btn-sm btn-soft-primary" download data-no-loader title="Download this Top 10 as PDF"><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            @endcan
         </div>
     </header>
 

@@ -182,7 +182,8 @@ class StateAdminDashboardChartsTest extends TestCase
             ->assertSee('id="dash-top"', false)->assertSee('data-top-level="districts"', false)
             ->assertDontSee('id="dash-top-blocks"', false)->assertDontSee('Blocks &amp; districts', false)
             ->assertSeeInOrder(['>Districts</button>', '>Blocks</button>', '>Clusters</button>'], false)
-            ->assertSee('Full report')->assertSee(route('reports.coverage.export', ['level' => 'district', 'sort' => 'pct']));
+            ->assertSee('Full report')->assertSee(route('dashboard.top.export', ['kind' => 'districts', 'format' => 'xlsx']))
+            ->assertSee(route('dashboard.top.export', ['kind' => 'districts', 'format' => 'pdf']));
         $d = $res->viewData('charts')['drill'];
         $this->assertSame('districts', $d['level']);
         $this->assertSame($cluster->block->district->label, $d['top'][0]['name']);
@@ -205,6 +206,21 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertStringContainsString('cluster_id=', $c['top'][0]['url']);
         $this->assertSame([$cluster->block->label, $cluster->block->district->label], [$c['top'][0]['block'], $c['top'][0]['district']]);
         $this->assertStringContainsString('block_id='.$cluster->block_id, $c['export_url']);
+
+        // 04-12-2026 (fix): Excel / PDF of this Top 10 only (they downloaded the whole Coverage Report with every school)
+        $xlsx = $this->get($c['export_url'])->assertOk();
+        $this->assertStringContainsString('spreadsheetml', $xlsx->headers->get('content-type'));
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($xlsx->baseResponse->getFile()->getPathname())->getActiveSheet()->toArray();
+        $this->assertSame(['Rank', 'Cluster', 'Block', 'District', 'Coverage %', 'Schools inspected', 'Total schools', 'Not inspected', 'Band'], $sheet[0]);
+        $this->assertSame(['1', $cluster->label, $cluster->block->label], array_slice($sheet[1], 0, 3));
+        $this->assertCount(1 + count($c['top']), $sheet, 'the Top 10 rows only, no school list');
+        $pdf = $this->get($c['pdf_url'])->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('attachment', $pdf->headers->get('content-disposition'));
+        $this->assertStringContainsString('top-10-clusters', $pdf->headers->get('content-disposition'));
+        $this->get(route('dashboard.top.export', ['kind' => 'districts', 'format' => 'pdf']))->assertOk();
+        $this->get(route('dashboard.top.export', ['kind' => 'schools', 'format' => 'pdf']))->assertNotFound();
+        $this->actingAs($this->officer(UserLevel::Cluster, $other))->get(route('dashboard.top.export', ['kind' => 'districts', 'format' => 'xlsx']))->assertForbidden();
+        $this->actingAs($admin);
         $this->assertSame(route('dashboard.top', ['kind' => 'clusters', 'district_id' => $districtId, 'block_id' => $cluster->block_id]), $c['tabs']['clusters']);
         $this->assertSame(route('dashboard.top', ['kind' => 'blocks', 'district_id' => $districtId]), $c['tabs']['blocks'], 'the Blocks tab keeps the district');
 

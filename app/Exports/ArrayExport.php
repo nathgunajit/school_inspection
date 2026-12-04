@@ -24,6 +24,31 @@ class ArrayExport implements FromArray, WithHeadings, ShouldAutoSize, WithStyles
         return $this->headings;
     }
 
+    /** 04-12-2026: past this many rows a sheet gets columnWidths() instead of auto-size (27 s of 44,000 schools). */
+    public const AUTO_SIZE_MAX_ROWS = 3000;
+
+    /**
+     * 04-12-2026: column widths from the headings and the first 500 rows (Excel letters => characters), for the big
+     * sheets SchoolTemplateExport writes without ShouldAutoSize.
+     *
+     * @return array<string, int>
+     */
+    public function columnWidths(): array
+    {
+        $widths = [];
+        foreach (array_merge([$this->headings], array_slice($this->rows, 0, 500)) as $row) {
+            foreach (array_values((array) $row) as $i => $v) {
+                $widths[$i] = max($widths[$i] ?? 8, min(60, mb_strlen((string) $v) + 2));
+            }
+        }
+        $out = [];
+        foreach ($widths as $i => $w) {
+            $out[\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1)] = $w;
+        }
+
+        return $out;
+    }
+
     public function styles(Worksheet $sheet): array
     {
         $sheet->freezePane('A2');

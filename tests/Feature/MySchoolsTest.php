@@ -102,7 +102,8 @@ class MySchoolsTest extends TestCase
         $this->assertTrue($book->getSecurity()->getLockStructure(), 'the workbook structure is locked');
 
         // no Medium column; widths follow the content and long text wraps
-        $this->assertSame(\App\Exports\MySchoolsExport::HEADINGS, $sheet->rangeToArray('A6:J6')[0]);
+        $this->assertSame(\App\Exports\MySchoolsExport::HEADINGS, $sheet->rangeToArray('A6:I6')[0]);
+        $this->assertNotContains('Management', $sheet->rangeToArray('A6:K6')[0]); // 04-12-2026 (user request)
         $this->assertNotContains('Medium', $sheet->rangeToArray('A6:K6')[0]);
         $longest = School::where('cluster_id', $cluster->id)->get()->max(fn ($s) => mb_strlen($s->name));
         $this->assertGreaterThanOrEqual(min(55, $longest + 2), $sheet->getColumnDimension('B')->getWidth());

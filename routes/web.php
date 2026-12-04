@@ -62,6 +62,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         // 03-12-2026: one Top 10 card (clusters / blocks / districts) of the State Admin dashboard, for the AJAX filters
         Route::get('/dashboard/top/{kind}', \App\Http\Controllers\DashboardTopController::class)
             ->whereIn('kind', ['clusters', 'blocks', 'districts', 'areas'])->middleware('throttle:120,1')->name('dashboard.top');
+        // 04-12-2026 (fix): the Top 10 card as Excel / PDF (only its rows, not the whole Coverage Report)
+        Route::get('/dashboard/top/{kind}/export/{format}', [\App\Http\Controllers\DashboardTopController::class, 'export'])
+            ->whereIn('kind', ['clusters', 'blocks', 'districts'])->whereIn('format', ['xlsx', 'pdf'])
+            ->middleware(['can:export_excel', 'throttle:12,1'])->name('dashboard.top.export');
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
         Route::post('/profile/mobile', [ProfileController::class, 'requestMobileChange'])->name('profile.mobile');
         Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo');

@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\ArrayExport;
+use App\Services\AuditLogger;
 use App\Services\DashboardCharts;
+use App\Support\MasterPdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * 03-12-2026: the Top 10 drill-down report of the State Admin dashboard at one level (districts, blocks or clusters),
@@ -26,5 +31,42 @@ class DashboardTopController extends Controller
         $drill = $charts->drill($request->user(), $kind, $filter);
 
         return view('dashboard.partials.top-card', ['t' => $drill, 'month' => today()->format('F Y')]);
+    }
+
+    /**
+     * 04-12-2026 (fix, "Top 10 clusters / blocks / districts Excel and PDF download not working"): the Top 10 as on the
+     * card (level, District / Block filter), as Excel or PDF. The card's Excel used to download the whole Coverage Report
+     * with every school of the state (44,000 rows, two and a half minutes), so it looked broken, and there was no PDF.
+     */
+    public function export(Request $request, string $kind, string $format, DashboardCharts $charts)
+    {
+        $user = $request->user();
+        abort_unless(DashboardCharts::allowed($user), 403);
+        $filter = ['district_id' => $request->integer('district_id') ?: null, 'block_id' => $request->integer('block_id') ?: null];
+        $t = $charts->drill($user, $kind, $filter);
+        $name = ['districts' => 'District', 'blocks' => 'Block', 'clusters' => 'Cluster'][$kind];
+        $month = today()->format('F Y');
+
+        $headings = array_merge(['Rank', $name], match ($kind) {
+            'clusters' => ['Block', 'District'],
+            'blocks' => ['District'],
+            default => [],
+        }, ['Coverage %', 'Schools inspected', 'Total schools', 'Not inspected', 'Band']);
+        $rows = array_map(fn ($r, $i) => array_merge([$i + 1, $r['name']], match ($kind) {
+            'clusters' => [$r['block'] ?: '—', $r['district'] ?: '—'],
+            'blocks' => [$r['district'] ?: '—'],
+            default => [],
+        }, [$r['pct'] === null ? '—' : round($r['pct'], 1), $r['inspected'], $r['schools'], max(0, $r['schools'] - $r['inspected']), $r['band']]), $t['top'], array_keys($t['top']));
+
+        $area = $t['filter']['label'] ?? 'All districts';
+        $file = 'top-10-'.Str::slug($t['level']).'-'.Str::slug($area).'-'.today()->format('Y-m').'.'.($format === 'pdf' ? 'pdf' : 'xlsx');
+        AuditLogger::log('dashboard_top_exported', null, ['format' => $format, 'level' => $kind, 'district_id' => $t['filter']['district_id'], 'block_id' => $t['filter']['block_id']]);
+
+        if ($format === 'pdf') {
+            return MasterPdf::download('Top 10 '.strtolower($name).'s · highest coverage', $headings, $rows,
+                ['Area: '.$area, 'Month: '.$month, 'Downloaded by: '.$user->name], $file);
+        }
+
+        return Excel::download(new ArrayExport($headings, $rows), $file);
     }
 }

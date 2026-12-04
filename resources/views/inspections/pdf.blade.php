@@ -160,9 +160,8 @@
         <div class="sc-label">SCHOOL</div>
         <div class="sc-name">{{ $s->name }}</div>
         <div>
-            <span class="sc-chip">{{ $s->management?->label ?? 'Management —' }}</span>
             <span class="sc-chip">{{ $s->category?->label ?? 'Category —' }}</span>
-            {{-- 23-11-2026: limited school data; school type, rural / urban and medium are not printed --}}
+            {{-- 23-11-2026: limited school data; school type, rural / urban, medium and (04-12-2026) management are not printed --}}
             <span class="sc-chip st">{{ $inspection->status->label() }}</span>
         </div>
         </td>
