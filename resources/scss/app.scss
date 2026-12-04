@@ -228,6 +228,14 @@ html, body { overflow-x: clip; }
         &.show { transform: none; box-shadow: 0 0 0 100vmax rgba(15,23,42,.45); } }
 }
 
+// 04-12-2026 (user request, Map View): a page without the sidebar; the top bar's Menu opens it as an overlay at every width
+body.page-no-sidebar {
+    .app-main { margin-left: 0 !important; }
+    .app-sidebar { transform: translateX(-100%); transition: transform .25s ease;
+        &.show { transform: none; box-shadow: 0 0 0 100vmax rgba(15,23,42,.45); } }
+    .topbar-nav-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 40px; padding-inline: .7rem; font-weight: 600; }
+}
+
 // Bottom navigation (mobile)
 .bottom-nav {
     position: fixed; inset: auto 0 0 0; z-index: 1025; height: var(--si-bottomnav-h);
@@ -1977,14 +1985,13 @@ $net-no: #d93025; $net-ok: #1e9b4b; $net-none: #94a3b8;
     .map-card > .card-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative;
         > * { flex: 0 0 auto; } }
     .map-card-full .si-map, .si-map { flex: 1 1 auto !important; height: auto !important; min-height: 240px; }
-    .map-filters { max-height: calc(100vh - 1.5rem); overflow: auto; } }
+    .map-legend-card { max-height: calc(100vh - 1.5rem); overflow: auto; } }
 // 27-11-2026: in Full screen (desktop) nothing scrolls visibly: the page is fixed to the screen and the filter sidebar
 // stays in place without a scrollbar (a very short screen can still wheel / swipe through the filters)
 @include media-breakpoint-up(lg) {
     .map-layout.is-full { --bs-gutter-x: .75rem; height: 100vh; height: 100dvh; overflow: hidden;
         > .col-lg-3 { height: calc(100vh - 1.5rem); height: calc(100dvh - 1.5rem); display: flex; }
-        > .col-lg-3 > .offcanvas-lg, > .col-lg-3 .offcanvas-body { display: flex; flex: 1 1 auto; width: 100%; min-height: 0; }
-        .map-filters { height: 100%; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+        .map-legend-card { height: 100%; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
             scrollbar-width: none; -ms-overflow-style: none;
             &::-webkit-scrollbar { display: none; }
             .card-body { gap: .4rem !important; padding: .75rem; } } }
@@ -2240,6 +2247,20 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     // phones: 16px text, so iOS does not zoom in on focus
     @include media-breakpoint-down(md) { .form-select-sm, .form-control-sm, .form-control::placeholder { font-size: 1rem; } }
 }
+
+// ---------- 04-12-2026 (user request): Map View filter bar above the map (a drawer on phones) ----------
+.map-filterbar { display: grid; gap: .55rem; grid-template-columns: 1fr;
+    .form-label { margin-bottom: .2rem !important; }
+    .map-colour-switch .btn { min-height: 34px; font-size: .78rem; padding-inline: .4rem; }
+}
+@include media-breakpoint-up(lg) {
+    .map-filterbar-wrap { margin-bottom: .6rem; padding-bottom: .6rem; border-bottom: 1px solid #e8edf4;
+        .offcanvas-body { padding: 0; } }
+    .map-filterbar { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end;
+        .mf-wide { grid-column: span 2; }
+        .mf-btn { align-self: end; } }
+}
+.map-layout.is-full .map-filterbar-wrap { flex: 0 0 auto; }
 
 // ---------- Map View: school and area popups (item 1) ----------
 .leaflet-popup-content-wrapper:has(.map-pop) { padding: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .3); }

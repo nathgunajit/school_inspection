@@ -13,14 +13,20 @@
     <meta name="session-expired-url" content="{{ route('login', ['expired' => 1]) }}">
     <title>{{ $title ?? 'Dashboard' }} · {{ config('app.name') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('logo/SSA LOGO.png') }}">
+    {{-- 04-12-2026 (Map View): no sidebar; Home + Menu (overlay) in the top bar --}}
+    @php
+        $noSidebar = isset($noSidebar) && $noSidebar;
+    @endphp
+    @unless ($noSidebar)
     <script>try { if (localStorage.getItem('si-sidebar') !== 'full') document.documentElement.classList.add('sidebar-mini'); } catch (e) { document.documentElement.classList.add('sidebar-mini'); }</script>
+    @endunless
     {{-- 25-11-2026, faster loading: the icon font starts downloading with the page --}}
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ \Illuminate\Support\Facades\Vite::asset('node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2') }}">
     @vite(['resources/scss/app.scss', 'resources/js/app.js'])
     @stack('head')
 </head>
 {{-- 25-11-2026: notice-badge.js keeps the unread counters live (not for the State Admin, who has none) --}}
-<body @if (auth()->user() && ! auth()->user()->isStateAdmin()) data-notice-count-url="{{ route('notices.unread-count') }}" @endif>
+<body @class(['page-no-sidebar' => $noSidebar]) @if (auth()->user() && ! auth()->user()->isStateAdmin()) data-notice-count-url="{{ route('notices.unread-count') }}" @endif>
 <x-page-loader />
 @php
     $u = auth()->user();
@@ -80,7 +86,7 @@
     <div class="brand">
         <a href="{{ route('dashboard') }}" class="brand-mark" title="Samagra Shiksha Axom"><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha" decoding="async"></a>
         <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none">School Inspection<small>Samagra Shiksha Axom</small></a>
-        <button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>
+        @unless ($noSidebar)<button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>@endunless
     </div>
     {{-- 04-12-2026 (user request): "New inspection" for everyone who inspects, except the State Admin --}}
     @if ($u->can('conduct_inspections') && ! $u->isStateAdmin())
@@ -120,7 +126,13 @@
 
 <div class="app-main">
     <header class="app-topbar">
-        <button class="btn btn-light btn-icon d-lg-none" data-toggle-sidebar aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
+        @if ($noSidebar)
+            {{-- 04-12-2026 (user request): a page without the sidebar offers the menu (as an overlay) and the way home --}}
+            <button type="button" class="btn btn-light topbar-nav-btn" data-toggle-sidebar aria-label="Open menu" title="Open the menu"><i class="bi bi-list fs-5"></i><span class="d-none d-lg-inline">Menu</span></button>
+            <a href="{{ route('dashboard') }}" class="btn btn-light topbar-nav-btn" data-home-link aria-label="Home" title="Go to the home page (dashboard)"><i class="bi bi-house"></i><span class="d-none d-lg-inline">Home</span></a>
+        @else
+            <button class="btn btn-light btn-icon d-lg-none" data-toggle-sidebar aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
+        @endif
         @isset($back)
             <a href="{{ $back }}" class="btn btn-light btn-icon" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
         @endisset

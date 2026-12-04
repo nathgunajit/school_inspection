@@ -702,13 +702,14 @@ if (el) {
     ['fOfficer', 'fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', renderChips));
     document.querySelectorAll('input[name="colourBy"]').forEach((r) => r.addEventListener('change', renderChips));
 
-    /* ---- 04-12-2026 (user request): desktop shows the map full width; Show / Hide filters opens the panel beside it ---- */
+    /* ---- 04-12-2026 (user request): desktop shows the map full width with the filter bar above it; Show / Hide legend
+       opens the legend panel beside it ---- */
     const filtersBtn = document.querySelector('[data-map-filters]');
     const paintFilters = (on) => {
         $('mapLayout').classList.toggle('filters-off', !on);
         if (filtersBtn) {
             filtersBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            filtersBtn.innerHTML = on ? '<i class="bi bi-funnel-fill"></i><span>Hide filters</span>' : '<i class="bi bi-funnel"></i><span>Show filters</span>';
+            filtersBtn.innerHTML = on ? '<i class="bi bi-info-circle-fill"></i><span>Hide legend</span>' : '<i class="bi bi-info-circle"></i><span>Show legend</span>';
         }
         setTimeout(() => map.invalidateSize(), 60);
     };

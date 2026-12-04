@@ -4023,3 +4023,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `resources/views/reports/coverage/index.blade.php`: three columns in the cluster table and a note with the dates.
 - Tests: `CoverageReportTest` (heads, updated row slices, new `test_cluster_school_list_counts_visits_this_week_month_year`); FEATURE_NOTES.md.
 - Verified: `php artisan config:clear` + full `php artisan test`: 471 passed (6775 assertions).
+
+## 04-12-2026: Map View without the sidebar, Home / Menu, filter bar
+- User request: remove the sidebar on the Map View page, offer Home and the sidebar menu, and add the filters (option chosen: a filter bar above the map).
+- `resources/views/components/layouts/app.blade.php`: `noSidebar` prop (`body.page-no-sidebar`, no rail script / button, top bar Menu + Home). `resources/scss/app.scss`: off-canvas sidebar at every width on such a page; `.map-filterbar` grid; Full screen rules scoped to `.map-legend-card`.
+- `resources/views/map/index.blade.php`: filter bar (same field IDs) at the top of the map card, a drawer on phones; legend-only side panel. `resources/js/map.js`: Show / Hide legend labels.
+- Tests: new `MapViewLayoutTest`, `MapViewTest` (no rail button); FEATURE_NOTES.md.
+- Verified: `npm run icons` + `npm run build`; `php artisan config:clear` + full `php artisan test`: 473 passed (6788 assertions).
