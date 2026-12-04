@@ -170,23 +170,28 @@ class ReportController extends Controller
         abort_unless(in_array($mode, ['mine', 'area'], true), 404);
         $query = $this->exportQuery($request, $mode);
         $count = (clone $query)->count();
-        $max = MasterPdf::maxRows();
+        // 04-12-2026 (later, user request "Inspections in My Area PDF not working"): DomPDF needs about 30 ms a row, so a
+        // large area list ran for minutes and the button seemed stuck; this list has its own, lower cap
+        $max = min(MasterPdf::maxRows(), (int) config('inspection.list_pdf_max_rows', 1000));
         if ($count > $max) {
             return back()->with('warning', number_format($count).' inspections match. A PDF holds at most '.number_format($max)
-                .': narrow the period or filter by district, block or cluster, or use Export for the full list.');
+                .' inspections: narrow the period (From / To) or filter by district, block, cluster or officer.');
         }
         MasterPdf::prepare();
 
-        // 04-12-2026 (user request): the same columns for My Inspections and Inspections in My Area
-        $headings = self::LIST_PDF_HEADS;
+        // 04-12-2026 (later, user request): a Cluster officer's District, Block and Cluster are printed once, each on its
+        // own line at the top, instead of the same Block / Cluster in every row
+        $user = $request->user();
+        $area = $user->level->value === 'cluster' ? $this->clusterArea($user) : [];
+        $headings = $area ? array_values(array_diff(self::LIST_PDF_HEADS, ['Block', 'Cluster'])) : self::LIST_PDF_HEADS;
 
         $rows = [];
         $query->with(['school:id,udise_code,name,latitude,longitude', 'officer:id,name', 'block:id,name,code', 'cluster:id,name,code'])
             ->orderBy('inspection_date')->orderBy('id')
-            ->chunk(500, function ($list) use (&$rows) {
+            ->chunk(500, function ($list) use (&$rows, $area) {
                 foreach ($list as $i) {
                     $rows[] = [count($rows) + 1, $i->inspection_no ?? '—', $i->school?->name, $i->school?->udise_code,
-                        $i->block?->label, $i->cluster?->label, $i->officer?->name, $i->status->label(),
+                        ...($area ? [] : [$i->block?->label, $i->cluster?->label]), $i->officer?->name, $i->status->label(),
                         $i->submitted_at?->format('d-m-Y') ?? '—', self::distanceText($i)];
                 }
             });
@@ -194,7 +199,22 @@ class ReportController extends Controller
         AuditLogger::log('inspections_exported', null, ['mode' => $mode, 'format' => 'pdf', 'rows' => count($rows), 'filters' => $request->query()]);
 
         return MasterPdf::download($mode === 'mine' ? 'My Inspections' : 'Inspections', $headings, $rows, $this->filterLabels($request, $mode),
-            'inspections-'.$mode.'-'.now()->format('Ymd-His').'.pdf');
+            'inspections-'.$mode.'-'.now()->format('Ymd-His').'.pdf', $area);
+    }
+
+    /** 04-12-2026 (later): a Cluster officer's area for the list PDF header: ['District' => 'KOKRAJHAR (1801)', …]. */
+    private function clusterArea(User $user): array
+    {
+        $jur = $this->j->current($user);
+        if (! $jur) {
+            return [];
+        }
+
+        return array_filter([
+            'District' => District::find($jur->district_id)?->label,
+            'Block' => Block::find($jur->block_id)?->label,
+            'Cluster' => Cluster::find($jur->cluster_id)?->label,
+        ]);
     }
 
     /* ---------------- helpers ---------------- */

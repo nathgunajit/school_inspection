@@ -91,6 +91,45 @@ class ReportPdfTest extends TestCase
         $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', ['mine', 'all' => 1])));
     }
 
+    /** 04-12-2026 (later, user request): a Cluster officer's PDF prints District / Block / Cluster once at the top, not per row. */
+    public function test_cluster_officer_list_pdf_has_the_area_on_top(): void
+    {
+        $officer = $this->officer(UserLevel::Cluster);
+        $cluster = $officer->currentJurisdiction->cluster;
+        $this->submitted($officer, $this->schoolIn($cluster));
+
+        $captured = null;
+        \Illuminate\Support\Facades\View::composer('admin.exports.master-pdf', function ($view) use (&$captured) { $captured = $view->getData(); });
+
+        foreach (['mine', 'area'] as $mode) {
+            $captured = null;
+            $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', [$mode, 'all' => 1])));
+            $this->assertSame(['District', 'Block', 'Cluster'], array_keys($captured['area']), $mode);
+            $this->assertSame($cluster->fresh()->label, $captured['area']['Cluster']);
+            $heads = $captured['sections'][0]['headings'];
+            $this->assertNotContains('Block', $heads);
+            $this->assertNotContains('Cluster', $heads);
+            $this->assertCount(count($heads), $captured['sections'][0]['rows'][0]);
+        }
+
+        // other levels keep the Block / Cluster columns and no area lines
+        $captured = null;
+        $this->assertPdf($this->actingAs($this->officer(UserLevel::State))->get(route('inspections.export-pdf', ['area', 'all' => 1])));
+        $this->assertSame([], $captured['area']);
+        $this->assertSame(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, $captured['sections'][0]['headings']);
+    }
+
+    /** 04-12-2026 (later): the inspection list PDF has its own, lower row cap (DomPDF needs about 30 ms a row). */
+    public function test_list_pdf_has_its_own_row_cap(): void
+    {
+        $officer = $this->officer(UserLevel::Cluster);
+        $this->submitted($officer, $this->schoolIn($officer->currentJurisdiction->cluster));
+        config(['inspection.list_pdf_max_rows' => 0]);
+
+        $this->actingAs($officer)->from(route('inspections.mine'))->get(route('inspections.export-pdf', ['mine', 'all' => 1]))
+            ->assertRedirect(route('inspections.mine'))->assertSessionHas('warning');
+    }
+
     public function test_coverage_pdf_follows_the_view_and_is_capped(): void
     {
         $officer = $this->officer(UserLevel::Cluster);

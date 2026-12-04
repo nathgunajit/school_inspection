@@ -13,20 +13,21 @@ use Barryvdh\DomPDF\Facade\Pdf;
 class MasterPdf
 {
     /** @param list<string> $headings  @param list<array> $rows  @param list<string> $filters "District: KOKRAJHAR (1801)" … */
-    public static function download(string $title, array $headings, array $rows, array $filters, string $file)
+    public static function download(string $title, array $headings, array $rows, array $filters, string $file, array $area = [])
     {
-        return self::sections($title, [['title' => null, 'headings' => $headings, 'rows' => $rows]], $filters, $file);
+        return self::sections($title, [['title' => null, 'headings' => $headings, 'rows' => $rows]], $filters, $file, $area);
     }
 
     /**
      * Several tables in one PDF, each with an optional caption. "Records" counts the rows of the last section.
      *
      * @param list<array{title: ?string, headings: list<string>, rows: list<array>}> $sections
+     * @param array<string, string> $area 04-12-2026: label => value lines printed above the list (a Cluster officer's District / Block / Cluster)
      */
-    public static function sections(string $title, array $sections, array $filters, string $file)
+    public static function sections(string $title, array $sections, array $filters, string $file, array $area = [])
     {
         return self::view('admin.exports.master-pdf', [
-            'title' => $title, 'sections' => $sections, 'filters' => $filters,
+            'title' => $title, 'sections' => $sections, 'filters' => $filters, 'area' => $area,
             'records' => count(end($sections)['rows'] ?? []),
         ], 'landscape', $file);
     }

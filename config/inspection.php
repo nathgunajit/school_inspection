@@ -195,6 +195,8 @@ return [
     'per_page' => 25,
     // 23-11-2026: most schools in one School Master PDF (DomPDF); larger lists need a filter or the Excel export
     'master_pdf_max_rows' => (int) env('MASTER_PDF_MAX_ROWS', 3000),
+    // 04-12-2026 (later): My Inspections / Inspections in My Area PDF (≈ 30 ms a row in DomPDF: 1,000 rows ≈ 30-40 s)
+    'list_pdf_max_rows' => (int) env('LIST_PDF_MAX_ROWS', 1000),
     // 23-11-2026: password of the protected My Schools Excel sheet (empty = a random one per file, so it stays read-only)
     'excel_password' => env('EXCEL_PROTECT_PASSWORD'),
 

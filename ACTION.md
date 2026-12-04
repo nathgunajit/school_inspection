@@ -4105,3 +4105,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Test: `MapViewLayoutTest::test_area_options_carry_the_district_outline`.
 - Files: the above, `FEATURE_NOTES.md`, `ACTION.md`.
 - Verification: `npm run build`, `php artisan config:clear`, `php artisan test` (484 passed). Not checked in a browser.
+
+## 04-12-2026: Inspection list PDFs: Cluster officer area on top; Inspections in My Area PDF no longer hangs
+- User request: "My Inspections PDF report - if cluster user only district, block and cluster are display on separated; Inspections in My Area - PDF report not working" (answers: area as separate lines at the top; the area PDF keeps loading).
+- Found: the area PDF built correctly at every level locally (State Admin, State, District, Block, Cluster, run through the full app). Timing showed DomPDF at about 30 ms a row (200 rows 7.7 s, 600 rows 29 s), so a large area list (cap 3000) took minutes: the button stayed on "Preparing PDF…" and web-server time limits could cut it off.
+- Fix: `ReportController::exportPdf()` (Cluster officer: `clusterArea()` lines, no Block / Cluster columns; own cap `inspection.list_pdf_max_rows` = 1000 with a clearer warning), `App\Support\MasterPdf` (`$area` lines), `resources/views/admin/exports/master-pdf.blade.php` (area lines; 40-row tables: 600 rows 20 s instead of 29 s), `config/inspection.php`, `.env.example` (`LIST_PDF_MAX_ROWS`).
+- Tests: `ReportPdfTest::test_cluster_officer_list_pdf_has_the_area_on_top`, `test_list_pdf_has_its_own_row_cap`.
+- Verification: `php artisan config:clear`, `php artisan test` (486 passed). The PDF page itself was not viewed (no renderer installed).
