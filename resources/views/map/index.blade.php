@@ -142,8 +142,8 @@
                                 <span class="key"><span class="dot net-ok"></span>OK <b data-key="net_ok">—</b></span>
                                 <span class="key"><span class="dot net-none"></span>Not surveyed <b data-key="net_unknown">—</b></span>
                             </div>
-                            {{-- 04-12-2026 (later, user request): District HQ / Block office icons on top of the map; a click shows / hides them (synced with fOffices) --}}
-                            <button type="button" class="key key-offices d-none" data-office-key aria-pressed="true" title="Show / hide the District HQ and Block offices">
+                            {{-- 04-12-2026 (later, user request): District HQ / Block office icons on top of the map; a click shows / hides them (synced with fOffices); hidden by default --}}
+                            <button type="button" class="key key-offices is-off d-none" data-office-key aria-pressed="false" title="Show / hide the District HQ and Block offices">
                                 <span class="office-dot office-district"><i class="bi bi-bank2"></i></span>District HQ
                                 <span class="office-dot office-block ms-1"><i class="bi bi-house-door-fill"></i></span>Block office</button>
                             <span class="key key-period" id="mapKeyPeriod"></span>
@@ -177,7 +177,7 @@
                                 <div class="d-none" data-office-panel>
                                     <div class="d-flex align-items-center justify-content-between gap-2">
                                         <span class="mf-legend-cap">Offices</span>
-                                        <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="fOffices" checked>
+                                        <div class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="fOffices">
                                             <label class="form-check-label text-xs" for="fOffices">Show</label></div>
                                     </div>
                                     <div><span class="office-dot office-district"><i class="bi bi-bank2"></i></span>District HQ office</div>

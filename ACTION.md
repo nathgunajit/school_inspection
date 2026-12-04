@@ -4082,3 +4082,11 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - User request: "if select AC map view District HQ icon hide all". `renderOffices()` in `resources/js/map.js` drops the District HQ offices when `lacMode()` (an LAC picked or LAC-wise group); Block offices stay; count / key button / panel use the shown list.
 - Files: `resources/js/map.js`, `FEATURE_NOTES.md`, `ACTION.md`.
 - Verification: `npm run build`, `php artisan config:clear`, `php artisan test`.
+
+## 04-12-2026: Map View: fixed on phones; office icons hidden by default
+- User request: "mobile responsive map view not viewing properly find the issue and fixed it. Default hide district and block icon."
+- Found: below lg the map stage had a fixed height that ignored the 44 px toolbar and wrapping chips, so the map's bottom (Layers button, legend) went under the bottom nav; on phones the floating key bar sat on the My-location button (`top: 4.6rem`) and wrapped into several rows over the map; the legend could run into the Layers button.
+- Fix (`resources/scss/app.scss`): map card = screen height minus top bar and bottom nav, stage flexes; phone key bar one swipeable row beside the zoom buttons; legend narrower, Layers button 52 px, layers card max 55vh.
+- `resources/views/map/index.blade.php`: `#fOffices` unchecked and the key-bar office button off by default.
+- Files: `resources/scss/app.scss`, `resources/views/map/index.blade.php`, `FEATURE_NOTES.md`, `ACTION.md`.
+- Verification: `npm run build`, `php artisan config:clear`, `php artisan test`.

@@ -2329,8 +2329,13 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .map-page:not(.is-full) .map-panel { top: calc(var(--si-topbar-h) + .6rem); height: calc(100vh - var(--si-topbar-h) - 1.6rem); height: calc(100dvh - var(--si-topbar-h) - 1.6rem);
         max-height: none; min-height: 420px; }
 }
+// 04-12-2026 (later, user request "mobile map not viewing properly"): phones / tablets: the map card fills the screen
+// between the top bar and the bottom nav; the toolbar and the chips keep their size and the map takes the rest (a fixed
+// stage height left the map's bottom, with Layers and the legend, under the bottom nav)
 @include media-breakpoint-down(lg) {
-    .map-page:not(.is-full) .map-stage { flex: 0 0 auto; height: calc(100dvh - var(--si-topbar-h) - var(--si-bottomnav-h) - 5.5rem); min-height: 340px; }
+    .map-page:not(.is-full) .map-card { height: calc(100vh - var(--si-topbar-h) - var(--si-bottomnav-h) - 1.4rem);
+        height: calc(100dvh - var(--si-topbar-h) - var(--si-bottomnav-h) - 1.4rem); min-height: 420px; }
+    .map-page:not(.is-full) .map-stage { flex: 1 1 auto; min-height: 260px; }
 }
 .map-layout.is-full .map-card > .card-body > .map-stage { flex: 1 1 auto; min-height: 240px; }
 .map-layout.is-full .map-stage .si-map { height: auto !important; }
@@ -2341,13 +2346,19 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .key { padding: .18rem .55rem; font-size: .72rem; gap: .3rem; }
     .key-cov { background: linear-gradient(135deg, #0d47a1, #1565c0); color: #fff; border: 0; b { color: #fff; } }
     .key-period { color: #475569; background: #f1f5f9; border: 0; i { font-size: .7rem; } }
-    @include media-breakpoint-down(md) { left: .5rem; top: 4.6rem; max-width: calc(100% - 1rem); .key { font-size: .68rem; padding: .15rem .45rem; } } }
+    // 04-12-2026 (later): phones: one row beside the zoom buttons that swipes sideways (it sat on the My-location
+    // button and wrapped into several rows over the map)
+    @include media-breakpoint-down(md) { left: 3.2rem; right: .5rem; top: .5rem; max-width: none; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+        scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+        .map-keybar-items { flex-wrap: nowrap; }
+        .key { flex: 0 0 auto; font-size: .68rem; padding: .15rem .45rem; } } }
 // the legend floating at the bottom left
 .map-legend-box.map-float-legend { position: absolute; z-index: 500; left: .6rem; bottom: 1.6rem; max-width: 15.5rem; max-height: 62%; overflow: auto; padding: .45rem .75rem;
     border: 0; background: rgba(255, 255, 255, .95); backdrop-filter: blur(8px); border-radius: .8rem; box-shadow: 0 6px 20px -8px rgba(15, 23, 42, .4); font-size: .74rem;
     > summary { margin: 0; font-size: .76rem; gap: .35rem; }
     &[open] > summary { margin-bottom: .3rem; }
-    .map-legend > div > div { margin-bottom: .15rem; } }
+    .map-legend > div > div { margin-bottom: .15rem; }
+    @include media-breakpoint-down(md) { left: .5rem; bottom: 1.4rem; max-width: calc(100% - 5.5rem); max-height: 50%; } }
 .mf-legend-cap { font-weight: 700; font-size: .64rem; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin: .45rem 0 .2rem; }
 .heat-scale { height: 8px; border-radius: 999px; margin: .25rem 0 .15rem; background: linear-gradient(90deg, #1e9b4b, #c0ca33, #f39223, #e8590c, #d93025); }
 .map-stage .map-loading { top: auto; bottom: 1.6rem; right: 50%; transform: translateX(50%); }
@@ -2424,10 +2435,12 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .mlf-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: .2rem; padding: .7rem 0 .2rem;
         color: #fff; font-size: .64rem; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); background: linear-gradient(transparent, rgba(15, 23, 42, .7)); }
     &:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -8px rgba(15, 23, 42, .55); }
-    &:focus-visible { outline: 3px solid rgba($primary, .55); outline-offset: 2px; } }
+    &:focus-visible { outline: 3px solid rgba($primary, .55); outline-offset: 2px; }
+    @include media-breakpoint-down(md) { width: 52px; height: 52px; } }
 .map-layers.is-open .map-layers-fab { box-shadow: 0 0 0 2px $primary, 0 6px 18px -6px rgba(15, 23, 42, .5); }
 .map-layers-pop { position: absolute; right: 0; bottom: calc(100% + .5rem); width: min(19.5rem, calc(100vw - 2rem)); max-height: min(30rem, 70vh); overflow: auto; padding: .65rem;
     background: rgba(255, 255, 255, .97); backdrop-filter: blur(10px); border-radius: .9rem; box-shadow: 0 16px 40px -12px rgba(15, 23, 42, .45); scrollbar-width: thin;
+    @include media-breakpoint-down(md) { max-height: 55vh; } // 04-12-2026 (later): stays inside the shorter phone map
     &[hidden] { display: none; }
     .mlp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; font-weight: 700; font-size: .8rem; color: #1e293b;
         span { display: inline-flex; align-items: center; gap: .4rem; } i { color: $primary; } .btn-close { font-size: .6rem; } }
