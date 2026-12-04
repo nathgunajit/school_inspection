@@ -159,6 +159,22 @@ function locationError(err) {
     return 'Your location is not available right now. Turn on GPS / location services and try again.';
 }
 
+const meMeta = (name) => document.querySelector(`meta[name="${name}"]`)?.content || '';
+
+/**
+ * 04-12-2026: the "my location" pin: a blue teardrop with the officer's photo (meta si-user-photo, partials/page-user;
+ * initials when there is none), a pulsing glow on the ground under the tip and a "You" tag. The tip is the position.
+ */
+function mePinIcon() {
+    const photo = meMeta('si-user-photo');
+    const face = photo ? `<img src="${esc(photo)}" alt="" draggable="false">` : `<b>${esc(meMeta('si-user-initials') || '')}</b>`;
+    return L.divIcon({
+        className: 'si-me-wrap',
+        html: `<div class="si-me-pin"><span class="si-me-glow"></span><span class="si-me-drop"><span class="si-me-face">${face}</span></span><span class="si-me-tag">You</span></div>`,
+        iconSize: [56, 76], iconAnchor: [28, 55],
+    });
+}
+
 /**
  * Adds a "My location" button to the map and keeps the officer's position (person badge + accuracy circle).
  * routeTo() draws the road route to a school. onChange(position) runs whenever the position changes.
@@ -186,9 +202,12 @@ export function createDirections(map, cfg = {}) {
             ring = L.circle(pos, { radius: acc, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.1, interactive: false }).addTo(map);
             // 01-12-2026: a person badge on the Find School map; 04-12-2026 (user request "human icon current location on map"):
             // on every map (Map View, school page, Find School). cfg.meIcon = 'dot' keeps the old blue dot.
+            // 04-12-2026 (later, user request "more creative icon"): a blue pin holding the officer's photo, a "You" tag, a pulsing glow
             dot = (cfg.meIcon !== 'dot'
-                ? L.marker(pos, { icon: L.divIcon({ className: '', html: '<span class="si-me"><i class="bi bi-person-standing"></i></span>', iconSize: [36, 36], iconAnchor: [18, 18] }), zIndexOffset: 1000, keyboard: false })
-                : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })).bindTooltip('You are here').addTo(map);
+                ? L.marker(pos, { icon: mePinIcon(), zIndexOffset: 1000, keyboard: false })
+                : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })).bindTooltip('You are here', { direction: 'top', offset: [0, -54] }).addTo(map);
+            // a photo that fails to load (e.g. signed out in another tab) falls back to the initials
+            dot.getElement?.()?.querySelector('img')?.addEventListener('error', (e) => { e.target.replaceWith(Object.assign(document.createElement('b'), { textContent: meMeta('si-user-initials') || '' })); }, { once: true });
         } else {
             dot.setLatLng(pos);
             ring.setLatLng(pos).setRadius(acc);

@@ -71,6 +71,17 @@ class User extends Authenticatable
         return in_array($this->gender, ['male', 'female'], true) ? asset('img/avatar-'.$this->gender.'.svg') : null;
     }
 
+    /**
+     * 04-12-2026: the photo URL (uploaded photo through admin.users.photo, else the male / female default), null = initials.
+     * Same rule as <x-user-avatar>; the map "my location" pin uses it (partials/page-user meta si-user-photo).
+     */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path
+            ? route('admin.users.photo', ['user' => $this, 'v' => substr(md5($this->photo_path), 0, 8)])
+            : $this->defaultPhotoUrl();
+    }
+
     /** Master value code of the "Other" designation (Modification V7). */
     public const OTHER_DESIGNATION = 'other';
 

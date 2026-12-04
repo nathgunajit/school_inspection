@@ -4144,3 +4144,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - User request: human icon for the current location on the map.
 - Files: `resources/js/map-common.js` (`createDirections()` draws the person badge `.si-me` by default; `cfg.meIcon = 'dot'` keeps the old blue dot), `resources/js/near-schools.js` (no longer needs `meIcon: 'person'`). Map View, the school page map and Find School now show the same pulsing blue person badge with the accuracy circle.
 - Verification: `npm run build`. Chromium with a simulated GPS position, Map View as a District officer: My location shows one person badge, no console errors.
+
+## 04-12-2026: "My location" pin with the officer's photo (Find School, Map View, school page map)
+- User request: a more creative current-location icon on the Find School map and the Map View. Answer: the officer's photo pin.
+- Files: `app/Models/User.php` (`photoUrl()`: uploaded photo route or the male / female default), `resources/views/partials/page-user.blade.php` (meta `si-user-photo`, `si-user-initials`), `resources/js/map-common.js` (`mePinIcon()`: blue teardrop with the photo, pulsing glow at the tip, "You" tag; initials when there is no photo or it fails to load; anchor at the tip), `resources/scss/app.scss` (`.si-me-*`, the old `.si-me` badge replaced).
+- Verification: `npm run build`; `php artisan config:clear`; `php artisan test` (489 passed). Chromium with a simulated GPS position as the District officer 9000000011: Map View and Find School each show one pin with the default photo, the glow under the tip on the position, no console errors.
