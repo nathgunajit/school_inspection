@@ -29,7 +29,7 @@
                                     <input type="radio" class="btn-check" name="mfGroup" id="fGroupArea" value="area" checked><label for="fGroupArea"><i class="bi bi-diagram-3"></i>District-wise</label>
                                     <input type="radio" class="btn-check" name="mfGroup" id="fGroupAc" value="ac" @disabled(! count($acs))><label for="fGroupAc"><i class="bi bi-bank"></i>LAC-wise</label>
                                 </div>
-                                <div class="mf-two">
+                                <div class="mf-two mf-area">{{-- 04-12-2026 (later): one per row on phones --}}
                                     <div class="mf-field" title="District"><i class="bi bi-geo-alt"></i><label class="visually-hidden" for="fDistrict">District</label>
                                         <select id="fDistrict" class="form-select" data-level="district"><option value="">All districts</option></select></div>
                                     <div class="mf-field" title="LAC (Assembly constituency)"><i class="bi bi-bank"></i><label class="visually-hidden" for="fAc">LAC</label>
@@ -115,7 +115,7 @@
                     <div class="map-toolbar">
                         <nav aria-label="Map level" class="flex-grow-1 min-w-0"><ol class="breadcrumb mb-0 map-crumbs" id="mapCrumbs"></ol></nav>
                         <span class="map-nogps" id="mapNoGps" hidden></span>{{-- 04-12-2026: No Lat/Long count (map.js showNoGps) --}}
-                        <button type="button" class="btn btn-sm btn-soft-primary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mapFilters" aria-controls="mapFilters"><i class="bi bi-funnel"></i>Filters</button>
+                        <button type="button" class="btn btn-sm btn-soft-primary d-lg-none map-filters-btn" data-bs-toggle="offcanvas" data-bs-target="#mapFilters" aria-controls="mapFilters" aria-label="Filters"><i class="bi bi-funnel"></i><span>Filters</span></button>
                         <button type="button" class="btn btn-sm btn-soft-primary btn-icon-sm d-none d-lg-inline-flex" data-map-filters aria-controls="mapFilters" aria-pressed="true" title="Hide the filter panel"><i class="bi bi-layout-sidebar-inset"></i><span class="visually-hidden">Hide filters</span></button>
                         <button type="button" class="btn btn-sm btn-light btn-icon-sm" data-map-full aria-pressed="false" title="Show the map on the full screen"><i class="bi bi-arrows-fullscreen"></i><span class="visually-hidden">Full screen</span></button>
                     </div>

@@ -2300,13 +2300,18 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
    - top bar: the logos (no sidebar on this page)
    - the map card fills the screen below the top bar; the colour key and the legend float on the map
    - the filter panel: gradient header with the active-filter count, sections with captions, segmented controls */
-.topbar-brand { display: inline-flex; align-items: center; gap: .45rem; flex-shrink: 0; text-decoration: none; padding: 0 .3rem;
-    img { height: 32px; width: auto; }
-    // 04-12-2026 (later): the project name beside the logos
-    .topbar-brand-text { flex-direction: column; justify-content: center; line-height: 1.1; margin-left: .2rem; padding-left: .6rem;
-        border-left: 1px solid rgba(15, 23, 42, .12); font-weight: 700; font-size: .95rem; color: #0f3f86; letter-spacing: .01em; white-space: nowrap;
-        small { font-weight: 600; font-size: .68rem; color: #1e9b4b; letter-spacing: .04em; text-transform: uppercase; margin-top: 2px; } }
-    @include media-breakpoint-down(md) { img { height: 28px; } img + img { display: none; } } }
+// 04-12-2026 (later, user request "clean and elegant"): the logos in a soft white pill, the name in deep blue with a
+// quiet small-caps line below and a short green-to-orange accent
+.topbar-brand { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; text-decoration: none; padding: .2rem .7rem .2rem .3rem;
+    border-radius: 999px; background: #fff; border: 1px solid rgba(15, 23, 42, .07); box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    transition: box-shadow .15s, transform .15s;
+    &:hover { box-shadow: 0 4px 12px -4px rgba(15, 23, 42, .2); transform: translateY(-1px); }
+    img { height: 30px; width: auto; }
+    .topbar-brand-text { position: relative; flex-direction: column; justify-content: center; line-height: 1.1; margin-left: .25rem; padding-left: .65rem;
+        font-weight: 700; font-size: .92rem; color: #0d3b7a; letter-spacing: -.005em; white-space: nowrap;
+        &::before { content: ''; position: absolute; left: 0; top: 15%; bottom: 15%; width: 3px; border-radius: 3px; background: linear-gradient(#1e9b4b, #f39223); }
+        small { font-weight: 600; font-size: .62rem; color: #64748b; letter-spacing: .08em; text-transform: uppercase; margin-top: 3px; } }
+    @include media-breakpoint-down(md) { padding: .15rem .35rem; img { height: 26px; } img + img { display: none; } } }
 // 04-12-2026 (later): a slimmer top bar on a page without the sidebar (the page title is for screen readers only)
 @include media-breakpoint-up(lg) { body.page-no-sidebar { --si-topbar-h: 52px; } }
 
@@ -2336,6 +2341,27 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .map-page:not(.is-full) .map-card { height: calc(100vh - var(--si-topbar-h) - var(--si-bottomnav-h) - 1.4rem);
         height: calc(100dvh - var(--si-topbar-h) - var(--si-bottomnav-h) - 1.4rem); min-height: 420px; }
     .map-page:not(.is-full) .map-stage { flex: 1 1 auto; min-height: 260px; }
+}
+// 04-12-2026 (later, user request): phones after a District / Block / Cluster is chosen: the breadcrumb and the chips
+// each stay one row that swipes sideways (they wrapped into 2-4 rows over the map); the area selects one per row
+@include media-breakpoint-down(md) {
+    .map-page {
+        .map-toolbar { gap: .3rem; }
+        .map-crumbs, .map-chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; } }
+        .map-crumbs { white-space: nowrap; font-size: .78rem; .breadcrumb-item { flex: 0 0 auto; } }
+        .map-chips { gap: .3rem; padding-bottom: 1px; font-size: .74rem; > * { flex: 0 0 auto; } }
+        .map-chip { max-width: 70vw; padding-top: 0; padding-bottom: 0; min-height: 30px; }
+        .map-chip-x { width: 1.75rem; height: 1.75rem; }
+        .map-nogps { flex: 0 0 auto; }
+    }
+    .mf-two.mf-area { grid-template-columns: minmax(0, 1fr); }
+    #mapFilters.offcanvas-lg { --bs-offcanvas-width: min(22rem, 92vw);
+        .offcanvas-header { padding: .6rem .9rem; }
+        .offcanvas-body { padding: 0 .6rem .8rem; } }
+}
+@include media-breakpoint-down(sm) {
+    .map-page .map-filters-btn span { display: none; } // icon only; the button keeps its aria-label
 }
 .map-layout.is-full .map-card > .card-body > .map-stage { flex: 1 1 auto; min-height: 240px; }
 .map-layout.is-full .map-stage .si-map { height: auto !important; }
@@ -2501,6 +2527,27 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .mp-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; margin-top: .6rem;
         .btn { min-height: 34px; white-space: nowrap; } }
     .si-dir { margin-top: .55rem; } }
+// 04-12-2026 (later, user request): Map View popups short and clean: smaller head, tighter rows, one icon row
+.si-map .map-pop:not(.map-pop-plan) { min-width: 14rem; max-width: 16.5rem;
+    .mp-head { gap: .5rem; padding: .55rem 1.9rem .55rem .7rem; }
+    .mp-icon { width: 30px; height: 30px; border-radius: 9px; font-size: .9rem; }
+    .mp-title { font-size: .86rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .mp-sub { font-size: .7rem; }
+    .mp-body { padding: .55rem .7rem .6rem; }
+    .mp-chips { margin-bottom: .3rem; }
+    .mp-row { padding: .08rem 0; }
+    .mp-tiles { gap: .3rem; margin-bottom: .4rem; }
+    .mp-tile { padding: .3rem .15rem; b { font-size: .92rem; } }
+    .mp-actions { margin-top: .5rem; gap: .35rem; .btn { min-height: 32px; } }
+    .si-dir-compact { margin-top: .45rem; padding-top: .45rem; border-top: 1px solid #eef2f7; } }
+.mp-icons { display: flex; align-items: center; gap: .3rem;
+    .si-dir-distance { font-size: .7rem; color: #64748b; white-space: nowrap; b { color: #1e293b; } } }
+.mp-ico { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #e3e8ef; border-radius: 50%;
+    background: #fff; color: $primary; font-size: .85rem; text-decoration: none; transition: background .15s, border-color .15s;
+    &:hover, &:focus-visible { background: rgba($primary, .08); border-color: rgba($primary, .35); color: $primary; }
+    &:disabled { opacity: .6; }
+    .spinner-border-sm { width: .8rem; height: .8rem; border-width: .15em; }
+    @include media-breakpoint-down(md) { width: 36px; height: 36px; } }
 // 23-11-2026 (V14): Plan Inspections / schedule route popups use the same card
 .map-pop.map-pop-plan {
     &.is-planned { --mp: #{$primary}; --mp-dark: #{darken($primary, 14%)}; }

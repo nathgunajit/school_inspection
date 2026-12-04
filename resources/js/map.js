@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.heat'; // 04-12-2026: heat map of the schools (extends the global L like markercluster)
-import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, directionsUrl, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel } from './map-common';
+import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel } from './map-common';
 
 const el = document.getElementById('map');
 if (el) {
@@ -301,19 +301,17 @@ if (el) {
         const cov = Math.max(0, Math.min(100, Number(r.coverage) || 0));
         return `<div class="map-pop map-pop-area">
             <div class="mp-head"><div class="mp-icon"><i class="bi bi-diagram-3"></i></div>
-                <div class="min-w-0"><div class="mp-title">${esc(r.label ?? r.name)}</div><div class="mp-sub">${levelName[level]} · code ${esc(r.code)}</div></div></div>
+                <div class="min-w-0"><div class="mp-title">${esc(r.label ?? r.name)}</div><div class="mp-sub">${levelName[level]}</div></div></div>
             <div class="mp-body">
                 <div class="mp-tiles">
                     <div class="mp-tile st-inspected"><b>${fmt(r.inspected)}</b><span>Inspected</span></div>
                     <div class="mp-tile st-in_progress"><b>${fmt(r.in_progress)}</b><span>In progress</span></div>
                     <div class="mp-tile st-pending"><b>${fmt(r.pending)}</b><span>Not inspected</span></div>
                 </div>
-                <div class="mp-cov"><div class="d-flex justify-content-between"><span>Coverage of ${fmt(r.schools)} schools</span><b>${r.coverage} %</b></div>
+                <div class="mp-cov"><div class="d-flex justify-content-between"><span>${fmt(r.schools)} schools</span><b>${r.coverage} % covered</b></div>
                     <div class="mp-bar"><span class="${coverageClass(cov)}" style="width:${cov}%"></span></div></div>
-                ${showRating ? `<div class="mp-row"><i class="bi bi-star-half"></i><span>Average rating</span><span class="ms-auto">${r.rating ? ratingPill(r.rating) : '<span class="text-muted">Not rated</span>'}</span></div>
-                ${r.rating ? `<div class="mp-note">${fmt(r.rating.count)} rated inspection(s)</div>` : ''}` : ''}
-                ${r.net ? `<div class="mp-row"><i class="bi bi-wifi-off"></i><span>Internet</span><span class="ms-auto text-end"><b class="text-danger">${fmt(r.net.no)}</b> no · <b class="text-success">${fmt(r.net.ok)}</b> OK · ${fmt(r.net.unknown)} not surveyed</span></div>` : ''}
-                ${level === 'ac' ? '' : `<div class="mp-row"><i class="bi bi-person-badge"></i><span>Officers</span><b class="ms-auto">${fmt(r.officers.total)}</b></div>`}
+                ${showRating && r.rating ? `<div class="mp-row"><i class="bi bi-star-half"></i><span>Rating</span><span class="ms-auto">${ratingPill(r.rating)}</span></div>` : ''}
+                ${r.net?.no ? `<div class="mp-row"><i class="bi bi-wifi-off"></i><span>No internet</span><b class="ms-auto text-danger">${fmt(r.net.no)}</b></div>` : ''}
                 <button type="button" class="btn btn-primary btn-sm w-100 mt-2" data-drill="${r.id}"><i class="bi bi-zoom-in"></i>${level === 'ac' ? 'Show this LAC' : `Open ${levelName[nextLevel[level]].toLowerCase()}s`}</button>
             </div></div>`;
     }
@@ -390,16 +388,15 @@ if (el) {
         const pts = schoolPts().filter((s) => (o.type === 'district' ? s.district_id === o.id : s.block_id === o.id))
             .map((s) => ({ s, km: haversineKm([o.lat, o.lng], [s.lat, s.lng]) })).sort((a, b) => a.km - b.km);
         const span = pts.length
-            ? `<div class="mp-row"><i class="bi bi-rulers"></i><span>${fmt(pts.length)} school(s) shown · nearest <b>${fmtKm(pts[0].km)}</b>, farthest <b>${fmtKm(pts[pts.length - 1].km)}</b> <span class="text-muted">(approx.)</span></span></div>`
+            ? `<div class="mp-row"><i class="bi bi-rulers"></i><span>${fmt(pts.length)} schools · ${fmtKm(pts[0].km)} – ${fmtKm(pts[pts.length - 1].km)} away</span></div>`
             : '';
         return `<div class="map-pop map-pop-office office-${o.type}">
             <div class="mp-head"><div class="mp-icon"><i class="bi ${OFFICE[o.type].icon}"></i></div>
                 <div class="min-w-0"><div class="mp-title">${esc(officeName(o))}</div><div class="mp-sub">${esc(o.label)}</div></div></div>
             <div class="mp-body">
                 ${o.address ? `<div class="mp-row"><i class="bi bi-signpost"></i><span>${esc(o.address)}</span></div>` : ''}
-                <div class="mp-row"><i class="bi bi-geo-alt"></i><span class="font-monospace text-xs">${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}</span></div>
                 ${span}
-                ${directionsPanelHtml(o.lat, o.lng)}
+                ${directionsPanelHtml(o.lat, o.lng, { compact: true })}
             </div></div>`;
     }
 
@@ -424,50 +421,28 @@ if (el) {
         });
     }
 
-    /** The school's distance to its Block and District office (straight line), with a Google Maps route from the office. */
-    function officeRows(s) {
-        if (s.lat === null || s.lng === null) return '';
-        const row = (type, id) => {
-            const o = officeOf(type, id);
-            const name = OFFICE[type].name;
-            if (!o) return ''; // V14: an office without a location is not shown
-            const km = haversineKm([o.lat, o.lng], [s.lat, s.lng]);
-            return `<div class="mp-row"><i class="bi ${OFFICE[type].icon} office-ink-${type}"></i><span class="min-w-0">${name} · ${esc(o.name)}</span>
-                <b class="ms-auto text-nowrap">${fmtKm(km)}</b>
-                <a class="mp-office-go" href="${directionsUrl([s.lat, s.lng], [o.lat, o.lng])}" target="_blank" rel="noopener noreferrer" title="Route from the ${name.toLowerCase()} (Google Maps)" aria-label="Route from the ${name.toLowerCase()}"><i class="bi bi-sign-turn-right"></i></a></div>`;
-        };
-        const rows = row('block', s.block_id) + row('district', s.district_id);
-        return rows ? `<div class="mp-last mp-offices"><div class="mp-last-label">Distance from offices <span class="text-muted">(approx.)</span></div>${rows}</div>` : '';
-    }
-
     function schoolPopup(s) {
         const status = { inspected: 'Inspected', in_progress: 'In progress', pending: 'Not inspected' }[s.status];
         const icon = { inspected: 'bi-check2-circle', in_progress: 'bi-hourglass-split', pending: 'bi-clock' }[s.status] || 'bi-building';
+        // 04-12-2026 (later, user request): only the needed text: status, area, last visit, actions and one icon row
+        // (the internet details, school info, address and office distances are on the school page)
         const last = s.last
-            ? `<div class="mp-last"><div class="mp-last-label">Last inspection</div>
-                   <div class="mp-row"><i class="bi bi-hash"></i><b>${esc(s.last.no || '—')}</b></div>
-                   <div class="mp-row"><i class="bi bi-calendar3"></i><span>${esc(s.last.date)}</span></div>
-                   <div class="mp-row"><i class="bi bi-person"></i><span class="text-truncate">${esc(s.last.officer || '—')}</span></div></div>`
-            : '<div class="mp-last mp-last-none"><i class="bi bi-info-circle"></i>Never inspected</div>';
+            ? `<div class="mp-row"><i class="bi bi-calendar-check"></i><span class="min-w-0 text-truncate">Last ${esc(s.last.date)}${s.last.officer ? ` · ${esc(s.last.officer)}` : ''}</span></div>`
+            : '<div class="mp-row text-muted"><i class="bi bi-calendar-x"></i><span>Never inspected</span></div>';
         const actions = [
-            cfg.canOpenSchool ? `<a class="btn btn-primary btn-sm" href="${cfg.urls.school.replace('__ID__', s.key)}"><i class="bi bi-building"></i>Open school</a>` : '',
-            s.last ? `<a class="btn btn-soft-primary btn-sm" href="${cfg.urls.report.replace('__ID__', s.last.key)}"><i class="bi bi-file-earmark-text"></i>View report</a>` : '',
+            cfg.canOpenSchool ? `<a class="btn btn-primary btn-sm" href="${cfg.urls.school.replace('__ID__', s.key)}"><i class="bi bi-building"></i>School</a>` : '',
+            s.last ? `<a class="btn btn-soft-primary btn-sm" href="${cfg.urls.report.replace('__ID__', s.last.key)}"><i class="bi bi-file-earmark-text"></i>Report</a>` : '',
         ].filter(Boolean).join('');
         return `<div class="map-pop map-pop-school is-${s.status}">
             <div class="mp-head"><div class="mp-icon"><i class="bi ${icon}"></i></div>
                 <div class="min-w-0"><div class="mp-title">${esc(s.name)}</div><div class="mp-sub">UDISE ${esc(s.udise)}</div></div></div>
             <div class="mp-body">
                 <div class="mp-chips"><span class="mp-status st-${s.status}"><span class="dot st-${s.status}"></span>${status}</span>
-                    ${!showRating ? '' : s.rating ? ratingPill(s.rating) : '<span class="mp-chip-muted">Not rated yet</span>'}${netPill(s)}</div>
-                ${s.net?.state === 'no' ? `<div class="mp-row"><i class="bi bi-wifi-off text-danger"></i><span>No internet reported ${fmt(s.net.reports)}× · last ${esc(s.net.last_date)}${s.net.last_remark ? ` · “${esc(s.net.last_remark)}”` : ''} · signed declaration ${s.net.signed_pdf ? 'attached' : 'missing'}</span></div>`
-                    : s.net?.state === 'ok' ? `<div class="mp-row"><i class="bi bi-wifi text-success"></i><span>Internet available (checked ${esc(s.net.checked)})</span></div>` : ''}
-                <div class="mp-row"><i class="bi bi-geo-alt"></i><span>${esc(s.area)}</span></div>
-                ${s.info ? `<div class="mp-row"><i class="bi bi-building"></i><span>${esc(s.info)}</span></div>` : ''}
-                ${s.address ? `<div class="mp-row"><i class="bi bi-signpost"></i><span>${esc(s.address)}</span></div>` : ''}
+                    ${showRating && s.rating ? ratingPill(s.rating) : ''}${netPill(s)}</div>
+                <div class="mp-row"><i class="bi bi-geo-alt"></i><span class="min-w-0 text-truncate" title="${esc(s.area)}">${esc(s.area)}</span></div>
                 ${last}
-                ${officeRows(s)}
-                ${s.lat !== null && s.lng !== null ? directionsPanelHtml(s.lat, s.lng) : ''}
                 ${actions ? `<div class="mp-actions">${actions}</div>` : ''}
+                ${s.lat !== null && s.lng !== null ? directionsPanelHtml(s.lat, s.lng, { compact: true }) : ''}
             </div></div>`;
     }
 
@@ -705,8 +680,16 @@ if (el) {
     $('fCluster').addEventListener('change', (e) => (e.target.value ? load('school', +e.target.value) : upFromCluster()));
     ['fOfficer', 'fFrom', 'fTo', 'fAc', 'fStatus', 'fNoNet'].forEach((id) => $(id)?.addEventListener('change', () => load(current.level, current.parent)));
     // 04-12-2026 (later): Group by District-wise (the officer's own start view) or LAC-wise
-    $('fGroup')?.addEventListener('change', () => (document.querySelector('input[name="mfGroup"]:checked')?.value === 'ac'
-        ? load('ac', null) : load(start.level, start.parent)));
+    // 04-12-2026 (later, user request "District-wise then zoom out"): a click, not a change (District-wise is already
+    // ticked while a block / cluster is open, so a change never fired); District-wise clears the LAC and the picked areas
+    // and goes back to the start view (state-wide: the whole of Assam)
+    ['fGroupArea', 'fGroupAc'].forEach((id) => $(id)?.addEventListener('click', () => {
+        if (id === 'fGroupAc') { load('ac', null).then(renderChips); return; }
+        if ($('fAc')) $('fAc').value = '';
+        $('fSchool').value = '';
+        picked = null;
+        load(start.level, start.parent).then(renderChips);
+    }));
 
     /* ---- 04-12-2026 (user request): the LAC select lists the LACs of the district in view (all when none);
        (later) grouped by district ---- */

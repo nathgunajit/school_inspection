@@ -4090,3 +4090,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `resources/views/map/index.blade.php`: `#fOffices` unchecked and the key-bar office button off by default.
 - Files: `resources/scss/app.scss`, `resources/views/map/index.blade.php`, `FEATURE_NOTES.md`, `ACTION.md`.
 - Verification: `npm run build`, `php artisan config:clear`, `php artisan test`.
+
+## 04-12-2026: Map View: short popups, District-wise zooms out, clean phone layout, elegant brand
+- User request: attractive, easy map view and filters like the best map sites; clean, elegant logo + text; shorter school popup with only the needed text; "When click district wise then zoom out" (fix); after choosing District / Block / Cluster the phone layout was not clean or aligned (fix).
+- Found: District-wise was a `change` handler, but `load()` ticks District-wise in every block / cluster view, so tapping it did nothing (and an LAC stayed selected). On phones the breadcrumb and the chips wrapped into several rows above the map and the four area selects sat two per row (names cut off).
+- Fix: `resources/js/map.js` (click handler on District-wise / LAC-wise: District-wise clears the LAC and search and loads the start view = whole Assam; shorter school / area / office popups; unused `officeRows()` removed), `resources/js/map-common.js` (`directionsPanelHtml(..., { compact: true })` icon row, short distance text), `resources/scss/app.scss` (compact popup styles, `.mp-ico`; md-down one-row crumbs / chips, area selects one per row, offcanvas width; icon-only Filters button below sm; `.topbar-brand` pill + accent), `resources/views/map/index.blade.php` (`mf-area`, `map-filters-btn`).
+- Files: the above, `FEATURE_NOTES.md`, `ACTION.md`.
+- Verification: `npm run build`, `php artisan config:clear`, `php artisan test` (483 passed). Not checked in a browser.

@@ -261,7 +261,20 @@ export function createDirections(map, cfg = {}) {
 }
 
 /** HTML of the directions panel for a school at [lat, lng]. */
-export function directionsPanelHtml(lat, lng) {
+export function directionsPanelHtml(lat, lng, { compact = false } = {}) {
+    // 04-12-2026 (later, user request): Map View popups use one row of small icon buttons (same data-* hooks)
+    if (compact) {
+        const ico = (attrs, icon, label) => `<${attrs.tag} class="mp-ico" ${attrs.extra} title="${label}" aria-label="${label}"><i class="bi ${icon}"></i></${attrs.tag}>`;
+        const link = (extra) => ({ tag: 'a', extra: `${extra} target="_blank" rel="noopener noreferrer"` });
+        return `<div class="si-dir si-dir-compact" data-lat="${lat}" data-lng="${lng}">
+            <div class="mp-icons">
+                ${ico({ tag: 'button', extra: 'type="button" data-dir-route' }, 'bi-signpost-split', 'Show route from my location')}
+                ${ico(link(`data-dir-google href="${directionsUrl([lat, lng])}"`), 'bi-sign-turn-right', 'Directions (Google Maps)')}
+                ${ico(link(`data-google-place href="${googleMapsUrl(lat, lng)}"`), 'bi-google', 'Open on Google Maps')}
+                ${ico(link(`data-street-view href="${streetViewUrl(lat, lng)}"`), 'bi-person-walking', 'Street View')}
+                <span class="si-dir-distance ms-auto" data-dir-distance></span>
+            </div></div>`;
+    }
     return `<div class="si-dir" data-lat="${lat}" data-lng="${lng}">
         <div class="si-dir-distance text-xs" data-dir-distance></div>
         <div class="d-flex gap-2 mt-2">
@@ -286,10 +299,11 @@ export function bindDirectionsPanel(el, dir) {
     const distEl = el.querySelector('[data-dir-distance]');
     const google = el.querySelector('[data-dir-google]');
     const routeBtn = el.querySelector('[data-dir-route]');
+    const compact = el.classList.contains('si-dir-compact'); // 04-12-2026 (later): short text in the icon row
     const refresh = () => {
         const km = dir.distanceTo(to);
         if (distEl && !distEl.dataset.road) {
-            distEl.innerHTML = km === null
+            distEl.innerHTML = compact ? (km === null ? '' : `<b>${fmtKm(km)}</b> away`) : km === null
                 ? '<i class="bi bi-crosshair"></i> Tap <b>My location</b> to see how far it is'
                 : `<i class="bi bi-geo-alt"></i> <b>${fmtKm(km)}</b> from you (straight line)`;
         }
@@ -305,12 +319,12 @@ export function bindDirectionsPanel(el, dir) {
         }
         routeBtn.disabled = true;
         const label = routeBtn.innerHTML;
-        routeBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Route';
+        routeBtn.innerHTML = compact ? '<span class="spinner-border spinner-border-sm"></span>' : '<span class="spinner-border spinner-border-sm"></span> Route';
         try {
             const r = await dir.routeTo(to);
             if (distEl) {
                 distEl.dataset.road = '1';
-                distEl.innerHTML = r.road
+                distEl.innerHTML = compact ? `<b>${fmtKm(r.km)}</b>${r.road ? ` · ${fmtMinutes(r.minutes)}` : ''}` : r.road
                     ? `<i class="bi bi-signpost-2"></i> <b>${fmtKm(r.km)}</b> by road · about <b>${fmtMinutes(r.minutes)}</b> by car`
                     : `<i class="bi bi-geo-alt"></i> <b>${fmtKm(r.km)}</b> straight line <span class="text-muted">(road route unavailable)</span>`;
             }
