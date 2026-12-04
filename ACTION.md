@@ -4072,3 +4072,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `map.js`: district polygons outline + 6 % tint (30 % on hover) instead of the 40 % coverage fill; Assam mask .18; `OFFICE_PX` 28 with badge, offices pane 645, `riseOnHover`; key-bar office toggle synced with `#fOffices`.
 - `map/index.blade.php`: `[data-office-key]` button in the floating key bar. `MapViewLayoutTest` asserts it. FEATURE_NOTES.md updated.
 - Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 483 passed. Not checked in a browser.
+
+## 04-12-2026: Map View: no district lines once an LAC is chosen
+- User request: "If select AC then district are remove on map".
+- `map.js`: `lacMode()` (LAC picked or LAC-wise group) skips the district polygons, hides the dashed district lines (now their own `districtLines` group, `paintDistrictLines()`) and the district outline (`syncOutline`). Assam outline / mask, pins and offices stay. FEATURE_NOTES.md updated.
+- Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 483 passed. Not checked in a browser.

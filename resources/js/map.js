@@ -184,6 +184,10 @@ if (el) {
         return r.json();
     }
 
+    // 04-12-2026 (later, user request): an LAC crosses district borders, so once one is picked (or the map is
+    // grouped LAC-wise) no district lines are drawn: no polygons, no dashed lines, no district outline
+    const lacMode = () => !!$('fAc')?.value || current.level === 'ac';
+
     async function load(level, parent, focusSchool = null) {
         loading(true);
         try {
@@ -197,6 +201,7 @@ if (el) {
             renderStats(data.totals);
             renderCrumbs(data.breadcrumb, level);
             level === 'school' ? renderSchools(data.rows, focusSchool) : renderAreas(data.rows, level);
+            paintDistrictLines();
             renderOffices();
             renderTable(data.rows, level); // 26-11-2026: the report list below the map
             syncSelects(data.breadcrumb);
@@ -217,6 +222,7 @@ if (el) {
      * The district view (its blocks) zooms to the outline; deeper levels keep their own zoom.
      */
     async function syncOutline(url, level) {
+        if (lacMode()) url = null; // no district outline while an LAC is chosen
         if (outline && outline.url !== url) { map.removeLayer(outline.layer); outline = null; }
         if (url && !outline) {
             const drawn = await drawDistrictOutline(map, url);
@@ -325,7 +331,7 @@ if (el) {
 
         // District polygons (from `php artisan map:boundaries`), coloured by the coverage of the matching District Master row
         let matched = null;
-        if (level === 'district' && geo.districts) {
+        if (level === 'district' && geo.districts && !lacMode()) {
             const norm = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
             const byCode = new Map(rows.map((r) => [String(r.code), r]));
             const byName = new Map(rows.map((r) => [norm(r.name), r]));
@@ -1005,6 +1011,12 @@ if (el) {
     map.createPane('assamMask').style.zIndex = 350;
     map.getPane('assamMask').style.pointerEvents = 'none';
     const assamLayer = L.featureGroup();
+    const districtLines = L.featureGroup(); // the dashed district lines, kept apart so an LAC view can hide them
+    function paintDistrictLines() {
+        const show = assamOn && !lacMode();
+        if (show && !map.hasLayer(districtLines)) districtLines.addTo(map);
+        else if (!show && map.hasLayer(districtLines)) map.removeLayer(districtLines);
+    }
     let assamOn = true;
     try { assamOn = localStorage.getItem('si-map-assam') !== 'off'; } catch { /* private mode */ }
     let assamDrawn = false;
@@ -1026,12 +1038,13 @@ if (el) {
             L.geoJSON(geo.districts, {
                 interactive: false,
                 style: { color: '#1565c0', weight: 0.8, opacity: 0.55, fill: false, dashArray: '3 3' },
-            }).addTo(assamLayer);
+            }).addTo(districtLines);
         });
     }
     const paintAssam = () => {
         if ($('fAssam')) $('fAssam').checked = assamOn;
         if (assamOn) { drawAssam(); if (!map.hasLayer(assamLayer)) assamLayer.addTo(map); } else map.removeLayer(assamLayer);
+        paintDistrictLines();
     };
     const chooseAssam = (on) => {
         assamOn = on;
