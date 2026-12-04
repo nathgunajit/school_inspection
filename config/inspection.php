@@ -74,6 +74,8 @@ return [
         // 04-12-2026 (later, user request): Google Streets / Satellite / Terrain first (Google Streets is the default for a new
         // user). These are Google's public tile servers without an API key: MAP_GOOGLE_LAYERS=false leaves them out.
         'google_layers' => (bool) env('MAP_GOOGLE_LAYERS', true),
+        // 05-12-2026 (user request): the Map View opens on Terrain (Google Terrain; OpenTopoMap 'terrain' when the Google layers are off)
+        'default_layer' => env('MAP_DEFAULT_LAYER', 'gterrain'),
         'google' => [
             'google' => ['label' => 'Google Streets', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],

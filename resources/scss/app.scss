@@ -3834,31 +3834,31 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 }
 .dash-section-no { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-right: .45rem; border-radius: 50%;
     background: #1565c0; color: #fff; font-size: .68rem; font-weight: 700; vertical-align: .1em; }
-// 05-12-2026 (user request): "Inspections by officer level" = a donut with its legend, then one row per level:
-// officers registered, officers who started an inspection (bar = share of the registered) and inspections
-.level-donut { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1rem; align-items: center; margin-bottom: .85rem;
-    .chart-pie { width: 8.5rem; }
+// 05-12-2026 (user request): "Inspections by officer level" = three totals, then a donut with its legend
+.level-donut { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-bottom: .25rem;
+    .chart-pie { width: 9.5rem; }
     .chart-legend-list li { font-size: .8rem; } }
 .level-empty { margin-bottom: .75rem; }
-.level-officers { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums;
-    th, td { padding: .42rem .4rem; border-top: 1px solid #f1f4f8; vertical-align: middle; }
-    thead th { border-top: 0; padding-top: 0; font-size: .64rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; }
-    tbody th { font-weight: 600; color: #334155; white-space: nowrap; }
-    td { color: #0f172a; font-weight: 600; }
-    tbody tr.is-empty { opacity: .5; }
-    tfoot th, tfoot td { border-top: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; } }
-.level-officers-icon { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-right: .45rem; border-radius: 7px; font-size: .75rem;
-    background: rgba(#1565c0, .1); color: #1565c0; }
-.level-officers-started { display: grid; grid-template-columns: 2rem minmax(2rem, 1fr) 2.4rem; align-items: center; gap: .45rem;
-    b { font-weight: 700; text-align: right; }
-    small { font-size: .7rem; color: #64748b; font-weight: 600; text-align: right; } }
-.level-officers-bar { height: 6px; border-radius: 99px; background: #e8edf3; overflow: hidden;
-    i { display: block; height: 100%; border-radius: 99px; background: #1565c0; } }
-@each $name, $c in $chart-levels {
-    .level-officers tr.lv-#{$name} { .level-officers-icon { background: rgba($c, .12); color: $c; } .level-officers-bar i { background: $c; } }
-}
+// 05-12-2026 (later, user request "simple and clean"): three totals above the level donut
+.level-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0 0 1rem;
+    > div { padding: .6rem .75rem; border-radius: 12px; min-width: 0; }
+    dt { font-size: .66rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    dd { margin: .15rem 0 0; font-size: 1.35rem; font-weight: 700; line-height: 1.1; color: #0f172a; font-variant-numeric: tabular-nums;
+        small { display: block; margin-top: .15rem; font-size: .66rem; font-weight: 500; color: #94a3b8; } }
+    .is-reg { background: rgba(#1565c0, .07); dd { color: #1565c0; } }
+    .is-started { background: rgba(#f39223, .09); dd { color: #c2410c; } }
+    .is-insp { background: rgba(#1e9b4b, .08); dd { color: #157a3a; } } }
+// the State Admin's School inspection status: a larger donut beside its legend (half a row)
+.dash-state [data-chart="dash-status"], .dash-state .level-card { display: flex; flex-direction: column; > .chart-link { margin-top: auto; padding-top: .85rem; } }
+.dash-state [data-chart="dash-status"] > .chart-pie-row { flex: 1 1 auto; }
+.chart-pie-row.is-large, .level-donut { > .chart-legend-list { max-width: 24rem; } }
+.chart-pie-row.is-large { gap: 1.75rem; padding: .25rem 0;
+    .chart-pie { width: 11rem; }
+    .chart-pie-center b { font-size: 1.8rem; }
+    .chart-legend-list { gap: .6rem; li { font-size: .875rem; } } }
 @include media-breakpoint-down(sm) {
     .level-donut { grid-template-columns: 1fr; justify-items: center; .chart-legend-list { width: 100%; } }
+    .level-totals { gap: .4rem; > div { padding: .5rem .55rem; } dt { font-size: .6rem; white-space: normal; } dd { font-size: 1.1rem; } }
 }
 // 04-12-2026 (later, user request "remove unnecessary space; the period bar clean and elegant"): the State Admin's period
 // bar sits above the KPI tiles (partials/period-bar) in one slim row: the month chips share the whole width, the dates in a

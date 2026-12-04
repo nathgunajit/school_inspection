@@ -72,8 +72,8 @@ class StateAdminDashboardChartsTest extends TestCase
             // 04-12-2026 (later, user request "arrange the reports one by one"): Overview, Districts, Top 10, Schools & activity, Calendar;
             // the period bar above the KPI tiles; How often (1/3) and Inspections per day (2/3) on one line
             ->assertSeeInOrder(['data-period-year', 'kpi-card', 'data-section="overview"', 'data-chart="dash-status"', 'data-chart="dash-levels"', 'data-chart="dash-trend"',
-                'data-section="districts"', 'District-wise inspection', 'data-section="top"', 'Top 10 districts', 'No internet at the school',
-                'data-section="schools"', 'Schools, ratings &amp; activity', 'data-chart="dash-school-counts"', 'data-chart="dash-bands"', 'data-chart="dash-days"', 'data-section="calendar"'], false)
+                'data-section="schools"', 'Schools, ratings &amp; activity', 'data-chart="dash-school-counts"', 'data-chart="dash-bands"', 'data-chart="dash-days"',
+                'data-section="districts"', 'District-wise inspection', 'data-section="top"', 'Top 10 districts', 'No internet at the school', 'data-section="calendar"'], false) // 05-12-2026: Schools & activity before Districts
             ->assertSee('<div class="col-xl-4">', false)->assertSee('<div class="col-xl-8">', false)
             ->assertDontSee('data-section="activity"', false)->assertDontSee('data-section="clusters"', false)->assertDontSee('Top officers')->assertDontSee('10 lowest clusters');
         foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-network', 'dash-top-districts', 'dash-levels'] as $chart) {
@@ -98,9 +98,9 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame([2, 1, 1, 0, 0], [$days[3], $days[18], $days[20], $days[19], $days[25]]);
         $this->assertSame(4, $act['total'], 'October 30 is not in November');
         $this->assertSame('month', $ch['period']['key']);
-        // 05-12-2026 (user request): a donut + one row per level: officers registered, started an inspection, inspections
-        $res->assertSee('class="level-donut"', false)->assertSee('class="level-officers"', false)
-            ->assertSeeInOrder(['<tr class="lv-state', '<tr class="lv-district', '<tr class="lv-block', '<tr class="lv-cluster'], false);
+        // 05-12-2026 (later, user request "simple and clean"): three totals (registered, started, inspections), then the donut by level
+        $res->assertSeeInOrder(['class="level-totals"', 'Officers registered', 'Started inspection', 'Inspections', 'class="level-donut"'], false)
+            ->assertDontSee('class="level-officers"', false);
         $this->assertSame(['state' => 0, 'district' => 1, 'block' => 1, 'cluster' => 1], array_map(fn ($o) => $o['started'], $ch['level_officers']), 'the draft officer already counts; October does not');
         $this->assertSame($ch['levels'], array_map(fn ($o) => $o['inspections'], $ch['level_officers']));
         $this->assertSame(2, $ch['bands']['rated']);

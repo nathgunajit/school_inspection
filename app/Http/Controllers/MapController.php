@@ -47,6 +47,7 @@ class MapController extends Controller
                 'center' => config('inspection.map.center'),
                 'zoom' => config('inspection.map.zoom'),
                 'layers' => $layers,
+                'defaultLayer' => config('inspection.map.default_layer'), // 05-12-2026: Terrain
                 'googleRoads' => config('inspection.map.google_layers') ? config('inspection.map.google_roads') : null,
                 'areas' => $this->map->areaOptions($user), // 04-12-2026 (later): every district / block / cluster, grouped in the selects
                 'heatAuto' => (int) config('inspection.map.heat_auto', 2000), // 04-12-2026: heat map on above this many schools

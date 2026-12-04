@@ -6,11 +6,12 @@
     ?year=&month=, default this month) that every card, the tiles, the Top 10 and the district list follow. Later the same
     day (user request "remove unnecessary space; How often 1/3 and Inspections per day 2/3 on one line"): tighter gaps
     (.dash-state), Schools and Activity in one section. The order reads from the whole to the detail:
-      1 Overview   school inspection status · inspections by officer level · coverage by month
-      2 Districts  district-wise inspection (drills into blocks and clusters)
-      3 Top 10     the drill-down Top 10 · cluster coverage + no internet
-      4 Schools    how often schools were inspected (+ rating bands when shown) | inspections per day / month
+      1 Overview   school inspection status | inspections by officer level (1/2 each) · coverage by month (full width)
+      2 Schools    how often schools were inspected (+ rating bands when shown) | inspections per day / month
+      3 Districts  district-wise inspection (drills into blocks and clusters)
+      4 Top 10     the drill-down Top 10 · cluster coverage + no internet
       5 Calendar & notices
+    05-12-2026 (user request): Schools & activity before Districts; the status card wider (1/2) with a larger donut.
     The District Programmer keeps admin-charts, the Block MIS mis-charts.
 --}}
 @php
@@ -27,7 +28,7 @@
     <section class="dash-section" data-section="overview">
         {!! $section(1, 'bi-speedometer2', 'Overview', $p['label'].' · schools, officers and coverage') !!}
         <div class="row g-3">
-            <div class="col-lg-6 col-xl-4">
+            <div class="col-lg-6">
                 <section class="card chart-card h-100" data-chart="dash-status">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-pie-chart"></i></span>
@@ -35,7 +36,7 @@
                     </header>
                     @if ($st['schools'])
                         @php $stParts = [['label' => 'Inspected', 'value' => $st['inspected'], 'class' => 'cv-done', 'key' => 'inspected'], ['label' => 'In progress', 'value' => $st['in_progress'], 'class' => 'cv-progress', 'key' => 'in_progress'], ['label' => 'Not inspected', 'value' => $st['not_inspected'], 'class' => 'cv-left', 'key' => 'not_inspected']]; @endphp
-                        <div class="chart-pie-stack">
+                        <div class="chart-pie-row is-large">
                             <x-chart.pie unit="school(s)" :center="$share($st['inspected'], $st['schools'])" caption="inspected" :parts="$stParts" />
                             <ul class="chart-legend-list">
                                 @foreach ($stParts as $sp)
@@ -49,36 +50,14 @@
                     @endif
                 </section>
             </div>
-            <div class="col-lg-6 col-xl-4">@include('dashboard.partials.level-card')</div>
-            <div class="col-lg-12 col-xl-4">@include('dashboard.partials.trend-card')</div>
+            <div class="col-lg-6">@include('dashboard.partials.level-card')</div>
+            <div class="col-12">@include('dashboard.partials.trend-card')</div>
         </div>
     </section>
 
-    {{-- ================= 2 Districts ================= --}}
-    <section class="dash-section" data-section="districts">
-        {!! $section(2, 'bi-geo-alt', 'Districts', $p['label'].' · every district, tap a name for its blocks and clusters') !!}
-        <div class="row g-3">
-            <div class="col-12">@include('dashboard.partials.area-card', ['a' => $ch['areas'], 'month' => $p['label']])</div>
-        </div>
-    </section>
-
-    {{-- ================= 3 Top 10 ================= --}}
-    <section class="dash-section" data-section="top">
-        {!! $section(3, 'bi-trophy', 'Top 10 & clusters', $p['label'].' · highest coverage, cluster coverage and network problems') !!}
-        <div class="row g-3">
-            <div class="col-xl-8">@include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $p['label']])</div>
-            <div class="col-xl-4">
-                <div class="dash-stack dash-cov-stack">
-                    @include('dashboard.partials.cluster-cov-card')
-                    @include('dashboard.partials.network-card')
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- ================= 4 Schools & activity: how often (1/3) | inspections per day or month (2/3), one line ================= --}}
+    {{-- ================= 2 Schools & activity: how often (1/3) | inspections per day or month (2/3), one line ================= --}}
     <section class="dash-section" data-section="schools">
-        {!! $section(4, 'bi-building', $ch['bands'] !== null ? 'Schools, ratings & activity' : 'Schools & activity', $p['label'].' · '.number_format($ch['schools']['inspected']).' of '.number_format($ch['schools']['total']).' schools inspected · inspections '.($act['whole'] ? 'per month' : 'per day')) !!}
+        {!! $section(2, 'bi-building', $ch['bands'] !== null ? 'Schools, ratings & activity' : 'Schools & activity', $p['label'].' · '.number_format($ch['schools']['inspected']).' of '.number_format($ch['schools']['total']).' schools inspected · inspections '.($act['whole'] ? 'per month' : 'per day')) !!}
         <div class="row g-3">
             <div class="col-xl-4">
                 @if ($ch['bands'] !== null)
@@ -121,6 +100,28 @@
                         <div class="dash-empty"><i class="bi bi-inbox"></i>No inspection submitted {{ $p['when'] }}.</div>
                     @endif
                 </section>
+            </div>
+        </div>
+    </section>
+
+    {{-- ================= 3 Districts ================= --}}
+    <section class="dash-section" data-section="districts">
+        {!! $section(3, 'bi-geo-alt', 'Districts', $p['label'].' · every district, tap a name for its blocks and clusters') !!}
+        <div class="row g-3">
+            <div class="col-12">@include('dashboard.partials.area-card', ['a' => $ch['areas'], 'month' => $p['label']])</div>
+        </div>
+    </section>
+
+    {{-- ================= 4 Top 10 ================= --}}
+    <section class="dash-section" data-section="top">
+        {!! $section(4, 'bi-trophy', 'Top 10 & clusters', $p['label'].' · highest coverage, cluster coverage and network problems') !!}
+        <div class="row g-3">
+            <div class="col-xl-8">@include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $p['label']])</div>
+            <div class="col-xl-4">
+                <div class="dash-stack dash-cov-stack">
+                    @include('dashboard.partials.cluster-cov-card')
+                    @include('dashboard.partials.network-card')
+                </div>
             </div>
         </div>
     </section>
