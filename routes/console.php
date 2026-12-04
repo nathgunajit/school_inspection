@@ -96,6 +96,34 @@ Artisan::command('users:reset-demo {--force : Do not ask for confirmation}', fun
     return 0;
 })->purpose('Remove all users except the State Administrator and seed demo officers');
 
+/* 04-12-2026 (user request): up to 100 submitted demo inspections by the demo officers, for testing (App\Services\DemoInspections). */
+Artisan::command('inspections:demo {count=100 : How many (1 to 100)} {--clear : Only remove the demo inspections} {--force : Do not ask for confirmation}', function () {
+    if (app()->isProduction()) {
+        $this->error('Refused: demo inspections cannot be added in production.');
+
+        return 1;
+    }
+    $demo = app(\App\Services\DemoInspections::class);
+    if ($this->option('clear')) {
+        $this->info('Removed '.$demo->clear().' demo inspection(s).');
+
+        return 0;
+    }
+    $count = (int) $this->argument('count');
+    if ($count < 1 || $count > \App\Services\DemoInspections::MAX) {
+        $this->error('Give a number from 1 to '.\App\Services\DemoInspections::MAX.'.');
+
+        return 1;
+    }
+    if (! $this->option('force') && ! $this->confirm("Replace the earlier demo inspections (DEMO/…) with {$count} new submitted ones?", true)) {
+        return 1;
+    }
+    $r = $demo->run($count);
+    $this->info("Removed {$r['removed']} earlier demo inspection(s); created {$r['created']} submitted inspection(s) by {$r['officers']} demo officer(s), {$r['rated']} rated.");
+
+    return 0;
+})->purpose('Add up to 100 submitted demo inspections by the demo officers (testing; not in production)');
+
 /* 25-11-2026: clean test data by group (inspections, schedules, login log, audit log). Local server only. */
 $cleanTestData = function (string $group, bool $force, $cmd): int {
     $cleaner = app(\App\Services\TestDataCleaner::class);
