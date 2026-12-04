@@ -3851,9 +3851,28 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .level-stack i.lv-#{$name}, .level-tile.lv-#{$name} .level-tile-bar i { background: $c; }
     .level-tile.lv-#{$name} { .level-tile-icon { background: rgba($c, .12); color: $c; } .level-tile-pct { background: rgba($c, .1); color: darken($c, 12%); } }
 }
+// 04-12-2026 (later, user request "remove unnecessary space; the period bar clean and elegant"): the State Admin's period
+// bar sits above the KPI tiles (partials/period-bar) in one slim row: the month chips share the whole width, the dates in a
+// pill at the right; the sections, rows and cards are tighter (.dash-state only, other dashboards unchanged)
+.dash-period.dash-period-year { margin: 0 0 1rem; padding: .4rem .5rem .4rem .85rem; gap: .5rem .75rem; flex-wrap: nowrap;
+    .dash-year { flex: 0 0 auto; height: 34px; min-height: 34px; padding-top: .2rem; padding-bottom: .2rem; font-size: .82rem; }
+    .dash-months { flex: 1 1 auto; min-width: 0; display: flex;
+        a, span { flex: 1 1 0; min-width: 0; padding: .4rem .35rem; }
+        a.is-year { flex: 1.8 1 0; } }
+    .dash-period-dates { flex: 0 0 auto; margin-left: 0; padding: .3rem .7rem; border-radius: 99px; background: #f1f5f9; color: #475569; font-size: .76rem; white-space: nowrap; } }
+@include media-breakpoint-down(xl) {
+    .dash-period.dash-period-year { flex-wrap: wrap; .dash-months { flex-basis: 100%; order: 3; } .dash-period-dates { margin-left: auto; } }
+}
+.dash-state { gap: 1.25rem;
+    .dash-section-title { margin-bottom: .6rem; padding-bottom: .4rem; }
+    .chart-card { padding: 1rem 1.1rem .95rem; }
+    .chart-head { margin-bottom: .75rem; }
+    .chart-link { margin-top: .6rem; }
+    .dash-cov-stack { gap: 1rem; } }
+@include media-breakpoint-down(md) { .dash-state { gap: 1rem; } }
 @include media-breakpoint-down(sm) {
-    .dash-period-year { .dash-months { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
-        a, span { flex: 0 0 auto; min-height: 40px; } } .dash-year { flex: 1 1 auto; } }
+    .dash-period.dash-period-year { .dash-months { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+        a, span, a.is-year { flex: 0 0 auto; min-height: 40px; } } .dash-year { flex: 1 1 auto; } }
 }
 .graph-total { margin: -.35rem 0 .6rem; font-size: .8rem; color: #64748b; b { font-size: 1.15rem; color: #0f172a; font-variant-numeric: tabular-nums; margin-right: .15rem; } }
 [data-graph] .top-head { flex-wrap: wrap; }

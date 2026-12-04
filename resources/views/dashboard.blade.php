@@ -87,8 +87,13 @@
     </section>
     @endunless
 
+    {{-- 04-12-2026 (later, user request): the State Admin's period bar comes first; the tiles below follow it --}}
+    @if ($charts && $charts['admin_periods'])
+        @include('dashboard.partials.period-bar', ['ch' => $charts])
+    @endif
+
     {{-- Key figures --}}
-    <div class="row g-3 mb-4">
+    <div class="row g-3 {{ $charts && $charts['admin_periods'] ? 'mb-3' : 'mb-4' }}">
         @foreach ($cards as $card)
             @php [$label, $value, $icon, $tone, $href] = $card; $hint = $card[5] ?? null; @endphp
             <div class="{{ count($cards) === 4 ? 'col-6 col-lg-3' : ($loop->first ? 'col-12 col-md-4' : 'col-6 col-md-4').' col-xl' }}">

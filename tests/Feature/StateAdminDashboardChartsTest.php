@@ -69,11 +69,13 @@ class StateAdminDashboardChartsTest extends TestCase
             // 03-12-2026 (later, user request): the less relevant charts are gone; "No internet" replaces "Clusters by coverage"
             ->assertDontSee('Coverage by district')->assertDontSee('Inspections by level')->assertDontSee('Officers active by level')->assertDontSee('Clusters by coverage')
             // 04-12-2026 (later, user request): the Top 10 sits in Monitoring (its own section is gone), no Top officers, no 10 lowest clusters
-            // 04-12-2026 (later, user request "arrange the reports one by one"): Overview, Districts, Top 10, Schools & ratings, Activity, Calendar
-            ->assertSeeInOrder(['data-period-year', 'data-section="overview"', 'data-chart="dash-status"', 'data-chart="dash-levels"', 'data-chart="dash-trend"',
+            // 04-12-2026 (later, user request "arrange the reports one by one"): Overview, Districts, Top 10, Schools & activity, Calendar;
+            // the period bar above the KPI tiles; How often (1/3) and Inspections per day (2/3) on one line
+            ->assertSeeInOrder(['data-period-year', 'kpi-card', 'data-section="overview"', 'data-chart="dash-status"', 'data-chart="dash-levels"', 'data-chart="dash-trend"',
                 'data-section="districts"', 'District-wise inspection', 'data-section="top"', 'Top 10 districts', 'No internet at the school',
-                'data-section="schools"', 'Schools &amp; ratings', 'data-section="activity"', 'data-section="calendar"'], false)
-            ->assertDontSee('data-section="clusters"', false)->assertDontSee('Top officers')->assertDontSee('10 lowest clusters');
+                'data-section="schools"', 'Schools, ratings &amp; activity', 'data-chart="dash-school-counts"', 'data-chart="dash-bands"', 'data-chart="dash-days"', 'data-section="calendar"'], false)
+            ->assertSee('<div class="col-xl-4">', false)->assertSee('<div class="col-xl-8">', false)
+            ->assertDontSee('data-section="activity"', false)->assertDontSee('data-section="clusters"', false)->assertDontSee('Top officers')->assertDontSee('10 lowest clusters');
         foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-network', 'dash-top-districts', 'dash-levels'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
@@ -148,7 +150,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
             ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertDontSee('<span class="kpi-label">Clusters inspected', false) // 04-12-2026 (user request): removed
             ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertSee('Not inspected') // 04-12-2026 (user request): back in the Monitoring status donut and the area bars
-            ->assertSeeInOrder(['data-section="overview"', 'data-section="schools"', 'data-section="activity"'], false)
+            ->assertSeeInOrder(['data-section="overview"', 'data-section="schools"', 'data-chart="dash-school-counts"', 'data-chart="dash-days"'], false)
             ->assertSee('How often schools were inspected')->assertSee('Top 10 districts')
             // 03-12-2026 (later): no "Good morning / afternoon / evening" banner on the State Admin dashboard
             ->assertDontSee('class="dash-hero"', false)->assertDontSee('Good afternoon');
