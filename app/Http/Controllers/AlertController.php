@@ -15,13 +15,20 @@ class AlertController extends Controller
         return view('alerts.index', ['alerts' => $request->user()->notifications()->latest()->paginate(25)]);
     }
 
-    /** JSON for the bell: {count, items}. */
+    /**
+     * JSON for the bell: {count (alerts), notices, approvals, items}. 04-12-2026: the bell is the one notification icon,
+     * so it also carries the unread notices (none for the State Admin) and the pending approvals (both cached 60 s).
+     */
     public function count(Request $request)
     {
         $user = $request->user();
 
-        return response()->json(['count' => $this->alerts->unreadCount($user), 'items' => $request->boolean('items') ? $this->alerts->latest($user) : null])
-            ->header('Cache-Control', 'no-store, private');
+        return response()->json([
+            'count' => $this->alerts->unreadCount($user),
+            'notices' => $user->isStateAdmin() ? 0 : app(\App\Services\NoticeService::class)->unreadCount($user),
+            'approvals' => $user->can('approve_registrations') ? app(\App\Services\ApproverResolver::class)->pendingCountFor($user) : 0,
+            'items' => $request->boolean('items') ? $this->alerts->latest($user) : null,
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     /** Mark read and go to the alert's page. */

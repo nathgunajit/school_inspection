@@ -67,6 +67,7 @@ class PendingApprovalCountCacheTest extends TestCase
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('1 pending approval', false);
+            // 04-12-2026: the count is in the one notification bell (its Pending approvals row and the total)
+            ->assertSee('data-bell-approvals="1"', false)->assertSee('<span class="alert-pill" data-bell-count="approvals">1</span>', false);
     }
 }

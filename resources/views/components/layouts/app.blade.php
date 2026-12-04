@@ -124,23 +124,35 @@
         <h1 class="page-title flex-grow-1">{{ $title ?? 'Dashboard' }}</h1>
         {{ $actions ?? '' }}
         <div class="topbar-right">
-            @unless ($u->isStateAdmin())
-                <a href="{{ route('notices.index', ['unread' => 1]) }}" class="topbar-icon" title="Unread notices" aria-label="Unread notices" data-notice-count-wrap @if (! $noticeCount) hidden @endif>
-                    <i class="bi bi-megaphone"></i><span class="dot" data-notice-count data-max="9">{{ $noticeCount > 9 ? '9+' : $noticeCount }}</span>
-                </a>
-            @endunless
-            @if ($pendingCount)
-                <a href="{{ route('admin.approvals.index') }}" class="topbar-icon" title="{{ $pendingCount }} pending approval{{ $pendingCount > 1 ? 's' : '' }}" aria-label="Pending approvals">
-                    <i class="bi bi-person-check"></i><span class="dot">{{ $pendingCount > 9 ? '9+' : $pendingCount }}</span>
-                </a>
-            @endif
-            {{-- V15: in-app alerts; the menu is filled by alert-badge.js when it opens --}}
-            <div class="dropdown" data-alerts data-alerts-url="{{ route('alerts.count') }}">
-                <button type="button" class="topbar-icon" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Alerts" title="Alerts">
-                    <i class="bi bi-bell"></i><span class="dot" data-alert-count @if (! $alertCount) hidden @endif>{{ $alertCount > 9 ? '9+' : $alertCount }}</span>
+            {{-- 04-12-2026 (user request): one notification bell for everything: unread notices, pending approvals and the
+                 in-app alerts (were three icons). The badge is the total; alert-badge.js keeps it live (alerts.count). --}}
+            @php
+                $bellNotices = $u->isStateAdmin() ? 0 : $noticeCount;
+                $bellTotal = $alertCount + $bellNotices + $pendingCount;
+            @endphp
+            <div class="dropdown" data-alerts data-alerts-url="{{ route('alerts.count') }}" data-bell-alerts="{{ $alertCount }}" data-bell-notices="{{ $bellNotices }}" data-bell-approvals="{{ $pendingCount }}">
+                <button type="button" class="topbar-icon" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications" title="Notifications">
+                    <i class="bi bi-bell"></i><span class="dot" data-alert-count @if (! $bellTotal) hidden @endif>{{ $bellTotal > 9 ? '9+' : $bellTotal }}</span>
                 </button>
                 <div class="dropdown-menu dropdown-menu-end alert-menu">
-                    <div class="alert-menu-head"><b>Alerts</b><a href="{{ route('alerts.index') }}" class="text-xs">See all</a></div>
+                    <div class="alert-menu-head"><b>Notifications</b><a href="{{ route('alerts.index') }}" class="text-xs">See all alerts</a></div>
+                    <div class="alert-menu-summary" data-alert-summary>
+                        @unless ($u->isStateAdmin())
+                            <a href="{{ route('notices.index', ['unread' => 1]) }}" class="alert-menu-item is-summary" data-bell-row="notices" @if (! $bellNotices) hidden @endif>
+                                <span class="alert-ico is-notice"><i class="bi bi-megaphone"></i></span>
+                                <span class="min-w-0 flex-grow-1"><span class="t">Unread notices &amp; orders</span><span class="b">Open the notices you have not read yet</span></span>
+                                <span class="alert-pill" data-bell-count="notices">{{ $bellNotices }}</span>
+                            </a>
+                        @endunless
+                        @can('approve_registrations')
+                            <a href="{{ route('admin.approvals.index') }}" class="alert-menu-item is-summary" data-bell-row="approvals" @if (! $pendingCount) hidden @endif>
+                                <span class="alert-ico is-approval"><i class="bi bi-person-check"></i></span>
+                                <span class="min-w-0 flex-grow-1"><span class="t">Pending approvals</span><span class="b">Registrations waiting for you</span></span>
+                                <span class="alert-pill" data-bell-count="approvals">{{ $pendingCount }}</span>
+                            </a>
+                        @endcan
+                    </div>
+                    <div class="alert-menu-sub">Alerts</div>
                     <div data-alert-items><div class="alert-menu-empty">Loading…</div></div>
                 </div>
             </div>

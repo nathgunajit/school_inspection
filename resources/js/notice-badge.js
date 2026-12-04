@@ -15,6 +15,7 @@ function counters() {
 function setCount(n) {
     n = Math.max(0, Number(n) || 0);
     current = n;
+    document.dispatchEvent(new CustomEvent('si:notice-count', { detail: { n } })); // 04-12-2026: the bell's total (alert-badge.js)
     counters().forEach((el) => {
         const max = Number(el.dataset.max || 0);
         el.textContent = max && n > max ? `${max}+` : String(n);
