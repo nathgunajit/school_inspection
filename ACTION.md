@@ -3908,3 +3908,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Request: "Find a school increase map width and responsive for all screen".
 - `resources/views/schools/index.blade.php`: the "Schools near you" card moved out of the centred `col-xl-9` column; the search box and the results keep that column. From xl up the map spans the whole content width (like Map View); below xl nothing changes (the column was already 100 %). Height unchanged (= Map View). No JS / SCSS change (Leaflet redraws via the `ResizeObserver` in `map-common.js`). FEATURE_NOTES Find School updated.
 - `npm run build` OK; full suite 453 passed.
+
+## 04-12-2026 — Find School: every section full width, grows with the screen
+- Request: "not only page full section with all screen responsive… if screen size increase then section also increase".
+- `resources/views/schools/index.blade.php`: the centred `col-xl-9` columns are gone; a `.find-page` wrapper holds the search box, the "Schools near you" map and the results, all at the full content width on every screen.
+- `resources/scss/app.scss`: `.find-page .school-list` adds columns as the screen widens (1; lg 2; xxl 3; 2200 px+ 4); the loading skeleton follows. FEATURE_NOTES Find School updated.
+- Headless Edge (built CSS): search = map = results width at 492 / 744 / 1342 / 1896 / 2536 px windows; result columns 1 / 1 / 2 / 3 / 4. Full suite 453 passed; `npm run build` OK.

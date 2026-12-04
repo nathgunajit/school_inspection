@@ -1,63 +1,58 @@
 <x-layouts.app title="Find School">
     <x-page-tabs group="schools" />
-    <div class="row justify-content-center">
-        <div class="col-xl-9">
-            <form method="GET" class="find-hero" id="find-form" role="search" data-live-url="{{ route('schools.index') }}">
-                <div class="find-hero-top">
-                    <span class="find-hero-icon"><i class="bi bi-building-check"></i></span>
-                    <div class="min-w-0">
-                        <h2 class="find-hero-title">Find a school</h2>
-                        <p class="find-hero-sub">Search by school name or UDISE Code. Results update as you type. @can('own_lists')<a href="{{ route('schools.mine') }}" class="find-hero-link">See all my schools <i class="bi bi-arrow-right"></i></a>@endcan</p>
-                    </div>
+    {{-- 04-12-2026: every section (search, map, results) uses the full width and grows with the screen; the results add columns --}}
+    <div class="find-page">
+        <form method="GET" class="find-hero" id="find-form" role="search" data-live-url="{{ route('schools.index') }}">
+            <div class="find-hero-top">
+                <span class="find-hero-icon"><i class="bi bi-building-check"></i></span>
+                <div class="min-w-0">
+                    <h2 class="find-hero-title">Find a school</h2>
+                    <p class="find-hero-sub">Search by school name or UDISE Code. Results update as you type. @can('own_lists')<a href="{{ route('schools.mine') }}" class="find-hero-link">See all my schools <i class="bi bi-arrow-right"></i></a>@endcan</p>
                 </div>
-                <div class="find-box">
-                    <label class="visually-hidden" for="q">School name or UDISE Code</label>
-                    <div class="find-input">
-                        <i class="bi bi-search"></i>
-                        <input id="q" name="q" value="{{ $q }}" type="search" class="form-control" placeholder="School name or 11-digit UDISE Code"
-                               autocomplete="off" inputmode="search" maxlength="100" aria-describedby="find-tips">
-                        <span class="find-actions">
-                            <span class="spinner-border find-spin d-none" id="find-spin" role="status" aria-label="Searching"></span>
-                            <button type="button" class="find-clear {{ $q === '' ? 'd-none' : '' }}" id="find-clear" aria-label="Clear search"><i class="bi bi-x-lg"></i></button>
-                            <button class="btn btn-primary find-go"><span class="d-none d-sm-inline">Search</span><i class="bi bi-arrow-right d-sm-none"></i></button>
-                        </span>
-                    </div>
-                    <div class="find-tips" id="find-tips">
-                        <span><i class="bi bi-check2-circle"></i>Type 2+ letters of the name</span>
-                        <span><i class="bi bi-check2-circle"></i>Or the first digits of the UDISE Code</span>
-                        <span><i class="bi bi-check2-circle"></i>Full 11-digit code + Enter opens the school</span>
-                    </div>
+            </div>
+            <div class="find-box">
+                <label class="visually-hidden" for="q">School name or UDISE Code</label>
+                <div class="find-input">
+                    <i class="bi bi-search"></i>
+                    <input id="q" name="q" value="{{ $q }}" type="search" class="form-control" placeholder="School name or 11-digit UDISE Code"
+                           autocomplete="off" inputmode="search" maxlength="100" aria-describedby="find-tips">
+                    <span class="find-actions">
+                        <span class="spinner-border find-spin d-none" id="find-spin" role="status" aria-label="Searching"></span>
+                        <button type="button" class="find-clear {{ $q === '' ? 'd-none' : '' }}" id="find-clear" aria-label="Clear search"><i class="bi bi-x-lg"></i></button>
+                        <button class="btn btn-primary find-go"><span class="d-none d-sm-inline">Search</span><i class="bi bi-arrow-right d-sm-none"></i></button>
+                    </span>
                 </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- 01-12-2026: schools around the officer's current position (resources/js/near-schools.js)
-         04-12-2026: the map card spans the full page width on every screen (like Map View); search and results stay centred --}}
-    <section class="near-card" aria-labelledby="near-title">
-        <div class="near-head">
-            <div class="min-w-0">
-                <h2 class="near-title" id="near-title"><i class="bi bi-geo-alt-fill"></i>Schools near you</h2>
-                <p class="near-status" id="nearStatus" aria-live="polite">Finding your location…</p>
+                <div class="find-tips" id="find-tips">
+                    <span><i class="bi bi-check2-circle"></i>Type 2+ letters of the name</span>
+                    <span><i class="bi bi-check2-circle"></i>Or the first digits of the UDISE Code</span>
+                    <span><i class="bi bi-check2-circle"></i>Full 11-digit code + Enter opens the school</span>
+                </div>
             </div>
-            <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
-        </div>
-        <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
-        <div class="near-legend" aria-hidden="true">
-            <span><i class="dot st-pending"></i>Not inspected</span>
-            <span><i class="dot st-inspected"></i>Inspected before</span>
-            <span><i class="dot st-in_progress"></i>Your inspection today</span>
-            <span><i class="dot st-available"></i>Taken by another officer</span>
-            <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
-            <span><i class="bi bi-person-standing near-me-key"></i>You</span>
-        </div>
-    </section>
+        </form>
 
-    <div class="row justify-content-center">
-        <div class="col-xl-9">
-            <div id="find-results" aria-live="polite">
-                @include('schools._results')
+        {{-- 01-12-2026: schools around the officer's current position (resources/js/near-schools.js)
+         04-12-2026: full width on every screen (like Map View) --}}
+        <section class="near-card" aria-labelledby="near-title">
+            <div class="near-head">
+                <div class="min-w-0">
+                    <h2 class="near-title" id="near-title"><i class="bi bi-geo-alt-fill"></i>Schools near you</h2>
+                    <p class="near-status" id="nearStatus" aria-live="polite">Finding your location…</p>
+                </div>
+                <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
             </div>
+            <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
+            <div class="near-legend" aria-hidden="true">
+                <span><i class="dot st-pending"></i>Not inspected</span>
+                <span><i class="dot st-inspected"></i>Inspected before</span>
+                <span><i class="dot st-in_progress"></i>Your inspection today</span>
+                <span><i class="dot st-available"></i>Taken by another officer</span>
+                <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
+                <span><i class="bi bi-person-standing near-me-key"></i>You</span>
+            </div>
+        </section>
+
+        <div id="find-results" aria-live="polite">
+            @include('schools._results')
         </div>
     </div>
 
