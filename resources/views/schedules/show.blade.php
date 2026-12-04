@@ -76,6 +76,8 @@
                                             <form method="POST" action="{{ route('inspections.start', $i->school) }}" data-geo-start>@csrf
                                                 <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy">
                                                 <button class="btn btn-sm btn-primary"><i class="bi bi-play-fill"></i>Start inspection</button></form>
+                                            {{-- 04-12-2026 (user request): the paper form before starting --}}
+                                            <a href="{{ route('schools.blank-form', $i->school) }}" class="btn btn-sm btn-light" download data-no-loader title="No internet? Paper form (PDF)" aria-label="Download the paper form (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
                                         @endif
                                         @if ($own || $superior)
                                             <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#skip{{ $i->id }}">Skip</button>

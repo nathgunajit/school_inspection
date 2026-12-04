@@ -15,12 +15,15 @@
 
     <div class="filter-bar mb-3">
         <form method="GET" class="row g-2 align-items-end">
-            <div class="col-12 col-md-auto d-flex gap-1 align-items-center">
-                <a href="{{ route('today.index', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-light btn-icon" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
-                <input type="date" name="date" value="{{ $date->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" min="{{ today()->subDays(30)->toDateString() }}" class="form-control" data-autosubmit aria-label="Date">
-                <a href="{{ route('today.index', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-light btn-icon" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
-                @unless ($isToday)<a href="{{ route('today.index') }}" class="btn btn-light">Today</a>@endunless
-                @if ($nextDay && ! $nextDay->isSameDay($date))<a href="{{ route('today.index', ['date' => $nextDay->toDateString()]) }}" class="btn btn-soft-primary"><i class="bi bi-calendar-check"></i>{{ $nextDay->isTomorrow() ? "Tomorrow's" : $nextDay->format('D d M') }} list</a>@endif
+            {{-- 04-12-2026 (user request): the day bar wraps cleanly; Tomorrow's list is its own pill (full width on phones) --}}
+            <div class="col-12 col-md-auto today-daybar">
+                <div class="today-daynav">
+                    <a href="{{ route('today.index', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-light btn-icon" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
+                    <input type="date" name="date" value="{{ $date->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" min="{{ today()->subDays(30)->toDateString() }}" class="form-control" data-autosubmit aria-label="Date">
+                    <a href="{{ route('today.index', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-light btn-icon" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
+                    @unless ($isToday)<a href="{{ route('today.index') }}" class="btn btn-light">Today</a>@endunless
+                </div>
+                @if ($nextDay && ! $nextDay->isSameDay($date))<a href="{{ route('today.index', ['date' => $nextDay->toDateString()]) }}" class="btn btn-today-next"><i class="bi bi-calendar-check"></i><span>{{ $nextDay->isTomorrow() ? "Tomorrow's" : $nextDay->format('D d M') }} list</span><i class="bi bi-arrow-right-short ms-auto"></i></a>@endif
             </div>
             <div class="col text-sm text-secondary">
                 <b class="text-body">{{ $date->format('l, d M Y') }}</b>
@@ -101,6 +104,8 @@
                                 <form method="POST" action="{{ route('inspections.start', $s) }}" data-geo-start>@csrf
                                     <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy">
                                     <button class="btn btn-sm btn-primary"><i class="bi bi-play-fill"></i>Start</button></form>
+                                {{-- 04-12-2026 (user request): the paper form before starting --}}
+                                <a href="{{ route('schools.blank-form', $s) }}" class="btn btn-sm btn-light" download data-no-loader title="No internet? Paper form (PDF)" aria-label="Download the paper form (PDF)"><i class="bi bi-file-earmark-pdf"></i></a>
                             @endif
                             @if (! $draft && $canSkip)<button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#skip{{ $r->id }}" aria-label="Not visited">Skip</button>@endif
                         </div>

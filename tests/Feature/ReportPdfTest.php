@@ -91,7 +91,7 @@ class ReportPdfTest extends TestCase
         $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', ['mine', 'all' => 1])));
     }
 
-    /** 04-12-2026 (later, user request): a Cluster officer's PDF prints District / Block / Cluster once at the top, not per row. */
+    /** 04-12-2026 (later, user request): the officer card (name, designation, District / Block / Cluster) at the top; no column repeating one value. */
     public function test_cluster_officer_list_pdf_has_the_area_on_top(): void
     {
         $officer = $this->officer(UserLevel::Cluster);
@@ -104,18 +104,31 @@ class ReportPdfTest extends TestCase
         foreach (['mine', 'area'] as $mode) {
             $captured = null;
             $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', [$mode, 'all' => 1])));
-            $this->assertSame(['District', 'Block', 'Cluster'], array_keys($captured['area']), $mode);
+            $this->assertSame(['Officer', 'Designation', 'District', 'Block', 'Cluster'], array_keys($captured['area']), $mode);
+            $this->assertSame($officer->name, $captured['area']['Officer']);
             $this->assertSame($cluster->fresh()->label, $captured['area']['Cluster']);
             $heads = $captured['sections'][0]['headings'];
-            $this->assertNotContains('Block', $heads);
-            $this->assertNotContains('Cluster', $heads);
+            foreach (['Block', 'Cluster', 'Officer'] as $gone) {
+                $this->assertNotContains($gone, $heads, $mode);
+            }
             $this->assertCount(count($heads), $captured['sections'][0]['rows'][0]);
         }
 
-        // other levels keep the Block / Cluster columns and no area lines
+        // a District officer: card with the district; My Inspections drops the Officer column, the area list keeps it
+        $district = $this->officer(UserLevel::District);
+        $captured = null;
+        $this->assertPdf($this->actingAs($district)->get(route('inspections.export-pdf', ['area', 'all' => 1])));
+        $this->assertSame(['Officer', 'Designation', 'District'], array_keys($captured['area']));
+        $this->assertSame(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, $captured['sections'][0]['headings']);
+        $this->assertSame('Inspections in My Area', $captured['title']);
+        $this->assertPdf($this->get(route('inspections.export-pdf', ['mine', 'all' => 1])));
+        $this->assertNotContains('Officer', $captured['sections'][0]['headings']);
+        $this->assertContains('Block', $captured['sections'][0]['headings']);
+
+        // a State officer: the whole state
         $captured = null;
         $this->assertPdf($this->actingAs($this->officer(UserLevel::State))->get(route('inspections.export-pdf', ['area', 'all' => 1])));
-        $this->assertSame([], $captured['area']);
+        $this->assertSame('Whole state (Assam)', $captured['area']['Area']);
         $this->assertSame(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, $captured['sections'][0]['headings']);
     }
 

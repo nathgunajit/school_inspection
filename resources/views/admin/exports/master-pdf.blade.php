@@ -20,12 +20,25 @@
     .sec { font-size: 9pt; font-weight: bold; color: #0d47a1; margin: 4mm 0 1.4mm; }
     .list th { background: #1565c0; color: #fff; font-size: 7.5pt; text-align: left; padding: 1.4mm 1.6mm; border: .5px solid #1565c0; }
     .list td { padding: 1mm 1.6mm; border-bottom: .5px solid #d5dce6; }
+    .list tr.z td { background: #f6f9fd; } /* 04-12-2026 (later): zebra rows */
+    .list td.c-sl, .list th.c-sl { text-align: center; width: 7mm; }
+    .list td.c-sl { color: #64748b; }
+    .list td.c-nw { white-space: nowrap; }
+    .pill { display: inline-block; padding: .2mm 1.6mm; border-radius: 2mm; font-size: 6.8pt; font-weight: bold; }
+    .pill-ok { background: #e3f4ea; color: #167a3a; }
+    .pill-warn { background: #fff1e0; color: #b45309; }
     .list thead { display: table-header-group; }
     .empty { padding: 6mm; text-align: center; color: #64748b; }
-    .area { width: auto; margin-bottom: 2.5mm; font-size: 8pt; }
-    .area td { padding: .4mm 3mm .4mm 0; }
-    .area .k { color: #64748b; font-weight: bold; text-transform: uppercase; font-size: 6.8pt; letter-spacing: .3pt; }
-    .area .v { color: #0d47a1; font-weight: bold; }
+    /* 04-12-2026 (later, user request): the officer card: name, designation and District / Block / Cluster */
+    .oc { margin-bottom: 3mm; border: .5px solid #c9d8ee; background: #f3f7fd; }
+    .oc td { vertical-align: middle; }
+    .oc .oc-bar { width: 1.6mm; background: #f39223; padding: 0; }
+    .oc .oc-who { padding: 2mm 3mm; width: 62mm; border-right: .5px solid #d6e2f2; }
+    .oc .oc-name { font-size: 11pt; font-weight: bold; color: #0d47a1; }
+    .oc .oc-role { font-size: 7.4pt; color: #475569; margin-top: .4mm; }
+    .oc .oc-cell { padding: 2mm 3mm; }
+    .oc .k { color: #64748b; font-weight: bold; text-transform: uppercase; font-size: 6.4pt; letter-spacing: .4pt; }
+    .oc .v { color: #1e293b; font-weight: bold; font-size: 8.6pt; margin-top: .4mm; }
 </style>
 </head>
 <body>
@@ -33,9 +46,14 @@
 
 @include('inspections.partials.pdf-watermark', ['logo' => $logos['ssa'] ?? null, 'title' => mb_strtoupper($title), 'top' => 40])
 
-{{-- 04-12-2026 (later, user request): a Cluster officer's District, Block and Cluster, each on its own line --}}
+{{-- 04-12-2026 (later, user request): the officer card (ReportController::officerArea): name, designation, District / Block / Cluster --}}
 @if (! empty($area))
-<table class="area">@foreach ($area as $k => $v)<tr><td class="k">{{ $k }}</td><td class="v">{{ $v }}</td></tr>@endforeach</table>
+@php $places = collect($area)->except(['Officer', 'Designation']); @endphp
+<table class="oc"><tr>
+    <td class="oc-bar"></td>
+    <td class="oc-who"><div class="k">Officer</div><div class="oc-name">{{ $area['Officer'] ?? '—' }}</div>@if (! empty($area['Designation']))<div class="oc-role">{{ $area['Designation'] }}</div>@endif</td>
+    @foreach ($places as $k => $v)<td class="oc-cell"><div class="k">{{ $k }}</div><div class="v">{{ $v }}</div></td>@endforeach
+</tr></table>
 @endif
 <div class="meta">
     <span>Records <b>{{ number_format($records) }}</b></span>
@@ -46,10 +64,13 @@
 {{-- several tables: DomPDF keeps a cell map per table, and one table of 4,600 rows runs out of memory; 04-12-2026 (later): 40 rows each (one page) build about 30 % faster and with 35 % less memory than 300 --}}
 @forelse (array_chunk($sec['rows'], 40) as $part)
 <table class="list">
-    <thead><tr>@foreach ($sec['headings'] as $h)<th>{{ $h }}</th>@endforeach</tr></thead>
+    <thead><tr>@foreach ($sec['headings'] as $h)<th @class(['c-sl' => $h === 'Sl'])>{{ $h }}</th>@endforeach</tr></thead>
     <tbody>
-    @foreach ($part as $row)
-        <tr>@foreach ($row as $cell)<td>{{ $cell }}</td>@endforeach</tr>
+    @foreach ($part as $n => $row)
+        <tr @class(['z' => $n % 2])>@foreach (array_values($row) as $c => $cell)@php $h = $sec['headings'][$c] ?? ''; @endphp
+            @if ($h === 'Status' && in_array($cell, ['Submitted', 'Unlocked'], true))<td><span class="pill {{ $cell === 'Submitted' ? 'pill-ok' : 'pill-warn' }}">{{ $cell }}</span></td>
+            @else<td @class(['c-sl' => $h === 'Sl', 'c-nw' => str_contains($h, 'Date')])>{{ $cell }}</td>@endif
+        @endforeach</tr>
     @endforeach
     </tbody>
 </table>

@@ -122,6 +122,9 @@
                     @else
                         <h3 class="h6 mb-1">Ready to inspect?</h3>
                         <p class="text-secondary text-sm">The date and time are recorded from the server. Your location is captured when you start, so allow location access when asked.</p>
+                        {{-- 04-12-2026 (user request): the paper form is offered before the inspection starts --}}
+                        <a href="{{ route('schools.blank-form', $school) }}" class="btn btn-outline-secondary w-100 mb-2 paper-form-btn" download data-no-loader>
+                            <i class="bi bi-file-earmark-pdf"></i>No internet? Download the paper form (PDF)</a>
                         <form method="POST" action="{{ route('inspections.start', $school) }}" id="start-form" @if ($startGate) data-start-gate='@json($startGate)' @endif>
                             @csrf
                             <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy">
@@ -130,10 +133,10 @@
                             @if ($startGate)<div class="start-gate" id="start-gate" role="status" aria-live="polite"></div>@endif
                         </form>
                     @endif
-                    @if ($school->isActive())
-                        {{-- Modification V11 item 2: paper form for a school without internet --}}
-                        <a href="{{ route('schools.blank-form', $school) }}" class="btn btn-light w-100 mt-2" data-no-loader>
-                            <i class="bi bi-file-earmark-arrow-down"></i>No internet? Download the blank form (PDF)</a>
+                    @if ($school->isActive() && $sType)
+                        {{-- Modification V11 item 2: paper form for a school without internet (Start blocked: shown here) --}}
+                        <a href="{{ route('schools.blank-form', $school) }}" class="btn btn-light w-100 mt-2" download data-no-loader>
+                            <i class="bi bi-file-earmark-arrow-down"></i>No internet? Download the paper form (PDF)</a>
                     @endif
                 </div>
             </div>

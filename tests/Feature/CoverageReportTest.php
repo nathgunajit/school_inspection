@@ -72,8 +72,9 @@ class CoverageReportTest extends TestCase
     {
         $officer = $this->officer(UserLevel::Cluster, $this->north);
         $this->actingAs($officer)->get(route('reports.coverage'))->assertOk()
-            ->assertSee('How this report is counted:')
-            ->assertSeeInOrder(['It shows', 'this month (01 Nov 2026 – 30 Nov 2026)', 'counts as covered', 'submitted in this period'])
+            // 04-12-2026 (user request): a compact header; the rule is in the (i) next to the period
+            ->assertDontSee('How this report is counted:')
+            ->assertSee('Covered = a school with an inspection submitted in this month (01 Nov 2026 – 30 Nov 2026)')
             ->assertDontSee('500 m');
 
         $past = $this->get(route('reports.coverage', ['type' => 'monthly', 'ref' => '2026-10-05']))->assertOk();

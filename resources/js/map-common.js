@@ -62,8 +62,12 @@ export async function drawDistrictOutline(map, url, { mask = true, fit = false, 
     const geo = await outlineCache.get(url);
     if (!geo) return null;
 
-    const line = L.geoJSON(geo, { interactive: false, style: { color: '#1565c0', weight: 3, opacity: 0.95, fill: false, dashArray: null } });
-    const layer = L.featureGroup([line]);
+    // 04-12-2026 (user request "attractive border"): SSA orange on a white glow (a soft wide halo + a white casing)
+    const glow = L.geoJSON(geo, { interactive: false, style: { color: '#f39223', weight: 13, opacity: 0.22, fill: false, lineJoin: 'round' } });
+    const casing = L.geoJSON(geo, { interactive: false, style: { color: '#ffffff', weight: 7, opacity: 0.9, fill: false, lineJoin: 'round' } });
+    const line = L.geoJSON(geo, { interactive: false, style: { color: '#f57c00', weight: 3.5, opacity: 1, fill: false, dashArray: null, lineJoin: 'round' } });
+    const layer = L.featureGroup([glow, casing, line]);
+    let shade = null;
     if (mask) {
         // a world-sized ring with the district's rings as holes (even-odd fill)
         const rings = [];
@@ -73,8 +77,11 @@ export async function drawDistrictOutline(map, url, { mask = true, fit = false, 
             polys.forEach((p) => p.forEach((r) => rings.push(r.map(([lng, lat]) => [lat, lng]))));
         }
         const world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
-        L.polygon([world, ...rings], { interactive: false, stroke: false, fillColor: '#0f172a', fillOpacity: 0.12, fillRule: 'evenodd' }).addTo(layer);
+        shade = L.polygon([world, ...rings], { interactive: false, stroke: false, fillColor: '#0f172a', fillOpacity: 0.12, fillRule: 'evenodd' }).addTo(layer);
     }
+    // a featureGroup sends each child to the back in turn, which would leave the orange line under its white casing:
+    // keep shade < glow < casing < line
+    layer.bringToBack = function bringToBack() { [line, casing, glow, shade].forEach((l) => l?.bringToBack()); return this; };
     layer.addTo(map);
     line.bringToFront();
     const bounds = line.getBounds();
@@ -130,7 +137,18 @@ export function directionsUrl(to, from = null) {
 
 /** 04-12-2026 (later, user request): the place on Google Maps, and Google Street View at it (no API key needed). */
 export const googleMapsUrl = (lat, lng) => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: `${lat},${lng}` })}`;
-export const streetViewUrl = (lat, lng) => `https://www.google.com/maps/@?${new URLSearchParams({ api: '1', map_action: 'pano', viewpoint: `${lat},${lng}` })}`;
+export const streetViewUrl = (lat, lng, heading = null) => `https://www.google.com/maps/@?${new URLSearchParams({ api: '1', map_action: 'pano', viewpoint: `${lat},${lng}`,
+    ...(heading === null ? {} : { heading: String(Math.round(heading)) }) })}`;
+
+/** 04-12-2026 (later, user request): compass bearing (0-360) from one [lat, lng] to another, for Street View's heading. */
+export function bearing(from, to) {
+    const r = Math.PI / 180;
+    const [a, b] = [from[0] * r, to[0] * r];
+    const d = (to[1] - from[1]) * r;
+    const y = Math.sin(d) * Math.cos(b);
+    const x = Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d);
+    return (Math.atan2(y, x) / r + 360) % 360;
+}
 
 /** Why the position is not available, in words an officer can act on. */
 function locationError(err) {
@@ -299,6 +317,7 @@ export function bindDirectionsPanel(el, dir) {
     const distEl = el.querySelector('[data-dir-distance]');
     const google = el.querySelector('[data-dir-google]');
     const routeBtn = el.querySelector('[data-dir-route]');
+    const street = el.querySelector('[data-street-view]');
     const compact = el.classList.contains('si-dir-compact'); // 04-12-2026 (later): short text in the icon row
     const refresh = () => {
         const km = dir.distanceTo(to);
@@ -308,9 +327,17 @@ export function bindDirectionsPanel(el, dir) {
                 : `<i class="bi bi-geo-alt"></i> <b>${fmtKm(km)}</b> from you (straight line)`;
         }
         if (google) google.href = directionsUrl(to, dir.position);
+        // 04-12-2026 (later, user request): Street View from where the officer stands, facing the school
+        if (street && dir.position) {
+            street.href = streetViewUrl(dir.position[0], dir.position[1], bearing(dir.position, to));
+            street.title = 'Street View from your location (facing the school)';
+            street.setAttribute('aria-label', street.title);
+        }
     };
     refresh();
     dir.onChange(() => { if (el.isConnected) refresh(); });
+    // the position not known yet: the link opens at the school, and finding the location starts for the next tap
+    street?.addEventListener('click', () => { if (!dir.position) dir.start({ centre: false, quiet: true }); });
     routeBtn?.addEventListener('click', async () => {
         if (!dir.position) {
             dir.start({ centre: false });

@@ -179,41 +179,54 @@ class ReportController extends Controller
         }
         MasterPdf::prepare();
 
-        // 04-12-2026 (later, user request): a Cluster officer's District, Block and Cluster are printed once, each on its
-        // own line at the top, instead of the same Block / Cluster in every row
+        // 04-12-2026 (later, user request): the officer and their District / Block / Cluster are printed once at the top
+        // (every level); a column that would repeat the same value in every row is left out: My Inspections → Officer,
+        // Cluster officer → Block and Cluster, Block officer → Block
         $user = $request->user();
-        $area = $user->level->value === 'cluster' ? $this->clusterArea($user) : [];
-        $headings = $area ? array_values(array_diff(self::LIST_PDF_HEADS, ['Block', 'Cluster'])) : self::LIST_PDF_HEADS;
+        $area = $this->officerArea($user);
+        $drop = array_merge($mode === 'mine' || $user->level->value === 'cluster' ? ['Officer'] : [], match ($user->level->value) {
+            'cluster' => ['Block', 'Cluster'], 'block' => ['Block'], default => [],
+        });
+        $headings = array_values(array_diff(self::LIST_PDF_HEADS, $drop));
 
         $rows = [];
         $query->with(['school:id,udise_code,name,latitude,longitude', 'officer:id,name', 'block:id,name,code', 'cluster:id,name,code'])
             ->orderBy('inspection_date')->orderBy('id')
-            ->chunk(500, function ($list) use (&$rows, $area) {
+            ->chunk(500, function ($list) use (&$rows, $headings) {
                 foreach ($list as $i) {
-                    $rows[] = [count($rows) + 1, $i->inspection_no ?? '—', $i->school?->name, $i->school?->udise_code,
-                        ...($area ? [] : [$i->block?->label, $i->cluster?->label]), $i->officer?->name, $i->status->label(),
-                        $i->submitted_at?->format('d-m-Y') ?? '—', self::distanceText($i)];
+                    $cells = ['Sl' => count($rows) + 1, 'Inspection ID' => $i->inspection_no ?? '—', 'School' => $i->school?->name,
+                        'UDISE Code' => $i->school?->udise_code, 'Block' => $i->block?->label, 'Cluster' => $i->cluster?->label,
+                        'Officer' => $i->officer?->name, 'Status' => $i->status->label(),
+                        'Submitted Date' => $i->submitted_at?->format('d-m-Y') ?? '—', 'Inspection Location Distance (KM)' => self::distanceText($i)];
+                    $rows[] = array_map(fn ($h) => $cells[$h], $headings);
                 }
             });
 
         AuditLogger::log('inspections_exported', null, ['mode' => $mode, 'format' => 'pdf', 'rows' => count($rows), 'filters' => $request->query()]);
 
-        return MasterPdf::download($mode === 'mine' ? 'My Inspections' : 'Inspections', $headings, $rows, $this->filterLabels($request, $mode),
+        return MasterPdf::download($mode === 'mine' ? 'My Inspections' : 'Inspections in My Area', $headings, $rows, $this->filterLabels($request, $mode),
             'inspections-'.$mode.'-'.now()->format('Ymd-His').'.pdf', $area);
     }
 
-    /** 04-12-2026 (later): a Cluster officer's area for the list PDF header: ['District' => 'KOKRAJHAR (1801)', …]. */
-    private function clusterArea(User $user): array
+    /**
+     * 04-12-2026 (later, user request): the officer card on the list PDFs:
+     * ['Officer' => name, 'Designation' => …, 'District' => 'KOKRAJHAR (1801)', 'Block' => …, 'Cluster' => …]
+     * (only the levels of the posting; a State officer gets 'Area' => 'Whole state').
+     */
+    private function officerArea(User $user): array
     {
-        $jur = $this->j->current($user);
+        $user->loadMissing('designation');
+        $head = array_filter(['Officer' => $user->name, 'Designation' => $user->designation_label ?: $user->level->label().' officer']);
+        $wide = in_array($user->level->value, ['state', 'state_admin'], true);
+        $jur = $wide ? null : $this->j->current($user);
         if (! $jur) {
-            return [];
+            return $head + ['Area' => $wide ? 'Whole state (Assam)' : '—'];
         }
 
-        return array_filter([
-            'District' => District::find($jur->district_id)?->label,
-            'Block' => Block::find($jur->block_id)?->label,
-            'Cluster' => Cluster::find($jur->cluster_id)?->label,
+        return $head + array_filter([
+            'District' => $jur->district_id ? District::find($jur->district_id, ['id', 'name', 'code'])?->label : null,
+            'Block' => $jur->block_id ? Block::find($jur->block_id, ['id', 'name', 'code'])?->label : null,
+            'Cluster' => $jur->cluster_id ? Cluster::find($jur->cluster_id, ['id', 'name', 'code'])?->label : null,
         ]);
     }
 
@@ -245,7 +258,7 @@ class ReportController extends Controller
         $status = $request->status ? (InspectionStatus::tryFrom((string) $request->status)?->label() ?? ucfirst((string) $request->status)) : null;
 
         return array_values(array_filter([
-            'Downloaded by: '.$request->user()->name,
+            // 04-12-2026 (later): the officer is on the card at the top of the PDF (officerArea), so no "Downloaded by" chip
             $period,
             $request->district_id ? 'District: '.(District::find((int) $request->district_id)?->label ?? '—') : null,
             $request->block_id ? 'Block: '.(Block::find((int) $request->block_id)?->label ?? '—') : null,

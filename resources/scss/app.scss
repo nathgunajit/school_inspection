@@ -2749,6 +2749,20 @@ $cov-tones: (success: $success, primary: $primary, warning: $warning, danger: $d
     .active { background: #fff; color: #0d47a1; font-weight: 600; } }
 .cov-setting { display: flex; flex-wrap: wrap; gap: .3rem .9rem; justify-content: flex-end; font-size: .72rem; opacity: .92;
     span { display: inline-flex; align-items: center; gap: .3rem; } b { font-weight: 600; } }
+// 04-12-2026 (user request): Coverage Report: a compact one-line header (period · dates · area, (i) for the rule)
+.cov-period.is-compact { padding: .5rem .75rem; gap: .5rem 1rem; margin-bottom: .75rem; border-radius: .85rem;
+    .cov-nav { width: 32px; height: 32px; flex-basis: 32px; font-size: .85rem; }
+    .cov-period-main { gap: .5rem; }
+    .cov-period-text { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; flex: 0 1 auto;
+        h2 { font-size: 1.05rem; margin: 0; } }
+    @include media-breakpoint-down(lg) {
+        .cov-period-text { flex: 1 1 auto; }
+        .cov-types { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; a, button { flex: 1 0 auto; } } }
+    .cov-dates { font-size: .75rem; }
+    .cov-types a, .cov-types button { min-height: 28px; padding: .25rem .7rem; }
+    @include media-breakpoint-down(sm) { .cov-period-text h2 { font-size: 1rem; } } }
+.cov-info { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; cursor: help; font-size: .8rem;
+    background: rgba(255, 255, 255, .16); color: #fff; &:hover, &:focus { background: #fff; color: $primary; outline: 0; } }
 .cov-custom { grid-column: 1 / -1; padding-top: .5rem; border-top: 1px solid rgba(255, 255, 255, .18);
     .form-label { color: #fff; } }
 
@@ -3224,6 +3238,15 @@ $half-holiday: #0284c7;
 .assign-list { max-height: 65vh; overflow: auto; }
 .setting-checks { display: grid; gap: .6rem; .form-check-label { display: block; b { display: block; font-weight: 600; } span { display: block; font-size: .8rem; color: #64748b; } } }
 .setting-num { width: 4.5rem; height: auto; padding: .1rem .4rem; font-size: .8rem; }
+// 04-12-2026 (user request): Today's Schools day bar: date navigation + a clear "Tomorrow's list" pill
+.today-daybar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.today-daynav { display: flex; gap: .35rem; align-items: center; flex: 0 1 auto; min-width: 0;
+    input[type="date"] { width: 10.5rem; flex: 1 1 auto; min-width: 0; } }
+.btn-today-next { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; font-weight: 600; border-radius: 999px; padding-inline: 1rem;
+    color: $primary; background: linear-gradient(135deg, rgba($primary, .08), rgba($success, .1)); border: 1px solid rgba($primary, .25);
+    .bi-calendar-check { color: $success; }
+    &:hover, &:focus-visible { color: #fff; background: linear-gradient(135deg, $primary, #1e88e5); border-color: $primary; .bi-calendar-check { color: #fff; } } }
+@include media-breakpoint-down(md) { .today-daybar { width: 100%; } .today-daynav { width: 100%; input[type="date"] { width: auto; } } .btn-today-next { width: 100%; } }
 @include media-breakpoint-down(md) { .today-row { flex-wrap: wrap; } .today-actions { width: 100%; justify-content: flex-start; padding-left: 2.2rem; } .today-skip { padding-left: 1rem; } }
 
 // ---------- 25-11-2026: smaller sidebar: folding groups (Users, Masters & Admin) and page tabs ----------

@@ -771,15 +771,24 @@ if (el) {
     };
     paintDates();
 
-    $('fReset').addEventListener('click', () => {
-        $('fOfficer').value = '';
+    // 04-12-2026 (later, user request "Reset does not remove the filters"): Reset clears every filter (also the picked
+    // school, the colour and the LAC-wise grouping), redraws the start view and its chips, and closes the phone panel
+    function resetFilters() {
+        if ($('fOfficer')) $('fOfficer').value = '';
         resetPeriod();
         if ($('fAc')) $('fAc').value = '';
         setStatus('');
         if ($('fNoNet')) $('fNoNet').checked = false;
-        $('fSchool').value = '';
-        load(start.level, start.parent);
-    });
+        if ($('fSchool')) $('fSchool').value = '';
+        $('fSchoolResults')?.classList.add('d-none');
+        picked = null;
+        const r = $('colourStatus');
+        if (r && colourBy !== 'status') { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+        if ($('fGroupArea')) $('fGroupArea').checked = true;
+        window.bootstrap?.Offcanvas.getInstance($('mapFilters'))?.hide();
+        return load(start.level, start.parent).then(() => { renderChips(); window.toast?.('Filters cleared.', 'success'); });
+    }
+    $('fReset').addEventListener('click', resetFilters);
 
     /* ---- school search ---- */
     let timer;
@@ -910,12 +919,7 @@ if (el) {
         box.onclick = (e) => {
             const x = e.target.closest('[data-chip]');
             if (x) { chips[+x.dataset.chip]?.clear?.(); return; }
-            if (e.target.closest('[data-chip-all]')) {
-                const r = $('colourStatus');
-                if (r && colourBy !== 'status') { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
-                picked = null;
-                $('fReset').click();
-            }
+            if (e.target.closest('[data-chip-all]')) resetFilters();
         };
     }
     ['fOfficer', 'fFrom', 'fTo', 'fAc', 'fStatus', 'fNoNet'].forEach((id) => $(id)?.addEventListener('change', renderChips));
@@ -1079,7 +1083,9 @@ if (el) {
             try { geo.state = await getJson(cfg.geojson.state); } catch (e) { geo.state = null; }
         }
         if (geo.state) {
-            stateLayer = L.geoJSON(geo.state, { interactive: false, style: { color: '#0d47a1', weight: 2.5, fill: false, opacity: 0.9 } }).addTo(map);
+            // 04-12-2026 (user request "attractive border"): deep blue on a white casing
+            L.geoJSON(geo.state, { interactive: false, style: { color: '#ffffff', weight: 6, fill: false, opacity: 0.85, lineJoin: 'round' } }).addTo(map);
+            stateLayer = L.geoJSON(geo.state, { interactive: false, style: { color: '#0d47a1', weight: 2.5, fill: false, opacity: 0.95, lineJoin: 'round' } }).addTo(map);
         }
         paintAssam();
         // state-wide users also get the district list for the select, other users start lower

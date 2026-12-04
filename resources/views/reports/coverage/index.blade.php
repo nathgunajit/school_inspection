@@ -34,13 +34,14 @@
     @endcan
 
     {{-- ============ Period bar ============ --}}
-    <section class="cov-period">
+    {{-- 04-12-2026 (user request): a compact header: one line for the period, dates and area; "how it is counted" in the (i) --}}
+    <section class="cov-period is-compact">
         <div class="cov-period-main">
             <a href="{{ route('reports.coverage', $periodQuery($period->previous())) }}" class="cov-nav" aria-label="Previous period" title="Previous"><i class="bi bi-chevron-left"></i></a>
             <div class="cov-period-text">
-                <span class="cov-eyebrow"><i class="bi bi-calendar-range"></i>{{ CoverageSetting::PERIODS[$period->type] }} coverage · {{ $areaTitle }}</span>
                 <h2>{{ $period->label() }}</h2>
-                <span class="cov-dates">{{ $period->from->format('d M Y') }} – {{ $period->to->format('d M Y') }} · {{ $period->days() }} day{{ $period->days() > 1 ? 's' : '' }}</span>
+                <span class="cov-dates">{{ $period->from->format('d M') }} – {{ $period->to->format('d M Y') }} · {{ $period->days() }} day{{ $period->days() > 1 ? 's' : '' }} · {{ $areaTitle }}</span>
+                <span class="cov-info" tabindex="0" role="note" data-bs-toggle="tooltip" data-bs-trigger="hover focus" title="Covered = a school with an inspection submitted in {{ $how['period_name'] }} ({{ $how['period_dates'] }})" aria-label="Covered = a school with an inspection submitted in this period"><i class="bi bi-info-circle"></i></span>
             </div>
             <a href="{{ route('reports.coverage', $periodQuery($period->next())) }}" class="cov-nav" aria-label="Next period" title="Next"><i class="bi bi-chevron-right"></i></a>
         </div>
@@ -63,7 +64,6 @@
             </div>
         </form>
     </section>
-    @include('reports.coverage.partials.how-counted', ['how' => $how])
     </div>
 
     {{-- ============ Area filters ============ --}}
