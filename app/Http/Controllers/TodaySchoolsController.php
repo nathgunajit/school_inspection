@@ -28,6 +28,10 @@ class TodaySchoolsController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        if (! $user->can('own_lists')) { // 04-12-2026: no list for the State Admin (old alert links open the settings)
+            return redirect()->route($user->can('manage_holidays') ? 'today.settings' : 'dashboard')
+                ->with('info', "Today's Schools lists are for inspecting officers.");
+        }
         $date = $request->date('date') ?? today();
         // V15: up to a week ahead, so a list made for the next working day (next-day notice) can be opened
         $date = $date->gt(today()->addDays(7)) || $date->lt(today()->subDays(30)) ? today() : $date->startOfDay();

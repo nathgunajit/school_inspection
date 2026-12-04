@@ -15,7 +15,11 @@
     $ownIds = $overrides->pluck('district_id')->all();
 @endphp
 @php $moduleOn = DS::moduleOn(); @endphp
-<x-layouts.app title="Today's Schools Settings" :back="$moduleOn ? route('today.index') : route('dashboard')">
+<x-layouts.app title="Today's Schools Settings" :back="$moduleOn && auth()->user()->can('own_lists') ? route('today.index') : route('dashboard')">
+    @if ($moduleOn && $isState)
+        {{-- 04-12-2026: the State Admin has no Today's Schools list (no sidebar item); Assign schools (and Unlock) opens from here --}}
+        <x-slot:actions><a href="{{ route('today.assign') }}" class="btn btn-soft-primary" data-today-assign><i class="bi bi-person-plus"></i><span class="d-none d-sm-inline">Assign schools</span></a></x-slot:actions>
+    @endif
     <div class="row g-4">
         <div class="col-xl-8">
             {{-- 01-12-2026: the State Admin's master switch for the whole module --}}

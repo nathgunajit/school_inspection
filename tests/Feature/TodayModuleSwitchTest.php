@@ -42,6 +42,28 @@ class TodayModuleSwitchTest extends TestCase
         $this->assertFalse(DailyDisplaySetting::state()->module_enabled);
     }
 
+    /** 04-12-2026: the State Admin has no Today's Schools list: no menu item, link or card; the page opens the settings. */
+    public function test_state_admin_has_no_todays_schools_list(): void
+    {
+        $link = 'href="'.route('today.index').'"'; // exact: /today/settings and /today/assign share the prefix
+        $admin = $this->admin();
+        $crcc = $this->officer(UserLevel::Cluster, Cluster::orderBy('id')->first()); // Assign needs an officer to assign to
+
+        $dash = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
+        $this->assertStringNotContainsString($link, $dash->getContent());
+        $dash->assertDontSee("Today's schools", false);
+
+        $this->get(route('today.index'))->assertRedirect(route('today.settings'))->assertSessionHas('info');
+        $this->assertSame(0, DailySchoolList::where('officer_id', $admin->id)->count(), 'no list is made');
+        $this->get(route('today.settings'))->assertOk()->assertSee('data-today-assign', false)->assertSee(route('today.assign'), false);
+        $this->get(route('today.assign'))->assertOk();
+
+        // an inspecting officer keeps it; a District Programmer sees no Assign button on the settings
+        $this->assertStringContainsString($link, $this->actingAs($crcc)->get(route('dashboard'))->assertOk()->getContent());
+        $this->get(route('today.index'))->assertOk();
+        $this->actingAs($this->districtProgrammer())->get(route('today.settings'))->assertOk()->assertDontSee('data-today-assign', false);
+    }
+
     public function test_off_hides_the_module_and_stops_lists_alerts_and_the_exemption(): void
     {
         $cluster = Cluster::orderBy('id')->first();

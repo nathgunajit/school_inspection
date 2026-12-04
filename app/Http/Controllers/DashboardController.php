@@ -74,7 +74,7 @@ class DashboardController extends Controller
 
         // V14 item 5: Today's schools (generated on the first view of the day)
         $daily = app(\App\Services\DailySchoolListService::class);
-        $todaySchools = $daily->appliesTo($user) ? $daily->forOfficer($user) : null;
+        $todaySchools = $user->can('own_lists') && $daily->appliesTo($user) ? $daily->forOfficer($user) : null; // 04-12-2026: never for the State Admin
         $todayDrafts = $todaySchools ? $daily->openDrafts($user, $todaySchools['rows']->where('status', 'pending')->pluck('school_id')) : collect(); // 25-11-2026
 
         return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts') + [

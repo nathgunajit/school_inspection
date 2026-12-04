@@ -3892,3 +3892,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Request: "Find School layout map display for the screen wise increase for responsive."
 - `resources/scss/app.scss`: `.near-map` was 420 px fixed (md up) / clamp(260px, 42vh, 380px) on phones; now mobile-first steps per breakpoint, each `clamp(floor, vh, cap)`: phone 260–360 (45vh), sm 300–420 (48vh), md 340–480 (50vh), lg 380–560 (55vh), xl 420–640 (58vh), xxl 460–720 (62vh); landscape phones 70vh. No JS change (Leaflet `ResizeObserver` in `map-common.js`). FEATURE_NOTES Find School.
 - Checked in headless Edge with the built CSS: 390×844 → 338 px, 844×390 landscape → 209 px, 768×1024 → 420, 1366×768 → 420, 1920×1080 → 613, 2560×1440 → 720. Full suite 452 passed; `npm run build` OK.
+
+## 04-12-2026 — Today's Schools hidden for the State Admin
+- Request: "Todays School state admin user"; the user chose "Hide it for State Admin" (they have no list of their own).
+- The sidebar item, the dashboard quick link and the dashboard card use `own_lists` (was `conduct_inspections`); `TodaySchoolsController::index()` redirects the State Admin to Today's Schools Settings with an info message. The State Admin keeps the Settings and Assign schools (new button on the Settings page; the back link goes to the dashboard).
+- Files: `components/layouts/app.blade.php`, `dashboard.blade.php`, `DashboardController`, `TodaySchoolsController`, `today/settings.blade.php`; test `TodayModuleSwitchTest::test_state_admin_has_no_todays_schools_list`; FEATURE_NOTES Today's Schools.
+- Full suite 453 passed.
