@@ -2607,6 +2607,16 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
 
 /* Small, standard filters on list pages (same look as the Map View filters) */
 .filter-sm { padding: .7rem .85rem; .row { --bs-gutter-y: .5rem; --bs-gutter-x: .6rem; } }
+// 04-12-2026 (user request, Coverage Report): a compact filter bar with each label beside its field (`.filter-inline`, `.fi` + `.fi-actions`).
+// Fields share the row (13 rem or more each) and wrap; on phones one field per line, labels in one column.
+.filter-inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem;
+    .fi { display: flex; align-items: center; gap: .5rem; flex: 1 1 13rem; min-width: 0; max-width: 22rem;
+        > label { margin: 0; font-size: .75rem; font-weight: 600; color: #64748b; white-space: nowrap; flex: 0 0 auto; }
+        > .form-select, > .form-control { flex: 1 1 auto; min-width: 0; } }
+    .fi-actions { margin-left: auto; .filter-actions { height: auto; } } }
+@include media-breakpoint-down(md) {
+    .filter-inline { .fi { flex-basis: 100%; max-width: none; > label { width: 5.5rem; } } .fi-actions { flex: 1 1 100%; margin-left: 0; .filter-actions { width: 100%; } } }
+}
 
 // =============================================================
 //  Date picker (flatpickr): clean, elegant calendar in the theme colours
@@ -2808,38 +2818,11 @@ $cov-tones: (success: $success, primary: $primary, warning: $warning, danger: $d
     summary { cursor: pointer; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: .4rem; i { color: $primary; } }
     dl { margin: .75rem 0 0; display: grid; grid-template-columns: 170px 1fr; gap: .4rem 1rem; @include media-breakpoint-down(md) { grid-template-columns: 1fr; } }
     dt { font-weight: 600; color: #0f172a; } dd { margin: 0; } }
-// 27-11-2026: "What this report shows" is a <details>, folded by default; clean white card, chips show the two figures while folded
-.cov-explain { border: 1px solid #e6ebf2; border-radius: 1rem; background: #fff; overflow: hidden;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 18px -14px rgba(15, 23, 42, .25);
-    &-head { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; min-height: 56px; cursor: pointer; list-style: none; user-select: none; transition: background .15s;
-        &::-webkit-details-marker { display: none; } &::marker { content: ''; }
-        &:hover { background: #f8fafd; }
-        &:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px rgba($primary, .25); }
-        h3 { margin: 0; font-size: .9rem; font-weight: 600; color: #0f172a; } }
-    &-icon { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: rgba($accent, .14); color: darken($accent, 12%); font-size: 1rem; }
-    &-heading { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .75rem; }
-    &-teaser { display: inline-flex; flex-wrap: wrap; gap: .35rem; }
-    &-toggle { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; padding: .3rem .7rem; border-radius: 999px; font-size: .74rem; font-weight: 500;
-        color: $primary; background: rgba($primary, .07); border: 1px solid rgba($primary, .15);
-        i { font-size: .72rem; transition: transform .2s; } .when-open { display: none; } }
-    &[open] &-head { border-bottom: 1px solid #f0f3f8; }
-    &[open] &-toggle { i { transform: rotate(180deg); } .when-open { display: inline; } .when-closed { display: none; } }
-    &-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding: .9rem 1rem 0; @include media-breakpoint-down(md) { grid-template-columns: 1fr; } }
-    &[open] &-body, &[open] &-foot { animation: cov-explain-in .2s ease-out; }
-    &-item { padding: .7rem .85rem; border-radius: .75rem; background: #f8fafc; border: 1px solid #eef2f7; border-left: 3px solid #cbd5e1;
-        p { margin: .3rem 0 0; font-size: .82rem; color: #334155; line-height: 1.55; } }
-    &-title { font-weight: 600; font-size: .8rem; color: #0f172a; display: flex; align-items: center; gap: .35rem; }
-    &-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .75rem 1rem .9rem; font-size: .74rem; color: #64748b; }
-    &-key { display: inline-flex; flex-wrap: wrap; gap: .4rem .8rem; }
-    &-tip i { margin-right: .3rem; color: #94a3b8; } }
 .cov-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .12rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; font-variant-numeric: tabular-nums;
     i { font-size: .7rem; } }
 .cov-key { display: inline-flex; align-items: center; gap: .3rem; color: #334155; font-weight: 500;
     i { width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; } small { color: #94a3b8; font-size: .7rem; } }
-@keyframes cov-explain-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .cov-explain[open] .cov-explain-body, .cov-explain[open] .cov-explain-foot { animation: none; } }
 @each $k, $c in $cov-tones {
-    .cov-explain-item.tone-#{$k} { border-left-color: $c; }
     .cov-chip.tone-#{$k} { background: rgba($c, .1); color: if($k == warning, #9a4a00, $c); }
     .cov-key.tone-#{$k} i { background: $c; }
 }

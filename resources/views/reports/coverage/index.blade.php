@@ -67,70 +67,36 @@
     </div>
 
     {{-- ============ Area filters ============ --}}
-    <form method="GET" id="cov-form" class="filter-bar filter-sm mb-3" data-filter data-filter-region data-loader-text="Calculating coverage…">
+    {{-- 04-12-2026 (user request): a compact filter bar, each label beside its field (.filter-inline) --}}
+    <form method="GET" id="cov-form" class="filter-bar filter-sm filter-inline mb-3" data-filter data-filter-region data-loader-text="Calculating coverage…">
         @foreach (collect($keep)->only(['type', 'ref', 'from', 'to']) as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
-        <div class="row g-2 align-items-end">
-            @if ($districts->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="cv-d">District</label>
-                    <select id="cv-d" name="district_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.block_id && (this.form.block_id.value=''); this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All districts</option>
-                        @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district_id'] === $d->id)>{{ $d->label }}</option>@endforeach</select></div>
-            @endif
-            @if ($blocks->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="cv-b">Block</label>
-                    <select id="cv-b" name="block_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All blocks</option>
-                        @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected($filters['block_id'] === $b->id)>{{ $b->label }}</option>@endforeach</select></div>
-            @endif
-            @if ($clusters->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="cv-c">Cluster</label>
-                    <select id="cv-c" name="cluster_id" class="form-select form-select-sm" data-autosubmit><option value="">All clusters</option>
-                        @foreach ($clusters as $c)<option value="{{ $c->id }}" @selected($filters['cluster_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
-            @endif
-            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="cv-cat">School category</label>
-                <select id="cv-cat" name="category_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
-                    @foreach ($categories as $c)<option value="{{ $c->id }}" @selected($filters['category_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
-            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="cv-sort">Order by</label>
-                <select id="cv-sort" name="sort" class="form-select form-select-sm" data-autosubmit>
-                    @foreach ($sorts as $k => $l)<option value="{{ $k }}" @selected($filters['sort'] === $k)>{{ $l }}</option>@endforeach</select></div>
-            @if ($level)<input type="hidden" name="level" value="{{ $level }}">@endif
-            <div class="col-12 col-md-auto ms-md-auto"><x-filter-buttons :reset="route('reports.coverage', collect($keep)->only(['type', 'ref', 'from', 'to'])->all())" /></div>
-        </div>
+        @if ($districts->isNotEmpty())
+            <div class="fi"><label for="cv-d">District</label>
+                <select id="cv-d" name="district_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.block_id && (this.form.block_id.value=''); this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All districts</option>
+                    @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district_id'] === $d->id)>{{ $d->label }}</option>@endforeach</select></div>
+        @endif
+        @if ($blocks->isNotEmpty())
+            <div class="fi"><label for="cv-b">Block</label>
+                <select id="cv-b" name="block_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All blocks</option>
+                    @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected($filters['block_id'] === $b->id)>{{ $b->label }}</option>@endforeach</select></div>
+        @endif
+        @if ($clusters->isNotEmpty())
+            <div class="fi"><label for="cv-c">Cluster</label>
+                <select id="cv-c" name="cluster_id" class="form-select form-select-sm" data-autosubmit><option value="">All clusters</option>
+                    @foreach ($clusters as $c)<option value="{{ $c->id }}" @selected($filters['cluster_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
+        @endif
+        <div class="fi"><label for="cv-cat">Category</label>
+            <select id="cv-cat" name="category_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
+                @foreach ($categories as $c)<option value="{{ $c->id }}" @selected($filters['category_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
+        <div class="fi"><label for="cv-sort">Order by</label>
+            <select id="cv-sort" name="sort" class="form-select form-select-sm" data-autosubmit>
+                @foreach ($sorts as $k => $l)<option value="{{ $k }}" @selected($filters['sort'] === $k)>{{ $l }}</option>@endforeach</select></div>
+        @if ($level)<input type="hidden" name="level" value="{{ $level }}">@endif
+        <div class="fi-actions"><x-filter-buttons :reset="route('reports.coverage', collect($keep)->only(['type', 'ref', 'from', 'to'])->all())" /></div>
     </form>
 
     <div id="cov-results" data-filter-region data-filter-results>
-    {{-- ============ 26-11-2026: the figure in plain words (same sentences as the downloads); 03-12-2026: one Coverage ============ --}}
-    {{-- 27-11-2026: a native <details>, folded by default (no flash, works without JS); opening is remembered (si-cov-explain) --}}
-    @php
-        $bandChips = collect(config('inspection.coverage.bands'))->sortKeysDesc();
-        $bandUpper = null;
-    @endphp
-    <details class="cov-explain mb-3" data-cov-explain>
-        <summary class="cov-explain-head">
-            <span class="cov-explain-icon"><i class="bi bi-lightbulb"></i></span>
-            <span class="cov-explain-heading">
-                <h3>What this report shows</h3>
-                <span class="cov-explain-teaser">
-                    <span class="cov-chip tone-{{ $s['band']['tone'] }}"><i class="bi bi-patch-check"></i>Coverage {{ $pct($s['pct']) }}</span>
-                </span>
-            </span>
-            <span class="cov-explain-toggle" aria-hidden="true"><span class="when-closed">Show</span><span class="when-open">Hide</span><i class="bi bi-chevron-down"></i></span>
-        </summary>
-        <div class="cov-explain-body">
-            <div class="cov-explain-item tone-{{ $s['band']['tone'] }}">
-                <span class="cov-explain-title"><i class="bi bi-patch-check"></i>Coverage · {{ $pct($s['pct']) }}</span>
-                <p>{{ $explain['coverage'] }}</p>
-            </div>
-        </div>
-        <div class="cov-explain-foot">
-            <span class="cov-explain-key">
-                @foreach ($bandChips as $min => [$label, $tone])
-                    <span class="cov-key tone-{{ $tone }}"><i></i>{{ $label }} <small>{{ $bandUpper === null ? $min.'%+' : ((int) $min === 0 ? 'under '.$bandUpper.'%' : $min.' to '.($bandUpper - 1).'%') }}</small></span>
-                    @php $bandUpper = (int) $min; @endphp
-                @endforeach
-            </span>
-            <span class="cov-explain-tip"><i class="bi bi-hand-index"></i>Tap a district, block or cluster name to open it.</span>
-        </div>
-    </details>
-
+    {{-- 04-12-2026 (user request): the "What this report shows" box is gone (the KPI tiles and the questions below say it) --}}
     {{-- ============ KPIs: Coverage first, then the counts (03-12-2026: only the relevant ones); hover or tap a tile for its meaning ============ --}}
     <div class="row g-2 g-md-3 mb-3 cov-kpis">
         <div class="col-6 col-md-6 col-xl-3">
@@ -243,24 +209,4 @@
     </details>
     </div>
 
-    @push('scripts')
-        <script>
-            // 27-11-2026: "What this report shows" starts folded; opening it is remembered (also for sections swapped by the filters)
-            (() => {
-                const KEY = 'si-cov-explain';
-                // setting open from the stored value fires a toggle that stores the same value again (harmless)
-                const apply = () => {
-                    let open = false;
-                    try { open = localStorage.getItem(KEY) === 'open'; } catch (e) {}
-                    document.querySelectorAll('[data-cov-explain]').forEach((box) => { if (box.open !== open) box.open = open; });
-                };
-                document.addEventListener('toggle', (e) => {
-                    if (!e.target.matches?.('[data-cov-explain]')) return;
-                    try { localStorage.setItem(KEY, e.target.open ? 'open' : 'closed'); } catch (err) {}
-                }, true);
-                document.addEventListener('si:content', apply);
-                apply();
-            })();
-        </script>
-    @endpush
 </x-layouts.app>

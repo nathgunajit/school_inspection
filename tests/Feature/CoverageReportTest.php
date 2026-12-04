@@ -226,13 +226,14 @@ class CoverageReportTest extends TestCase
         $this->visit($s1, $o, '2026-11-03');
 
         $res = $this->actingAs($o)->get(route('reports.coverage'))->assertOk()
-            ->assertSee('What this report shows')->assertSee('Schools in this area')->assertSee('Questions about this report')
+            // 04-12-2026 (user request): the "What this report shows" box is gone; the questions stay
+            ->assertDontSee('What this report shows')->assertSee('Schools in this area')->assertSee('Questions about this report')
             ->assertSee('Good 75 % and above · Moderate 50–74 % · Low 25–49 % · Critical below 25 %');
         $say = $res->viewData('explain');
         $this->assertSame(['coverage', 'bands'], array_keys($say));
         $this->assertStringStartsWith('1 of 3 schools (33.3 %) in ', $say['coverage']);
         $this->assertStringContainsString('has a submitted inspection in November 2026 (01 Nov to 30 Nov 2026). 2 schools still need one.', $say['coverage']);
-        $res->assertSee($say['coverage']);
+        $res->assertDontSee($say['coverage']); // 04-12-2026: the sentence is no longer printed on the page
 
         // 04-12-2026 (user request): the Excel summary is labels and figures only, like the PDF
         $rows = app(CoverageReportService::class)->export($o, $this->filters($o))->sheets()[0];
