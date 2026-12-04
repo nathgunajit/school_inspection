@@ -13,7 +13,6 @@
     $share = fn ($v, $all) => $all ? round($v * 100 / $all).'%' : '0%';
     $medal = fn ($rank) => match ($rank) { 1 => 'is-gold', 2 => 'is-silver', 3 => 'is-bronze', default => '' };
     $topMax = max(1, collect($ch['top'])->max('count') ?? 1);
-    $netMax = max(1, collect($ch['network'])->max('count') ?? 1);
     $section = fn ($icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-icon"><i class="bi '.$icon.'"></i></span><h2>'.e($title).'</h2><span class="dash-section-hint">'.e($hint).'</span></header>';
     $sc = $ch['schools'];
     $cl = $ch['clusters'];
@@ -63,7 +62,11 @@
                     @endif
                 </section>
             </div>
+            {{-- 04-12-2026 (later): no Top 10 for the District Programmer / Block MIS, so "No internet" joins this row, stacked
+                 under Cluster coverage (the two together are as tall as the 10 lowest clusters: no empty space) --}}
+            @php $three = ! $ch['drill']; @endphp
             <div class="col-lg-6 col-xl-5">
+                @if ($three)<div class="dash-stack dash-cov-stack">@endif
                 <section class="card chart-card h-100" data-chart="dash-cluster-cov">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-diagram-3"></i></span>
@@ -76,6 +79,7 @@
                         <div class="dash-empty"><i class="bi bi-diagram-3"></i>No cluster with schools in this area.</div>
                     @endif
                 </section>
+                @if ($three)@include('dashboard.partials.network-card')</div>@endif
             </div>
             <div class="col-lg-6 col-xl-7">
                 <x-chart.meter-list class="h-100" data-chart="dash-lowest" title="10 lowest clusters" icon="bi-flag" subtitle="lowest coverage this month · need attention first"
@@ -140,7 +144,9 @@
         </div>
     </section>
 
-    {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District, filterable; "No internet" beside it) ================= --}}
+    {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District, filterable; "No internet" beside it) =================
+         04-12-2026 (later, user request): State Admin only (no Top 10 for the District Programmer / Block MIS) --}}
+    @if ($ch['drill'])
     <section class="dash-section" data-section="clusters">
         {!! $section('bi-trophy', 'Top 10 · drill-down', $month.' · district › block › cluster · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
         <div class="row g-4">
@@ -149,32 +155,11 @@
                 @include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $month])
             </div>
             <div class="col-xl-4">
-                <section class="card chart-card h-100" data-chart="dash-network">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-wifi-off"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">No internet at the school</h3><p class="chart-sub">inspections reporting it, by district</p></div>
-                        <div class="dash-chart-total"><b>{{ number_format(collect($ch['network'])->sum('count')) }}</b><span>this month</span></div>
-                    </header>
-                    @if ($ch['network'])
-                        <figure class="chart-meters m-0" role="img" aria-label="No internet by district: {{ collect($ch['network'])->map(fn ($n) => $n['name'].' '.$n['count'])->implode(', ') }}">
-                            @foreach (array_slice($ch['network'], 0, 6) as $n)
-                                <div class="chart-meter-row is-compact">
-                                    <div class="chart-meter-name"><span class="chart-meter-label">{{ $n['name'] }}</span></div>
-                                    <div class="chart-meter-line">
-                                        <span class="chart-track s-gray" data-bs-toggle="tooltip" tabindex="0" title="{{ $n['name'] }} · {{ $n['count'] }} inspection(s) with no internet"><i style="width: {{ round($n['count'] * 100 / $netMax) }}%"></i></span>
-                                        <b class="chart-meter-val">{{ number_format($n['count']) }}</b>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </figure>
-                        <a href="{{ route('reports.network', ['from' => $ch['from']->toDateString(), 'to' => $ch['to']->toDateString()]) }}" class="chart-link">Open the Network report <i class="bi bi-arrow-right"></i></a>
-                    @else
-                        <div class="dash-empty"><i class="bi bi-wifi"></i>No school reported a network problem this month.</div>
-                    @endif
-                </section>
+                @include('dashboard.partials.network-card')
             </div>
         </div>
     </section>
+    @endif
 
     {{-- ================= Activity (03-12-2026, later: inspections by level, coverage by district and officers by level removed) ================= --}}
     <section class="dash-section" data-section="activity">

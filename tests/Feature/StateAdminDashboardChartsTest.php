@@ -264,13 +264,16 @@ class StateAdminDashboardChartsTest extends TestCase
         $a = $res->viewData('charts')['areas'];
         $this->assertSame('block', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('district_id', $districtId)->where('status', 'active')->distinct()->pluck('block_id')->all(), array_column($a['rows'], 'id'));
-        $this->assertSame('blocks', $res->viewData('charts')['drill']['level'], 'the Top 10 opens on the blocks');
+        // 04-12-2026 (later, user request): no Top 10 for the District Programmer; "No internet" sits in the Monitoring row, by block
+        $this->assertNull($res->viewData('charts')['drill']);
+        $res->assertDontSee('Top 10 · drill-down')->assertDontSee('data-section="clusters"', false)->assertSee('data-chart="dash-network"', false)->assertSee('class="area-sum"', false);
         $this->get(route('dashboard.top', ['areas', 'block_id' => $cluster->block_id]))->assertOk();
 
         // the Block MIS: the clusters of their block only
         $mis = $this->blockMis($cluster);
         $res = $this->actingAs($mis)->get(route('dashboard'))->assertOk()
-            ->assertSee('data-admin-charts', false)->assertDontSee('class="dash-hero"', false)->assertSee('Cluster-wise inspection');
+            ->assertSee('data-admin-charts', false)->assertDontSee('class="dash-hero"', false)->assertSee('Cluster-wise inspection')
+            ->assertDontSee('Top 10 · drill-down')->assertSee('data-chart="dash-network"', false); // 04-12-2026 (later): no Top 10
         $a = $res->viewData('charts')['areas'];
         $this->assertSame('cluster', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('block_id', $cluster->block_id)->where('status', 'active')->distinct()->pluck('cluster_id')->all(), array_column($a['rows'], 'id'));

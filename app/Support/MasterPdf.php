@@ -12,22 +12,30 @@ use Barryvdh\DomPDF\Facade\Pdf;
  */
 class MasterPdf
 {
+    /**
+     * 04-12-2026 (later, user request "the table heading must not repeat in the list"): rows per table for the capped lists
+     * (My Inspections, Inspections in My Area, Network Issues: at most list_pdf_max_rows). One table, so DomPDF prints the
+     * heading at the top of each page only (40-row tables printed it again every 40 rows, often mid-page).
+     */
+    public const ONE_TABLE = 1000;
+
     /** @param list<string> $headings  @param list<array> $rows  @param list<string> $filters "District: KOKRAJHAR (1801)" … */
-    public static function download(string $title, array $headings, array $rows, array $filters, string $file, array $area = [])
+    public static function download(string $title, array $headings, array $rows, array $filters, string $file, array $area = [], int $chunk = 40)
     {
-        return self::sections($title, [['title' => null, 'headings' => $headings, 'rows' => $rows]], $filters, $file, $area);
+        return self::sections($title, [['title' => null, 'headings' => $headings, 'rows' => $rows]], $filters, $file, $area, $chunk);
     }
 
     /**
      * Several tables in one PDF, each with an optional caption. "Records" counts the rows of the last section.
      *
      * @param list<array{title: ?string, headings: list<string>, rows: list<array>}> $sections
-     * @param array<string, string> $area 04-12-2026: label => value lines printed above the list (a Cluster officer's District / Block / Cluster)
+     * @param array<string, string> $area 04-12-2026: the officer card above the list (OfficerCard::for())
+     * @param int $chunk rows per table: 40 keeps the big School Master PDFs within memory; ONE_TABLE for the capped lists
      */
-    public static function sections(string $title, array $sections, array $filters, string $file, array $area = [])
+    public static function sections(string $title, array $sections, array $filters, string $file, array $area = [], int $chunk = 40)
     {
         return self::view('admin.exports.master-pdf', [
-            'title' => $title, 'sections' => $sections, 'filters' => $filters, 'area' => $area,
+            'title' => $title, 'sections' => $sections, 'filters' => $filters, 'area' => $area, 'chunk' => max(1, $chunk),
             'records' => count(end($sections)['rows'] ?? []),
         ], 'landscape', $file);
     }

@@ -121,7 +121,8 @@ class DashboardCharts
             ],
             'schools' => $this->schools($user, $f, $coverageTotal),
             'clusters' => $clusters,
-            'drill' => $this->drill($user, $drill['level'] ?? 'districts', $drill, $f), // 03-12-2026 (later): one Top 10 report
+            // 03-12-2026 (later): one Top 10 report; 04-12-2026 (later, user request): State Admin only (not the District Programmer / Block MIS)
+            'drill' => $user->isStateAdmin() ? $this->drill($user, $drill['level'] ?? 'districts', $drill, $f) : null,
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
             'top' => $this->top($user, $from, $to),
@@ -308,7 +309,8 @@ class DashboardCharts
                 'class' => $k === 0 ? 'is-zero-band' : '',
                 'tip' => $label.' coverage · '.number_format($counts[$k]).' cluster'.($counts[$k] === 1 ? '' : 's').($total ? ' ('.round($counts[$k] * 100 / $total).'%)' : '')])->values()->all(),
             'lowest' => $rows->sortBy([fn ($a, $b) => ($a['pct'] ?? 0) <=> ($b['pct'] ?? 0), fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
-                ->take(10)->map(fn ($r) => ['name' => $r['name'], 'sub' => $r['block'] ?? '', 'pct' => (float) ($r['pct'] ?? 0), 'inspected' => (int) $r['inspected'], 'schools' => (int) $r['schools'],
+                // 04-12-2026 (later): the Block MIS sees one block, so the sub line gives the schools instead of the block name
+                ->take(10)->map(fn ($r) => ['name' => $r['name'], 'sub' => $user->isBlockMis() ? $r['inspected'].' of '.$r['schools'].' schools' : ($r['block'] ?? ''), 'pct' => (float) ($r['pct'] ?? 0), 'inspected' => (int) $r['inspected'], 'schools' => (int) $r['schools'],
                     'href' => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']])])->values()->all(),
         ];
     }
@@ -390,22 +392,30 @@ class DashboardCharts
         })->all();
     }
 
-    /** 'No internet at the school' (NET_01 = yes) per district this month, most first (the Network report's rule). */
+    /**
+     * 'No internet at the school' (NET_01 = yes) this month, most first (the Network report's rule), per area of the
+     * viewer's child level (04-12-2026, later: State per district, District Programmer per block, Block MIS per cluster).
+     */
     private function network(User $user, Carbon $from, Carbon $to): array
     {
+        [$col, $model] = match (self::childLevel($user)) {
+            'cluster' => ['cluster_id', \App\Models\Cluster::class],
+            'block' => ['block_id', \App\Models\Block::class],
+            default => ['district_id', \App\Models\District::class],
+        };
         $answers = \App\Models\InspectionAnswer::query()
             ->join('inspections', 'inspections.id', '=', 'inspection_answers.inspection_id')
             ->whereIn('inspections.id', $this->j->inspections($user)->select('inspections.id')
                 ->where('inspections.status', '!=', InspectionStatus::Cancelled->value)
                 ->whereBetween('inspections.inspection_date', [$from->toDateString(), $to->toDateString()]))
             ->where('inspection_answers.question_code', 'NET_01')->whereNotNull('inspection_answers.value')
-            ->get(['inspection_answers.value', 'inspections.district_id']);
+            ->get(['inspection_answers.value', 'inspections.'.$col]);
         // the value is read through the model cast (the JSON column compares differently on MySQL and SQLite)
-        $counts = $answers->filter(fn ($a) => $a->value === 'yes')->countBy('district_id')->sortDesc();
+        $counts = $answers->filter(fn ($a) => $a->value === 'yes')->countBy($col)->sortDesc();
         if ($counts->isEmpty()) {
             return [];
         }
-        $names = \App\Models\District::whereIn('id', $counts->keys())->get(['id', 'code', 'name'])->keyBy('id');
+        $names = $model::whereIn('id', $counts->keys())->get(['id', 'code', 'name'])->keyBy('id');
 
         return $counts->map(fn ($n, $id) => ['id' => (int) $id, 'name' => $names[$id]->label ?? '—', 'count' => (int) $n])->values()->all();
     }

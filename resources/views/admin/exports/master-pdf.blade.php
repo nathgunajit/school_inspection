@@ -3,6 +3,7 @@
 @php
     $sections ??= [['title' => null, 'headings' => $headings ?? [], 'rows' => $rows ?? []]];
     $records ??= count(end($sections)['rows'] ?? []);
+    $chunk ??= 40; // 04-12-2026 (later): MasterPdf::ONE_TABLE for the capped lists: the heading prints at the top of each page only
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -61,8 +62,9 @@
 </div>
 @foreach ($sections as $sec)
 @if (! empty($sec['title']))<div class="sec">{{ $sec['title'] }}</div>@endif
-{{-- several tables: DomPDF keeps a cell map per table, and one table of 4,600 rows runs out of memory; 04-12-2026 (later): 40 rows each (one page) build about 30 % faster and with 35 % less memory than 300 --}}
-@forelse (array_chunk($sec['rows'], 40) as $part)
+{{-- several tables: DomPDF keeps a cell map per table, and one table of 4,600 rows runs out of memory; 04-12-2026 (later): 40 rows each (one page) build about 30 % faster and with 35 % less memory than 300.
+     The capped lists pass $chunk = MasterPdf::ONE_TABLE (one table, the heading repeats only at the top of each page). --}}
+@forelse (array_chunk($sec['rows'], $chunk) as $part)
 <table class="list">
     <thead><tr>@foreach ($sec['headings'] as $h)<th @class(['c-sl' => $h === 'Sl'])>{{ $h }}</th>@endforeach</tr></thead>
     <tbody>

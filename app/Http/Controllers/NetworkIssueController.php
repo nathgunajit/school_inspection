@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\JurisdictionService;
 use App\Support\MasterPdf;
+use App\Support\OfficerCard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -56,43 +57,57 @@ class NetworkIssueController extends Controller
         ]);
     }
 
-    /** 25-11-2026: the list with the screen's filters as an A4 landscape PDF (at most master_pdf_max_rows rows). */
+    /** 04-12-2026 (later): columns of the Network Issues PDF. */
+    public const PDF_HEADS = ['Sl', 'Date & time', 'UDISE', 'School', 'Block', 'District', 'Officer', 'Status', 'Problem reported', 'Declaration', 'Declaration form downloaded'];
+
+    /**
+     * 25-11-2026: the list with the screen's filters as an A4 landscape PDF.
+     * 04-12-2026 (later, user request "District, Block and the table heading must not repeat in the list"): the officer
+     * card at the top (OfficerCard, no "Downloaded by" chip); District is left out when it is the same in every row (a
+     * District / Block / Cluster officer, or a district filter), Block for a Block or Cluster officer; one table, so the
+     * heading prints at the top of each page only (at most list_pdf_max_rows rows).
+     */
     public function exportPdf(Request $request)
     {
         $user = $request->user();
         $f = $this->filters($request);
         $query = $this->query($user, $f);
         $count = $query->clone()->count();
-        $max = MasterPdf::maxRows();
+        $max = min(MasterPdf::maxRows(), (int) config('inspection.list_pdf_max_rows', 1000));
         if ($count > $max) {
             return back()->with('warning', number_format($count).' reports match. A PDF holds at most '.number_format($max).': choose a district or a shorter period.');
         }
         MasterPdf::prepare();
 
+        $drop = array_merge(! $user->level->isStateWide() || ! empty($f['district_id']) ? ['District'] : [],
+            in_array($user->level->value, ['block', 'cluster'], true) ? ['Block'] : []);
+        $headings = array_values(array_diff(self::PDF_HEADS, $drop));
+
         $list = $query->clone()->with(['school:id,udise_code,name', 'officer:id,name', 'district:id,code,name', 'block:id,code,name'])
             ->latest('inspection_date')->latest('id')->get();
         $remarks = InspectionAnswer::whereIn('inspection_id', $list->pluck('id'))->where('question_code', 'NET_01')->pluck('remarks', 'inspection_id');
         $decl = self::declarations($list->pluck('id')->all());
-        $rows = $list->values()->map(fn ($i, $n) => [
+        $rows = $list->values()->map(function ($i, $n) use ($remarks, $decl, $headings) {
             // 28-11-2026: date with the start time; Status says when it is not submitted; when the declaration form was downloaded
-            $n + 1, $i->inspection_date->format('d-m-Y').($i->started_at ? ' '.$i->started_at->format('h:i A') : ''), $i->school->udise_code, $i->school->name, $i->block?->label, $i->district?->label,
-            $i->officer->name, $i->status->label(), filled($remarks[$i->id] ?? null) ? $remarks[$i->id] : 'No remark',
-            self::declarationText($decl[$i->id] ?? null),
-            $i->declaration_last_at ? $i->declaration_last_at->format('d-m-Y h:i A').' ('.(int) $i->declaration_downloads.'×)'.($i->ref_code ? ' · '.$i->ref_code : '') : 'Not downloaded',
-        ])->all();
+            $cells = ['Sl' => $n + 1, 'Date & time' => $i->inspection_date->format('d-m-Y').($i->started_at ? ' '.$i->started_at->format('h:i A') : ''),
+                'UDISE' => $i->school->udise_code, 'School' => $i->school->name, 'Block' => $i->block?->label, 'District' => $i->district?->label,
+                'Officer' => $i->officer->name, 'Status' => $i->status->label(), 'Problem reported' => filled($remarks[$i->id] ?? null) ? $remarks[$i->id] : 'No remark',
+                'Declaration' => self::declarationText($decl[$i->id] ?? null),
+                'Declaration form downloaded' => $i->declaration_last_at ? $i->declaration_last_at->format('d-m-Y h:i A').' ('.(int) $i->declaration_downloads.'×)'.($i->ref_code ? ' · '.$i->ref_code : '') : 'Not downloaded'];
+
+            return array_map(fn ($h) => $cells[$h], $headings);
+        })->all();
 
         $chips = array_values(array_filter([
             ($f['district_id'] ?? null) && ($d = District::find($f['district_id'])) ? 'District: '.$d->label : null,
             ($f['from'] ?? null) ? 'From: '.Carbon::parse($f['from'])->format('d-m-Y') : null,
             ($f['to'] ?? null) ? 'To: '.Carbon::parse($f['to'])->format('d-m-Y') : null,
             'Reports: '.$count.' · Schools: '.$query->clone()->distinct('school_id')->count('school_id'),
-            'Downloaded by: '.$user->name,
         ]));
         AuditLogger::log('network_issues_exported', null, ['format' => 'pdf', 'filters' => array_filter($f), 'rows' => count($rows)]);
 
-        return MasterPdf::download('Network Issues at Schools',
-            ['Sl', 'Date & time', 'UDISE', 'School', 'Block', 'District', 'Officer', 'Status', 'Problem reported', 'Declaration', 'Declaration form downloaded'],
-            $rows, $chips, 'network-issues-'.now()->format('Y-m-d').'.pdf');
+        return MasterPdf::download('Network Issues at Schools', $headings, $rows, $chips, 'network-issues-'.now()->format('Y-m-d').'.pdf',
+            OfficerCard::for($user), MasterPdf::ONE_TABLE);
     }
 
     /**

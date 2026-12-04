@@ -3580,7 +3580,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @media print { .chart-col i { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none; } }
 
 // 03-12-2026 (later): State Admin dashboard redesign: full width, sections with a small title, equal-height cards
-.dash-admin { display: grid; gap: 2rem; margin-top: .25rem; }
+.dash-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; margin-top: .25rem; } // 04-12-2026 (later): minmax(0) so a long name cannot widen the page on phones
 .dash-section-title { display: flex; align-items: center; gap: .6rem; margin-bottom: .9rem; padding-bottom: .55rem; border-bottom: 1px solid #edf1f6; flex-wrap: wrap;
     h2 { font-size: .9rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #334155; margin: 0; }
     .dash-section-hint { font-size: .75rem; color: #94a3b8; } }
@@ -3755,16 +3755,43 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .chart-pie-arc.cv-progress { stroke: #f39223; } .chart-key.cv-progress { background: #f39223; }
 .chart-subhead { font-size: .75rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .04em; margin: 1.1rem 0 .6rem; padding-top: .9rem; border-top: 1px dashed #e2e8f0; }
 .chart-pie-stack.is-small .chart-pie { width: 7.5rem; }
-.area-bars { display: grid; gap: .45rem; max-height: 26rem; overflow-y: auto; padding-right: .25rem; }
-.area-bar-row { display: grid; grid-template-columns: minmax(7rem, 12rem) 1fr 4.6rem; gap: .75rem; align-items: center; min-height: 1.6rem; }
-.area-bar-name { min-width: 0; font-size: .78rem; font-weight: 600; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    button { all: unset; cursor: pointer; color: #1565c0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-        &:hover, &:focus-visible { text-decoration: underline; } } }
-.area-bar-track { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: rgba(#f39223, .75); cursor: default;
-    i { display: block; height: 100%; } .is-done { background: #1e9b4b; transition: width .6s ease; } .is-left { flex: 1; } }
-.area-bar-val { display: grid; text-align: right; line-height: 1.15; b { font-size: .8rem; } small { font-size: .68rem; color: #64748b; } }
-.area-bar-foot { margin-top: .75rem; font-size: .72rem; color: #64748b; }
-@include media-breakpoint-down(sm) { .area-bar-row { grid-template-columns: minmax(5.5rem, 8rem) 1fr 3.8rem; gap: .5rem; } }
+// 04-12-2026 (later, user request "more attractive, clean and elegant"): a summary strip, then list rows (name over its
+// school count | soft bar | % in its band colour over n / m); the list fills the card next to the status card.
+.area-card { display: flex; flex-direction: column; }
+// District Programmer / Block MIS: Cluster coverage with No internet under it, filling the column (dashboard/partials/admin-charts)
+.dash-cov-stack { height: 100%; gap: 1.5rem; > .chart-card { height: auto !important; } > .chart-card:last-child { flex: 1 1 auto; } }
+.area-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: -.2rem 0 .9rem; border: 1px solid #edf1f6; border-radius: 12px;
+    background: linear-gradient(180deg, #fbfcfe, #f5f8fc); overflow: hidden;
+    > div { display: grid; gap: .1rem; padding: .55rem .8rem; min-width: 0; & + div { border-left: 1px solid #edf1f6; } }
+    span { display: flex; align-items: center; gap: .35rem; font-size: .66rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; .chart-key { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; } }
+    b { font-size: 1.05rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; line-height: 1.2; justify-self: start; } }
+.area-pct { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.area-sum b.area-pct { font-size: .95rem; margin-top: .05rem; }
+@each $k, $bg, $fg in (success, #e3f4ea, #167a3a) (primary, #e3eefb, #0d47a1) (warning, #fff1e0, #b45309) (danger, #fde8e7, #b42318) (secondary, #eef2f6, #475569) {
+    .area-pct.tone-#{$k} { background: $bg; color: $fg; }
+}
+.area-bars { display: grid; align-content: start; flex: 1 1 auto; max-height: 26rem; overflow-y: auto; padding-right: .25rem; }
+.area-bar-row { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr 5.2rem; gap: 1rem; align-items: center; min-height: 2.75rem; padding: .3rem .5rem;
+    border-radius: 10px; transition: background .15s ease; & + .area-bar-row { border-top: 1px solid #f1f4f8; } &:hover { background: #f8fbff; } }
+.area-bar-name { display: grid; min-width: 0; line-height: 1.25; font-size: .82rem; font-weight: 600; color: #0f172a;
+    > span, button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    button { all: unset; cursor: pointer; color: #1565c0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        i { font-size: .6rem; margin-left: .3rem; color: #94a3b8; transition: transform .15s ease; display: inline-block; }
+        &:hover, &:focus-visible { text-decoration: underline; i { color: #1565c0; transform: translateX(2px); } } }
+    small { font-size: .7rem; font-weight: 400; color: #94a3b8; } }
+.area-bar-line { min-width: 0; }
+.area-bar-track { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: rgba(#f39223, .28); cursor: default;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, .06);
+    i { display: block; height: 100%; } .is-done { background: linear-gradient(90deg, #4cc07a, #1e9b4b); border-radius: 999px; transition: width .6s ease; } }
+.area-bar-val { display: grid; justify-items: end; gap: .1rem; line-height: 1.15; b { font-size: .78rem; font-weight: 700; } small { font-size: .68rem; color: #64748b; white-space: nowrap; } }
+@include media-breakpoint-down(lg) { .area-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); > div:nth-child(4) { border-left: 0; } > div:nth-child(n+4) { border-top: 1px solid #edf1f6; } } }
+@include media-breakpoint-down(sm) {
+    .area-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); > div { border-left: 0 !important; border-top: 1px solid #edf1f6; } > div:nth-child(even) { border-left: 1px solid #edf1f6 !important; }
+        > div:nth-child(-n+2) { border-top: 0; } > div:last-child { grid-column: 1 / -1; } }
+    .area-bar-row { grid-template-columns: minmax(0, 1fr) 4.6rem; gap: .4rem .75rem; padding: .55rem .25rem .75rem; }
+    .area-bar-line { grid-column: 1 / -1; grid-row: 2; }
+}
 @media print { .area-bar-track, .area-bar-track i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .chart-col.is-zero-band i { background: #d93025; } // 04-12-2026: clusters at 0% coverage
 // 04-12-2026 (user request): one notification bell: the notices / approvals rows above the alerts

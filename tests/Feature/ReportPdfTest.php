@@ -132,6 +132,47 @@ class ReportPdfTest extends TestCase
         $this->assertSame(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, $captured['sections'][0]['headings']);
     }
 
+    /**
+     * 04-12-2026 (later, user request "District, Block and the table heading must not repeat in the list"): the Network
+     * Issues PDF gets the officer card and leaves out the District / Block column that would repeat; the capped lists are
+     * one table, so the heading prints at the top of each page only (not again every 40 rows).
+     */
+    public function test_network_pdf_drops_repeating_columns_and_lists_are_one_table(): void
+    {
+        $officer = $this->officer(UserLevel::Cluster);
+        $cluster = $officer->currentJurisdiction->cluster;
+        $i = $this->startInspection($officer, $this->schoolIn($cluster));
+        $this->actingAs($officer)->postJson(route('inspections.answers', $i), ['code' => 'NET_01', 'value' => 'yes'])->assertOk();
+
+        $captured = null;
+        \Illuminate\Support\Facades\View::composer('admin.exports.master-pdf', function ($view) use (&$captured) { $captured = $view->getData(); });
+        $heads = \App\Http\Controllers\NetworkIssueController::PDF_HEADS;
+
+        // a District officer: no District column, the card names the district, no "Downloaded by" chip
+        $district = $this->officer(UserLevel::District, $cluster);
+        $this->assertPdf($this->actingAs($district)->get(route('reports.network.export-pdf')));
+        $this->assertSame(array_values(array_diff($heads, ['District'])), $captured['sections'][0]['headings']);
+        $this->assertSame(['Officer', 'Designation', 'District'], array_keys($captured['area']));
+        $this->assertCount(count($captured['sections'][0]['headings']), $captured['sections'][0]['rows'][0]);
+        $this->assertEmpty(array_filter($captured['filters'], fn ($c) => str_contains($c, 'Downloaded by')));
+        $this->assertSame(\App\Support\MasterPdf::ONE_TABLE, $captured['chunk']);
+
+        // a Block officer: no District and no Block column
+        $this->assertPdf($this->actingAs($this->officer(UserLevel::Block, $cluster))->get(route('reports.network.export-pdf')));
+        $this->assertSame(array_values(array_diff($heads, ['District', 'Block'])), $captured['sections'][0]['headings']);
+
+        // a State officer keeps both (many districts)
+        $this->assertPdf($this->actingAs($this->officer(UserLevel::State))->get(route('reports.network.export-pdf')));
+        $this->assertSame($heads, $captured['sections'][0]['headings']);
+
+        // the inspection lists are one table too; 45 rows print one heading row
+        $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', ['mine', 'all' => 1])));
+        $this->assertSame(\App\Support\MasterPdf::ONE_TABLE, $captured['chunk']);
+        $html = view('admin.exports.master-pdf', ['title' => 'T', 'headings' => ['Sl', 'School'], 'rows' => array_map(fn ($n) => [$n, 'S'.$n], range(1, 45)),
+            'filters' => [], 'logos' => [], 'generatedAt' => now(), 'chunk' => \App\Support\MasterPdf::ONE_TABLE])->render();
+        $this->assertSame(1, substr_count($html, '<thead>'));
+    }
+
     /** 04-12-2026 (later): the inspection list PDF has its own, lower row cap (DomPDF needs about 30 ms a row). */
     public function test_list_pdf_has_its_own_row_cap(): void
     {
