@@ -84,3 +84,9 @@ document.addEventListener('click', (e) => {
     const hint = card.querySelector('[data-graph-hint]');
     if (hint) hint.textContent = tab.dataset.hint;
 });
+
+// 04-12-2026 (later): the State Admin's period bar: the Year select opens that year (its options are the page addresses)
+document.addEventListener('change', (e) => {
+    const select = e.target.closest('[data-period-year]');
+    if (select?.value) location.assign(select.value);
+});

@@ -31,6 +31,20 @@
             $fmtPct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
             // 04-12-2026 (user request): one row of four tiles: schools, schools inspected (coverage %), today, this month.
             // No "Clusters inspected" and no "Pending approvals" tile (the approval queue is in the notification bell).
+            // 04-12-2026 (later, user request): the State Admin's tiles follow the period bar (Year / month); "Inspected today"
+            // only while the period includes today, else "Clusters inspected"
+            $pp = $charts['admin_periods'] ? $charts['period'] : null;
+            if ($pp) {
+                $range = ['from' => $pp['from']->toDateString(), 'to' => $pp['to']->toDateString()];
+                $cards = [
+                    ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $charts['coverage_args'])],
+                    ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $charts['coverage_args']), $fmtPct($k['pct']).' coverage '.$pp['when']],
+                    $pp['has_today']
+                        ? ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])]
+                        : ['Clusters inspected', number_format($k['clusters_inspected']), 'bi-diagram-3', 'info', route('reports.coverage', $charts['coverage_args'] + ['level' => 'cluster']), 'of '.number_format($k['clusters']).' clusters'],
+                    ['Inspections '.$pp['when'], number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $range)],
+                ];
+            } else
             $cards = [
                 ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage')],
                 ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $fmtPct($k['pct']).' coverage this month'],
@@ -89,7 +103,8 @@
     @if ($charts)
         {{-- 03-12-2026 (later): the State Admin's dashboard, full width in sections (graphs, then Calendar & Notices) --}}
         {{-- 04-12-2026 (later): the Block MIS has its own layout with the period filter --}}
-        @include($charts['periods'] ? 'dashboard.partials.mis-charts' : 'dashboard.partials.admin-charts', ['ch' => $charts])
+        {{-- 04-12-2026 (later): the State Admin's own layout with the Year / month period bar (state-charts) --}}
+        @include($charts['periods'] ? 'dashboard.partials.mis-charts' : ($charts['admin_periods'] ? 'dashboard.partials.state-charts' : 'dashboard.partials.admin-charts'), ['ch' => $charts])
     @else
     {{-- 25-11-2026: work on the left, Calendar & Notices in the right rail --}}
     <div class="row g-4">

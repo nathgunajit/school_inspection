@@ -3821,6 +3821,40 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
         .area-bar-row { grid-template-columns: 1.9rem minmax(0, 1fr) 4.6rem; } .area-bar-line { grid-column: 2 / -1; } }
     .dash-period { .top-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .top-tabs a { justify-content: center; min-height: 40px; } .dash-period-dates { margin-left: 0; } }
 }
+// 04-12-2026 (later, user request): the State Admin dashboard (dashboard/partials/state-charts): Year + month period bar,
+// numbered sections, and the "Inspections by officer level" card (stacked bar + one tile per level, $chart-levels colours)
+.dash-period-year {
+    .dash-year { width: auto; min-width: 6.2rem; font-weight: 700; color: #0f172a; border-radius: 10px; }
+    .dash-months { flex-wrap: wrap; gap: 2px;
+        a, span { display: inline-flex; align-items: center; justify-content: center; min-width: 2.9rem; padding: .4rem .6rem; border-radius: 8px;
+            font-size: .8rem; font-weight: 600; white-space: nowrap; }
+        a.is-year { padding-inline: .85rem; margin-right: .25rem; color: #0d47a1; background: rgba(21, 101, 192, .08); &.active { background: #1565c0; color: #fff; } }
+        .is-future { color: #cbd5e1; cursor: not-allowed; } }
+    .dash-period-dates { display: inline-flex; align-items: center; gap: .35rem; i { color: #94a3b8; } }
+}
+.dash-section-no { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-right: .45rem; border-radius: 50%;
+    background: #1565c0; color: #fff; font-size: .68rem; font-weight: 700; vertical-align: .1em; }
+.level-stack { display: flex; height: 12px; margin: .35rem 0 1rem; border-radius: 99px; overflow: hidden; background: #eef2f6; gap: 2px;
+    i { display: block; height: 100%; min-width: 4px; } }
+.level-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.level-tile { position: relative; display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "icon name pct" "n n n" "bar bar bar";
+    align-items: center; gap: .3rem .5rem; padding: .7rem .8rem .75rem; border-radius: 12px; background: #f8fafc; border: 1px solid #edf1f6;
+    transition: transform .15s ease, box-shadow .15s ease;
+    &:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(15, 23, 42, .06); }
+    &.is-empty { opacity: .55; } }
+.level-tile-icon { grid-area: icon; display: inline-grid; place-items: center; width: 1.85rem; height: 1.85rem; border-radius: 9px; font-size: .9rem; }
+.level-tile-name { grid-area: name; font-size: .76rem; font-weight: 600; color: #475569; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.level-tile-pct { grid-area: pct; font-size: .72rem; font-weight: 700; padding: .1rem .45rem; border-radius: 99px; }
+.level-tile-n { grid-area: n; font-size: 1.45rem; line-height: 1.1; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.level-tile-bar { grid-area: bar; height: 5px; border-radius: 99px; background: #e8edf3; overflow: hidden; i { display: block; height: 100%; border-radius: 99px; } }
+@each $name, $c in $chart-levels {
+    .level-stack i.lv-#{$name}, .level-tile.lv-#{$name} .level-tile-bar i { background: $c; }
+    .level-tile.lv-#{$name} { .level-tile-icon { background: rgba($c, .12); color: $c; } .level-tile-pct { background: rgba($c, .1); color: darken($c, 12%); } }
+}
+@include media-breakpoint-down(sm) {
+    .dash-period-year { .dash-months { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+        a, span { flex: 0 0 auto; min-height: 40px; } } .dash-year { flex: 1 1 auto; } }
+}
 .graph-total { margin: -.35rem 0 .6rem; font-size: .8rem; color: #64748b; b { font-size: 1.15rem; color: #0f172a; font-variant-numeric: tabular-nums; margin-right: .15rem; } }
 [data-graph] .top-head { flex-wrap: wrap; }
 .schools-legend { margin-top: .85rem; } // 04-12-2026: clusters at 0% coverage

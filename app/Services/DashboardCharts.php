@@ -36,6 +36,16 @@ class DashboardCharts
     /** @var array<string, \Illuminate\Support\Collection> the Coverage Report rows per level, once per request */
     private array $rowsMemo = [];
 
+    /** 04-12-2026 (later): the State Admin's Year / month choice (?year=&month=), carried by the Top 10 and area-card links */
+    private array $periodQuery = [];
+
+    public function withPeriodQuery(array $query): static
+    {
+        $this->periodQuery = $query;
+
+        return $this;
+    }
+
     public function __construct(private JurisdictionService $j, private CoverageReportService $coverage) {}
 
     /**
@@ -97,16 +107,96 @@ class DashboardCharts
             'since' => ['day' => 'since this morning', 'week' => 'since Monday', '6m' => 'since '.$from->format('d M Y')][$key] ?? 'since the 1st'];
     }
 
+    /** 04-12-2026 (later): the first year with an inspection (the Year select starts there), cached an hour. */
+    public static function firstYear(): int
+    {
+        $first = (int) \Illuminate\Support\Facades\Cache::remember('dash:first-year', 3600,
+            fn () => (int) substr((string) \App\Models\Inspection::query()->min('inspection_date'), 0, 4));
+
+        return $first > 2000 ? min($first, today()->year) : today()->year;
+    }
+
+    /**
+     * 04-12-2026 (later, user request "State Admin: default month, all reports filter by year also"): the State Admin's
+     * period, a month of a year (default: this month) or a whole year (?month=all). A year before the first inspection or
+     * after this year falls back to this year; a month after this month (this year) falls back to this month; no month
+     * given: this month for this year, the whole year for an earlier one. key 'month' = this month (the Coverage Report's
+     * default figures), otherwise 'custom' (a from–to range like the Block MIS periods).
+     */
+    public static function adminPeriod(?int $year = null, int|string|null $month = null): array
+    {
+        $now = today();
+        $year = $year && $year >= self::firstYear() && $year <= $now->year ? $year : $now->year;
+        if ($month === null || $month === '') {
+            $month = $year === $now->year ? $now->month : 'all';
+        }
+        $whole = $month === 'all';
+        if (! $whole) {
+            $month = (int) $month;
+            if ($month < 1 || $month > 12 || ($year === $now->year && $month > $now->month)) {
+                $month = $year === $now->year ? $now->month : 12;
+            }
+        }
+        $from = $whole ? Carbon::create($year, 1, 1)->startOfDay() : Carbon::create($year, $month, 1)->startOfDay();
+        $to = ($whole ? $from->copy()->endOfYear() : $from->copy()->endOfMonth())->startOfDay()->min($now);
+        $current = ! $whole && $year === $now->year && $month === $now->month;
+        $label = $whole ? 'Year '.$year : $from->format('F Y');
+
+        return [
+            'key' => $current ? 'month' : 'custom',
+            'label' => $label,
+            'when' => $current ? 'this month' : 'in '.($whole ? $year : $from->format('F Y')),
+            'title' => $label.' · '.$from->format('d M').' – '.$to->format('d M Y'),
+            'since' => $whole ? 'since 1 January' : 'since the 1st',
+            'from' => $from, 'to' => $to, 'year' => $year, 'month' => $whole ? null : $month,
+            'whole' => $whole, 'has_today' => $to->isSameDay($now),
+            'query' => $current ? [] : ['year' => $year, 'month' => $whole ? 'all' : $month],
+        ];
+    }
+
+    /** 04-12-2026 (later): the Coverage Report filters of a period (the default this month, else a custom range). */
+    public function coverageFilters(User $user, array $p): array
+    {
+        $f = $this->coverage->defaultFilters($user);
+
+        return $p['key'] === 'month' ? $f : ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()] + $f;
+    }
+
+    /** 04-12-2026 (later): the Year select and month chips of the State Admin's period bar. */
+    private function periodChoices(array $p): array
+    {
+        $now = today();
+        $href = fn (int $y, int|string $m) => route('dashboard', ($y === $now->year && $m === $now->month) ? [] : ['year' => $y, 'month' => $m]);
+        $months = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $future = $p['year'] === $now->year && $m > $now->month;
+            $months[$m] = ['label' => Carbon::create(2000, $m, 1)->format('M'), 'name' => Carbon::create($p['year'], $m, 1)->format('F Y'),
+                'href' => $future ? null : $href($p['year'], $m), 'active' => $p['month'] === $m];
+        }
+        $years = [];
+        for ($y = $now->year; $y >= self::firstYear(); $y--) {
+            $keep = $p['whole'] ? 'all' : ($y === $now->year ? min($p['month'], $now->month) : $p['month']);
+            $years[$y] = $href($y, $keep);
+        }
+
+        return ['years' => $years, 'months' => $months, 'whole' => $href($p['year'], 'all')];
+    }
+
     /**
      * @param  array{level?: string, district_id?: ?int, block_id?: ?int}  $drill  the Top 10 drill-down view (see drill())
      * @param  string  $period  04-12-2026 (later): the Block MIS period filter (see PERIODS); ignored for everyone else
      */
-    public function for(User $user, array $drill = [], string $period = 'month'): array
+    public function for(User $user, array $drill = [], string $period = 'month', ?array $adminPeriod = null): array
     {
         $from = today()->startOfMonth();
         $to = today();
         $mis = $user->isBlockMis();
-        $p = self::period($mis ? $period : 'month');
+        $admin = $user->isStateAdmin();
+        $p = $admin ? ($adminPeriod ?? self::adminPeriod()) : self::period($mis ? $period : 'month');
+        if ($admin) { // 04-12-2026 (later): every State Admin figure counts in the chosen month / year
+            [$from, $to] = [$p['from']->copy(), $p['to']->copy()];
+            $this->periodQuery = $p['query'];
+        }
         $sixMonths = today()->startOfMonth()->subMonths(5);
         // 04-12-2026: the daily trend covers the last 30 days; 04-12-2026 (later): the Block MIS graph also weeks and months
         $since = today()->subDays(29)->min($from)->min($p['from']);
@@ -115,11 +205,11 @@ class DashboardCharts
         }
 
         // the Coverage Report's own figures (this month, the whole area); 04-12-2026 (later): the Block MIS period as a custom range
-        $f = $this->coverage->defaultFilters($user);
-        if ($p['key'] !== 'month') {
-            $f = ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()] + $f;
-        }
+        $f = $this->coverageFilters($user, $p);
 
+        if ($admin) {
+            $since = $from->copy();
+        }
         // one grouped query: submitted (or unlocked) inspections this month by level and day
         $rows = $this->j->inspections($user)->toBase()
             ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
@@ -136,7 +226,7 @@ class DashboardCharts
         foreach ($rows as $r) {
             $lv = $r->lv === 'state_admin' ? 'state' : (string) $r->lv; // the State Admin counts with the State officers
             $day = substr((string) $r->d, 0, 10);
-            if (isset($levels[$lv]) && $day >= $from->toDateString()) { // the month figures: from the 1st only
+            if (isset($levels[$lv]) && $day >= $from->toDateString() && $day <= $to->toDateString()) { // the period figures only
                 $levels[$lv] += (int) $r->n;
             }
             if (isset($days[$day])) {
@@ -144,6 +234,9 @@ class DashboardCharts
             }
             $byDay[$day] = ($byDay[$day] ?? 0) + (int) $r->n;
         }
+
+        // 04-12-2026 (later): the State Admin's activity graph follows the period: each day of the month, or each month of the year
+        $activity = $admin ? $this->activity($byDay, $p) : null;
 
         $coverageTotal = $this->coverage->summary($user, $f);
         $clusters = $this->clusters($user, $f);
@@ -156,7 +249,7 @@ class DashboardCharts
                 'inspected' => $coverageTotal['inspected'],
                 'pct' => $coverageTotal['pct'],
                 'band' => $coverageTotal['band'],
-                'today' => $days[$to->toDateString()] ?? 0,
+                'today' => $byDay[today()->toDateString()] ?? 0,
                 'month' => array_sum($levels),
                 'clusters' => $clusters['total'],
                 'clusters_inspected' => $clusters['inspected'],
@@ -166,19 +259,22 @@ class DashboardCharts
             // 03-12-2026 (later): one Top 10 report; 04-12-2026 (later, user request): State Admin only (not the District Programmer / Block MIS)
             'drill' => $user->isStateAdmin() ? $this->drill($user, $drill['level'] ?? 'districts', $drill, $f) : null,
             'coverage_total' => $coverageTotal,
-            'trend' => $this->trend($user, $coverageTotal['schools']),
+            'trend' => $admin ? $this->trend($user, $coverageTotal['schools'], $p['whole'] ? $p['to']->copy()->startOfMonth() : $p['from']->copy(),
+                $p['whole'] ? $p['to']->month : 6) : $this->trend($user, $coverageTotal['schools']),
             'network' => $this->network($user, $p['from'], $p['to']),
             // 04-12-2026 (later, user request): the Block MIS period filter and its inspections graph (Day / Week / Month)
             'period' => $p,
             'periods' => $mis ? collect(self::PERIODS)->map(fn ($label, $k) => route('dashboard', $k === 'month' ? [] : ['period' => $k]))->all() : null,
             'coverage_args' => $p['key'] === 'month' ? [] : ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()],
             'graph' => $mis ? $this->graph($byDay, $sixMonths) : null,
+            'activity' => $activity,
+            'admin_periods' => $admin ? $this->periodChoices($p) : null,
             'days' => collect($days)->map(fn ($n, $d) => ['date' => Carbon::parse($d), 'value' => $n])->values()->all(),
             'days_total' => array_sum($days),
             'total' => array_sum($levels),
             // 04-12-2026 (user request "graphs of cluster and school inspection for easy monitoring")
             'child' => self::childLevel($user),
-            'areas' => $this->areaCard($user, [], $f) + ['sortable' => $mis],
+            'areas' => $this->areaCard($user, [], $f) + ['sortable' => $mis, 'summary' => ! $admin], // 04-12-2026 (later): the admin's tiles already say it
             'cluster_cov' => $this->clusterCoverage($user, $f),
             // 04-12-2026 (later, user request): Top officers removed; the Block MIS gets "Schools inspected this month" instead of the status card
             'status' => $user->isBlockMis() ? null : $this->status($user, $from, $to, $coverageTotal),
@@ -238,7 +334,7 @@ class DashboardCharts
             'cluster' => ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']],
             'block' => ['district_id' => $r['district_id'], 'block_id' => $r['id']],
             default => ['district_id' => $r['id']],
-        });
+        } + (($f['type'] ?? null) === 'custom' ? ['type' => 'custom', 'from' => $f['from'], 'to' => $f['to']] : [])); // 04-12-2026 (later): the period
         $item = fn ($r) => ['id' => (int) $r['id'], 'district_id' => (int) ($r['district_id'] ?? 0), 'block_id' => (int) ($r['block_id'] ?? 0), 'name' => $r['name'], 'block' => $level === 'cluster' ? ($r['block'] ?? '') : '', 'district' => $level === 'district' ? '' : ($r['district'] ?? ''),
             'pct' => $r['pct'], 'inspected' => $r['inspected'], 'schools' => $r['schools'], 'tone' => $r['band']['tone'], 'band' => $r['band']['label'], 'url' => $link($r)];
 
@@ -267,7 +363,7 @@ class DashboardCharts
         $t = $this->topList($user, $level, $level === 'districts' ? [] : $filter, $f);
         $d = $t['filter']['district_id'];
         $b = $level === 'clusters' ? $t['filter']['block_id'] : null;
-        $href = fn (string $kind, ?int $district = null, ?int $block = null) => route('dashboard.top', array_filter(['kind' => $kind, 'district_id' => $district, 'block_id' => $block]));
+        $href = fn (string $kind, ?int $district = null, ?int $block = null) => route('dashboard.top', array_filter(['kind' => $kind, 'district_id' => $district, 'block_id' => $block]) + $this->periodQuery);
 
         // the breadcrumb: All districts › the district › the block (the last one is where you are)
         $crumbs = [['label' => 'All districts', 'href' => $href('districts')]];
@@ -278,7 +374,8 @@ class DashboardCharts
             $crumbs[] = ['label' => $t['filter']['blocks'][$b], 'href' => $href('clusters', $d, $b)];
         }
         $coverageLevel = ['districts' => 'district', 'blocks' => 'block', 'clusters' => 'cluster'][$level];
-        $reportArgs = array_filter(['level' => $coverageLevel, 'district_id' => $d, 'block_id' => $b, 'sort' => 'pct']);
+        $reportArgs = array_filter(['level' => $coverageLevel, 'district_id' => $d, 'block_id' => $b, 'sort' => 'pct'])
+            + (($f['type'] ?? null) === 'custom' ? ['type' => 'custom', 'from' => $f['from'], 'to' => $f['to']] : []); // 04-12-2026 (later): the period
 
         $t['level'] = $level;
         $t['crumbs'] = $crumbs;
@@ -286,7 +383,7 @@ class DashboardCharts
         $t['action'] = $href($level);
         $t['report_url'] = route('reports.coverage', $reportArgs);
         // 04-12-2026 (fix): the card's own Top 10 downloads (the Coverage Report Excel listed every school of the state)
-        $exportArgs = array_filter(['kind' => $level, 'district_id' => $d, 'block_id' => $b]);
+        $exportArgs = array_filter(['kind' => $level, 'district_id' => $d, 'block_id' => $b]) + $this->periodQuery;
         $t['export_url'] = route('dashboard.top.export', $exportArgs + ['format' => 'xlsx']);
         $t['pdf_url'] = route('dashboard.top.export', $exportArgs + ['format' => 'pdf']);
         $t['top'] = array_map(fn ($r) => $r + ['drill_href' => match ($level) {
@@ -308,7 +405,7 @@ class DashboardCharts
     {
         $f ??= $this->coverage->defaultFilters($user);
         $top = self::childLevel($user);
-        $href = fn (array $q = []) => route('dashboard.top', ['kind' => 'areas'] + array_filter($q));
+        $href = fn (array $q = []) => route('dashboard.top', ['kind' => 'areas'] + array_filter($q) + $this->periodQuery);
         $crumbs = [['label' => 'All '.strtolower(self::AREA_LEVELS[$top]), 'href' => $href()]];
         $level = $top;
         $districtId = $blockId = null;
@@ -368,6 +465,32 @@ class DashboardCharts
     }
 
     /**
+     * 04-12-2026 (later): the State Admin's inspections graph in the chosen period: one column per day of the month (the
+     * whole month, later days empty), or one column per month of the year up to this month. From the day counts.
+     */
+    private function activity(array $byDay, array $p): array
+    {
+        $plural = fn ($n) => number_format($n).' inspection'.($n === 1 ? '' : 's');
+        $points = [];
+        if ($p['whole']) {
+            for ($m = $p['from']->copy(); $m->lte($p['to']); $m->addMonth()) {
+                $ym = $m->format('Y-m');
+                $n = (int) collect($byDay)->filter(fn ($v, $d) => str_starts_with($d, $ym))->sum();
+                $points[] = ['label' => $m->format('M'), 'value' => $n, 'tip' => $m->format('F Y').' · '.$plural($n)];
+            }
+        } else {
+            for ($d = $p['from']->copy(), $end = $p['from']->copy()->endOfMonth()->startOfDay(); $d->lte($end); $d->addDay()) {
+                $points[] = ['date' => $d->copy(), 'value' => (int) ($byDay[$d->toDateString()] ?? 0)];
+            }
+        }
+        $total = array_sum(array_column($points, 'value'));
+
+        return ['points' => $points, 'total' => $total, 'whole' => $p['whole'], 'every' => $p['whole'] ? 1 : 5,
+            'title' => $p['whole'] ? 'Inspections per month' : 'Inspections per day',
+            'hint' => $p['whole'] ? 'each month of '.$p['year'] : 'each day of '.$p['from']->format('F Y')];
+    }
+
+    /**
      * 04-12-2026 (later, user request "School inspection graphs, months, week"): submitted inspections per day (the last
      * 30 days), per week (the last 12 weeks, Monday to Sunday) and per month (the last 6 months), from the day counts the
      * page already has (no extra query).
@@ -421,19 +544,24 @@ class DashboardCharts
         return ['schools' => $schools, 'inspected' => $inspected, 'in_progress' => $progress, 'not_inspected' => max(0, $schools - $inspected - $progress)];
     }
 
-    /** Coverage % of each of the last 6 months (schools with a submitted inspection that month ÷ active schools now). */
-    private function trend(User $user, int $schools): array
+    /**
+     * Coverage % of each of the last 6 months (schools with a submitted inspection that month ÷ active schools now).
+     * 04-12-2026 (later): the State Admin's ends at the chosen month ($end), or covers January to the year's last month.
+     */
+    private function trend(User $user, int $schools, ?Carbon $end = null, int $months = 6): array
     {
-        $start = today()->startOfMonth()->subMonths(5);
+        $end = ($end ?? today())->copy()->startOfMonth();
+        $start = $end->copy()->subMonths($months - 1);
+        $last = $end->copy()->endOfMonth()->min(today());
         $n = $this->j->inspections($user)->toBase()
             ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
             ->where('inspections.inspection_date', '>=', $start->toDateString())
-            ->where('inspections.inspection_date', '<=', today()->toDateString())
+            ->where('inspections.inspection_date', '<=', $last->toDateString())
             ->selectRaw('substr(inspections.inspection_date, 1, 7) as ym, count(distinct inspections.school_id) as n')
             ->groupByRaw('substr(inspections.inspection_date, 1, 7)')->pluck('n', 'ym');
 
         $out = [];
-        for ($m = $start->copy(); $m->lte(today()); $m->addMonth()) {
+        for ($m = $start->copy(); $m->lte($end); $m->addMonth()) {
             $done = (int) ($n[$m->format('Y-m')] ?? 0);
             $pct = $schools ? round($done * 100 / $schools, 1) : 0.0;
             $out[] = ['label' => $m->format('M'), 'value' => $pct, 'tip' => $m->format('F Y').' · '.rtrim(rtrim(number_format($pct, 1), '0'), '.').'% · '.number_format($done).' of '.number_format($schools).' schools'];

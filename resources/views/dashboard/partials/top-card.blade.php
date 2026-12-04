@@ -92,6 +92,6 @@
         </table>
         @if ($next)<p class="chart-foot top-hint"><i class="bi bi-hand-index"></i> Tap a {{ strtolower($cfg[$level][0]) }} to see its top {{ $next }}.</p>@endif
     @else
-        <div class="dash-empty"><i class="bi {{ $cfg[$level][1] }}"></i>{{ $fl['label'] ? 'Nothing in '.$fl['label'].' has an inspection this month yet.' : 'No inspection submitted this month yet.' }}</div>
+        <div class="dash-empty"><i class="bi {{ $cfg[$level][1] }}"></i>{{ $fl['label'] ? 'Nothing in '.$fl['label'].' has an inspection in '.($month ?? 'this month').' yet.' : 'No inspection submitted in '.($month ?? 'this month').' yet.' }}</div>
     @endif
 </section>

@@ -21,16 +21,32 @@ class DashboardTopController extends Controller
     {
         abort_unless(DashboardCharts::allowed($request->user()), 403); // 04-12-2026: also the District Programmer / Block MIS
         $filter = ['district_id' => $request->integer('district_id') ?: null, 'block_id' => $request->integer('block_id') ?: null];
+        [$p, $f] = $this->period($request, $charts);
 
         // 04-12-2026: the area-wise bars card (districts › blocks › clusters inside the viewer's area)
         if ($kind === 'areas') {
-            return view('dashboard.partials.area-card', ['a' => $charts->areaCard($request->user(), $filter), 'month' => today()->format('F Y')]);
+            return view('dashboard.partials.area-card', ['a' => $charts->areaCard($request->user(), $filter, $f) + ['summary' => ! $request->user()->isStateAdmin()], 'month' => $p['label']]);
         }
         abort_unless(isset(DashboardCharts::TOP_KINDS[$kind]), 404);
 
-        $drill = $charts->drill($request->user(), $kind, $filter);
+        $drill = $charts->drill($request->user(), $kind, $filter, $f);
 
-        return view('dashboard.partials.top-card', ['t' => $drill, 'month' => today()->format('F Y')]);
+        return view('dashboard.partials.top-card', ['t' => $drill, 'month' => $p['label']]);
+    }
+
+    /**
+     * 04-12-2026 (later): the State Admin's Year / month (?year=&month=, see DashboardCharts::adminPeriod()) and its
+     * Coverage filters; everyone else: this month (null filters = the Coverage Report's default).
+     */
+    private function period(Request $request, DashboardCharts $charts): array
+    {
+        if (! $request->user()->isStateAdmin()) {
+            return [DashboardCharts::adminPeriod(), null]; // this month, the default Coverage figures
+        }
+        $p = DashboardCharts::adminPeriod($request->integer('year') ?: null, $request->query('month') === 'all' ? 'all' : ($request->integer('month') ?: null));
+        $charts->withPeriodQuery($p['query']);
+
+        return [$p, $charts->coverageFilters($request->user(), $p)];
     }
 
     /**
@@ -43,9 +59,10 @@ class DashboardTopController extends Controller
         $user = $request->user();
         abort_unless(DashboardCharts::allowed($user), 403);
         $filter = ['district_id' => $request->integer('district_id') ?: null, 'block_id' => $request->integer('block_id') ?: null];
-        $t = $charts->drill($user, $kind, $filter);
+        [$p, $f] = $this->period($request, $charts);
+        $t = $charts->drill($user, $kind, $filter, $f);
         $name = ['districts' => 'District', 'blocks' => 'Block', 'clusters' => 'Cluster'][$kind];
-        $month = today()->format('F Y');
+        $month = $p['title'];
 
         $headings = array_merge(['Rank', $name], match ($kind) {
             'clusters' => ['Block', 'District'],
@@ -59,12 +76,12 @@ class DashboardTopController extends Controller
         }, [$r['pct'] === null ? '—' : round($r['pct'], 1), $r['inspected'], $r['schools'], max(0, $r['schools'] - $r['inspected']), $r['band']]), $t['top'], array_keys($t['top']));
 
         $area = $t['filter']['label'] ?? 'All districts';
-        $file = 'top-10-'.Str::slug($t['level']).'-'.Str::slug($area).'-'.today()->format('Y-m').'.'.($format === 'pdf' ? 'pdf' : 'xlsx');
+        $file = 'top-10-'.Str::slug($t['level']).'-'.Str::slug($area).'-'.($p['month'] ? $p['from']->format('Y-m') : $p['year']).'.'.($format === 'pdf' ? 'pdf' : 'xlsx');
         AuditLogger::log('dashboard_top_exported', null, ['format' => $format, 'level' => $kind, 'district_id' => $t['filter']['district_id'], 'block_id' => $t['filter']['block_id']]);
 
         if ($format === 'pdf') {
             return MasterPdf::download('Top 10 '.strtolower($name).'s · highest coverage', $headings, $rows,
-                ['Area: '.$area, 'Month: '.$month, 'Downloaded by: '.$user->name], $file);
+                ['Area: '.$area, 'Period: '.$month, 'Downloaded by: '.$user->name], $file);
         }
 
         return Excel::download(new ArrayExport($headings, $rows), $file);

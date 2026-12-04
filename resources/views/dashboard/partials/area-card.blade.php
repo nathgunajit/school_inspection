@@ -44,12 +44,15 @@
         @endif
     </header>
     @if ($a['rows'])
+        {{-- 04-12-2026 (later, user request): not for the State Admin (the tiles at the top give the same four figures) --}}
+        @if ($a['summary'] ?? true)
         <div class="area-sum">
             <div><span>Schools</span><b>{{ number_format($a['schools']) }}</b></div>
             <div><span><i class="chart-key cv-done"></i>Inspected</span><b>{{ number_format($a['inspected']) }}</b></div>
             <div><span><i class="chart-key cv-progress"></i>Not inspected</span><b>{{ number_format($a['schools'] - $a['inspected']) }}</b></div>
             <div><span>Coverage</span><b class="area-pct tone-{{ $tone($allPct) }}">{{ $pct($allPct) }}</b></div>
         </div>
+        @endif
         @php $two = count($a['rows']) > 12; @endphp
         <figure class="area-bars m-0 {{ $two ? 'is-two' : '' }}" @if ($two) style="--rows: {{ (int) ceil(count($a['rows']) / 2) }}" @endif role="img" aria-label="{{ collect($a['rows'])->map(fn ($r) => $r['name'].' '.$r['inspected'].' of '.$r['schools'].' inspected')->implode(', ') }}">
             @foreach ($a['rows'] as $r)
