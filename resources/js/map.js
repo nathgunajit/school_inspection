@@ -221,18 +221,36 @@ if (el) {
      * V6 Module 7: outline the district being viewed (from its KML), greying the land outside it.
      * The district view (its blocks) zooms to the outline; deeper levels keep their own zoom.
      */
-    async function syncOutline(url, level) {
-        if (lacMode()) url = null; // no district outline while an LAC is chosen
-        if (outline && outline.url !== url) { map.removeLayer(outline.layer); outline = null; }
-        if (url && !outline) {
-            const drawn = await drawDistrictOutline(map, url);
-            if (!drawn) return;
-            if (current.level !== level) { map.removeLayer(drawn.layer); return; } // the user moved on meanwhile
-            outline = { url, ...drawn };
+    // 04-12-2026 (later, user request "filter the district, block and LAC then display the district"): the district
+    // area(s) to outline: a chosen LAC at district level → its district(s); otherwise the server's outline (District →
+    // blocks, Block → clusters, Cluster → schools); none for the state view and the LAC-wise list
+    function outlineUrls(dataOutline, level) {
+        const ac = $('fAc')?.selectedOptions?.[0];
+        if (level === 'district' && ac?.value) {
+            const ids = (ac.dataset.districts || '').split(',').filter(Boolean).map(Number);
+            return [...new Set(ids.map((id) => districtOutline.get(id)).filter(Boolean))];
+        }
+        return level === 'ac' || !dataOutline ? [] : [dataOutline];
+    }
+
+    async function syncOutline(dataOutline, level) {
+        const urls = outlineUrls(dataOutline, level);
+        const key = urls.join('|') || null;
+        if (outline && outline.url !== key) { map.removeLayer(outline.layer); outline = null; }
+        if (key && !outline) {
+            // one district: the land outside it greyed; an LAC across districts: lines only (masks would grey each other)
+            const parts = (await Promise.all(urls.map((u) => drawDistrictOutline(map, u, { mask: urls.length === 1 })))).filter(Boolean);
+            if (!parts.length) return;
+            if (current.level !== level || outlineUrls(dataOutline, level).join('|') !== key) { parts.forEach((p) => map.removeLayer(p.layer)); return; } // the user moved on meanwhile
+            const layer = L.featureGroup(parts.map((p) => p.layer)).addTo(map); // already on the map: only grouped, so one removeLayer clears them
+            const bounds = L.latLngBounds(parts[0].bounds.getSouthWest(), parts[0].bounds.getNorthEast());
+            parts.slice(1).forEach((p) => bounds.extend(p.bounds));
+            outline = { url: key, layer, bounds };
             outline.layer.bringToBack();
             boundaries?.bringToBack();
         }
-        if (outline && level === 'block') {
+        // the whole district in view: a District pick (its blocks), a Block pick (its clusters) or an LAC pick
+        if (outline && (level === 'block' || level === 'cluster' || (level === 'district' && $('fAc')?.value))) {
             const pts = [...markers.values()].map((m) => m.getLatLng());
             const box = L.latLngBounds(outline.bounds.getSouthWest(), outline.bounds.getNorthEast()); // a copy: extend() mutates
             if (pts.length) box.extend(L.latLngBounds(pts));
@@ -614,6 +632,7 @@ if (el) {
        blocks grouped by district, clusters by block and LACs by district; a chosen parent narrows the list */
     const areas = cfg.areas || { districts: [], blocks: [], clusters: [] };
     const districtLabel = new Map(areas.districts.map((d) => [d.id, d.label]));
+    const districtOutline = new Map(areas.districts.filter((d) => d.outline).map((d) => [d.id, d.outline]));
     const blockOf = new Map(areas.blocks.map((b) => [b.id, b]));
     const opt = (r) => `<option value="${r.id}">${esc(r.label ?? r.name)}</option>`;
     // rows → options; with groupOf (row → [key, label]) and more than one group, inside <optgroup>s (in the rows' order)

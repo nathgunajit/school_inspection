@@ -4097,3 +4097,11 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Fix: `resources/js/map.js` (click handler on District-wise / LAC-wise: District-wise clears the LAC and search and loads the start view = whole Assam; shorter school / area / office popups; unused `officeRows()` removed), `resources/js/map-common.js` (`directionsPanelHtml(..., { compact: true })` icon row, short distance text), `resources/scss/app.scss` (compact popup styles, `.mp-ico`; md-down one-row crumbs / chips, area selects one per row, offcanvas width; icon-only Filters button below sm; `.topbar-brand` pill + accent), `resources/views/map/index.blade.php` (`mf-area`, `map-filters-btn`).
 - Files: the above, `FEATURE_NOTES.md`, `ACTION.md`.
 - Verification: `npm run build`, `php artisan config:clear`, `php artisan test` (483 passed). Not checked in a browser.
+
+## 04-12-2026: Map View: district area shown for a District, Block or LAC filter
+- User request: "when filter the district, block and lac then map view display district. fix district area view".
+- Found: a chosen LAC removed the district outline (`lacMode()` in `syncOutline()`); a Block pick drew the outline but zoomed to the block's clusters only; an LAC pick at district level had no outline at all (the server sends none at state level).
+- Fix: `app/Services/MapDataService.php` (`areaOptions()` districts carry `outline`), `resources/js/map.js` (`outlineUrls()`, `syncOutline()` draws one or several district outlines and fits the district area for District / Block / LAC picks).
+- Test: `MapViewLayoutTest::test_area_options_carry_the_district_outline`.
+- Files: the above, `FEATURE_NOTES.md`, `ACTION.md`.
+- Verification: `npm run build`, `php artisan config:clear`, `php artisan test` (484 passed). Not checked in a browser.

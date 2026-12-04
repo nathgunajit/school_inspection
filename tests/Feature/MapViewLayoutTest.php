@@ -29,6 +29,18 @@ class MapViewLayoutTest extends TestCase
             ->assertSee('Hide filters')->assertSee('No internet schools only')->assertSee('LAC-wise')->assertSee('Heat map of schools');
     }
 
+    /** 04-12-2026 (later, user request): each district option carries its KML outline URL (an LAC shows its district area). */
+    public function test_area_options_carry_the_district_outline(): void
+    {
+        $user = $this->officer(UserLevel::Block);
+        $districts = app(\App\Services\MapDataService::class)->areaOptions($user)['districts'];
+
+        $this->assertNotEmpty($districts);
+        foreach ($districts as $d) {
+            $this->assertArrayHasKey('outline', $d);
+        }
+    }
+
     public function test_other_pages_keep_the_sidebar(): void
     {
         $this->actingAs($this->officer(UserLevel::Block))->get(route('dashboard'))->assertOk()

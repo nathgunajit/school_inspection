@@ -51,14 +51,17 @@ class MapDataService
         $c = $wide || in_array($user->level->value, ['district', 'block'], true) ? null : $jur->cluster_id;
 
         $districts = District::query()->where('is_active', true)->when($d, fn ($q) => $q->whereKey($d))
-            ->orderBy('name')->get(['id', 'code', 'name']);
+            ->orderBy('name')->get(['id', 'code', 'name', 'boundary_name']);
         $blocks = Block::query()->where('is_active', true)->whereIn('district_id', $districts->pluck('id'))
             ->when($b, fn ($q) => $q->whereKey($b))->orderBy('name')->get(['id', 'code', 'name', 'district_id']);
         $clusters = Cluster::query()->where('is_active', true)->whereIn('block_id', $blocks->pluck('id'))
             ->when($c, fn ($q) => $q->whereKey($c))->orderBy('name')->get(['id', 'code', 'name', 'block_id']);
 
+        $bounds = app(DistrictBoundaryService::class);
+
         return [
-            'districts' => $districts->map(fn ($x) => ['id' => $x->id, 'label' => $x->label])->all(),
+            // 04-12-2026 (later, user request): each district's KML outline, so a chosen LAC shows its district area (map.js)
+            'districts' => $districts->map(fn ($x) => ['id' => $x->id, 'label' => $x->label, 'outline' => $bounds->urlFor($x)])->all(),
             'blocks' => $blocks->map(fn ($x) => ['id' => $x->id, 'label' => $x->label, 'district_id' => (int) $x->district_id])->all(),
             'clusters' => $clusters->map(fn ($x) => ['id' => $x->id, 'label' => $x->label, 'block_id' => (int) $x->block_id])->all(), // district: from its block (map.js)
         ];
