@@ -1,9 +1,14 @@
 /*
- * 01-12-2026: Find School ("+ New inspection") map. Gets the officer's position (person icon), then shows the
- * nearest schools of their jurisdiction (schools.nearby, SchoolController::nearby) with the distance: tooltip on
- * hover, popup on click / tap with Open & inspect and Directions. Each school says whether the officer is inside its
- * visit verification radius (Coverage settings). Without a position no school is shown: the reason is (location
- * blocked, HTTPS, GPS off, no internet, server error). The map follows the Find School search (`find:search`).
+ * 01-12-2026: Find School ("+ New inspection") map. Gets the officer's position (person icon) and shows the schools
+ * with the distance: tooltip on hover, popup on click / tap with Open & inspect and Directions. Each school says whether
+ * the officer is inside its verification radius. The map follows the Find School search (`find:search`).
+ * 04-12-2026 (user request):
+ *  - every school of the officer's area is on the map from the start (schools.area-pins: State all, District its
+ *    district, Block its block, Cluster its cluster), grouped in numbered bubbles; a light pin loads its badges when
+ *    its popup opens (schools.pin); the nearest schools (schools.nearby) get theirs as soon as the position is known;
+ *  - the area counts above the map (schools, not inspected, inspected today, Today's Schools, within the radius);
+ *  - the location stays live: after an error it is tried again quietly every 30 s, when the page is shown again and
+ *    when the browser permission becomes "allowed".
  * Never import from './app'.
  */
 import L from './leaflet-global';
@@ -18,14 +23,17 @@ if (el) {
     const map = createMap(el, cfg);
     const directions = createDirections(map, { ...cfg, meIcon: 'person' });
     const status = document.getElementById('nearStatus');
+    const countsBox = document.getElementById('nearCounts');
     const touch = window.matchMedia('(hover: none)').matches;
+    let outlineBounds = null;
     // 04-12-2026: the KML boundary: the officer's district outline (land outside greyed; it frames the map until the
     // position is known), else the state outline. Optional: the map works without it.
     if (cfg.outline) {
         drawDistrictOutline(map, cfg.outline).then((o) => {
             if (!o) return;
             o.layer.bringToBack();
-            if (!directions.position && o.bounds.isValid()) map.fitBounds(o.bounds, { padding: [20, 20], maxZoom: 11 });
+            outlineBounds = o.bounds;
+            if (!directions.position && !query && o.bounds.isValid()) map.fitBounds(o.bounds, { padding: [20, 20], maxZoom: 11 });
         });
     } else if (cfg.stateOutline) {
         fetch(cfg.stateOutline, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((g) => {
@@ -46,69 +54,163 @@ if (el) {
         showCoverageOnHover: false, maxClusterRadius: 45, disableClusteringAtZoom: 16, chunkedLoading: true,
         iconCreateFunction: (c) => clusterIcon(c.getAllChildMarkers(), c.getChildCount()),
     }).addTo(map);
-    let fetchedAt = null; // position of the last load
-    let markers = [];
+
+    const ST = { t: 'in_progress', i: 'inspected', p: 'pending' };
+    const pins = new Map(); // udise -> { m, s, out }; s.full = badges loaded (nearby / pin)
+    let area = null; // the area-pins answer (counts, radius)
+    let near = []; // the nearest schools of the last nearby load (with badges)
+    let fetchedAt = null; // position of the last nearby load
     let ctrl = null;
-    let query = '';
+    let query = (document.getElementById('q')?.value || '').trim();
     let waitTimer = null;
+    let retryTimer = null;
 
     const say = (html, tone = '') => {
         status.innerHTML = html;
         status.className = `near-status${tone ? ` is-${tone}` : ''}`;
     };
-    const fail = (text) => {
-        layer.clearLayers();
-        markers = [];
-        say(`<i class="bi bi-exclamation-triangle-fill"></i> ${esc(text)}`, 'error');
-    };
     const fmtM = (m) => (m >= 1000 ? `${+(m / 1000).toFixed(1)} km` : `${m} m`);
+    const num = (n) => Number(n || 0).toLocaleString('en-IN');
     const km = (s) => {
         const p = directions.position;
-        return p ? haversineKm(p, [s.lat, s.lng]) : s.km;
+        return p ? haversineKm(p, [s.lat, s.lng]) : null;
     };
-    const inside = (s) => km(s) * 1000 <= s.radius_m;
-    // 01-12-2026: a school opens only inside its verification radius; Today's Schools from anywhere
-    // (later the same day: Today's Schools are locked here too; they still open from the Today's Schools page)
+    const inside = (s) => { const d = km(s); return d !== null && d * 1000 <= s.radius_m; };
+    // a school opens only inside its verification radius (Today's Schools are locked here too; they still open
+    // from the Today's Schools page); the server checks the start again (StartRadius)
     const canOpen = (s) => !cfg.gate || inside(s);
-    const tooltipHtml = (s) => `<b>${esc(s.name)}</b><span class="near-tip-dist">${esc(fmtKm(km(s)))} away</span>`
-        + (inside(s) ? `<span class="near-tip-in">Within the ${esc(fmtM(s.radius_m))} radius</span>` : `<span class="near-tip-out">Outside the ${esc(fmtM(s.radius_m))} radius</span>`);
+    const distHtml = (s) => (km(s) === null ? '' : `<span class="near-tip-dist">${esc(fmtKm(km(s)))} away</span>`);
+    const tooltipHtml = (s) => `<b>${esc(s.name)}</b>${distHtml(s)}`
+        + (km(s) === null ? '<span class="near-tip-out">Turn on location to see the distance</span>'
+            : inside(s) ? `<span class="near-tip-in">Within the ${esc(fmtM(s.radius_m))} radius</span>` : `<span class="near-tip-out">Outside the ${esc(fmtM(s.radius_m))} radius</span>`);
+    const noteHtml = (s) => (km(s) === null
+        ? '<div class="near-pop-note is-out"><i class="bi bi-geo-alt"></i> Turn on location to see the distance and open the school.</div>'
+        : inside(s)
+            ? `<div class="near-pop-note is-in"><i class="bi bi-check-circle-fill"></i> You are within the ${esc(fmtM(s.radius_m))} radius of this school.</div>`
+            : `<div class="near-pop-note is-out"><i class="bi bi-exclamation-circle-fill"></i> You are outside the ${esc(fmtM(s.radius_m))} radius of this school (${esc(fmtKm(km(s)))} away).</div>`);
     const popupHtml = (s) => `<div class="near-pop">
         <div class="near-pop-name">${esc(s.name)}</div>
         <div class="near-pop-meta"><span class="udise">${esc(s.udise)}</span>${s.area ? ` · ${esc(s.area)}` : ''}</div>
-        <div class="near-pop-dist"><i class="bi bi-geo-alt"></i> ${esc(fmtKm(km(s)))} away</div>
-        ${inside(s)
-        ? `<div class="near-pop-note is-in"><i class="bi bi-check-circle-fill"></i> You are within the ${esc(fmtM(s.radius_m))} radius of this school.</div>`
-        : `<div class="near-pop-note is-out"><i class="bi bi-exclamation-circle-fill"></i> You are outside the ${esc(fmtM(s.radius_m))} radius of this school (${esc(fmtKm(km(s)))} away).</div>`}
-        <div class="near-pop-tags">${s.today ? '<span class="school-tag today">Today\'s school</span>' : ''}${s.tags.map((t) => `<span class="school-tag">${esc(t)}</span>`).join('')}</div>
+        ${km(s) === null ? '' : `<div class="near-pop-dist"><i class="bi bi-geo-alt"></i> ${esc(fmtKm(km(s)))} away</div>`}
+        ${noteHtml(s)}
+        ${s.full ? `<div class="near-pop-tags">${s.today ? '<span class="school-tag today">Today\'s school</span>' : ''}${(s.tags || []).map((t) => `<span class="school-tag">${esc(t)}</span>`).join('')}</div>`
+        : s.failed ? '<div class="near-pop-tags text-danger">The details could not be loaded.</div>'
+        : '<div class="near-pop-tags"><span class="spinner-border spinner-border-sm" role="status"></span> Loading…</div>'}
         <div class="near-pop-actions">
-            ${canOpen(s)
+            ${!s.full ? '<span class="btn btn-primary disabled" aria-disabled="true"><i class="bi bi-clipboard-check"></i>Open</span>'
+        : canOpen(s)
         ? `<a class="btn btn-primary" href="${esc(s.url)}"><i class="bi bi-clipboard-check"></i>${s.blocked ? 'Open school' : 'Open &amp; inspect'}</a>`
-        : '<span class="btn btn-primary disabled" aria-disabled="true" title="Outside the verification radius"><i class="bi bi-lock"></i>Outside the radius</span>'}
+        : `<span class="btn btn-primary disabled" aria-disabled="true" title="${km(s) === null ? 'Turn on location' : 'Outside the verification radius'}"><i class="bi bi-lock"></i>${km(s) === null ? 'Turn on location' : 'Outside the radius'}</span>`}
             <a class="btn btn-outline-secondary" href="${esc(directionsUrl([s.lat, s.lng], directions.position))}" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right"></i>Directions</a>
         </div>
     </div>`;
-    const icon = (s) => {
-        const i = schoolIcon(s.status, '', PIN);
-        if (!inside(s)) i.options.html = i.options.html.replace('class="si-pin', 'class="si-pin is-outside');
-        return i;
+    // icons are shared per status and in / out of the radius (44,000 pins for the State Admin)
+    const iconCache = new Map();
+    const icon = (s, out) => {
+        const k = `${s.status}|${out ? 1 : 0}`;
+        if (!iconCache.has(k)) {
+            const i = schoolIcon(s.status, '', PIN);
+            if (out) i.options.html = i.options.html.replace('class="si-pin', 'class="si-pin is-outside');
+            iconCache.set(k, i);
+        }
+        return iconCache.get(k);
     };
+    // faded = outside the radius once the position is known
+    const isOut = (s) => directions.position !== null && !inside(s);
 
-    function draw(list) {
-        layer.clearLayers();
-        markers = list.map((s) => {
-            const m = L.marker([s.lat, s.lng], { icon: icon(s), title: s.name, keyboard: true, riseOnHover: true, siStatus: s.status });
-            if (!touch) m.bindTooltip(() => tooltipHtml(s), { direction: 'top', offset: [0, -(PIN + 2)], className: 'si-area-label near-tip' });
-            m.bindPopup(() => popupHtml(s), { maxWidth: 300, minWidth: 220, className: 'near-popup', autoPanPadding: [16, 16] });
-            return { m, s };
-        });
-        layer.addLayers(markers.map(({ m }) => m));
+    function addPin(s) {
+        const out = isOut(s);
+        const m = L.marker([s.lat, s.lng], { icon: icon(s, out), title: s.name, keyboard: true, riseOnHover: true, siStatus: s.status });
+        m.siUdise = s.udise;
+        const p = { m, s, out };
+        pins.set(s.udise, p);
+        return p;
+    }
+    /** Badges (nearby / pin) for a pin: colour, tags, link. */
+    function enrich(full) {
+        let p = pins.get(full.udise);
+        const s = { ...full, full: true };
+        if (!p) { p = addPin(s); if (visible(p)) layer.addLayer(p.m); return p; }
+        p.s = s;
+        if (p.m.options.siStatus !== s.status) { p.m.options.siStatus = s.status; layer.refreshClusters(p.m); }
+        p.out = isOut(s);
+        p.m.setIcon(icon(s, p.out));
+        if (p.m.isPopupOpen()) p.m.setPopupContent(popupHtml(s));
+        return p;
     }
 
-    /** Me + the closest pins (a search: every match). */
+    // tooltips and popups are made on first use (cheap for 44,000 pins)
+    layer.on('mouseover', (e) => {
+        if (touch) return;
+        const p = pins.get(e.layer.siUdise);
+        if (!p) return;
+        if (!e.layer.getTooltip()) e.layer.bindTooltip(() => tooltipHtml(pins.get(e.layer.siUdise).s), { direction: 'top', offset: [0, -(PIN + 2)], className: 'si-area-label near-tip' });
+        e.layer.openTooltip();
+    });
+    layer.on('click', async (e) => {
+        const p = pins.get(e.layer.siUdise);
+        if (!p) return;
+        if (!e.layer.getPopup()) e.layer.bindPopup(() => popupHtml(pins.get(e.layer.siUdise).s), { maxWidth: 300, minWidth: 220, className: 'near-popup', autoPanPadding: [16, 16] });
+        e.layer.openPopup();
+        if (p.s.full) return;
+        try {
+            const r = await fetch(`${cfg.pin}?${new URLSearchParams({ udise: p.s.udise })}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            if (r.status === 401 || r.status === 419) { location.reload(); return; }
+            if (!r.ok) throw new Error(String(r.status));
+            enrich(await r.json());
+        } catch (err) {
+            p.s = { ...p.s, failed: true };
+            if (p.m.isPopupOpen()) p.m.setPopupContent(popupHtml(p.s));
+        }
+    });
+
+    /* ---------- search: only the matching pins (name words or UDISE, as SchoolSearch "split") ---------- */
+    const norm = (t) => String(t || '').toLowerCase();
+    const matches = (s) => {
+        if (!query) return true;
+        const q = norm(query);
+        if (/^\d+$/.test(q)) return s.udise.includes(q);
+        const name = norm(s.name);
+        return q.split(/\s+/).filter(Boolean).every((w) => name.includes(w)) || s.udise.includes(q);
+    };
+    const visible = (p) => matches(p.s);
+    function applyFilter() {
+        layer.clearLayers();
+        layer.addLayers([...pins.values()].filter(visible).map((p) => p.m));
+    }
+
+    /* ---------- the area counts above the map ---------- */
+    function renderCounts() {
+        if (!countsBox || !area) return;
+        const c = area.counts;
+        let within = null;
+        if (directions.position) { within = 0; pins.forEach((p) => { if (inside(p.s)) within += 1; }); }
+        const card = (key, tone, ico, label, val, sub) => `<div class="recent-card is-static tone-${tone}" data-stat="${key}">
+            <span class="recent-icon"><i class="bi ${ico}"></i></span>
+            <span class="recent-body"><span class="recent-label">${label}</span><b class="recent-count">${val}</b><span class="recent-dates">${sub}</span></span></div>`;
+        const cards = [
+            card('schools', 'slate', 'bi-building', 'Schools', num(c.schools), 'in your area'),
+            card('not_inspected', 'danger', 'bi-flag', 'Not inspected', num(c.not_inspected), 'yet'),
+            card('inspected_today', 'success', 'bi-check2-circle', 'Inspected today', num(c.inspected_today), 'in your area'),
+        ];
+        if (c.today_list !== null && c.today_list !== undefined) cards.push(card('today_list', 'warning', 'bi-signpost-2', "Today's Schools", num(c.today_list), 'on your list'));
+        cards.push(card('within', 'primary', 'bi-geo-alt', 'Within radius', within === null ? '—' : num(within), within === null ? 'turn on location' : `of ${fmtM(area.radius_m)}`));
+        countsBox.className = `stats-line near-counts mb-2 cols-${cards.length}`;
+        countsBox.innerHTML = cards.join('');
+        countsBox.hidden = false;
+    }
+
+    /** Me + the closest pins (a search: every nearest match); before the position: the boundary or every pin. */
     function frame() {
         const p = directions.position;
-        if (!p) return;
-        const pts = [p, ...(query ? markers : markers.slice(0, 12)).map(({ s }) => [s.lat, s.lng])];
+        if (!p) {
+            const shown = [...pins.values()].filter(visible);
+            if (query && shown.length) map.fitBounds(L.latLngBounds(shown.map(({ s }) => [s.lat, s.lng])), { padding: [36, 36], maxZoom: 16 });
+            else if (outlineBounds?.isValid()) map.fitBounds(outlineBounds, { padding: [20, 20], maxZoom: 11 });
+            else if (shown.length) map.fitBounds(L.latLngBounds(shown.map(({ s }) => [s.lat, s.lng])), { padding: [20, 20], maxZoom: 13 });
+            return;
+        }
+        const pts = [p, ...(query ? near : near.slice(0, 12)).map((s) => [s.lat, s.lng])];
         if (pts.length === 1) { map.setView(p, 15); return; }
         map.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 16 });
     }
@@ -122,13 +224,40 @@ if (el) {
             return [`${n(d.total, 'school matches', 'schools match')} “${esc(d.q)}”, nearest ${fmtKm(d.nearest_km)} away.`, ''];
         }
         if (!d.total) return ['No school of your area has a map location yet. Search by name or UDISE Code below.', 'muted'];
-        if (d.within) return [`<b>${n(d.within, 'school', 'schools')}</b> within the ${r} radius · nearest ${fmtKm(d.nearest_km)}. ${hint}`, 'ok'];
-        return [`You are outside the ${r} radius of every school. Nearest school: <b>${fmtKm(d.nearest_km)}</b> away. ${hint}`, 'warn'];
+        const all = area ? `All ${num(area.total)} schools of your area are on the map. ` : '';
+        if (d.within) return [`${all}<b>${n(d.within, 'school', 'schools')}</b> within the ${r} radius · nearest ${fmtKm(d.nearest_km)}. ${hint}`, 'ok'];
+        return [`${all}You are outside the ${r} radius of every school. Nearest school: <b>${fmtKm(d.nearest_km)}</b> away. ${hint}`, 'warn'];
+    }
+    const noPositionText = () => (area
+        ? `All ${num(area.total)} schools of your area are on the map. Turn on location to see the nearest and open a school.`
+        : 'Finding your location…');
+
+    /** Every school of the area (once). */
+    async function loadArea() {
+        try {
+            const r = await fetch(cfg.areaPins, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            if (r.status === 401 || r.status === 419) { location.reload(); return; }
+            if (!r.ok) throw new Error(String(r.status));
+            area = await r.json();
+            const keep = new Map(pins); // nearest schools that arrived first keep their badges
+            pins.clear();
+            area.schools.forEach(([name, udise, lat, lng, st]) => {
+                const had = keep.get(udise);
+                if (had) pins.set(udise, had);
+                else addPin({ name, udise, lat, lng, status: ST[st] || 'pending', radius_m: area.radius_m, full: false });
+            });
+            applyFilter();
+            renderCounts();
+            if (!directions.position) { frame(); say(noPositionText(), 'muted'); }
+        } catch (e) {
+            if (!directions.position) say('The schools of your area could not be loaded. Check the connection and reload the page.', 'error');
+        }
     }
 
+    /** The nearest schools with their badges (and the list below, nearest first). */
     async function load() {
         const pos = directions.position;
-        if (!pos) return; // no school without a position
+        if (!pos) return;
         ctrl?.abort();
         ctrl = new AbortController();
         fetchedAt = pos;
@@ -143,41 +272,67 @@ if (el) {
             if (r.status === 429) throw Object.assign(new Error('busy'), { busy: true });
             if (!r.ok) throw new Error(String(r.status));
             const d = await r.json();
-            draw(d.schools);
+            near = d.schools;
+            near.forEach(enrich);
             frame();
             say(...summary(d));
         } catch (e) {
             if (e.name === 'AbortError') return;
             fetchedAt = null;
-            if (!navigator.onLine || e instanceof TypeError) fail('No internet connection. The schools could not be loaded. Check the connection and press My location.');
-            else if (e.busy) fail('Too many requests. Wait a minute, then press My location.');
-            else fail('The schools could not be loaded (server error). Please try again with My location.');
+            if (!navigator.onLine || e instanceof TypeError) say('No internet connection. The nearest schools could not be loaded. Check the connection and press My location.', 'error');
+            else if (e.busy) say('Too many requests. Wait a minute, then press My location.', 'error');
+            else say('The nearest schools could not be loaded (server error). Please try again with My location.', 'error');
         }
     }
 
+    /** Faded or not: only the pins that changed side of the radius get a new icon. */
+    function refreshPins() {
+        pins.forEach((p) => {
+            const out = isOut(p.s);
+            if (out !== p.out) { p.out = out; p.m.setIcon(icon(p.s, out)); }
+            if (p.m.isTooltipOpen?.()) p.m.setTooltipContent(tooltipHtml(p.s));
+            if (p.m.isPopupOpen()) p.m.setPopupContent(popupHtml(p.s));
+        });
+    }
+
+    let lastRefresh = null;
     directions.onChange((pos) => {
         clearTimeout(waitTimer);
-        // load when the position first arrives or after moving more than 1 km; open boxes follow the new distance
-        if (!fetchedAt || haversineKm(fetchedAt, pos) > 1) { load(); return; }
-        markers.forEach(({ m, s }) => {
-            m.setIcon(icon(s));
-            if (m.isTooltipOpen()) m.setTooltipContent(tooltipHtml(s));
-            if (m.isPopupOpen()) m.setPopupContent(popupHtml(s));
-        });
+        clearTimeout(retryTimer);
+        // load when the position first arrives or after moving more than 1 km
+        if (!fetchedAt || haversineKm(fetchedAt, pos) > 1) load();
+        // the fading and the Within radius count follow every move of more than about 20 m
+        if (!lastRefresh || haversineKm(lastRefresh, pos) > 0.02) { lastRefresh = pos; refreshPins(); renderCounts(); }
     });
-    // blocked, HTTPS, GPS off / timeout: no school is shown, the reason is
-    directions.onError(({ message }) => { clearTimeout(waitTimer); fail(`${message} Schools are shown once your location is known.`); });
+
+    /* ---------- live location: tried again quietly until it works ---------- */
+    const retry = () => {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => { if (!directions.position) directions.start({ centre: false, quiet: true }); }, 30000);
+    };
+    // blocked, HTTPS, GPS off / timeout: the schools stay on the map; the line says why
+    directions.onError(({ message }) => {
+        clearTimeout(waitTimer);
+        say(`<i class="bi bi-exclamation-triangle-fill"></i> ${esc(message)} The schools of your area stay on the map; the location is tried again every 30 seconds.`, 'warn');
+        retry();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !directions.position) directions.start({ centre: false, quiet: true });
+    });
+    navigator.permissions?.query({ name: 'geolocation' }).then((perm) => {
+        perm.onchange = () => { if (perm.state === 'granted' && !directions.position) directions.start({ centre: false }); };
+    }).catch(() => {});
 
     const locate = () => {
         if (directions.position) {
             if (!fetchedAt) load(); else frame();
             return;
         }
-        say('Finding your location…');
-        directions.start({ centre: true });
+        say(area ? noPositionText() : 'Finding your location…', area ? 'muted' : '');
+        directions.start({ centre: !query });
         clearTimeout(waitTimer);
         waitTimer = setTimeout(() => {
-            if (!directions.position) fail('Your location could not be found. Turn on GPS / location services and allow location for this site, then press My location.');
+            if (!directions.position) { say('Your location could not be found yet. Turn on GPS / location services and allow location for this site. It is tried again every 30 seconds.', 'warn'); retry(); }
         }, 20000);
     };
 
@@ -240,11 +395,12 @@ if (el) {
         const q = String(e.detail?.q || '').trim();
         if (q === query) return;
         query = q;
-        load();
+        applyFilter();
+        if (directions.position) load(); else frame();
     });
-    window.addEventListener('offline', () => { if (!directions.position) fail('No internet connection. Check the connection, then press My location.'); });
+    window.addEventListener('offline', () => { if (!directions.position) say('No internet connection. Check the connection, then press My location.', 'error'); });
 
     document.getElementById('nearLocate')?.addEventListener('click', locate);
-    query = (document.getElementById('q')?.value || '').trim();
+    loadArea();
     locate();
 }

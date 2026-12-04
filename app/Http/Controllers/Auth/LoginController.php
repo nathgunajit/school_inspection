@@ -132,6 +132,9 @@ class LoginController extends Controller
         if ($promptPassword) {
             $request->session()->put('pw_prompt', true);
         }
+        if ($user->can('conduct_inspections')) {
+            $request->session()->put('ask_location', true); // 04-12-2026: ask for the location once after sign-in (partials/location-prompt)
+        }
         AuditLogger::log('login', $user, [], $user);
         $this->monitor->success($request, $user);
 

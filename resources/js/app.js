@@ -20,6 +20,7 @@ import './notice-badge'; // 25-11-2026: live Notices & Orders unread counters
 import './alert-badge'; // V15 (26-11-2026): the alerts bell
 import './holiday-day';
 import './dashboard-top'; // 03-12-2026: State Admin dashboard Top 10 cards change by AJAX
+import './location-prompt'; // 04-12-2026: ask for the location once after sign-in
 import './session-guard'; // 25-11-2026: one user per browser // 25-11-2026: calendar day popup (see / add / remove holidays)
 
 const bootstrap = { Alert, Button, Collapse, Dropdown, Modal, Offcanvas, Tab, Toast, Tooltip };

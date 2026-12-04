@@ -150,9 +150,9 @@ export function createDirections(map, cfg = {}) {
     let btn = null;
     const listeners = [];
     const errorListeners = [];
-    const fail = (code, err) => {
+    const fail = (code, err, quiet = false) => {
         const message = locationError(err);
-        window.toast?.(message, 'warning');
+        if (!quiet) window.toast?.(message, 'warning'); // 04-12-2026: quiet retries (Find School) only tell the listeners
         errorListeners.forEach((fn) => fn({ code, message }));
     };
 
@@ -173,8 +173,8 @@ export function createDirections(map, cfg = {}) {
         listeners.forEach((fn) => fn(pos, acc));
     }
 
-    function start({ centre = true } = {}) {
-        if (!window.isSecureContext || !navigator.geolocation) { fail(window.isSecureContext ? 'unsupported' : 'insecure'); return; }
+    function start({ centre = true, quiet = false } = {}) {
+        if (!window.isSecureContext || !navigator.geolocation) { fail(window.isSecureContext ? 'unsupported' : 'insecure', undefined, quiet); return; }
         if (pos) { if (centre) map.setView(pos, Math.max(map.getZoom(), 13)); return; }
         if (watch !== null) return;
         recentre = centre;
@@ -187,7 +187,7 @@ export function createDirections(map, cfg = {}) {
             btn?.classList.remove('is-busy', 'is-on');
             navigator.geolocation.clearWatch(watch);
             watch = null;
-            fail(err?.code ?? 'error', err);
+            fail(err?.code ?? 'error', err, quiet);
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
     }
 

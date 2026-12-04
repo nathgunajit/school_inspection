@@ -58,6 +58,8 @@ class SchoolController extends Controller
             'nearby' => route('schools.nearby'),
             'gate' => \App\Support\StartRadius::enabled(), // 01-12-2026: Open only inside the verification radius
             'routing' => config('inspection.map.routing'),
+            'areaPins' => route('schools.area-pins'), // 04-12-2026: every school of the area + counts
+            'pin' => route('schools.pin'),
             // 04-12-2026: the KML boundary: the officer's district outline (map:boundaries), else the state outline
             'outline' => app(DistrictBoundaryService::class)->urlForId($this->j->current($user)?->district_id),
             'stateOutline' => ($p = config('inspection.map.geojson.state')) && is_file(public_path($p)) ? asset($p) : null,
@@ -107,35 +109,7 @@ class SchoolController extends Controller
                 $s->setAttribute('inside', $s->km * 1000 <= $s->radius_m);
             })->sortBy('km')->values();
 
-        $schools = $rows->map(function (School $s) use ($window, $todayIds) {
-                $blocked = $s->other_draft || $s->other_this_month || $s->other_level_today;
-                $tags = [];
-                if ($s->mine_today) { $tags[] = 'Your inspection today'; }
-                if ($s->other_draft) { $tags[] = 'Draft by another officer'; }
-                elseif ($s->other_this_month) { $tags[] = 'Inspected '.$window; }
-                elseif ($s->other_level_today) { $tags[] = 'Inspected today by another level'; }
-                $tags[] = $s->last_inspected_on
-                    ? 'Last inspected '.\Illuminate\Support\Carbon::parse($s->last_inspected_on)->format('d M Y')
-                    : 'Not inspected yet';
-
-                return [
-                    'key' => $s->getRouteKey(),
-                    'name' => $s->name,
-                    'udise' => $s->udise_code,
-                    'lat' => (float) $s->latitude,
-                    'lng' => (float) $s->longitude,
-                    'km' => round($s->km, 3),
-                    'radius_m' => $s->radius_m,
-                    'inside' => $s->inside,
-                    'today' => in_array($s->id, $todayIds, true), // on Today's Schools: opens from anywhere
-                    'area' => trim(($s->cluster?->label ?? '').', '.($s->block?->label ?? ''), ', '),
-                    'url' => route('schools.show', $s),
-                    // pin colour: orange = my inspection today, grey = another officer blocks it, green = inspected before, red = not yet
-                    'status' => $s->mine_today ? 'in_progress' : ($blocked ? 'available' : ($s->last_inspected_on ? 'inspected' : 'pending')),
-                    'blocked' => (bool) $blocked,
-                    'tags' => $tags,
-                ];
-            });
+        $schools = $rows->map(fn (School $s) => $this->pinRow($s, $window, $todayIds) + ['km' => round($s->km, 3), 'inside' => $s->inside]);
 
         return response()->json([
             'q' => $q,
@@ -147,6 +121,87 @@ class SchoolController extends Controller
             'nearest_km' => $rows->isNotEmpty() ? round($rows->first()->km, 3) : null,
             'schools' => $schools,
         ]);
+    }
+
+    /** One school of the Find School map with its badges (nearby() and pin()); `km` / `inside` are added by nearby(). */
+    private function pinRow(School $s, string $window, array $todayIds): array
+    {
+        $blocked = $s->other_draft || $s->other_this_month || $s->other_level_today;
+        $tags = [];
+        if ($s->mine_today) { $tags[] = 'Your inspection today'; }
+        if ($s->other_draft) { $tags[] = 'Draft by another officer'; }
+        elseif ($s->other_this_month) { $tags[] = 'Inspected '.$window; }
+        elseif ($s->other_level_today) { $tags[] = 'Inspected today by another level'; }
+        $tags[] = $s->last_inspected_on
+            ? 'Last inspected '.\Illuminate\Support\Carbon::parse($s->last_inspected_on)->format('d M Y')
+            : 'Not inspected yet';
+
+        return [
+            'key' => $s->getRouteKey(),
+            'name' => $s->name,
+            'udise' => $s->udise_code,
+            'lat' => (float) $s->latitude,
+            'lng' => (float) $s->longitude,
+            'radius_m' => \App\Support\StartRadius::radiusFor($s->district_id),
+            'today' => in_array($s->id, $todayIds, true), // on Today's Schools: opens from anywhere
+            'area' => trim(($s->cluster?->label ?? '').', '.($s->block?->label ?? ''), ', '),
+            'url' => route('schools.show', $s),
+            // pin colour: orange = my inspection today, grey = another officer blocks it, green = inspected before, red = not yet
+            'status' => $s->mine_today ? 'in_progress' : ($blocked ? 'available' : ($s->last_inspected_on ? 'inspected' : 'pending')),
+            'blocked' => (bool) $blocked,
+            'tags' => $tags,
+        ];
+    }
+
+    /**
+     * 04-12-2026: every active school with a map location in the officer's area (State all, District its district,
+     * Block its block, Cluster its cluster: JurisdictionService) for the Find School map, as light rows
+     * [name, udise, lat, lng, st] (st: t = my inspection today, i = inspected before, p = not yet), plus the
+     * area counts. The badges and the link of one school come from pin() (by UDISE) when its popup opens: badges and
+     * encrypted keys for 44,000 rows were too heavy (4.8 MB, 3.8 s for the State Admin).
+     */
+    public function areaPins(Request $request)
+    {
+        $user = $request->user();
+        $done = [InspectionStatus::Submitted, InspectionStatus::Unlocked];
+        $mineToday = \App\Models\Inspection::where('officer_id', $user->id)->where('inspection_date', today()->toDateString())
+            ->where('status', '!=', InspectionStatus::Cancelled)->pluck('school_id')->flip();
+
+        $rows = $this->listQuery($user, new Request, false)->reorder()
+            ->where('schools.status', 'active')->whereNotNull('schools.latitude')->whereNotNull('schools.longitude')
+            ->toBase()->get(['schools.id', 'schools.name', 'schools.udise_code', 'schools.latitude', 'schools.longitude', 'sv.last_inspected_on'])
+            ->map(fn ($s) => [
+                $s->name, $s->udise_code, round((float) $s->latitude, 6), round((float) $s->longitude, 6),
+                isset($mineToday[$s->id]) ? 't' : ($s->last_inspected_on ? 'i' : 'p'),
+            ]);
+
+        $active = fn () => $this->j->schools($user)->where('schools.status', 'active');
+
+        return response()->json([
+            'gate' => \App\Support\StartRadius::enabled(),
+            'radius_m' => \App\Support\StartRadius::radiusFor(),
+            'total' => $rows->count(),
+            'counts' => [
+                'schools' => $active()->count(),
+                'not_inspected' => $this->listQuery($user, new Request, false)->reorder()->where('schools.status', 'active')->whereNull('sv.school_id')->count(),
+                'inspected_today' => $this->j->inspections($user)->whereIn('status', $done)
+                    ->where('inspection_date', today()->toDateString())->distinct()->count('school_id'),
+                'today_list' => $user->can('own_lists') && \App\Models\DailyDisplaySetting::moduleOn() ? count(\App\Support\StartRadius::todaySchoolIds($user)) : null,
+            ],
+            'schools' => $rows,
+        ]);
+    }
+
+    /** 04-12-2026: the badges of one area school (?udise=), for its Find School map popup (the client measures the distance). */
+    public function pin(Request $request)
+    {
+        $udise = (string) $request->validate(['udise' => ['required', 'string', 'max:20']])['udise'];
+        $user = $request->user();
+        $s = $this->withBadges($this->listQuery($user, new Request, false), $user)->reorder() // inside the area only: else 404
+            ->where('schools.udise_code', $udise)->with(['block:id,name,code', 'cluster:id,name,code'])->firstOrFail();
+
+        return response()->json($this->pinRow($s, \App\Models\InspectionStartSetting::current()->windowLabel() ?? 'this month',
+            \App\Support\StartRadius::todaySchoolIds($user)));
     }
 
     /** Find School badges: my inspection today, another officer's draft, window block, other level today. */

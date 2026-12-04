@@ -3203,7 +3203,7 @@ $chart-series: (s-blue: #1565c0, s-green: #1e9b4b, s-gray: #94a3b8);
 }
 @media print { .chart-track, .chart-track i, .chart-key, .chart-pie-arc { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .chart-track i { animation: none; } }
 // 03-12-2026: Inspections in My Area: Today / This week / This month cards (links that set the dates)
-$recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b, indigo: #4f46e5, warning: #b45309); // indigo: the All card; warning: My Inspections Drafts
+$recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b, indigo: #4f46e5, warning: #b45309, danger: #d93025); // indigo: the All card; warning: My Inspections Drafts; danger: Find School Not inspected (04-12-2026)
 .recent-card { display: flex; align-items: center; gap: .85rem; height: 100%; padding: .9rem 1rem; border-radius: 12px; background: #fff;
     border: 1px solid #e6ebf1; color: inherit; text-decoration: none; transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
     &:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, .07); transform: translateY(-1px); color: inherit; }
@@ -3223,7 +3223,7 @@ $recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b, indigo: #4f
     .recent-count { font-size: 1.35rem; }
 }
 // 03-12-2026: Inspections in My Area: all the cards on one single line (6 equal columns with All; below xl it scrolls sideways)
-.stats-line { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; &.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } } // cols-5: My Inspections (04-12-2026)
+.stats-line { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; &.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } &.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } } // cols-5: My Inspections; cols-4 / 5: Find School area counts (04-12-2026)
 .recent-card.is-static { cursor: default; &:hover { box-shadow: none; transform: none; } }
 .recent-card.tone-slate .recent-icon { background: rgba(#64748b, .1); color: #475569; }
 @include media-breakpoint-down(xl) {
@@ -3423,4 +3423,19 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @include media-breakpoint-down(md) {
     .top-actions { margin-left: 0; width: 100%; }
     .top-bar .top10-filter { margin-left: 0; }
+}
+
+// 04-12-2026: "Allow your location" card after sign-in (partials/location-prompt, resources/js/location-prompt.js)
+.loc-prompt { position: fixed; right: 1rem; bottom: 1rem; z-index: 1060; display: flex; align-items: flex-start; gap: .75rem; width: min(380px, calc(100vw - 2rem));
+    padding: .9rem 2.2rem .9rem .9rem; background: #fff; border: 1px solid #dfe5ee; border-radius: 1rem; box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .25);
+    &.is-warn { border-color: #f4c27a; } &.is-warn .loc-prompt-icon { background: rgba(#f39223, .14); color: #b45309; } }
+.loc-prompt-icon { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.15rem; background: rgba($primary, .1); color: $primary; }
+.loc-prompt-body { min-width: 0; }
+.loc-prompt-title { font-size: .95rem; font-weight: 700; margin: 0 0 .2rem; color: #0f172a; }
+.loc-prompt-text { font-size: .8rem; color: #475569; margin: 0 0 .6rem; }
+.loc-prompt-actions { display: flex; flex-wrap: wrap; gap: .4rem; .btn { display: inline-flex; align-items: center; gap: .3rem; } }
+.loc-prompt-x { position: absolute; top: .45rem; right: .45rem; width: 32px; height: 32px; border: 0; background: transparent; color: #64748b; border-radius: 8px; &:hover { background: #f1f5f9; } }
+@include media-breakpoint-down(md) {
+    .loc-prompt { left: .75rem; right: .75rem; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); } // above the phone bottom nav
+    .loc-prompt-actions .btn { min-height: 44px; }
 }
