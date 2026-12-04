@@ -127,6 +127,10 @@ class NetworkDeclarationTest extends TestCase
             $this->assertStringContainsString(e($text), $html);
         }
         $this->assertStringNotContainsString('Photographs of School', $html);
+        // 04-12-2026: the shared PDF header with the reference chips, and the confidential footer
+        foreach (['class="ph pdf-head"', 'UDISE <b>'.$i->school->udise_code.'</b>', 'CONFIDENTIAL · FOR OFFICIAL USE ONLY'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
         $this->assertStringNotContainsString('Signature of Inspecting Officer', $html);
 
         // the normal report PDF also ends with the Declaration (tick + signed PDF status), without the sign-off boxes

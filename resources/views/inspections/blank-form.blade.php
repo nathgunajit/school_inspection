@@ -26,19 +26,11 @@
 <meta charset="utf-8">
 <title>Inspection form (blank) · {{ $school->udise_code }}</title>
 <style>
-    @page { margin: 32mm 13mm 20mm 13mm; }
+    @page { margin: 40mm 13mm 20mm 13mm; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 9.5pt; color: #111827; line-height: 1.35; }
     table { width: 100%; border-collapse: collapse; }
     td, th { vertical-align: middle; }
-    header { position: fixed; top: -27mm; left: 0; right: 0; height: 24mm; }
-    .lg { width: 22mm; text-align: center; } .lg img { height: 16mm; } .lg.ssa img { height: auto; width: 26mm; }
-    .hc { text-align: center; }
-    .g1 { font-size: 9.5pt; font-weight: bold; letter-spacing: 1pt; color: #111827; }
-    .g2 { font-size: 8.5pt; color: #14532d; font-weight: bold; }
-    .g3 { font-size: 13pt; font-weight: bold; color: #0d47a1; letter-spacing: 1.2pt; margin-top: 1mm; }
-    .g4 { font-size: 8pt; color: #1f2937; }
-    .rule { border-top: 1.4px solid #0d47a1; margin-top: 1.4mm; }
-    footer { position: fixed; bottom: -14mm; left: 0; right: 0; height: 10mm; font-size: 8pt; color: #1f2937; border-top: .8px solid #475569; padding-top: 1.4mm; }
+    @include('pdf.partials.header-styles') {{-- 04-12-2026: the shared header / footer --}}
     .pg:after { content: counter(page); }
 
     /* School details */
@@ -134,17 +126,10 @@
 <body>
 {{-- Background on every page (23-11-2026): faint SSA logo, title and SSA, ASSAM --}}
 @include('inspections.partials.pdf-watermark', ['logo' => $logos['ssa'] ?? null, 'title' => 'SCHOOL INSPECTION FORM', 'top' => 92])
-<header>
-    <table><tr>
-        <td class="lg">@if ($logos['assam'])<img src="{{ $logos['assam'] }}" alt="">@endif</td>
-        <td class="hc"><div class="g1">GOVERNMENT OF ASSAM</div><div class="g2">Samagra Shiksha Axom</div>
-            <div class="g3">SCHOOL INSPECTION FORM</div><div class="g4">Paper copy for use without internet · enter it in the app when the network is back</div></td>
-        <td class="lg ssa">@if ($logos['ssa'])<img src="{{ $logos['ssa'] }}" alt="">@endif</td>
-    </tr></table>
-    <div class="rule"></div>
-</header>
-<footer>School {{ $school->name }} · UDISE {{ $school->udise_code }} · printed {{ now()->format('d M Y, h:i A') }}
-    <span style="float:right">Page <span class="pg"></span> · <span class="req">*</span> required in the app</span></footer>
+@include('pdf.partials.header', ['title' => 'SCHOOL INSPECTION FORM', 'logos' => $logos ?? [], 'generatedAt' => now(),
+    'subtitle' => 'Paper copy for use without internet · enter it in the app when the network is back',
+    'footerLeft' => 'School '.e($school->name).' · UDISE '.e($school->udise_code),
+    'footerRight' => 'Page <span class="pg"></span> · <span class="req">*</span> required in the app'])
 
 <table class="sc">
     <tr><td colspan="2"><div class="lbl">School</div><div class="val">{{ $school->name }}</div></td>

@@ -76,6 +76,9 @@ class ModificationV11Test extends TestCase
         $this->assertStringContainsString('class="pdf-wm"', $html);
         $this->assertStringContainsString('SCHOOL INSPECTION FORM</div>', $html);
         $this->assertStringContainsString('SSA, ASSAM', $html);
+        $this->assertStringContainsString('class="ph pdf-head"', $html); // 04-12-2026: the shared PDF header
+        $this->assertStringContainsString('Paper copy for use without internet', $html);
+        $this->assertStringContainsString('Page <span class="pg"></span>', $html);
         // 23-11-2026: the background is turned 45°, and the absentee table fills its page (12 rows, before section 4)
         $this->assertStringContainsString('rotate(-45deg)', $html);
         $absent = substr($html, strpos($html, 'Teachers Absentee'), strpos($html, 'Class Room Performance') - strpos($html, 'Teachers Absentee'));

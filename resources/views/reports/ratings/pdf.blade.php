@@ -22,20 +22,10 @@
 <meta charset="utf-8">
 <title>{{ $title }}</title>
 <style>
-    @page { margin: 32mm 11mm 17mm 11mm; }
+    @page { margin: 40mm 11mm 20mm 11mm; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 8pt; color: #1f2937; }
     table { width: 100%; border-collapse: collapse; }
-    header { position: fixed; top: -27mm; left: 0; right: 0; height: 25mm; }
-    header td { vertical-align: middle; }
-    .hd-logo { width: 22mm; text-align: center; }
-    .hd-logo img { height: 15mm; }
-    .hd-logo.ssa img { height: auto; width: 25mm; }
-    .hd-center { text-align: center; }
-    .hd-govt { font-size: 9pt; font-weight: bold; letter-spacing: 1.2pt; }
-    .hd-ssa { font-size: 7.5pt; color: #1b5e20; font-weight: bold; margin-top: .3mm; }
-    .hd-title { font-size: 14pt; font-weight: bold; color: #0d47a1; letter-spacing: 1.6pt; margin-top: 1mm; }
-    .hd-rule { margin-top: 1.4mm; height: 1.2mm; background: #1565c0; border-bottom: .8mm solid #1e9b4b; }
-    footer { position: fixed; bottom: -12mm; left: 0; right: 0; height: 8mm; font-size: 7pt; color: #475569; border-top: .6px solid #cbd5e1; padding-top: 1.4mm; }
+    @include('pdf.partials.header-styles') {{-- 04-12-2026: the shared header / footer --}}
 
     .meta { margin-bottom: 3mm; font-size: 7.5pt; color: #334155; }
     .meta span { display: inline-block; background: #f1f5f9; border: .5px solid #d8dee8; border-radius: 1.2mm; padding: .3mm 1.6mm; margin: 0 1mm .8mm 0; }
@@ -97,19 +87,7 @@
 </style>
 </head>
 <body>
-<header>
-    <table><tr>
-        <td class="hd-logo">@if (! empty($logos['assam']))<img src="{{ $logos['assam'] }}" alt="">@endif</td>
-        <td class="hd-center">
-            <div class="hd-govt">GOVERNMENT OF ASSAM</div>
-            <div class="hd-ssa">Samagra Shiksha Axom</div>
-            <div class="hd-title">{{ mb_strtoupper($title) }}</div>
-        </td>
-        <td class="hd-logo ssa">@if (! empty($logos['ssa']))<img src="{{ $logos['ssa'] }}" alt="">@endif</td>
-    </tr></table>
-    <div class="hd-rule"></div>
-</header>
-<footer>Generated {{ $generatedAt->format('d-m-Y H:i') }} · School Inspection Management System · Ratings are calculated at submit from the active rating scheme</footer>
+@include('pdf.partials.header', ['title' => $title, 'logos' => $logos ?? [], 'generatedAt' => $generatedAt, 'footerNote' => 'Ratings are calculated at submit from the active rating scheme'])
 
 @include('inspections.partials.pdf-watermark', ['logo' => $logos['ssa'] ?? null, 'title' => mb_strtoupper($title), 'top' => 70])
 

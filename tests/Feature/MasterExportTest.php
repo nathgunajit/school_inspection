@@ -70,6 +70,10 @@ class MasterExportTest extends TestCase
         foreach (['CLUSTER MASTER', 'GOSSAINICHINA', 'Block: DOTMA (180101)', 'class="pdf-wm"', 'Records <b>1</b>'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        // 04-12-2026: the shared header / footer of every PDF (pdf/partials/header)
+        foreach (['class="ph pdf-head"', 'GOVERNMENT OF ASSAM', 'Samagra Shiksha Axom', 'Generated <b>'.now()->format('d-m-Y'), '<footer class="pf">', 'School Inspection Management System'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
     }
 
     public function test_officers_without_manage_masters_cannot_download(): void

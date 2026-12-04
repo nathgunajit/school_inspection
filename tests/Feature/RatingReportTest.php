@@ -192,5 +192,8 @@ class RatingReportTest extends TestCase
             $this->assertStringContainsString($part, $html, $part);
         }
         $this->assertStringContainsString('▲', $html, 'the improved school shows its change');
+        $this->assertStringContainsString('class="ph pdf-head"', $html); // 04-12-2026: the shared PDF header, no logos given
+        $this->assertStringContainsString('RATING REPORT</div>', $html);
+        $this->assertStringContainsString('Ratings are calculated at submit from the active rating scheme', $html);
     }
 }
