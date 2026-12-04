@@ -3876,3 +3876,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Cause: the Inspections pill (`.school-tag`) was a plain inline span; when the other columns took the width, "Not inspected yet" broke in two and the pill split across lines.
 - Fix: `resources/views/schools/mine.blade.php` — the Inspections cell and the Inspections / Last inspected headers are `text-nowrap`; the pill has the Find School flag icon. `resources/scss/app.scss` — `.my-schools-table .school-tag` is inline-flex and `white-space: nowrap` (scoped to this table; the phone list and Find School unchanged).
 - Tests: `MySchoolsTest::test_inspected_filter_and_scope_cannot_be_widened` checks the one-line cell. Checked visually at 900 px (temporary render + headless Edge, deleted). Full suite 450 passed; `npm run build` OK.
+
+## 03-12-2026 — Block MIS manages their block's Cluster officers; Clusters tab in the area Location Master
+- Block MIS now approves Cluster registrations (as does the District Programmer), resets passwords and decides mobile changes for the Cluster officers of their block; District Programmer / Block MIS decide the mobile changes of the officers they manage; the area Location Master shows the Clusters tab (own district / block).
+- Files: `ApproverResolver`, `PermissionService`, `JurisdictionService` (`managesUser()` / `managedUsers()`), `Admin\UserController`, `Admin\MobileRequestController`, `Admin\LocationController`, `routes/web.php` (mobile-requests in the `manage_users` group), `layouts/app` (Mobile Changes link), `admin/users/show`, `profile`; tests `ModificationV16Test` (new `test_mobile_changes_are_decided_inside_the_area`), `ApprovalAndUserManagementTest`; CLAUDE.md demo table, FEATURE_NOTES V16.
+- Full suite 451 passed.

@@ -44,7 +44,7 @@ Demo officers (`DemoUserSeeder`, non-production only; password `Demo@1234` for a
 | 9000000013–14 | Nabajit Deka, Rupali Das (F) | District · DHUBRI (1802) | inspectors |
 | 9000000015 | Pranjal Bhuyan | District · KOKRAJHAR (1801) | **District Programmer** (V16): lists KOKRAJHAR's Block / Cluster officers, approves Block and Cluster registrations, resets passwords, sees the district's School / Location Master; Coverage / Today's Schools / Holiday settings |
 | 9000000021–24 | Sanjay Das, Priya Gogoi (F), Imran Hussain, Deepa Bora (F) | Block · DOTMA, GOSSAIGAON, GOLAKGANJ, AGOMONI | inspectors |
-| 9000000025 | Nisha Talukdar (F) | Block · DOTMA | **Block MIS** (V16): views DOTMA's Cluster officers (user list only: no approvals, no password reset) and DOTMA's School / Location Master |
+| 9000000025 | Nisha Talukdar (F) | Block · DOTMA | **Block MIS** (V16): lists DOTMA's Cluster officers, approves their registrations, resets their passwords and decides their mobile changes (03-12-2026); sees DOTMA's School / Location Master (District / Block / Cluster) |
 | 9000000031–34 | Arjun Saikia, Kavita Deka (F), Rohit Nath, Sunita Rabha (F) | Cluster · GOSSAINICHINA, BHAWRAGURI, BALAJAN, AGOMONI | inspectors |
 | 9000000041 | Amit Phukan | Cluster · GOSSAINICHINA | **Pending** approval (the cluster is held, so approval names the officer) |
 | 9000000044 | Gita Barman (F) | Cluster | Rejected (can re-apply) |
