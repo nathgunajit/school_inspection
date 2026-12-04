@@ -10,7 +10,7 @@ import L from './leaflet-global';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
-import { createMap, schoolIcon, esc, createDirections, haversineKm, fmtKm, directionsUrl } from './map-common';
+import { createMap, schoolIcon, esc, createDirections, haversineKm, fmtKm, directionsUrl, drawDistrictOutline } from './map-common';
 
 const el = document.getElementById('nearMap');
 if (el) {
@@ -19,6 +19,19 @@ if (el) {
     const directions = createDirections(map, { ...cfg, meIcon: 'person' });
     const status = document.getElementById('nearStatus');
     const touch = window.matchMedia('(hover: none)').matches;
+    // 04-12-2026: the KML boundary: the officer's district outline (land outside greyed; it frames the map until the
+    // position is known), else the state outline. Optional: the map works without it.
+    if (cfg.outline) {
+        drawDistrictOutline(map, cfg.outline).then((o) => {
+            if (!o) return;
+            o.layer.bringToBack();
+            if (!directions.position && o.bounds.isValid()) map.fitBounds(o.bounds, { padding: [20, 20], maxZoom: 11 });
+        });
+    } else if (cfg.stateOutline) {
+        fetch(cfg.stateOutline, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((g) => {
+            if (g) L.geoJSON(g, { interactive: false, style: { color: '#1565c0', weight: 2, fill: false, opacity: 0.8 } }).addTo(map).bringToBack();
+        }).catch(() => {});
+    }
     // 01-12-2026: the same pins and groups as the Map View (map.js): 24 px status pins; grouped schools = a school
     // badge with the count, coloured by the main status
     const PIN = 24; const GROUP = 30;

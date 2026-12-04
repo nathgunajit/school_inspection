@@ -58,6 +58,9 @@ class SchoolController extends Controller
             'nearby' => route('schools.nearby'),
             'gate' => \App\Support\StartRadius::enabled(), // 01-12-2026: Open only inside the verification radius
             'routing' => config('inspection.map.routing'),
+            // 04-12-2026: the KML boundary: the officer's district outline (map:boundaries), else the state outline
+            'outline' => app(DistrictBoundaryService::class)->urlForId($this->j->current($user)?->district_id),
+            'stateOutline' => ($p = config('inspection.map.geojson.state')) && is_file(public_path($p)) ? asset($p) : null,
         ];
 
         return view('schools.index', ['schools' => $schools, 'q' => $q, 'near' => (bool) $pos, 'nearConfig' => $nearConfig, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)]);

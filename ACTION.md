@@ -3914,3 +3914,11 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `resources/views/schools/index.blade.php`: the centred `col-xl-9` columns are gone; a `.find-page` wrapper holds the search box, the "Schools near you" map and the results, all at the full content width on every screen.
 - `resources/scss/app.scss`: `.find-page .school-list` adds columns as the screen widens (1; lg 2; xxl 3; 2200 px+ 4); the loading skeleton follows. FEATURE_NOTES Find School updated.
 - Headless Edge (built CSS): search = map = results width at 492 / 744 / 1342 / 1896 / 2536 px windows; result columns 1 / 1 / 2 / 3 / 4. Full suite 453 passed; `npm run build` OK.
+
+## 04-12-2026 — Find School map: the KML boundary
+- Request: "Added also kml map boundary display".
+- `SchoolController::index()` `$nearConfig`: `outline` = the officer's district outline (`DistrictBoundaryService::urlForId()` of `JurisdictionService::current()`), `stateOutline` = `inspection.map.geojson.state` when the file exists.
+- `resources/js/near-schools.js`: `drawDistrictOutline()` (bold blue line, outside greyed, behind the pins); it frames the map until the position is known; without a district, the state outline as a thin line (like Map View). Legend key "Your district boundary" / "State boundary" (`.near-bound-key`, app.scss).
+- `QueryBudgetTest` "find school" 12 → 13: the one extra query is the officer's District row needed to pick its outline (`DistrictBoundaryService::urlForId`).
+- Test: `DistrictBoundaryTest::test_map_json_carries_the_district_outline_and_boundary` checks the Find School page carries the officer's outline and the legend, and the State Admin's does not. FEATURE_NOTES Find School updated.
+- `npm run build` OK; full suite 453 passed (twice; an earlier run in between showed 2 failures that did not repeat, not identified).
