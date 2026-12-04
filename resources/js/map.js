@@ -106,7 +106,7 @@ if (el) {
     let lastRows = [];
     const markers = new Map();
     // 23-11-2026: District / Block offices, drawn above the schools, with distances in the school popups
-    map.createPane('offices').style.zIndex = 640;
+    map.createPane('offices').style.zIndex = 645; // 04-12-2026 (later): on top of every pin and group, below tooltips (650)
     const officeLayer = L.layerGroup().addTo(map);
     let offices = [];
     const officeOf = (type, id) => offices.find((o) => o.type === type && o.id === id);
@@ -129,7 +129,7 @@ if (el) {
     const pct = (v) => `${Number(v).toFixed(1).replace(/\.0$/, '')}%`;
     const ratingPill = (r) => (r ? `<span class="rating-pill rating-${esc(r.color || 'none')}">${pct(r.score ?? r.avg)} · ${esc(r.band || '')}</span>` : '');
     // 28-11-2026: one small standard size for every Map View marker
-    const PIN = 24; const AREA = 26; const GROUP = 30; const OFFICE_PX = 20; // 28-11-2026: offices small, icon only (no HQ / B text)
+    const PIN = 24; const AREA = 26; const GROUP = 30; const OFFICE_PX = 28; // 04-12-2026 (later, user request): offices larger with the HQ / B badge, clearly on top
     const pinBox = { iconSize: [PIN, PIN + 8], iconAnchor: [PIN / 2, PIN + 6], popupAnchor: [0, -(PIN + 2)] };
     const ratingIcon = (r) => L.divIcon({ className: '', ...pinBox,
         html: `<span class="si-pin rt-${esc(r?.color || 'none')}" style="--pin:${PIN}px">${r ? `<b>${Math.round(r.score)}</b>` : '<i class="bi bi-dash"></i>'}</span>` });
@@ -340,12 +340,18 @@ if (el) {
             boundaries = L.geoJSON(geo.districts, {
                 style: (f) => {
                     const r = find(f.properties);
-                    return r ? { ...areaColors(r), color: '#ffffff', weight: 0.6, fillOpacity: 0.4 }
-                        : { fillColor: '#94a3b8', color: '#94a3b8', weight: 0.6, fillOpacity: 0.12 };
+                    // 04-12-2026 (later, user request): a clean map: outline with a faint tint (no red layer); the
+                    // coverage colour shows on hover and on the area pins
+                    return r ? { ...areaColors(r), color: '#475569', weight: 0.8, opacity: 0.6, fillOpacity: 0.06 }
+                        : { fillColor: '#94a3b8', color: '#94a3b8', weight: 0.6, fillOpacity: 0.04 };
                 },
                 onEachFeature: (f, layer) => {
                     const r = find(f.properties);
                     layer.bindTooltip(esc(f.properties.name), { sticky: true, className: 'si-area-label' });
+                    if (r) {
+                        layer.on('mouseover', () => layer.setStyle({ fillOpacity: 0.3 }));
+                        layer.on('mouseout', () => layer.setStyle({ fillOpacity: 0.06 }));
+                    }
                     if (r) { layer.bindPopup(areaPopup(r, level)); matched.addLayer(L.polygon(layer.getLatLngs())); }
                 },
             }).addTo(map);
@@ -394,14 +400,16 @@ if (el) {
     function renderOffices() {
         officeLayer.clearLayers();
         const on = $('fOffices')?.checked !== false;
-        document.querySelector('[data-office-key]')?.classList.toggle('d-none', !(on && offices.length));
+        // 04-12-2026 (later): the key-bar button stays while the view has offices; pressed = shown
+        const key = document.querySelector('[data-office-key]');
+        if (key) { key.classList.toggle('d-none', !offices.length); key.setAttribute('aria-pressed', on ? 'true' : 'false'); key.classList.toggle('is-off', !on); }
         // V14: offices without a location are never listed, and the panel hides when the view has none
         document.querySelector('[data-office-panel]')?.classList.toggle('d-none', !offices.length);
         const note = $('officeNote');
         if (note) note.textContent = offices.length ? `${offices.length} office(s) in this view` : '';
         if (!on) return;
         offices.forEach((o) => {
-            L.marker([o.lat, o.lng], { icon: officeIcon(o.type, OFFICE_PX, false), pane: 'offices', alt: `${officeName(o)} · ${o.label}` })
+            L.marker([o.lat, o.lng], { icon: officeIcon(o.type, OFFICE_PX, true), pane: 'offices', riseOnHover: true, alt: `${officeName(o)} · ${o.label}` })
                 .bindTooltip(`${OFFICE[o.type].short} · ${esc(o.name)}`, { direction: 'bottom', offset: [0, 4], className: `si-office-label office-${o.type}` })
                 .bindPopup(officePopup(o))
                 .addTo(officeLayer);
@@ -800,6 +808,10 @@ if (el) {
     }));
 
     $('fOffices')?.addEventListener('change', renderOffices);
+    document.querySelector('[data-office-key]')?.addEventListener('click', () => { // 04-12-2026 (later)
+        const sw = $('fOffices');
+        if (sw) { sw.checked = !sw.checked; renderOffices(); }
+    });
 
     /* ---- drill-down from popups and table rows ---- */
     const drill = (id) => {
@@ -1007,7 +1019,7 @@ if (el) {
         });
         if (rings.length) {
             L.polygon([[[-89, -179], [-89, 179], [89, 179], [89, -179]], ...rings],
-                { pane: 'assamMask', interactive: false, stroke: false, fillColor: '#334155', fillOpacity: 0.28 }).addTo(assamLayer);
+                { pane: 'assamMask', interactive: false, stroke: false, fillColor: '#334155', fillOpacity: 0.18 }).addTo(assamLayer);
         }
         loadDistricts().then(() => {
             if (!geo.districts) return;

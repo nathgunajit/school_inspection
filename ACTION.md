@@ -4065,3 +4065,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `MapDataService.php` (`ALL_FROM`, `areaOptions()`), `MapController.php` (`areas`, `googleRoads`, all-time default, PDF chip / file name), `config/inspection.php` (`ghybrid`, `gsat` = `lyrs=s`, `google_roads`), `map-common.js` (`googleMapsUrl`, `streetViewUrl`, popup buttons).
 - Tests: `MapFiltersTest` (+2, Google test updated), `MapViewLayoutTest`, `SchoolRatingDisplayTest` (explicit `from`); FEATURE_NOTES.md. Icons regenerated.
 - Verified: `npm run icons` + `npm run build`; `php artisan config:clear` + full `php artisan test`: 482 passed, 1 failed by chance (`InspectionFlowTest::evidence checks`: the random file name ended in "p.jpg"), passed on rerun. Not checked in a browser.
+
+## 04-12-2026: Map View: compact filter panel, clean map, office icons on top
+- User request: less space between filter items, small standard filter text, District HQ / Block icons on top, no red layer (a clean map).
+- `app.scss`: desktop `.map-panel` fields .78rem / 32 px, tighter `.mf-sec` / `.mf-two` / `.mf-seg`; `.key-offices` key-bar button.
+- `map.js`: district polygons outline + 6 % tint (30 % on hover) instead of the 40 % coverage fill; Assam mask .18; `OFFICE_PX` 28 with badge, offices pane 645, `riseOnHover`; key-bar office toggle synced with `#fOffices`.
+- `map/index.blade.php`: `[data-office-key]` button in the floating key bar. `MapViewLayoutTest` asserts it. FEATURE_NOTES.md updated.
+- Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 483 passed. Not checked in a browser.

@@ -142,6 +142,10 @@
                                 <span class="key"><span class="dot net-ok"></span>OK <b data-key="net_ok">—</b></span>
                                 <span class="key"><span class="dot net-none"></span>Not surveyed <b data-key="net_unknown">—</b></span>
                             </div>
+                            {{-- 04-12-2026 (later, user request): District HQ / Block office icons on top of the map; a click shows / hides them (synced with fOffices) --}}
+                            <button type="button" class="key key-offices d-none" data-office-key aria-pressed="true" title="Show / hide the District HQ and Block offices">
+                                <span class="office-dot office-district"><i class="bi bi-bank2"></i></span>District HQ
+                                <span class="office-dot office-block ms-1"><i class="bi bi-house-door-fill"></i></span>Block office</button>
                             <span class="key key-period" id="mapKeyPeriod"></span>
                         </div>
                         <details class="map-legend-box map-float-legend" id="mapLegend">

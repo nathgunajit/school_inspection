@@ -2394,6 +2394,27 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
     .btn-check:disabled + label { opacity: .45; cursor: not-allowed; }
     .btn-check:focus-visible + label { outline: 2px solid rgba($primary, .5); outline-offset: 1px; }
     @include media-breakpoint-down(md) { label { min-height: 40px; } } }
+// 04-12-2026 (later, user request): a tighter filter panel with small standard text on desktop (phones keep 16 px / 44 px)
+@include media-breakpoint-up(lg) {
+    .map-panel {
+        > .card-body { padding: 0 .7rem .6rem; }
+        .form-select, .form-control { font-size: .78rem; min-height: 32px; height: 32px; padding-top: .2rem; padding-bottom: .2rem; border-radius: .5rem; }
+        .form-select { background-position: right .5rem center; padding-right: 1.6rem; }
+        .mf-field { > i { left: .6rem; font-size: .78rem; } .form-select, .form-control { padding-left: 1.75rem; } }
+        .mf-sec { gap: .3rem; padding-top: .45rem; & + .mf-sec { margin-top: .4rem; } }
+        .mf-two { gap: .3rem; }
+        .mf-cap { font-size: .6rem; i { width: 16px; height: 16px; font-size: .58rem; } }
+        .mf-mini { font-size: .6rem; margin-bottom: .1rem; }
+        .mf-seg { padding: 2px; label { min-height: 28px; font-size: .74rem; padding: .15rem .3rem; } }
+        .mf-switch { font-size: .76rem; min-height: 0; }
+    }
+    .mp-panel-head { padding: .4rem .55rem .4rem .7rem; font-size: .84rem; }
+}
+// 04-12-2026 (later): District HQ / Block office toggle in the floating key bar
+.map-keybar .key-offices { cursor: pointer; font: inherit; font-size: .72rem; border-color: rgba(#6a1b9a, .3); // $office-district (defined further down)
+    .office-dot { margin-right: .1rem; }
+    &.is-off { opacity: .5; text-decoration: line-through; }
+    &:focus-visible { outline: 2px solid rgba($primary, .5); outline-offset: 1px; } }
 // 04-12-2026 (later, user request): the Layers button on the map (bottom right) and its card of base maps + overlays
 .map-layers { position: absolute; z-index: 600; right: .6rem; bottom: 1.6rem;
     @include media-breakpoint-down(lg) { bottom: 1.9rem; } }
