@@ -4154,3 +4154,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - User request: hide "What this report shows"; the filter section small, label and field on the same line, as a standard.
 - Files: `resources/views/reports/coverage/index.blade.php` (explain card and its localStorage script removed; filter form rebuilt with `.filter-inline`, "School category" → "Category"), `resources/scss/app.scss` (new reusable `.filter-inline` / `.fi` / `.fi-actions`; `.cov-explain*` styles removed), test `CoverageReportTest`.
 - Verification: `npm run build`; `php artisan config:clear`; `php artisan test` (489 passed). Chromium as the District Programmer (9000000015): Block · Category · Order by · Apply · Reset on one line at 1440 px; one field per line with aligned labels at 390 px; no horizontal overflow, no console errors.
+
+## 04-12-2026: "You" pin smaller and under the school pins
+- User request: the current-location icon smaller; when the officer is at the school, the school pin must stay on top so it can be tapped to inspect / open the form.
+- Files: `resources/js/map-common.js` (`mePinIcon()` 40 × 56 anchored at the tip; marker `zIndexOffset: -1000`, `interactive: false`, no tooltip on the pin), `resources/scss/app.scss` (`.si-me-*` sizes: 32 px drop, smaller glow and tag; `pointer-events: none`).
+- Verification: `npm run build`. Chromium, GPS set exactly on SHYAMTHAIBARI LPS (District officer 9000000011): on Find School the element at the overlap is the school marker and a click opens its popup ("0 m away", inside the radius); on the Map View a click on the pin reaches the map underneath; no console errors.

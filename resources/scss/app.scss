@@ -3380,22 +3380,22 @@ $half-holiday: #0284c7;
 .near-pop-dist.is-off { color: #64748b; font-weight: 500; }
 // 01-12-2026: the officer (person badge), schools outside the verification radius, inside / outside notes, errors
 // 04-12-2026 (later, user request): "my location" pin (map-common.js mePinIcon): a blue teardrop holding the officer's photo,
-// a pulsing glow on the ground at the tip (the position, 55 px from the top: 24 px centre + 22·√2) and a "You" tag under it
+// a pulsing glow on the ground at the tip (the position, 40 px from the top: 17 px centre + 16·√2); 04-12-2026 (later): smaller, under the school pins, no taps and a "You" tag under it
 .si-me-wrap { background: none; border: 0; }
-.si-me-pin { position: relative; width: 56px; height: 76px; animation: si-me-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: 50% 55px; }
-.si-me-drop { position: absolute; left: 6px; top: 2px; width: 44px; height: 44px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-    background: linear-gradient(135deg, #42a5f5, #1a73e8 55%, #1565c0); border: 3px solid #fff;
-    box-shadow: 0 6px 14px rgba(21, 101, 192, .45), 0 1px 3px rgba(15, 23, 42, .3); z-index: 2; }
-.si-me-face { position: absolute; inset: 3px; border-radius: 50%; overflow: hidden; transform: rotate(45deg); background: #e3eefb;
-    display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .9);
+.si-me-pin { position: relative; width: 40px; height: 56px; pointer-events: none; animation: si-me-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: 50% 40px; }
+.si-me-drop { position: absolute; left: 4px; top: 1px; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: linear-gradient(135deg, #42a5f5, #1a73e8 55%, #1565c0); border: 2px solid #fff;
+    box-shadow: 0 4px 10px rgba(21, 101, 192, .4), 0 1px 2px rgba(15, 23, 42, .3); z-index: 2; }
+.si-me-face { position: absolute; inset: 2px; border-radius: 50%; overflow: hidden; transform: rotate(45deg); background: #e3eefb;
+    display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .9);
     img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    b { font-size: .8rem; font-weight: 800; color: #1565c0; letter-spacing: .02em; } }
-.si-me-glow { position: absolute; left: 50%; top: 55px; width: 30px; height: 12px; margin: -6px 0 0 -15px; border-radius: 50%; z-index: 1;
+    b { font-size: .65rem; font-weight: 800; color: #1565c0; letter-spacing: .02em; } }
+.si-me-glow { position: absolute; left: 50%; top: 40px; width: 22px; height: 9px; margin: -4.5px 0 0 -11px; border-radius: 50%; z-index: 1;
     background: radial-gradient(ellipse at center, rgba(26, 115, 232, .55), rgba(26, 115, 232, 0) 70%);
-    &::after { content: ''; position: absolute; inset: -6px -10px; border-radius: 50%; border: 2px solid rgba(26, 115, 232, .55); animation: si-me-pulse 2s ease-out infinite; } }
-.si-me-tag { position: absolute; left: 50%; top: 61px; transform: translateX(-50%); padding: 0 .45rem; border-radius: 999px; background: #fff; color: #1565c0;
-    font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.35; white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, .25); z-index: 3; }
+    &::after { content: ''; position: absolute; inset: -4px -7px; border-radius: 50%; border: 2px solid rgba(26, 115, 232, .5); animation: si-me-pulse 2s ease-out infinite; } }
+.si-me-tag { position: absolute; left: 50%; top: 45px; transform: translateX(-50%); padding: 0 .35rem; border-radius: 999px; background: #fff; color: #1565c0;
+    font-size: .55rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.35; white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .25); z-index: 3; }
 @keyframes si-me-pulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @keyframes si-me-pop { from { transform: translateY(-14px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .si-me-glow::after { animation: none; opacity: .5; } .si-me-pin { animation: none; } }

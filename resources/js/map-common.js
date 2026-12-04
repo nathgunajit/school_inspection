@@ -171,7 +171,7 @@ function mePinIcon() {
     return L.divIcon({
         className: 'si-me-wrap',
         html: `<div class="si-me-pin"><span class="si-me-glow"></span><span class="si-me-drop"><span class="si-me-face">${face}</span></span><span class="si-me-tag">You</span></div>`,
-        iconSize: [56, 76], iconAnchor: [28, 55],
+        iconSize: [40, 56], iconAnchor: [20, 40], // 04-12-2026 (later): smaller; tip = 17 + 16·√2
     });
 }
 
@@ -203,9 +203,11 @@ export function createDirections(map, cfg = {}) {
             // 01-12-2026: a person badge on the Find School map; 04-12-2026 (user request "human icon current location on map"):
             // on every map (Map View, school page, Find School). cfg.meIcon = 'dot' keeps the old blue dot.
             // 04-12-2026 (later, user request "more creative icon"): a blue pin holding the officer's photo, a "You" tag, a pulsing glow
+            // 04-12-2026 (later, user request): the pin sits UNDER the school pins and takes no tap (interactive: false,
+            // pointer-events: none), so an officer standing at the school can still tap the school to inspect it
             dot = (cfg.meIcon !== 'dot'
-                ? L.marker(pos, { icon: mePinIcon(), zIndexOffset: 1000, keyboard: false })
-                : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })).bindTooltip('You are here', { direction: 'top', offset: [0, -54] }).addTo(map);
+                ? L.marker(pos, { icon: mePinIcon(), zIndexOffset: -1000, keyboard: false, interactive: false })
+                : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).bindTooltip('You are here')).addTo(map);
             // a photo that fails to load (e.g. signed out in another tab) falls back to the initials
             dot.getElement?.()?.querySelector('img')?.addEventListener('error', (e) => { e.target.replaceWith(Object.assign(document.createElement('b'), { textContent: meMeta('si-user-initials') || '' })); }, { once: true });
         } else {
