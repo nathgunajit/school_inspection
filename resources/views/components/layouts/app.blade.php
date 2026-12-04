@@ -82,11 +82,12 @@
         <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none">School Inspection<small>Samagra Shiksha Axom</small></a>
         <button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>
     </div>
-    @can('conduct_inspections')
+    {{-- 04-12-2026 (user request): no "New inspection" button for the State Admin, District Programmers and Block MIS --}}
+    @if ($u->can('conduct_inspections') && ! $u->isUserManager())
         <div class="sidebar-cta">
             <a href="{{ route('schools.index') }}" class="btn-new" title="New inspection" data-mini-tip><i class="bi bi-plus-lg"></i><span>New inspection</span></a>
         </div>
-    @endcan
+    @endif
     @php
         $link = fn ($route, $pattern, $icon, $label, $extra = '') => '<a href="'.route($route).'" class="nav-link '.(request()->routeIs($pattern) ? 'active' : '').'" title="'.e($label).'" data-mini-tip><i class="bi '.$icon.'"></i><span>'.e($label).'</span>'.$extra.'</a>';
     @endphp
@@ -221,7 +222,9 @@
     @can('own_lists'){{-- 03-12-2026: not for the State Admin --}}
     <a href="{{ route('inspections.mine') }}" class="{{ request()->routeIs('inspections.mine') ? 'active' : '' }}"><i class="bi bi-clipboard-check"></i>My Visits</a>
     @endcan
+    @unless ($u->isUserManager()){{-- 04-12-2026: as the sidebar button --}}
     <a href="{{ route('schools.index') }}" class="fab" aria-label="New inspection"><i class="bi bi-plus-lg"></i></a>
+    @endunless
     @can('view_reports')
         <a href="{{ route('inspections.area') }}" class="{{ request()->routeIs('inspections.area') ? 'active' : '' }}"><i class="bi bi-map"></i>Area</a>
     @endcan

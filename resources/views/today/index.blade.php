@@ -58,7 +58,8 @@
     @if ($rows->isNotEmpty())
         <div class="dash-panel">
             <div class="dash-panel-head">
-                <h3><i class="bi bi-signpost-2"></i>{{ $isToday ? "Today's schools" : 'Schools on '.$date->format('d M') }} · {{ $done }} of {{ $countable }} visited</h3>
+                {{-- 04-12-2026 (user request): the date of the list is always shown --}}
+                <h3><i class="bi bi-signpost-2"></i>Schools for {{ $date->format('D, d M Y') }}@if ($isToday) (today)@endif · {{ $done }} of {{ $countable }} visited</h3>
                 <span class="text-xs text-secondary">Daily limit {{ $setting->daily_limit }}@if ($rows->contains('source', 'carried')) + pending from earlier @endif</span>
             </div>
             @foreach ($rows as $r)
@@ -71,7 +72,8 @@
                         <div class="d-flex flex-wrap gap-1 mt-1 align-items-center">
                             @if ($r->isCarried() && $r->status === 'pending')<span class="today-priority" title="Carried from an earlier day: visit it first">Priority</span>@endif
                             <span class="today-reason is-{{ $r->reason }}">{{ $r->reasonLabel() }}</span>
-                            @if ($r->carried_from)<span class="text-xs text-secondary">since {{ \Carbon\Carbon::parse($r->carried_from)->format('d M') }}</span>@endif
+                            {{-- 04-12-2026: the day the school was first put on a list (carried rows keep their first day) --}}
+                            <span class="text-xs text-secondary" data-listed-since>On the list since {{ \Carbon\Carbon::parse($r->carried_from ?? $r->list_date)->format('d M Y') }}</span>
                             @if ($r->assigner)<span class="text-xs text-secondary">by {{ $r->assigner->name }}</span>@endif
                             @if ($draft)
                                 {{-- 25-11-2026: started but not submitted: stays on the list until it is submitted --}}

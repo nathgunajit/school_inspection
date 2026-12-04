@@ -321,7 +321,7 @@ class CoverageReportTest extends TestCase
         $sheets = collect($svc->export($admin, $this->filters($admin, ['type' => 'monthly', 'ref' => '2026-11-10']))->sheets());
         $this->assertSame(CoverageReportService::AREA_HEADS, $sheets[1]->headings());
         $this->assertSame(['Sl.', 'Area', 'Parent', 'Total schools', 'Schools inspected', 'Not inspected', 'Coverage %', 'Band', 'Last inspection'], CoverageReportService::AREA_HEADS);
-        $this->assertSame(['Sl.', 'UDISE', 'School', 'Inspected in period', 'Last inspection', 'Last officer'], CoverageReportService::CLUSTER_SCHOOL_HEADS);
+        $this->assertSame(['Sl.', 'UDISE', 'School', 'Inspection Status', 'Last Visit Date', 'Last visited by'], CoverageReportService::CLUSTER_SCHOOL_HEADS);
         $this->assertSame(['UDISE', 'School', 'Cluster', 'Block', 'District'], $sheets->last()->headings());
 
         $xlsx = $this->actingAs($admin)->get(route('reports.coverage.export', ['type' => 'daily', 'ref' => '2026-11-10']))->assertOk();
@@ -329,6 +329,29 @@ class CoverageReportTest extends TestCase
         $this->assertSame('daily', AuditLog::where('action', 'coverage_report_exported')->latest('id')->first()->meta['type']);
         $pdf = $this->get(route('reports.coverage.export-pdf', ['type' => 'monthly', 'ref' => '2026-11-10']))->assertOk();
         $this->assertStringContainsString('coverage-monthly-district-wise-2026-11-01-to-2026-11-30.pdf', $pdf->headers->get('content-disposition'));
+    }
+
+    /** 04-12-2026 (user request): a Cluster officer's school list: Inspection Status in the period + the last visit ever. */
+    public function test_cluster_school_list_shows_status_and_last_visit_date(): void
+    {
+        [$s1, $s2, $s3] = $this->schools();
+        $o = $this->officer(UserLevel::Cluster, $this->north);
+        $this->visit($s1, $o, '2026-11-10');               // in the period
+        $this->visit($s2, $o, '2026-09-15');               // only before the period
+        $this->visit($s3, $o, '2026-12-02');               // after the period's end: not a "last visit" of November
+        $svc = app(CoverageReportService::class);
+        $f = $this->filters($o, ['type' => 'monthly', 'ref' => '2026-11-10']);
+
+        $sheet = collect($svc->export($o, $f)->sheets())[1];
+        $this->assertSame(CoverageReportService::CLUSTER_SCHOOL_HEADS, $sheet->headings());
+        $rows = collect($sheet->array())->keyBy(2);
+        $this->assertSame(['Inspected', '10-11-2026', $o->name], array_slice($rows[$s1->name], 3));
+        $this->assertSame(['Not inspected', '15-09-2026', $o->name], array_slice($rows[$s2->name], 3));
+        $this->assertSame(['Not inspected', '—', '—'], array_slice($rows[$s3->name], 3));
+
+        $pdf = collect($svc->pdfSections($o, $f))->last();
+        $this->assertSame(CoverageReportService::CLUSTER_SCHOOL_HEADS, $pdf['headings']);
+        $this->assertSame('15-09-2026', collect($pdf['rows'])->keyBy(2)[$s2->name][4]);
     }
 
     public function test_excel_export_and_permissions(): void

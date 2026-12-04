@@ -65,7 +65,9 @@ class TodaySchoolsTest extends TestCase
         $this->assertCount(2, $rows); // default limit 2
         $this->assertTrue($rows->every(fn ($r) => $r->reason === 'not_inspected' && $r->source === 'auto'));
 
-        $this->get(route('today.index'))->assertOk()->assertSee($rows[0]->school->name);
+        $this->get(route('today.index'))->assertOk()->assertSee($rows[0]->school->name)
+            // 04-12-2026 (user request): the date of the list, and per school the day it was put on a list
+            ->assertSee('Schools for '.today()->format('D, d M Y'))->assertSee('On the list since '.today()->format('d M Y'));
         $this->assertSame(2, DailySchoolList::where('officer_id', $crcc->id)->count(), 'generated only once');
         $this->assertSame(1, AuditLog::where('action', 'daily_list_generated')->count());
 

@@ -53,6 +53,20 @@ class ReportPdfTest extends TestCase
             ->assertRedirect(route('inspections.area'))->assertSessionHas('warning');
     }
 
+    /** 04-12-2026 (user request): the downloads list submitted inspections only, never a draft. */
+    public function test_my_inspections_pdf_leaves_out_drafts(): void
+    {
+        $officer = $this->officer(UserLevel::Cluster);
+        $cluster = $officer->currentJurisdiction->cluster;
+        $this->submitted($officer, $this->schoolIn($cluster));
+        $this->startInspection($officer, $this->schoolIn($cluster)); // a draft
+
+        foreach (['mine', 'area'] as $mode) {
+            $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', [$mode, 'all' => 1])));
+            $this->assertSame(1, AuditLog::where('action', 'inspections_exported')->latest('id')->first()->meta['rows'], $mode);
+        }
+    }
+
     public function test_coverage_pdf_follows_the_view_and_is_capped(): void
     {
         $officer = $this->officer(UserLevel::Cluster);

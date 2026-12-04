@@ -200,9 +200,10 @@ class ReportController extends Controller
     private function exportQuery(Request $request, string $mode): Builder
     {
         $user = $request->user();
-        $base = $mode === 'mine' || $user->level->value === 'cluster'
+        // 04-12-2026 (user request): every download lists submitted (or unlocked) inspections only, no drafts or cancelled
+        $base = ($mode === 'mine' || $user->level->value === 'cluster'
             ? Inspection::where('officer_id', $user->id)
-            : $this->j->inspections($user)->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked]);
+            : $this->j->inspections($user))->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked]);
 
         return $this->filtered($base, $request, own: $mode === 'mine');
     }

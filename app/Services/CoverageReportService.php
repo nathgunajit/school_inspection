@@ -425,13 +425,43 @@ class CoverageReportService
         return $sections;
     }
 
-    public const CLUSTER_SCHOOL_HEADS = ['Sl.', 'UDISE', 'School', 'Inspected in period', 'Last inspection', 'Last officer'];
+    /** 04-12-2026 (user request): Inspection Status + Last Visit Date (the latest visit ever, not only in the period). */
+    public const CLUSTER_SCHOOL_HEADS = ['Sl.', 'UDISE', 'School', 'Inspection Status', 'Last Visit Date', 'Last visited by'];
 
     /** The selected cluster's schools (not inspected first), in the CLUSTER_SCHOOL_HEADS order. */
     private function clusterSchoolRows(User $user, array $f): array
     {
-        return $this->schools($user, $f)->values()->map(fn ($r, $i) => [$i + 1, $r['school']->udise_code, $r['school']->name,
-            $r['inspected'] ? 'Yes' : 'No', $r['last'] ? Carbon::parse($r['last'])->format('d-m-Y') : '—', $r['last_officer'] ?? '—'])->all();
+        $visits = $this->lastVisits($user, $f);
+        $officers = User::whereIn('id', collect($visits)->pluck('officer_id')->unique()->filter())->pluck('name', 'id');
+
+        return $this->schools($user, $f)->values()->map(function ($r, $i) use ($visits, $officers) {
+            $v = $visits[$r['school']->id] ?? null;
+
+            return [$i + 1, $r['school']->udise_code, $r['school']->name, $r['inspected'] ? 'Inspected' : 'Not inspected',
+                $v ? Carbon::parse($v['date'])->format('d-m-Y') : '—', $v ? ($officers[$v['officer_id']] ?? '—') : '—'];
+        })->all();
+    }
+
+    /**
+     * 04-12-2026: per school, the latest submitted (or unlocked) inspection on or before the period's end, at any earlier
+     * date too, that the viewer may see (own + lower levels). [school id => ['date' => 'Y-m-d', 'officer_id' => int]]
+     */
+    private function lastVisits(User $user, array $f): array
+    {
+        $out = [];
+        (clone $this->schoolQuery($user, $f))->toBase()
+            ->join('inspections', 'inspections.school_id', '=', 'schools.id')
+            ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user))
+            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
+            ->where('inspections.inspection_date', '<=', $this->period($f)->toDate())
+            ->orderBy('inspections.inspection_date')->orderBy('inspections.id')
+            ->select('inspections.school_id', 'inspections.officer_id', 'inspections.inspection_date')
+            ->get()
+            ->each(function ($r) use (&$out) {
+                $out[$r->school_id] = ['date' => substr((string) $r->inspection_date, 0, 10), 'officer_id' => (int) $r->officer_id];
+            });
+
+        return $out;
     }
 
     /** What the downloads hold, for button labels and file names: "Block-wise", or "Schools" for one cluster. */

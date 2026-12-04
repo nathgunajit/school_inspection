@@ -189,7 +189,7 @@ if (el) {
         countsBox.innerHTML = `<div class="near-total" data-stat="schools">
             <span class="near-total-icon"><i class="bi bi-building"></i></span>
             <span class="near-total-body"><b>${num(c.schools)}</b><span>Total schools</span></span>
-            <span class="near-total-blank${blank ? ' is-warn' : ''}" data-stat="no_location" title="Schools without latitude / longitude are counted but not drawn on the map"><b>${num(blank)}</b><span>No Lat/Long</span></span></div>`;
+            <span class="near-total-blank${blank ? ' is-warn' : ''}" data-stat="no_location" title="Schools without latitude / longitude are counted but not drawn on the map"><b>${num(blank)}</b><span>Lat/Long Not Available</span></span></div>`;
         countsBox.hidden = false;
     }
 
@@ -361,7 +361,7 @@ if (el) {
         if (!cfg.gate || !results) return;
         const p = directions.position;
         results.querySelectorAll('[data-school-card]').forEach((a) => {
-            if (!a.dataset.lat) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> No map location · cannot be checked'); return; } // locked too (user decision)
+            if (!a.dataset.lat) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> Lat/Long Not Available'); return; } // locked too (user decision)
             if (!p) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> Turn on location to open'); return; }
             const d = haversineKm(p, [Number(a.dataset.lat), Number(a.dataset.lng)]);
             const r = Number(a.dataset.radius);

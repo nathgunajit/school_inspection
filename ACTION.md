@@ -3988,3 +3988,12 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `app/Services/CoverageReportService.php`: one `summaryRows($user, $f, $forPdf)` and `SUMMARY_HEADS` = Item, Value for both the PDF and the Excel Summary sheet (rows: Report period, Area, Schools in this area, Schools inspected, Not inspected, Coverage). Removed the "What it means" column, the "How it is counted" / "Colour bands" rows and `PDF_SUMMARY_HEADS` / `pdfSummaryRows()`. The Excel keeps counts as numbers.
 - `tests/Feature/CoverageReportTest.php` updated; FEATURE_NOTES.md (Coverage) updated.
 - Verified: `php artisan config:clear`, full `php artisan test`: 465 passed (6724 assertions).
+
+## 04-12-2026: Coverage school list, submitted-only downloads, Lat/Long wording, Today's list date, no New inspection for user managers
+- Coverage Report (Cluster user), Excel + PDF school list: columns Inspection Status (Inspected / Not inspected) and Last Visit Date (latest submitted inspection on or before the period end, any earlier date) + Last visited by (`CoverageReportService::CLUSTER_SCHOOL_HEADS`, `clusterSchoolRows()`, new `lastVisits()`).
+- My Inspections / Inspections in My Area PDF: submitted / unlocked only (`ReportController::exportQuery()`).
+- Find School: "No Lat/Long" and "No map location · cannot be checked" now read "Lat/Long Not Available" (`resources/js/near-schools.js`).
+- Today's Schools: heading "Schools for D, d M Y" always; each row "On the list since d M Y" (`resources/views/today/index.blade.php`).
+- Sidebar "New inspection" and phone "+" hidden for the State Admin, District Programmers and Block MIS (`resources/views/components/layouts/app.blade.php`).
+- Tests: `CoverageReportTest` (heads + new last-visit test), `ReportPdfTest` (drafts left out), `TodaySchoolsTest` (dates), new `SidebarNewInspectionTest`; FEATURE_NOTES.md.
+- Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 469 passed (6758 assertions).
