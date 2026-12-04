@@ -32,23 +32,21 @@
                 <span class="recent-icon"><i class="bi bi-check2-circle"></i></span>
                 <span class="recent-body"><span class="recent-label">Inspected</span><b class="recent-count">{{ number_format($counts['submitted']) }}</b><span class="recent-dates">{{ $fmtRange($period[0], $period[1]) }}</span></span>
             </div>
-            @foreach ($recent as $key => $c)
-                <a href="{{ $c['url'] }}" class="recent-card tone-{{ $c['tone'] }} {{ $c['active'] ? 'is-active' : '' }}" data-recent="{{ $key }}" @if ($c['active']) aria-current="true" @endif
-                   title="{{ $key === 'all' ? 'Show every inspection submitted (no date limit)' : 'Show the inspections submitted '.strtolower($c['label']).' ('.$c['dates'].')' }}">
-                    <span class="recent-icon"><i class="bi {{ $c['icon'] }}"></i></span>
-                    <span class="recent-body">
-                        <span class="recent-label">{{ $c['label'] }}</span>
-                        <b class="recent-count">{{ number_format($c['count']) }}</b>
-                        <span class="recent-dates">{{ $c['dates'] }}</span>
-                    </span>
-                </a>
-            @endforeach
+            @include('inspections.partials.recent-cards')
         </div>
     @else
-        <div id="flt-stats" class="row g-3 mb-3" data-filter-region>
-            <div class="col-4"><x-stat-card label="Drafts" :value="$counts['draft']" icon="bi-pencil-square" tone="warning" :href="route('inspections.mine', ['status' => 'draft'])" /></div>
-            <div class="col-4"><x-stat-card label="Submitted" :value="$counts['submitted']" icon="bi-send-check" tone="success" :href="route('inspections.mine', ['status' => 'submitted'])" /></div>
-            <div class="col-4"><x-stat-card label="This month" :value="$counts['month']" icon="bi-calendar-check" tone="primary" /></div>
+        {{-- 04-12-2026: one line of five cards: Drafts, Submitted (all dates), then Today / This week / This month (own submitted
+             inspections; a card sets From / To and filters the list) --}}
+        <div id="flt-stats" class="stats-line cols-5 mb-3" data-filter-region>
+            <a href="{{ route('inspections.mine', ['status' => 'draft']) }}" class="recent-card tone-warning {{ request('status') === 'draft' ? 'is-active' : '' }}" data-stat="drafts" title="Show your open drafts">
+                <span class="recent-icon"><i class="bi bi-pencil-square"></i></span>
+                <span class="recent-body"><span class="recent-label">Drafts</span><b class="recent-count">{{ number_format($counts['draft']) }}</b><span class="recent-dates">open</span></span>
+            </a>
+            <a href="{{ route('inspections.mine', ['status' => 'submitted']) }}" class="recent-card tone-slate {{ request('status') === 'submitted' && ! request('from') && ! request('to') ? 'is-active' : '' }}" data-stat="submitted" title="Show every inspection you submitted">
+                <span class="recent-icon"><i class="bi bi-send-check"></i></span>
+                <span class="recent-body"><span class="recent-label">Submitted</span><b class="recent-count">{{ number_format($counts['submitted']) }}</b><span class="recent-dates">all dates</span></span>
+            </a>
+            @include('inspections.partials.recent-cards')
         </div>
     @endif
 

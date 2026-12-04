@@ -118,4 +118,44 @@ class InspectionsAreaCardsTest extends TestCase
         // the PDF follows All
         $this->get(route('inspections.export-pdf', ['area', 'all' => 1]))->assertOk();
     }
+
+    /** 04-12-2026: My Inspections shows Drafts, Submitted, Today, This week and This month on one line (own submitted). */
+    public function test_my_inspections_today_and_week_cards(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $schools = School::where('cluster_id', $cluster->id)->orderBy('id')->take(3)->get();
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        $this->inspection($schools[0], $crcc, '2026-11-20');           // today
+        $this->inspection($schools[1], $crcc, '2026-11-17');           // this week
+        $this->inspection($schools[2], $crcc, '2026-11-05');           // this month
+        $this->inspection($schools[0], $crcc, '2026-10-28');           // last month
+        $this->inspection($schools[1], $crcc, '2026-11-19', 'draft');  // a draft: only in Drafts
+        $other = $this->officer(UserLevel::Block, $cluster, ['mobile' => '9123400003']);
+        $this->inspection($schools[2], $other, '2026-11-20');          // someone else's: never counted
+
+        $res = $this->actingAs($crcc)->get(route('inspections.mine'))->assertOk();
+        $cards = $res->viewData('recent');
+        $this->assertSame(['today', 'week', 'month'], array_keys($cards), 'no All card: Submitted covers every date');
+        $this->assertSame([1, 2, 3], [$cards['today']['count'], $cards['week']['count'], $cards['month']['count']]);
+        $this->assertSame(['draft' => 1, 'submitted' => 4], $res->viewData('counts'));
+        $this->assertFalse($cards['today']['active'] || $cards['week']['active'] || $cards['month']['active'], 'no dates: no card active');
+        $this->assertSame(5, $res->viewData('inspections')->total(), 'the list keeps every date');
+
+        $html = $res->getContent();
+        $line = substr($html, strpos($html, 'class="stats-line cols-5'), 6000);
+        foreach (['data-stat="drafts"', 'data-stat="submitted"', 'data-recent="today"', 'data-recent="week"', 'data-recent="month"'] as $card) {
+            $this->assertStringContainsString($card, $line);
+        }
+        $res->assertSee('16 Nov – 20 Nov');
+
+        // Today / This week open My Inspections with their dates, become active and filter the list
+        $this->assertStringContainsString(route('inspections.mine'), $cards['week']['url']);
+        $this->assertStringContainsString('from=2026-11-16', $cards['week']['url']);
+        $week = $this->get($cards['week']['url'])->assertOk();
+        $this->assertTrue($week->viewData('recent')['week']['active']);
+        $this->assertSame(3, $week->viewData('inspections')->total(), 'two submitted + the draft of the week');
+        $today = $this->get($cards['today']['url'])->assertOk();
+        $this->assertTrue($today->viewData('recent')['today']['active']);
+        $this->assertSame(1, $today->viewData('inspections')->total());
+    }
 }

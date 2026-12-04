@@ -3881,3 +3881,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Block MIS now approves Cluster registrations (as does the District Programmer), resets passwords and decides mobile changes for the Cluster officers of their block; District Programmer / Block MIS decide the mobile changes of the officers they manage; the area Location Master shows the Clusters tab (own district / block).
 - Files: `ApproverResolver`, `PermissionService`, `JurisdictionService` (`managesUser()` / `managedUsers()`), `Admin\UserController`, `Admin\MobileRequestController`, `Admin\LocationController`, `routes/web.php` (mobile-requests in the `manage_users` group), `layouts/app` (Mobile Changes link), `admin/users/show`, `profile`; tests `ModificationV16Test` (new `test_mobile_changes_are_decided_inside_the_area`), `ApprovalAndUserManagementTest`; CLAUDE.md demo table, FEATURE_NOTES V16.
 - Full suite 451 passed.
+
+## 04-12-2026 — My Inspections: Today and This week cards
+- Request: "My Inspections for cluster this week and today also display on card."
+- My Inspections (every officer level) now shows one line of five cards: Drafts, Submitted (all dates), Today, This week (Monday–today), This month: own submitted inspections, clickable (they set From / To and filter the list; the matching card is active). Replaces the Drafts / Submitted / This month stat cards.
+- Files: `ReportController` (`mine()` uses `recentCards()`, which now takes the route and `withAll`), `inspections/index.blade.php`, new `inspections/partials/recent-cards.blade.php` (shared with My Area), `app.scss` (`.stats-line.cols-5`, `warning` tone); `InspectionsAreaCardsTest::test_my_inspections_today_and_week_cards`; FEATURE_NOTES.
+- Full suite 452 passed; `npm run build` OK.

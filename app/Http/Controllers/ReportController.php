@@ -38,8 +38,10 @@ class ReportController extends Controller
             'counts' => [
                 'draft' => Inspection::where('officer_id', $user->id)->whereIn('status', ['draft', 'unlocked'])->count(),
                 'submitted' => Inspection::where('officer_id', $user->id)->where('status', 'submitted')->count(),
-                'month' => Inspection::where('officer_id', $user->id)->where('status', 'submitted')->where('inspection_date', '>=', now()->startOfMonth()->toDateString())->count(),
             ],
+            // 04-12-2026: Today / This week / This month cards (submitted), as on Inspections in My Area; a card sets From / To
+            'recent' => $this->recentCards(Inspection::where('officer_id', $user->id)->where('status', 'submitted'), $request,
+                $request->date('from')?->toDateString(), $request->date('to')?->toDateString(), 'inspections.mine', withAll: false),
         ] + $this->filterOptions($request));
     }
 
@@ -287,11 +289,11 @@ class ReportController extends Controller
     }
 
     /**
-     * 03-12-2026: the Today / This week (Monday–today) / This month cards of Inspections in My Area: submitted inspections
+     * 03-12-2026: the Today / This week (Monday–today) / This month cards of Inspections in My Area (and, 04-12-2026, My Inspections): submitted inspections
      * in each range with the page's other filters (area, officer, school, status), in one query. Each card links to its
      * range; the one equal to the current From / To is active.
      */
-    private function recentCards(Builder $base, Request $request, ?string $from, ?string $to): array
+    private function recentCards(Builder $base, Request $request, ?string $from, ?string $to, string $route = 'inspections.area', bool $withAll = true): array
     {
         // 03-12-2026: a 4th card, All (every submitted inspection, no date limit), counted in the same query
         $today = today();
@@ -311,9 +313,12 @@ class ReportController extends Controller
             'label' => $r[1], 'dates' => $r[2], 'icon' => $r[3], 'tone' => $r[4],
             'count' => (int) ($row->{$k} ?? 0),
             'from' => $r[0]->toDateString(), 'to' => $today->toDateString(),
-            'url' => route('inspections.area', ['from' => $r[0]->toDateString(), 'to' => $today->toDateString()] + $keep),
+            'url' => route($route, ['from' => $r[0]->toDateString(), 'to' => $today->toDateString()] + $keep),
             'active' => $from === $r[0]->toDateString() && $to === $today->toDateString(),
         ])->all();
+        if (! $withAll) { // 04-12-2026: My Inspections has its own Submitted (all dates) card
+            return $cards;
+        }
         $cards['all'] = [
             'label' => 'All', 'dates' => 'All dates', 'icon' => 'bi-calendar-range', 'tone' => 'indigo',
             'count' => (int) ($row->total ?? 0), 'from' => null, 'to' => null,
