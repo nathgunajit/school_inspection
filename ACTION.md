@@ -3887,3 +3887,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - My Inspections (every officer level) now shows one line of five cards: Drafts, Submitted (all dates), Today, This week (Monday–today), This month: own submitted inspections, clickable (they set From / To and filter the list; the matching card is active). Replaces the Drafts / Submitted / This month stat cards.
 - Files: `ReportController` (`mine()` uses `recentCards()`, which now takes the route and `withAll`), `inspections/index.blade.php`, new `inspections/partials/recent-cards.blade.php` (shared with My Area), `app.scss` (`.stats-line.cols-5`, `warning` tone); `InspectionsAreaCardsTest::test_my_inspections_today_and_week_cards`; FEATURE_NOTES.
 - Full suite 452 passed; `npm run build` OK.
+
+## 04-12-2026 — Find School: the "Schools near you" map grows with the screen
+- Request: "Find School layout map display for the screen wise increase for responsive."
+- `resources/scss/app.scss`: `.near-map` was 420 px fixed (md up) / clamp(260px, 42vh, 380px) on phones; now mobile-first steps per breakpoint, each `clamp(floor, vh, cap)`: phone 260–360 (45vh), sm 300–420 (48vh), md 340–480 (50vh), lg 380–560 (55vh), xl 420–640 (58vh), xxl 460–720 (62vh); landscape phones 70vh. No JS change (Leaflet `ResizeObserver` in `map-common.js`). FEATURE_NOTES Find School.
+- Checked in headless Edge with the built CSS: 390×844 → 338 px, 844×390 landscape → 209 px, 768×1024 → 420, 1366×768 → 420, 1920×1080 → 613, 2560×1440 → 720. Full suite 452 passed; `npm run build` OK.
