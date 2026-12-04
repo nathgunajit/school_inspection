@@ -22,7 +22,20 @@ use Illuminate\Support\Facades\Storage;
 /** Inspection lists, single report view and PDF downloads (PRD 11; the Excel export was removed on 25-11-2026). */
 class ReportController extends Controller
 {
+    /** 04-12-2026: columns of the My Inspections / Inspections in My Area PDF. */
+    public const LIST_PDF_HEADS = ['Sl', 'Inspection ID', 'School', 'UDISE Code', 'Block', 'Cluster', 'Officer', 'Status', 'Submitted Date', 'Distance from school'];
+
     public function __construct(private JurisdictionService $j) {}
+
+    /** Distance between where the inspection was started (else submitted) and the school, e.g. "350 m" / "1.2 km". */
+    public static function distanceText(Inspection $i): string
+    {
+        $d = $i->start_lat !== null
+            ? $i->distanceFromSchool($i->start_lat, $i->start_lng)
+            : $i->distanceFromSchool($i->submit_lat, $i->submit_lng);
+
+        return $d === null ? 'Not Available' : ($d < 1000 ? $d.' m' : round($d / 1000, 1).' km');
+    }
 
     public function mine(Request $request)
     {
@@ -164,27 +177,17 @@ class ReportController extends Controller
         }
         MasterPdf::prepare();
 
-        $area = $mode === 'area';
-        $headings = ['Sl', 'Inspection ID', 'Date', 'UDISE Code', 'School', 'Cluster', 'Block'];
-        if ($area) {
-            $headings[] = 'Officer';
-        }
-        array_push($headings, 'Status', 'Absentees', 'Classrooms', 'Photos', 'Submitted at');
+        // 04-12-2026 (user request): the same columns for My Inspections and Inspections in My Area
+        $headings = self::LIST_PDF_HEADS;
 
         $rows = [];
-        $query->with(['school:id,udise_code,name', 'officer:id,name', 'block:id,name,code', 'cluster:id,name,code'])
-            ->withCount(['absentTeachers', 'classroomObservations', 'photos'])
+        $query->with(['school:id,udise_code,name,latitude,longitude', 'officer:id,name', 'block:id,name,code', 'cluster:id,name,code'])
             ->orderBy('inspection_date')->orderBy('id')
-            ->chunk(500, function ($list) use (&$rows, $area) {
+            ->chunk(500, function ($list) use (&$rows) {
                 foreach ($list as $i) {
-                    $row = [count($rows) + 1, $i->inspection_no ?? '—', $i->inspection_date->format('d-m-Y'), $i->school?->udise_code, $i->school?->name,
-                        $i->cluster?->label, $i->block?->label];
-                    if ($area) {
-                        $row[] = $i->officer?->name;
-                    }
-                    array_push($row, $i->status->label(), $i->absent_teachers_count, $i->classroom_observations_count, $i->photos_count,
-                        $i->submitted_at?->format('d-m-Y H:i') ?? '—');
-                    $rows[] = $row;
+                    $rows[] = [count($rows) + 1, $i->inspection_no ?? '—', $i->school?->name, $i->school?->udise_code,
+                        $i->block?->label, $i->cluster?->label, $i->officer?->name, $i->status->label(),
+                        $i->submitted_at?->format('d-m-Y') ?? '—', self::distanceText($i)];
                 }
             });
 

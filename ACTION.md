@@ -4003,3 +4003,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `app/Services/CoverageReportService.php`: `export()` ends with a "Schools" sheet (every school of the area: UDISE, School, Cluster, Block, District, Inspection Status, Last Visit Date; `SCHOOL_LIST_HEADS`) for district / block / state views; a cluster view has only Summary + "Schools of the cluster" (already every school). `schoolsForExport()` adds the last visit date (one grouped query, `InspectionVisibility` applied, up to the period end).
 - Tests: `ModificationV14FollowUpTest` (sheet titles), `CoverageReportTest` (headings, inspected + not inspected rows); FEATURE_NOTES.md.
 - Verified: `php artisan config:clear` + full `php artisan test`: 469 passed (6760 assertions).
+
+## 04-12-2026: Inspections list PDF columns; "New inspection" back for all but the State Admin
+- User request: My Inspections / Inspections in My Area PDF shows Inspection ID, School, UDISE Code, Block, Cluster, Officer, Status, Submitted Date, Distance from the school; the sidebar "+ New Inspection" as before for every user except the State Admin.
+- `app/Http/Controllers/ReportController.php`: `LIST_PDF_HEADS` (same for both modes), `distanceText()` (start point, else submit point, to the school; "m" / "km", "Not Available"); Date, Absentees, Classrooms, Photos removed; school coordinates eager-loaded.
+- `resources/views/components/layouts/app.blade.php`: sidebar CTA and phone "+" hidden only for `isStateAdmin()` (District Programmer and Block MIS get them again).
+- Tests: `ReportPdfTest::test_list_pdf_columns_and_distance`, `SidebarNewInspectionTest` rewritten; FEATURE_NOTES.md.
+- Verified: `php artisan config:clear` + full `php artisan test`: 470 passed (6768 assertions).

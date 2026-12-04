@@ -67,6 +67,30 @@ class ReportPdfTest extends TestCase
         }
     }
 
+    /** 04-12-2026 (user request): the list PDF columns, with the distance between the inspection and the school. */
+    public function test_list_pdf_columns_and_distance(): void
+    {
+        $this->assertSame(['Sl', 'Inspection ID', 'School', 'UDISE Code', 'Block', 'Cluster', 'Officer', 'Status', 'Submitted Date', 'Distance from school'],
+            \App\Http\Controllers\ReportController::LIST_PDF_HEADS);
+
+        $officer = $this->officer(UserLevel::Cluster);
+        $school = $this->schoolIn($officer->currentJurisdiction->cluster);
+        $school->update(['latitude' => 26.0, 'longitude' => 91.0]);
+        $i = $this->submitted($officer, $school);
+        $text = fn () => \App\Http\Controllers\ReportController::distanceText($i->fresh('school'));
+
+        $i->forceFill(['start_lat' => 26.003, 'start_lng' => 91.0])->save();          // ~334 m
+        $this->assertMatchesRegularExpression('/^3\d\d m$/', $text());
+        $i->forceFill(['start_lat' => 26.02, 'start_lng' => 91.0])->save();           // ~2.2 km
+        $this->assertSame('2.2 km', $text());
+        $i->forceFill(['start_lat' => null, 'start_lng' => null, 'submit_lat' => 26.0, 'submit_lng' => 91.0])->save();
+        $this->assertSame('0 m', $text());
+        $i->forceFill(['submit_lat' => null, 'submit_lng' => null])->save();
+        $this->assertSame('Not Available', $text());
+
+        $this->assertPdf($this->actingAs($officer)->get(route('inspections.export-pdf', ['mine', 'all' => 1])));
+    }
+
     public function test_coverage_pdf_follows_the_view_and_is_capped(): void
     {
         $officer = $this->officer(UserLevel::Cluster);

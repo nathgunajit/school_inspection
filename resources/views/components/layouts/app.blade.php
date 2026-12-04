@@ -82,8 +82,8 @@
         <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none">School Inspection<small>Samagra Shiksha Axom</small></a>
         <button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>
     </div>
-    {{-- 04-12-2026 (user request): no "New inspection" button for the State Admin, District Programmers and Block MIS --}}
-    @if ($u->can('conduct_inspections') && ! $u->isUserManager())
+    {{-- 04-12-2026 (user request): "New inspection" for everyone who inspects, except the State Admin --}}
+    @if ($u->can('conduct_inspections') && ! $u->isStateAdmin())
         <div class="sidebar-cta">
             <a href="{{ route('schools.index') }}" class="btn-new" title="New inspection" data-mini-tip><i class="bi bi-plus-lg"></i><span>New inspection</span></a>
         </div>
@@ -222,7 +222,7 @@
     @can('own_lists'){{-- 03-12-2026: not for the State Admin --}}
     <a href="{{ route('inspections.mine') }}" class="{{ request()->routeIs('inspections.mine') ? 'active' : '' }}"><i class="bi bi-clipboard-check"></i>My Visits</a>
     @endcan
-    @unless ($u->isUserManager()){{-- 04-12-2026: as the sidebar button --}}
+    @unless ($u->isStateAdmin()){{-- 04-12-2026: as the sidebar button (hidden for the State Admin only) --}}
     <a href="{{ route('schools.index') }}" class="fab" aria-label="New inspection"><i class="bi bi-plus-lg"></i></a>
     @endunless
     @can('view_reports')
