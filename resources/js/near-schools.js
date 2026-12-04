@@ -21,7 +21,7 @@ const el = document.getElementById('nearMap');
 if (el) {
     const cfg = JSON.parse(el.dataset.config);
     const map = createMap(el, cfg);
-    const directions = createDirections(map, { ...cfg, meIcon: 'person' });
+    const directions = createDirections(map, cfg);
     const status = document.getElementById('nearStatus');
     const countsBox = document.getElementById('nearCounts');
     const touch = window.matchMedia('(hover: none)').matches;

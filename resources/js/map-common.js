@@ -160,7 +160,7 @@ function locationError(err) {
 }
 
 /**
- * Adds a "My location" button to the map and keeps the officer's position (blue dot + accuracy circle).
+ * Adds a "My location" button to the map and keeps the officer's position (person badge + accuracy circle).
  * routeTo() draws the road route to a school. onChange(position) runs whenever the position changes.
  */
 export function createDirections(map, cfg = {}) {
@@ -184,8 +184,9 @@ export function createDirections(map, cfg = {}) {
         const acc = Math.min(p.coords.accuracy || 0, 5000);
         if (!dot) {
             ring = L.circle(pos, { radius: acc, color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.1, interactive: false }).addTo(map);
-            // 01-12-2026: cfg.meIcon = 'person' draws a person badge (Find School map) instead of the blue dot
-            dot = (cfg.meIcon === 'person'
+            // 01-12-2026: a person badge on the Find School map; 04-12-2026 (user request "human icon current location on map"):
+            // on every map (Map View, school page, Find School). cfg.meIcon = 'dot' keeps the old blue dot.
+            dot = (cfg.meIcon !== 'dot'
                 ? L.marker(pos, { icon: L.divIcon({ className: '', html: '<span class="si-me"><i class="bi bi-person-standing"></i></span>', iconSize: [36, 36], iconAnchor: [18, 18] }), zIndexOffset: 1000, keyboard: false })
                 : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })).bindTooltip('You are here').addTo(map);
         } else {

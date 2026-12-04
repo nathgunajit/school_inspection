@@ -4139,3 +4139,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - User request: hide the banner "Slow internet connection. Pages may take longer to load; your answers are still saved."
 - Files: `resources/js/network-status.js` (slow state, its connection checks and the dismiss key removed; offline / Back online kept; the slow-network page splash unchanged).
 - Verification: `npm run build`. Chromium with 2G emulated (CDP): no banner; offline shows the offline banner; back online shows "Back online" and hides after 3 s.
+
+## 04-12-2026: Person icon for "My location" on every map
+- User request: human icon for the current location on the map.
+- Files: `resources/js/map-common.js` (`createDirections()` draws the person badge `.si-me` by default; `cfg.meIcon = 'dot'` keeps the old blue dot), `resources/js/near-schools.js` (no longer needs `meIcon: 'person'`). Map View, the school page map and Find School now show the same pulsing blue person badge with the accuracy circle.
+- Verification: `npm run build`. Chromium with a simulated GPS position, Map View as a District officer: My location shows one person badge, no console errors.
