@@ -23,18 +23,18 @@ use Illuminate\Support\Facades\Storage;
 class ReportController extends Controller
 {
     /** 04-12-2026: columns of the My Inspections / Inspections in My Area PDF. */
-    public const LIST_PDF_HEADS = ['Sl', 'Inspection ID', 'School', 'UDISE Code', 'Block', 'Cluster', 'Officer', 'Status', 'Submitted Date', 'Distance from school'];
+    public const LIST_PDF_HEADS = ['Sl', 'Inspection ID', 'School', 'UDISE Code', 'Block', 'Cluster', 'Officer', 'Status', 'Submitted Date', 'Inspection Location Distance (KM)'];
 
     public function __construct(private JurisdictionService $j) {}
 
-    /** Distance between where the inspection was started (else submitted) and the school, e.g. "350 m" / "1.2 km". */
+    /** Distance in km (2 decimals, e.g. "0.35") between where the inspection was started (else submitted) and the school. */
     public static function distanceText(Inspection $i): string
     {
         $d = $i->start_lat !== null
             ? $i->distanceFromSchool($i->start_lat, $i->start_lng)
             : $i->distanceFromSchool($i->submit_lat, $i->submit_lng);
 
-        return $d === null ? 'Not Available' : ($d < 1000 ? $d.' m' : round($d / 1000, 1).' km');
+        return $d === null ? 'Not Available' : number_format($d / 1000, 2);
     }
 
     public function mine(Request $request)

@@ -4010,3 +4010,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `resources/views/components/layouts/app.blade.php`: sidebar CTA and phone "+" hidden only for `isStateAdmin()` (District Programmer and Block MIS get them again).
 - Tests: `ReportPdfTest::test_list_pdf_columns_and_distance`, `SidebarNewInspectionTest` rewritten; FEATURE_NOTES.md.
 - Verified: `php artisan config:clear` + full `php artisan test`: 470 passed (6768 assertions).
+
+## 04-12-2026: Inspections list PDF, "Inspection Location Distance (KM)"
+- User request: rename the PDF column "Distance from school" to "Inspection Location Distance (KM)".
+- `app/Http/Controllers/ReportController.php`: `LIST_PDF_HEADS` renamed; `distanceText()` gives km with 2 decimals ("0.33"), "Not Available" unchanged.
+- Tests: `ReportPdfTest::test_list_pdf_columns_and_distance`; FEATURE_NOTES.md.
+- Verified: `php artisan config:clear` + full `php artisan test`: 470 passed (6768 assertions).

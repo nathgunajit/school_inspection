@@ -70,7 +70,7 @@ class ReportPdfTest extends TestCase
     /** 04-12-2026 (user request): the list PDF columns, with the distance between the inspection and the school. */
     public function test_list_pdf_columns_and_distance(): void
     {
-        $this->assertSame(['Sl', 'Inspection ID', 'School', 'UDISE Code', 'Block', 'Cluster', 'Officer', 'Status', 'Submitted Date', 'Distance from school'],
+        $this->assertSame(['Sl', 'Inspection ID', 'School', 'UDISE Code', 'Block', 'Cluster', 'Officer', 'Status', 'Submitted Date', 'Inspection Location Distance (KM)'],
             \App\Http\Controllers\ReportController::LIST_PDF_HEADS);
 
         $officer = $this->officer(UserLevel::Cluster);
@@ -80,11 +80,11 @@ class ReportPdfTest extends TestCase
         $text = fn () => \App\Http\Controllers\ReportController::distanceText($i->fresh('school'));
 
         $i->forceFill(['start_lat' => 26.003, 'start_lng' => 91.0])->save();          // ~334 m
-        $this->assertMatchesRegularExpression('/^3\d\d m$/', $text());
+        $this->assertSame('0.33', $text());
         $i->forceFill(['start_lat' => 26.02, 'start_lng' => 91.0])->save();           // ~2.2 km
-        $this->assertSame('2.2 km', $text());
+        $this->assertSame('2.22', $text());
         $i->forceFill(['start_lat' => null, 'start_lng' => null, 'submit_lat' => 26.0, 'submit_lng' => 91.0])->save();
-        $this->assertSame('0 m', $text());
+        $this->assertSame('0.00', $text());
         $i->forceFill(['submit_lat' => null, 'submit_lng' => null])->save();
         $this->assertSame('Not Available', $text());
 
