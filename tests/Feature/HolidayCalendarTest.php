@@ -307,12 +307,13 @@ class HolidayCalendarTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('Notices &amp; orders sent', false);
     }
 
-    /** Menu order: Map View right after Schools (01-12-2026), Notices & Orders after Reports; the dashboard has the calendar and notices rail. */
+    /** Menu order: Notices & Orders after Reports; Map View is not in the sidebar (04-12-2026, dashboard button only); the dashboard has the calendar and notices rail. */
     public function test_sidebar_lists_notices_after_map_view(): void
     {
         $u = $this->officer(UserLevel::District, Cluster::orderBy('id')->first());
         $this->actingAs($u)->get(route('dashboard'))->assertOk()
-            ->assertSeeInOrder(['Schools', 'Map View', 'Inspections', 'Reports', 'Notices &amp; Orders', 'Inspection Schedules'], false)
+            ->assertSeeInOrder(['Schools', 'Inspections', 'Reports', 'Notices &amp; Orders', 'Inspection Schedules'], false)
+            ->assertDontSee('href="'.route('map.index').'"', false)->assertSee('data-map-view', false)
             ->assertDontSee('Upcoming holidays')->assertSee('Notices &amp; orders', false)->assertSee('dash-hero-pill', false);
 
         // 25-11-2026: merged items switch through tabs; Users / Masters & Admin fold away

@@ -3968,3 +3968,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Request: "for all user only one notification icon, if more than one merge in one notification icon display all notification". The bell was already the only icon for every user since 08489e5; the one remaining waiting item outside it, pending **mobile number change requests** (user managers), is now a bell row and part of the total.
 - New `app/Support/MobileRequestCount.php` (cached 60 s, version bumped by `MobileChangeRequest` saved / deleted); layout bell row `data-bell-row="mobile"`, `data-bell-mobile`, total; sidebar Mobile Changes / Users badges; `AlertController::count()` `mobile`; `alert-badge.js` `mobile` + "You're all caught up" when nothing waits; SCSS `.alert-ico.is-mobile`.
 - Tests: `TopbarNotificationsTest` + every user type (State Admin, State, District, District Programmer, Block, Block MIS, Cluster) has exactly one top-bar icon; mobile row, JSON count, drop after a decision, none for a Cluster officer. QueryBudget unchanged (admin 28 / 29, DP 32 / 33, Block MIS 29 / 30).
+
+## 04-12-2026 — Map View removed from the sidebar
+- Request: "Map View Sidebar menu hide". The `Map View` entry of `$nav` in `resources/views/components/layouts/app.blade.php` is removed (comment left). The page, route and `view_reports` permission are unchanged; it opens from the dashboard "Map view" button, the Rating report "Map view" button and the school page Map link.
+- `HolidayCalendarTest::test_sidebar_lists_notices_after_map_view`: menu order without Map View, no sidebar link to `map.index`, the dashboard button is there. FEATURE_NOTES Map View note.
+- Verified: `php artisan config:clear` + full `php artisan test`: 465 passed.

@@ -30,7 +30,7 @@
         ['Dashboard', 'dashboard', 'bi-grid-1x2', 'dashboard', null],
         \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('own_lists')] : null, // V14 item 5; 01-12-2026: hidden when the module is off; 04-12-2026: not for the State Admin (no list of their own)
         ['Schools', 'schools.index', 'bi-buildings', ['schools.index', 'schools.show', 'schools.blank-form', 'schools.mine*'], $can('conduct_inspections')], // Find School | My Schools
-        ['Map View', 'map.index', 'bi-map', 'map.*', $can('view_reports')], // right after Schools since 01-12-2026
+        // 04-12-2026 (user request): Map View is no longer in the sidebar; it opens from the dashboard "Map view" button
         ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], $can('conduct_inspections', 'view_reports')], // Mine | In My Area
         ['Reports', $u->can('view_reports') ? 'reports.coverage' : 'reports.ratings', 'bi-bar-chart-line', ['reports.coverage', 'reports.coverage.export*', 'reports.ratings*', 'reports.network*', 'reports.ranking*'], $can('view_reports', 'state_admin')], // Coverage | Rating (State Admin) | Network Issues
         ['Notices & Orders', 'notices.index', 'bi-megaphone', 'notices.*', null], // V14 item 1 (after Reports since 01-12-2026)
