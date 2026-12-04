@@ -9,7 +9,8 @@
 @php
     $p = $ch['period'];
     $g = $ch['graph'];
-    $section = fn ($icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-icon"><i class="bi '.$icon.'"></i></span><h2>'.e($title).'</h2><span class="dash-section-hint">'.e($hint).'</span></header>';
+    // 05-12-2026 (user request "all section titles clean and elegant"): the State Admin's badge style, the icon only
+    $section = fn ($icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-badge"><i class="bi '.$icon.'"></i></span><div class="dash-section-text"><h2>'.e($title).'</h2><p class="dash-section-hint">'.e($hint).'</p></div></header>';
 @endphp
 <div class="dash-admin dash-mis" data-admin-charts>
 

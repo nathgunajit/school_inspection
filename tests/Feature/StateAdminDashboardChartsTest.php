@@ -295,7 +295,9 @@ class StateAdminDashboardChartsTest extends TestCase
         // the State Admin: districts, status donut, cluster coverage (04-12-2026, later: no 10 lowest clusters)
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
             ->assertSeeInOrder(['data-section="overview"', 'data-section="districts"'], false)
-            ->assertSee('District-wise inspection')->assertDontSee('data-chart="dash-lowest"', false);
+            ->assertSee('District-wise inspection')->assertDontSee('data-chart="dash-lowest"', false)
+            ->assertSee('area-card is-grid', false)->assertSee('class="area-key"', false) // 05-12-2026: the clean grid
+            ->assertSee('<span class="dash-section-badge"><i class="bi bi-speedometer2"></i><b>01</b></span>', false); // 05-12-2026: badge titles
         foreach (['dash-areas', 'dash-status', 'dash-cluster-cov', 'dash-network'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
@@ -311,7 +313,7 @@ class StateAdminDashboardChartsTest extends TestCase
 
         // a district drills into its blocks, a block into its clusters (AJAX card); a district outside the rows is ignored
         $districtId = $cluster->block->district_id;
-        $a = $this->get(route('dashboard.top', ['areas', 'district_id' => $districtId]))->assertOk()->assertSee('data-chart="dash-areas"', false)->viewData('a');
+        $a = $this->get(route('dashboard.top', ['areas', 'district_id' => $districtId]))->assertOk()->assertSee('data-chart="dash-areas"', false)->assertSee('area-card is-grid', false)->viewData('a');
         $this->assertSame('block', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('district_id', $districtId)->where('status', 'active')->distinct()->pluck('block_id')->all(), array_column($a['rows'], 'id'));
         $a = $this->get(route('dashboard.top', ['areas', 'district_id' => $districtId, 'block_id' => $cluster->block_id]))->viewData('a');
@@ -323,7 +325,8 @@ class StateAdminDashboardChartsTest extends TestCase
         $dp = $this->districtProgrammer($cluster);
         $res = $this->actingAs($dp)->get(route('dashboard'))->assertOk()
             ->assertSee('data-admin-charts', false)->assertDontSee('class="dash-hero"', false)
-            ->assertSee('Schools in your district')->assertSee('Block-wise inspection');
+            ->assertSee('Schools in your district')->assertSee('Block-wise inspection')
+            ->assertDontSee('area-card is-grid', false)->assertSee('class="dash-section-badge"', false); // the list layout stays; the same title style
         $a = $res->viewData('charts')['areas'];
         $this->assertSame('block', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('district_id', $districtId)->where('status', 'active')->distinct()->pluck('block_id')->all(), array_column($a['rows'], 'id'));

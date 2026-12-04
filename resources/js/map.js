@@ -17,7 +17,7 @@ if (el) {
     const map = createMap(el, cfg);
 
     /* ---- 04-12-2026 (user request "attractive layer"): base maps (Street / Light / Satellite / Terrain), from the panel
-       buttons or the layer control on the map; the choice is remembered in localStorage si-map-base-v2 ---- */
+       buttons or the layer control on the map; since 05-12-2026 not remembered: it always opens on Terrain ---- */
     const bases = {};
     Object.entries(cfg.layers || {}).forEach(([key, l]) => {
         // 04-12-2026 (later): Google layers use the subdomains mt0–mt3 (Leaflet's default is a, b, c)
@@ -40,7 +40,6 @@ if (el) {
     const baseChosen = (key) => {
         baseNow = key;
         paintBase(key);
-        try { localStorage.setItem('si-map-base-v2', key); } catch { /* private mode */ }
     };
     const setBase = (key) => {
         if (!bases[key] || key === baseNow) return;
@@ -49,11 +48,9 @@ if (el) {
         baseChosen(key);
     };
     if (baseKeys.length) {
-        let saved = null;
-        try { saved = localStorage.getItem('si-map-base-v2'); } catch { /* private mode */ }
-        // 05-12-2026 (user request): Terrain by default (cfg.defaultLayer, else OpenTopoMap); the key became si-map-base-v2 so
-        // everyone opens on Terrain once, then their own choice is remembered again
-        const first = [saved, cfg.defaultLayer, 'terrain'].find((k) => k && bases[k]) || baseKeys[0];
+        // 05-12-2026 (later, user request "Map View default only Terrain"): always opens on Terrain (cfg.defaultLayer, else
+        // OpenTopoMap); another base map picked from the Layers button lasts for this visit only (nothing remembered)
+        const first = [cfg.defaultLayer, 'terrain'].find((k) => k && bases[k]) || baseKeys[0];
         bases[first].addTo(map);
         baseNow = first;
         paintBase(first);
