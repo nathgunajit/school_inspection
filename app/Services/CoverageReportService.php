@@ -338,12 +338,14 @@ class CoverageReportService
         $schools = (clone $this->schoolQuery($user, $f))->orderBy('schools.name')->get(['schools.id', 'schools.udise_code', 'schools.name', 'schools.cluster_id']);
         $officerIds = collect($data['schools'])->pluck('last_officer')->filter()->unique();
         $officers = User::whereIn('id', $officerIds)->pluck('name', 'id');
+        $counts = $this->visitCounts($user, $f);
 
-        return $schools->map(function (School $s) use ($data, $officers) {
+        return $schools->map(function (School $s) use ($data, $officers, $counts) {
             $v = $data['schools'][$s->id] ?? null;
 
             return [
                 'school' => $s,
+                'visits' => $counts[$s->id] ?? ['week' => 0, 'month' => 0, 'year' => 0],
                 'last' => $v['last'] ?? null,
                 'last_officer' => isset($v['last_officer']) ? ($officers[$v['last_officer']] ?? null) : null,
                 'inspected' => $v !== null,
@@ -431,7 +433,8 @@ class CoverageReportService
     }
 
     /** 04-12-2026 (user request): Inspection Status + Last Visit Date (the latest visit ever, not only in the period). */
-    public const CLUSTER_SCHOOL_HEADS = ['Sl.', 'UDISE', 'School', 'Inspection Status', 'Last Visit Date', 'Last visited by'];
+    /** 04-12-2026 (user request): + visits this week / this month / this year (as of today). */
+    public const CLUSTER_SCHOOL_HEADS = ['Sl.', 'UDISE', 'School', 'Inspection Status', 'Visits this week', 'Visits this month', 'Visits this year', 'Last Visit Date', 'Last visited by'];
 
     /** The selected cluster's schools (not inspected first), in the CLUSTER_SCHOOL_HEADS order. */
     private function clusterSchoolRows(User $user, array $f): array
@@ -443,8 +446,50 @@ class CoverageReportService
             $v = $visits[$r['school']->id] ?? null;
 
             return [$i + 1, $r['school']->udise_code, $r['school']->name, $r['inspected'] ? 'Inspected' : 'Not inspected',
+                $r['visits']['week'], $r['visits']['month'], $r['visits']['year'],
                 $v ? Carbon::parse($v['date'])->format('d-m-Y') : '—', $v ? ($officers[$v['officer_id']] ?? '—') : '—'];
         })->all();
+    }
+
+    /** 04-12-2026: the dates the visit counts start from (as of today): this week (Monday), this month, this year. */
+    public static function visitWindows(): array
+    {
+        $today = now()->startOfDay();
+
+        return ['week' => $today->copy()->startOfWeek(Carbon::MONDAY), 'month' => $today->copy()->startOfMonth(), 'year' => $today->copy()->startOfYear(), 'today' => $today];
+    }
+
+    /**
+     * 04-12-2026 (user request): per school, how many submitted (or unlocked) inspections the viewer may see were made
+     * this week, this month and this year, as of today (whatever period the report shows). One grouped query.
+     * [school id => ['week' => n, 'month' => n, 'year' => n]]
+     */
+    private function visitCounts(User $user, array $f): array
+    {
+        $key = 'visits|'.$user->id.'|'.md5(json_encode($f));
+        if (isset($this->memo[$key])) {
+            return $this->memo[$key];
+        }
+        $w = self::visitWindows();
+        $d = fn (Carbon $c) => $c->toDateString();
+        $out = [];
+        (clone $this->schoolQuery($user, $f))->toBase()
+            ->join('inspections', 'inspections.school_id', '=', 'schools.id')
+            ->tap(fn ($q) => \App\Support\InspectionVisibility::apply($q, $user))
+            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
+            ->where('inspections.inspection_date', '>=', $d($w['week']->min($w['year'])))
+            ->where('inspections.inspection_date', '<', $d($w['today']->copy()->addDay())) // works for date and datetime storage
+            ->selectRaw('inspections.school_id,
+                sum(case when inspections.inspection_date >= ? then 1 else 0 end) as w,
+                sum(case when inspections.inspection_date >= ? then 1 else 0 end) as m,
+                sum(case when inspections.inspection_date >= ? then 1 else 0 end) as y', [$d($w['week']), $d($w['month']), $d($w['year'])])
+            ->groupBy('inspections.school_id')
+            ->get()
+            ->each(function ($r) use (&$out) {
+                $out[$r->school_id] = ['week' => (int) $r->w, 'month' => (int) $r->m, 'year' => (int) $r->y];
+            });
+
+        return $this->memo[$key] = $out;
     }
 
     /**

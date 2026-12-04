@@ -321,7 +321,7 @@ class CoverageReportTest extends TestCase
         $sheets = collect($svc->export($admin, $this->filters($admin, ['type' => 'monthly', 'ref' => '2026-11-10']))->sheets());
         $this->assertSame(CoverageReportService::AREA_HEADS, $sheets[1]->headings());
         $this->assertSame(['Sl.', 'Area', 'Parent', 'Total schools', 'Schools inspected', 'Not inspected', 'Coverage %', 'Band', 'Last inspection'], CoverageReportService::AREA_HEADS);
-        $this->assertSame(['Sl.', 'UDISE', 'School', 'Inspection Status', 'Last Visit Date', 'Last visited by'], CoverageReportService::CLUSTER_SCHOOL_HEADS);
+        $this->assertSame(['Sl.', 'UDISE', 'School', 'Inspection Status', 'Visits this week', 'Visits this month', 'Visits this year', 'Last Visit Date', 'Last visited by'], CoverageReportService::CLUSTER_SCHOOL_HEADS);
         $this->assertSame(['UDISE', 'School', 'Cluster', 'Block', 'District', 'Inspection Status', 'Last Visit Date'], $sheets->last()->headings());
         // 04-12-2026 (user request): inspected and not inspected schools in the same list
         $list = collect($sheets->last()->array())->keyBy(1);
@@ -349,13 +349,42 @@ class CoverageReportTest extends TestCase
         $sheet = collect($svc->export($o, $f)->sheets())[1];
         $this->assertSame(CoverageReportService::CLUSTER_SCHOOL_HEADS, $sheet->headings());
         $rows = collect($sheet->array())->keyBy(2);
-        $this->assertSame(['Inspected', '10-11-2026', $o->name], array_slice($rows[$s1->name], 3));
-        $this->assertSame(['Not inspected', '15-09-2026', $o->name], array_slice($rows[$s2->name], 3));
-        $this->assertSame(['Not inspected', '—', '—'], array_slice($rows[$s3->name], 3));
+        // today is Fri 20-11-2026: week from Mon 16-11, month from 01-11, year from 01-01; the December visit is in the future
+        $this->assertSame(['Inspected', 0, 1, 1, '10-11-2026', $o->name], array_slice($rows[$s1->name], 3));
+        $this->assertSame(['Not inspected', 0, 0, 1, '15-09-2026', $o->name], array_slice($rows[$s2->name], 3));
+        $this->assertSame(['Not inspected', 0, 0, 0, '—', '—'], array_slice($rows[$s3->name], 3));
 
         $pdf = collect($svc->pdfSections($o, $f))->last();
         $this->assertSame(CoverageReportService::CLUSTER_SCHOOL_HEADS, $pdf['headings']);
-        $this->assertSame('15-09-2026', collect($pdf['rows'])->keyBy(2)[$s2->name][4]);
+        $this->assertSame('15-09-2026', collect($pdf['rows'])->keyBy(2)[$s2->name][7]);
+    }
+
+    /** 04-12-2026 (user request): visits per school this week, this month and this year, as of today, whatever the period. */
+    public function test_cluster_school_list_counts_visits_this_week_month_year(): void
+    {
+        [$s1, $s2, $s3] = $this->schools();
+        $o = $this->officer(UserLevel::Cluster, $this->north);
+        $other = $this->officer(UserLevel::Block, $this->north);
+        foreach (['2026-11-20', '2026-11-17', '2026-11-05', '2026-03-02', '2025-12-30'] as $d) {
+            $this->visit($s1, $o, $d);                         // today, this week, this month, this year, last year
+        }
+        $this->visit($s2, $o, '2026-11-18', 'draft');          // a draft never counts
+        $this->visit($s2, $other, '2026-11-19');                // a Block officer's visit: hidden from the Cluster officer
+        $svc = app(CoverageReportService::class);
+
+        // the period picked (October) does not change the counts
+        $rows = collect($svc->export($o, $this->filters($o, ['type' => 'monthly', 'ref' => '2026-10-10']))->sheets()[1]->array())->keyBy(2);
+        $this->assertSame([2, 3, 4], array_slice($rows[$s1->name], 4, 3));
+        $this->assertSame([0, 0, 0], array_slice($rows[$s2->name], 4, 3));
+        $this->assertSame([0, 0, 0], array_slice($rows[$s3->name], 4, 3));
+
+        // the Block officer sees their own visit
+        $f = $this->filters($other, ['cluster_id' => $this->north->id]);
+        $this->assertSame([1, 1, 1], array_slice(collect($svc->export($other, $f)->sheets()[1]->array())->keyBy(2)[$s2->name], 4, 3));
+
+        $this->actingAs($o)->get(route('reports.coverage'))->assertOk()
+            ->assertSeeInOrder(['Visits this week', 'Visits this month', 'Visits this year', 'Last inspection'])
+            ->assertSee('week from Mon 16 Nov, month of Nov 2026, year 2026');
     }
 
     public function test_excel_export_and_permissions(): void

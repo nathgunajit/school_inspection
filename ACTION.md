@@ -4016,3 +4016,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `app/Http/Controllers/ReportController.php`: `LIST_PDF_HEADS` renamed; `distanceText()` gives km with 2 decimals ("0.33"), "Not Available" unchanged.
 - Tests: `ReportPdfTest::test_list_pdf_columns_and_distance`; FEATURE_NOTES.md.
 - Verified: `php artisan config:clear` + full `php artisan test`: 470 passed (6768 assertions).
+
+## 04-12-2026: Coverage cluster school list, visits this week / month / year
+- User request: per school of a cluster, how many times it was visited this week, this month, this year, and the last visit (options chosen: in the Coverage cluster school list; counted as of today).
+- `app/Services/CoverageReportService.php`: `visitCounts()` (one grouped query, `InspectionVisibility`, submitted / unlocked, from the week / year start up to today), `visitWindows()`; `schools()` rows carry `visits`; `CLUSTER_SCHOOL_HEADS` + Visits this week / month / year (Excel and PDF).
+- `resources/views/reports/coverage/index.blade.php`: three columns in the cluster table and a note with the dates.
+- Tests: `CoverageReportTest` (heads, updated row slices, new `test_cluster_school_list_counts_visits_this_week_month_year`); FEATURE_NOTES.md.
+- Verified: `php artisan config:clear` + full `php artisan test`: 471 passed (6775 assertions).

@@ -201,10 +201,12 @@
         <section class="card cov-card mb-3">
             <div class="cov-card-head"><h3 class="cov-title"><i class="bi bi-building"></i>Schools · {{ $areaTitle }}</h3>
                 <span class="cov-order">{{ $schools->where('inspected', false)->count() }} not inspected in the period</span></div>
-            <p class="cov-note"><i class="bi bi-info-circle"></i>Schools not inspected in the period are listed first.</p>
+            @php($vw = \App\Services\CoverageReportService::visitWindows())
+            <p class="cov-note"><i class="bi bi-info-circle"></i>Schools not inspected in the period are listed first.
+                Visits are counted up to today: week from {{ $vw['week']->format('D d M') }}, month of {{ $vw['month']->format('M Y') }}, year {{ $vw['year']->format('Y') }}.</p>
             <div class="rv-table-wrap cov-table-wrap">
                 <table class="rv-table cov-table">
-                    <thead><tr><th>Sl.</th><th>School</th><th class="c">Inspection in the period</th><th class="c">Last inspection</th></tr></thead>
+                    <thead><tr><th>Sl.</th><th>School</th><th class="c">Inspection in the period</th><th class="c">Visits this week</th><th class="c">Visits this month</th><th class="c">Visits this year</th><th class="c">Last inspection</th></tr></thead>
                     <tbody>
                     @forelse ($schools as $i => $r)
                         <tr class="{{ $r['inspected'] ? '' : 'cov-missed' }}">
@@ -212,10 +214,13 @@
                             <td class="rv-wide">@can('conduct_inspections')<a href="{{ route('schools.show', $r['school']) }}" class="rv-name">{{ $r['school']->name }}</a>@else<span class="rv-name">{{ $r['school']->name }}</span>@endcan
                                 <span class="rv-sub font-monospace">UDISE {{ $r['school']->udise_code }}</span></td>
                             <td data-label="Inspection in the period" class="c">@if ($r['inspected'])<span class="rs-chip ok"><i class="bi bi-patch-check-fill"></i>Inspected</span>@else<span class="rs-chip bad"><i class="bi bi-x-circle"></i>Not inspected yet</span>@endif</td>
+                            <td data-label="Visits this week" class="c">{{ $r['visits']['week'] }}</td>
+                            <td data-label="Visits this month" class="c">{{ $r['visits']['month'] }}</td>
+                            <td data-label="Visits this year" class="c">{{ $r['visits']['year'] }}</td>
                             <td data-label="Last inspection" class="c">{{ $r['last'] ? \Illuminate\Support\Carbon::parse($r['last'])->format('d M Y') : '—' }}@if ($r['last_officer'])<span class="rv-sub">{{ $r['last_officer'] }}</span>@endif</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4"><x-empty-state icon="bi-building" title="No schools" text="This cluster has no active school in the School Master." /></td></tr>
+                        <tr><td colspan="7"><x-empty-state icon="bi-building" title="No schools" text="This cluster has no active school in the School Master." /></td></tr>
                     @endforelse
                     </tbody>
                 </table>
