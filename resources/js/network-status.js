@@ -3,45 +3,30 @@ import { setBusy, releaseAll, submitButtonOf } from './button-busy';
 const banner = document.getElementById('si-net-banner');
 const loader = window.SI_LOADER;
 
+// 04-12-2026 (user request): the "Slow internet connection" banner is hidden; only offline / back online show.
 if (banner) {
-    const KEY = 'si-net-dismissed';
     const MSG = {
-        slow: ['warning', 'bi-wifi-1', 'Slow internet connection. Pages may take longer to load; your answers are still saved.'],
         offline: ['danger', 'bi-wifi-off', 'You are offline. Answers are kept on this device and sent when you reconnect.'],
         online: ['success', 'bi-wifi', 'Back online.'],
     };
-    let state = null;
     let hideTimer;
 
     const render = (s) => {
         clearTimeout(hideTimer);
-        state = s;
-        if (!s || (s === 'slow' && sessionStorage.getItem(KEY))) { banner.hidden = true; return; }
+        if (!s) { banner.hidden = true; return; }
         const [tone, icon, text] = MSG[s];
         banner.className = `si-net-banner is-${tone}`;
         banner.innerHTML = `<i class="bi ${icon}" aria-hidden="true"></i><span></span>`
             + (s === 'offline' ? '' : '<button type="button" class="si-net-close" aria-label="Dismiss">&times;</button>');
         banner.querySelector('span').textContent = text;
         banner.hidden = false;
-        if (s === 'online') hideTimer = setTimeout(() => render(isSlow() ? 'slow' : null), 3000);
+        if (s === 'online') hideTimer = setTimeout(() => render(null), 3000);
     };
 
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    let slowLoad = !!loader?.slowLoad;
-    const isSlow = () => slowLoad || (!!conn && (['slow-2g', '2g'].includes(conn.effectiveType)
-        || (conn.downlink > 0 && conn.downlink < 0.5) || conn.rtt > 1500));
-    const evaluate = () => render(!navigator.onLine ? 'offline' : (isSlow() ? 'slow' : null));
-
-    banner.addEventListener('click', (e) => {
-        if (!e.target.closest('.si-net-close')) return;
-        if (state === 'slow') sessionStorage.setItem(KEY, '1');
-        render(null);
-    });
+    banner.addEventListener('click', (e) => { if (e.target.closest('.si-net-close')) render(null); });
     window.addEventListener('offline', () => render('offline'));
     window.addEventListener('online', () => render('online'));
-    conn?.addEventListener?.('change', () => { if (navigator.onLine && state !== 'online') evaluate(); });
-    document.addEventListener('si-slow-load', () => { slowLoad = true; if (navigator.onLine) evaluate(); });
-    evaluate();
+    render(navigator.onLine ? null : 'offline');
 }
 
 // Leaving a page:
