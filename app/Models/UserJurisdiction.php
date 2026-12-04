@@ -29,4 +29,10 @@ class UserJurisdiction extends Model
         return collect([$this->cluster?->label, $this->block?->label, $this->district?->label, $this->state?->name])
             ->filter()->implode(' · ');
     }
+
+    /** 04-12-2026 (user request): the area without the state name ("Assam"), for the account menu and My Profile; '' at State level. */
+    public function areaLabel(): string
+    {
+        return collect([$this->cluster?->label, $this->block?->label, $this->district?->label])->filter()->implode(' · ');
+    }
 }

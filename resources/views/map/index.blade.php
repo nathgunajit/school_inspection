@@ -4,7 +4,9 @@
     </x-slot:actions>
 
     {{-- 26-11-2026: map and filters only (no count tiles, no table); Full screen covers this block --}}
-    <div class="row g-3 map-layout" id="mapLayout">
+    {{-- 04-12-2026 (user request "focus on display map view"): on desktop the map takes the full width; the Filters button
+         opens the filter panel beside it (remembered in localStorage si-map-filters, map.js) --}}
+    <div class="row g-3 map-layout filters-off" id="mapLayout">
         {{-- Filters: a side panel on desktop, an offcanvas on phones --}}
         <div class="col-lg-3">
             <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="mapFilters" aria-labelledby="mapFiltersLabel">
@@ -96,6 +98,7 @@
                         <nav aria-label="Map level" class="flex-grow-1 min-w-0"><ol class="breadcrumb mb-0 map-crumbs" id="mapCrumbs"></ol></nav>
                         <span class="map-nogps" id="mapNoGps" hidden></span>{{-- 04-12-2026: No Lat/Long count (map.js showNoGps) --}}
                         <button type="button" class="btn btn-sm btn-soft-primary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mapFilters" aria-controls="mapFilters"><i class="bi bi-funnel"></i>Filters</button>
+                        <button type="button" class="btn btn-sm btn-soft-primary d-none d-lg-inline-flex" data-map-filters aria-controls="mapFilters" aria-pressed="false" title="Show the filters and the legend beside the map"><i class="bi bi-funnel"></i><span>Show filters</span></button>
                         <button type="button" class="btn btn-sm btn-light" data-map-full aria-pressed="false" title="Show the map on the full screen"><i class="bi bi-arrows-fullscreen"></i><span>Full screen</span></button>
                     </div>
                     {{-- 26-11-2026: what is selected (area, school, officer, period, colour), each with × to clear --}}

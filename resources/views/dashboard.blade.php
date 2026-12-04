@@ -20,9 +20,8 @@
             ['Inspected today', $stats['today'], 'bi-calendar-check', 'primary', $mineUrl()],
             ['This month', $stats['month'], 'bi-bar-chart-line', 'success', $mineUrl()],
             ['Drafts in progress', $stats['my_drafts'], 'bi-pencil-square', 'warning', $mineUrl(['status' => 'draft'])],
-            $pending
-                ? ['Pending approvals', $pending, 'bi-person-check', 'danger', route('admin.approvals.index')]
-                : ['Total submitted', $stats['total'], 'bi-clipboard2-check', 'info', $mineUrl()],
+            // 04-12-2026 (user request): no "Pending approvals" tile (it is in the notification bell)
+            ['Total submitted', $stats['total'], 'bi-clipboard2-check', 'info', $mineUrl()],
         ];
         // 03-12-2026 (later): the State Admin's tiles are state-wide (DashboardCharts); the officer tiles above count the
         // viewer's own inspections, which is always 0 for the State Admin. No "Drafts in progress" (the admin does not inspect).
@@ -30,20 +29,14 @@
             $k = $charts['kpis'];
             $where = $user->isStateAdmin() ? 'the state' : 'your '.$area; // 04-12-2026: District Programmer / Block MIS
             $fmtPct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
+            // 04-12-2026 (user request): one row of four tiles: schools, schools inspected (coverage %), today, this month.
+            // No "Clusters inspected" and no "Pending approvals" tile (the approval queue is in the notification bell).
             $cards = [
-                ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage'), number_format($k['inspected']).' inspected this month'],
-                ['Coverage this month', $fmtPct($k['pct']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $k['band']['label']],
+                ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage')],
+                ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $fmtPct($k['pct']).' coverage this month'],
                 ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])],
                 ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area')],
-                // 03-12-2026 (later, user request): no "Pending approvals" tile for the State Admin: a submitted inspection is
-                // final (nothing to approve); the registration queue stays under Approvals in the menu
-                // 03-12-2026 (later, user request): no "not inspected" figure on the admin dashboard
-                ['Clusters inspected', number_format($k['clusters_inspected']), 'bi-diagram-3', 'success', route('reports.coverage', ['level' => 'cluster']), 'of '.number_format($k['clusters']).' clusters'],
             ];
-            // 04-12-2026: a District Programmer / Block MIS approves registrations: their queue stays a tile
-            if ($pending && ! $user->isStateAdmin()) {
-                $cards[] = ['Pending approvals', $pending, 'bi-person-check', 'danger', route('admin.approvals.index')];
-            }
         }
         // 25-11-2026: quick links in the welcome banner, by permission
         $quick = array_filter([
@@ -66,7 +59,7 @@
             <div class="min-w-0">
                 <div class="dash-date"><i class="bi bi-calendar3 me-1"></i>{{ now()->format('l, d F Y') }}</div>
                 <h2 class="dash-title">{{ $greet }}, {{ $first }}</h2>
-                <div class="dash-sub"><i class="bi bi-geo-alt me-1"></i>{{ $jurisdiction?->label() ?: $user->level->label() }}</div>
+                <div class="dash-sub"><i class="bi bi-geo-alt me-1"></i>{{ $jurisdiction?->areaLabel() ?: $user->level->label() }}</div>
                 <nav class="dash-hero-actions" aria-label="Quick links">
                     @foreach ($quick as [$qLabel, $qHref, $qIcon, $qBadge])
                         <a href="{{ $qHref }}" class="dash-hero-pill"><i class="bi {{ $qIcon }}"></i>{{ $qLabel }}@if ($qBadge === 'notices')<span class="badge rounded-pill text-bg-warning" data-notice-count @if (! $noticeUnread) hidden @endif>{{ $noticeUnread }}</span>@elseif ($qBadge)<span class="badge rounded-pill text-bg-warning">{{ $qBadge }}</span>@endif</a>
@@ -84,7 +77,7 @@
     <div class="row g-3 mb-4">
         @foreach ($cards as $card)
             @php [$label, $value, $icon, $tone, $href] = $card; $hint = $card[5] ?? null; @endphp
-            <div class="{{ $loop->first ? 'col-12 col-md-4' : 'col-6 col-md-4' }} col-xl">
+            <div class="{{ count($cards) === 4 ? 'col-6 col-lg-3' : ($loop->first ? 'col-12 col-md-4' : 'col-6 col-md-4').' col-xl' }}">
                 <a @if ($href) href="{{ $href }}" @endif class="kpi-card kpi-{{ $tone }} {{ $href ? '' : 'is-static' }}">
                     <span class="kpi-icon"><i class="bi {{ $icon }}"></i></span>
                     <span class="kpi-body"><span class="kpi-value">{{ $value }}</span><span class="kpi-label">{{ $label }}</span>@if ($hint)<span class="kpi-hint">{{ $hint }}</span>@endif</span>

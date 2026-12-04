@@ -80,7 +80,7 @@ class DashboardController extends Controller
         $todayDrafts = $todaySchools ? $daily->openDrafts($user, $todaySchools['rows']->where('status', 'pending')->pluck('school_id')) : collect(); // 25-11-2026
 
         return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts') + [
-            'jurisdiction' => $j->current($user)?->loadMissing('state', 'district', 'block', 'cluster'),
+            'jurisdiction' => $j->current($user)?->loadMissing('district', 'block', 'cluster'), // 04-12-2026: no state name shown (areaLabel)
         ]);
     }
 }

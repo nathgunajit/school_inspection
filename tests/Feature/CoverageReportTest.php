@@ -85,7 +85,9 @@ class CoverageReportTest extends TestCase
         $this->assertSame('It shows this month (01 Nov 2026 – 30 Nov 2026). A school counts as covered when an inspection of it is submitted in this period.', $text);
         $svc = app(\App\Services\CoverageReportService::class);
         $admin = $this->admin();
-        $this->assertSame(['How it is counted', $text, 'The rules behind every figure below.'], $svc->pdfSections($admin, $svc->filters(new \Illuminate\Http\Request, $admin))[0]['rows'][0]);
+        // 04-12-2026 (user request): the PDF summary is labels and figures only; the Excel summary keeps the explanation
+        $this->assertSame(['Report period', 'Monthly · November 2026 (01-11-2026 to 30-11-2026)'], $svc->pdfSections($admin, $svc->filters(new \Illuminate\Http\Request, $admin))[0]['rows'][0]);
+        $this->assertSame(['How it is counted', $text, 'The rules behind every figure below.'], $svc->export($admin, $svc->filters(new \Illuminate\Http\Request, $admin))->sheets()[0]->array()[0]);
         $this->actingAs($this->admin())->get(route('reports.ranking'))->assertOk()->assertSee('How this report is counted:');
     }
 
@@ -242,7 +244,10 @@ class CoverageReportTest extends TestCase
         $this->assertArrayNotHasKey('Visit Coverage', $byItem->all());
         $this->assertArrayNotHasKey('Verification radius', $byItem->all());
         $pdf = app(CoverageReportService::class)->pdfSections($o, $this->filters($o));
-        $this->assertSame(CoverageReportService::SUMMARY_HEADS, $pdf[0]['headings']);
+        // 04-12-2026 (user request): the PDF summary is labels and figures only
+        $this->assertSame(['Item', 'Value'], $pdf[0]['headings']);
+        $this->assertSame(['Report period', 'Area', 'Schools in this area', 'Schools inspected', 'Not inspected', 'Coverage'], array_column($pdf[0]['rows'], 0));
+        $this->assertSame(['3', '1', '2', '33.3 %'], array_column(array_slice($pdf[0]['rows'], 2), 1));
     }
 
     /**

@@ -192,7 +192,8 @@
                         </div>
                     </div>
                     <div class="account-meta">
-                        <div><i class="bi bi-geo-alt"></i><span class="text-truncate">{{ $u->currentJurisdiction?->label() ?: 'State' }}</span></div>
+                        {{-- 04-12-2026 (user request): no state name ("Assam"); State-level users have no area line --}}
+                        @if ($area = $u->currentJurisdiction?->areaLabel())<div><i class="bi bi-geo-alt"></i><span class="text-truncate">{{ $area }}</span></div>@endif
                         <div><i class="bi bi-phone"></i><span>+91 {{ $u->mobile }}</span></div>
                     </div>
                     <div class="account-links">

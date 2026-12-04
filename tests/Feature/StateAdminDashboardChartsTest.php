@@ -99,7 +99,7 @@ class StateAdminDashboardChartsTest extends TestCase
         // 03-12-2026 (later): state-wide KPI tiles (the officer tiles count the viewer's own inspections, 0 for the admin)
         $k = $ch['kpis'];
         $this->assertSame([1, 4, 3], [$k['today'], $k['month'], $k['inspected']]);
-        $res->assertSeeInOrder(['Schools in the state', 'Coverage this month', 'Inspected today', 'Inspections this month']);
+        $res->assertSeeInOrder(['Schools in the state', 'Schools inspected', 'Inspected today', 'Inspections this month']); // 04-12-2026: one row of four tiles
 
         // coverage, last 6 months: Jun … Nov; October has one school, November three
         $this->assertSame(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($ch['trend'], 'label'));
@@ -137,7 +137,7 @@ class StateAdminDashboardChartsTest extends TestCase
         \App\Models\RegistrationRequest::create(['user_id' => $applicant->id, 'status' => 'pending']);
 
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
-            ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertSee('<span class="kpi-label">Clusters inspected', false)
+            ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertDontSee('<span class="kpi-label">Clusters inspected', false) // 04-12-2026 (user request): removed
             ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertSee('Not inspected') // 04-12-2026 (user request): back in the Monitoring status donut and the area bars
             ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"'], false)
             ->assertSee('How often schools were inspected')->assertSee('Top 10 districts')

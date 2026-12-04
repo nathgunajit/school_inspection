@@ -185,11 +185,11 @@ if (el) {
         // 04-12-2026 (later, user request): one card only, the total schools, with how many have a blank Lat / Long
         const c = area.counts;
         const blank = c.no_location || 0;
-        countsBox.className = 'stats-line near-counts mb-2';
-        countsBox.innerHTML = `<div class="recent-card is-static tone-slate" data-stat="schools">
-            <span class="recent-icon"><i class="bi bi-building"></i></span>
-            <span class="recent-body"><span class="recent-label">Total schools</span><b class="recent-count">${num(c.schools)}</b>
-            <span class="recent-dates${blank ? ' text-danger' : ''}" data-stat="no_location" title="Schools without latitude / longitude are counted but not drawn on the map">No Lat/Long: <b>${num(blank)}</b></span></span></div>`;
+        // 04-12-2026 (user request): shown on top, beside the "Find a school" title (the space there was unused)
+        countsBox.innerHTML = `<div class="near-total" data-stat="schools">
+            <span class="near-total-icon"><i class="bi bi-building"></i></span>
+            <span class="near-total-body"><b>${num(c.schools)}</b><span>Total schools</span></span>
+            <span class="near-total-blank${blank ? ' is-warn' : ''}" data-stat="no_location" title="Schools without latitude / longitude are counted but not drawn on the map"><b>${num(blank)}</b><span>No Lat/Long</span></span></div>`;
         countsBox.hidden = false;
     }
 

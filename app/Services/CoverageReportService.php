@@ -414,7 +414,8 @@ class CoverageReportService
      */
     public function pdfSections(User $user, array $f): array
     {
-        $sections = [['title' => 'Summary', 'headings' => self::SUMMARY_HEADS, 'rows' => $this->summaryRows($user, $f)]];
+        // 04-12-2026 (user request): the PDF summary is figures and labels only (no explanation text; the Excel keeps it)
+        $sections = [['title' => 'Summary', 'headings' => self::PDF_SUMMARY_HEADS, 'rows' => $this->pdfSummaryRows($user, $f)]];
         if ($level = $this->level($user, $f)) {
             $sections[] = ['title' => self::LEVELS[$level], 'headings' => self::AREA_HEADS_SHORT, 'rows' => $this->areaRows($user, $f, $level)];
         } elseif ($f['cluster_id']) {
@@ -452,6 +453,25 @@ class CoverageReportService
     }
 
     public const SUMMARY_HEADS = ['Item', 'Value', 'What it means'];
+
+    public const PDF_SUMMARY_HEADS = ['Item', 'Value'];
+
+    /** 04-12-2026: the PDF summary, one label and its figure per row; no text-only rows ("How it is counted", "Colour bands"). */
+    private function pdfSummaryRows(User $user, array $f): array
+    {
+        $period = $this->period($f);
+        $s = $this->summary($user, $f);
+        $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').' %';
+
+        return [
+            ['Report period', $period->typeLabel().' · '.$period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')'],
+            ['Area', $this->areaTitle($f)],
+            ['Schools in this area', number_format($s['schools'])],
+            ['Schools inspected', number_format($s['inspected'])],
+            ['Not inspected', number_format($s['due'])],
+            ['Coverage', $pct($s['pct'])],
+        ];
+    }
 
     /**
      * 26-11-2026: the coverage figure of the view in plain sentences, shared by the page card and the downloads, so

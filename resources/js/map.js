@@ -702,6 +702,25 @@ if (el) {
     ['fOfficer', 'fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', renderChips));
     document.querySelectorAll('input[name="colourBy"]').forEach((r) => r.addEventListener('change', renderChips));
 
+    /* ---- 04-12-2026 (user request): desktop shows the map full width; Show / Hide filters opens the panel beside it ---- */
+    const filtersBtn = document.querySelector('[data-map-filters]');
+    const paintFilters = (on) => {
+        $('mapLayout').classList.toggle('filters-off', !on);
+        if (filtersBtn) {
+            filtersBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            filtersBtn.innerHTML = on ? '<i class="bi bi-funnel-fill"></i><span>Hide filters</span>' : '<i class="bi bi-funnel"></i><span>Show filters</span>';
+        }
+        setTimeout(() => map.invalidateSize(), 60);
+    };
+    let filtersOn = false;
+    try { filtersOn = localStorage.getItem('si-map-filters') === 'on'; } catch { /* private mode */ }
+    if (filtersOn) paintFilters(true);
+    filtersBtn?.addEventListener('click', () => {
+        filtersOn = !filtersOn;
+        try { localStorage.setItem('si-map-filters', filtersOn ? 'on' : 'off'); } catch { /* private mode */ }
+        paintFilters(filtersOn);
+    });
+
     /* ---- 26-11-2026: Full screen (filters and map together); a fixed overlay where the browser has no Fullscreen API ---- */
     const layout = $('mapLayout');
     const fullBtn = document.querySelector('[data-map-full]');

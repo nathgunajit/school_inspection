@@ -9,6 +9,8 @@
                     <h2 class="find-hero-title">Find a school</h2>
                     <p class="find-hero-sub">Search by school name or UDISE Code. Results update as you type. @can('own_lists')<a href="{{ route('schools.mine') }}" class="find-hero-link">See all my schools <i class="bi bi-arrow-right"></i></a>@endcan</p>
                 </div>
+                {{-- 04-12-2026 (user request): the area's Total schools (and blank Lat / Long) on top, in the free space beside the title; filled by near-schools.js --}}
+                <div id="nearCounts" class="near-counts" aria-live="polite" hidden></div>
             </div>
             <div class="find-box">
                 <label class="visually-hidden" for="q">School name or UDISE Code</label>
@@ -40,8 +42,6 @@
                 </div>
                 <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
             </div>
-            {{-- 04-12-2026: the area counts (Schools, Not inspected, Inspected today, Today's Schools, Within radius), filled by near-schools.js --}}
-            <div id="nearCounts" class="stats-line near-counts mb-2" aria-live="polite" hidden></div>
             <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
             <div class="near-legend" aria-hidden="true">
                 <span><i class="dot st-pending"></i>Not inspected</span>

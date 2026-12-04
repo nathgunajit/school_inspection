@@ -3973,3 +3973,12 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Request: "Map View Sidebar menu hide". The `Map View` entry of `$nav` in `resources/views/components/layouts/app.blade.php` is removed (comment left). The page, route and `view_reports` permission are unchanged; it opens from the dashboard "Map view" button, the Rating report "Map view" button and the school page Map link.
 - `HolidayCalendarTest::test_sidebar_lists_notices_after_map_view`: menu order without Map View, no sidebar link to `map.index`, the dashboard button is there. FEATURE_NOTES Map View note.
 - Verified: `php artisan config:clear` + full `php artisan test`: 465 passed.
+
+## 04-12-2026 — Profile without the state name, 4 dashboard tiles in one row, Coverage PDF summary figures only, Find School total on top, Map View map-first
+- Profile: the account menu, My Profile (chip and Jurisdiction field) and the dashboard banner show the posting without "Assam" (`UserJurisdiction::areaLabel()`; State level: no line / "State"). `DashboardController` no longer loads the state.
+- Dashboard: graph dashboards (State Admin, District Programmer, Block MIS) have one row of four tiles: Schools in …, Schools inspected (coverage % hint), Inspected today, Inspections this month. "Clusters inspected" and "Pending approvals" tiles removed (approvals are in the bell); the officer dashboard has no Pending approvals tile either.
+- Inspection Coverage Report PDF: Summary is Item / Value only (`PDF_SUMMARY_HEADS`, `pdfSummaryRows()`), no explanation text; the Excel keeps it.
+- Find School: Total schools + No Lat/Long moved to the top, beside the "Find a school" title (`#nearCounts` in `.find-hero-top`, `.near-total`).
+- Map View: the map takes the full width on desktop; a Show / Hide filters button opens the filter panel (localStorage `si-map-filters`).
+- Files: `app/Models/UserJurisdiction.php`, `app/Http/Controllers/DashboardController.php`, `app/Services/CoverageReportService.php`, `resources/views/{components/layouts/app,profile,dashboard,schools/index,map/index}.blade.php`, `resources/js/{near-schools,map}.js`, `resources/scss/app.scss`, tests `StateAdminDashboardChartsTest`, `CoverageReportTest`; FEATURE_NOTES.
+- Verified: `npm run build`; `php artisan config:clear` + full `php artisan test`: 465 passed (QueryBudget unchanged).
