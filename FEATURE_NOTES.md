@@ -422,3 +422,12 @@ New feature notes go here, not in `CLAUDE.md`. Rules that apply to every task st
 - **List PDFs:** `MasterPdf::download()` / `sections()` take `$chunk` (rows per table, default 40 for the big master lists). My Inspections, Inspections in My Area and Network Issues pass `MasterPdf::ONE_TABLE` (1000): one table, so DomPDF prints the heading at the top of each page only (the 40-row tables printed it again mid-page). The officer card is `App\Support\OfficerCard::for($user)` (was `ReportController::officerArea()`).
 - **Network Issues PDF** (`NetworkIssueController::exportPdf`, `PDF_HEADS`): officer card on top, no "Downloaded by" chip; **District** column left out unless the viewer is state-wide with no district filter, **Block** left out for Block / Cluster officers; capped at `min(master_pdf_max_rows, list_pdf_max_rows)`.
 - Tests: `ReportPdfTest::test_network_pdf_drops_repeating_columns_and_lists_are_one_table`, `StateAdminDashboardChartsTest` (no Top 10 for the District Programmer / Block MIS).
+
+## Dashboard: fewer cards, no gaps (04-12-2026, later)
+- **Top officers** removed from every graph dashboard (`DashboardCharts::top()` and the `top` key gone, `.top-officers` styles removed). Inspections per day is full width.
+- **State Admin:** no "10 lowest clusters" (`cluster_cov.lowest` is `[]` for the State Admin, not built). The Top 10 · drill-down moved into Monitoring row 2 (`col-xl-8`) with Cluster coverage + No internet stacked beside it (`.dash-cov-stack`); the separate Clusters section is gone.
+- **Block MIS:** no School inspection status card (`status` = null, its query skipped); "Schools inspected this month" (new `dashboard/partials/schools-card`, also used in the Schools section) takes its place beside Cluster-wise inspection, and the Schools section keeps How often + Coverage, last 6 months at `col-lg-6`.
+- The District Programmer keeps the status card and the 10 lowest clusters.
+- **Area-wise card:** four figures in the strip (the area count moved to the subtitle, "35 districts · December 2026"), 10 px bars, fixed-width % pills; more than 12 rows sit in **two columns** on xl (`.area-bars.is-two`, filled top to bottom via `--rows`).
+- `.dash-admin .chart-head:not(.top-head)` no longer wraps, so the icon stays beside the title in narrow columns.
+- Tests: `StateAdminDashboardChartsTest` (no `dash-top` / `dash-lowest` / Top officers for the State Admin; Block MIS without `dash-status`, `dash-schools` once).

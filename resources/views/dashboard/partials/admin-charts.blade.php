@@ -11,8 +11,6 @@
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $month = $ch['from']->format('F Y');
     $share = fn ($v, $all) => $all ? round($v * 100 / $all).'%' : '0%';
-    $medal = fn ($rank) => match ($rank) { 1 => 'is-gold', 2 => 'is-silver', 3 => 'is-bronze', default => '' };
-    $topMax = max(1, collect($ch['top'])->max('count') ?? 1);
     $section = fn ($icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-icon"><i class="bi '.$icon.'"></i></span><h2>'.e($title).'</h2><span class="dash-section-hint">'.e($hint).'</span></header>';
     $sc = $ch['schools'];
     $cl = $ch['clusters'];
@@ -21,15 +19,21 @@
     $cc = $ch['cluster_cov'];
     $levelNames = \App\Services\DashboardCharts::LEVELS;
     $childNames = ['district' => 'districts', 'block' => 'blocks', 'cluster' => 'clusters'];
+    $admin = (bool) $ch['drill'];   // the State Admin (Top 10 drill-down)
+    $mis = $st === null;            // the Block MIS (no status card)
 @endphp
 <div class="dash-admin" data-admin-charts>
 
     {{-- ================= Monitoring (04-12-2026, user request: graphs of cluster and school inspection) ================= --}}
     <section class="dash-section" data-section="monitoring">
-        {!! $section('bi-speedometer2', 'Monitoring', $month.' · schools by '.rtrim($childNames[$ch['child']], 's').', their status, cluster coverage and the last 30 days') !!}
+        {!! $section('bi-speedometer2', 'Monitoring', $month.' · schools by '.rtrim($childNames[$ch['child']], 's').' and cluster coverage') !!}
         <div class="row g-4">
             <div class="col-xl-8">@include('dashboard.partials.area-card', ['a' => $ch['areas'], 'month' => $month])</div>
             <div class="col-xl-4">
+                {{-- 04-12-2026 (later, user request): the Block MIS gets "Schools inspected this month" here instead of the status card --}}
+                @if ($mis)
+                    @include('dashboard.partials.schools-card')
+                @else
                 <section class="card chart-card h-100" data-chart="dash-status">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-pie-chart"></i></span>
@@ -61,32 +65,41 @@
                         <div class="dash-empty"><i class="bi bi-building"></i>Load the School Master first.</div>
                     @endif
                 </section>
+                @endif
             </div>
-            {{-- 04-12-2026 (later): no Top 10 for the District Programmer / Block MIS, so "No internet" joins this row, stacked
-                 under Cluster coverage (the two together are as tall as the 10 lowest clusters: no empty space) --}}
-            @php $three = ! $ch['drill']; @endphp
-            <div class="col-lg-6 col-xl-5">
-                @if ($three)<div class="dash-stack dash-cov-stack">@endif
-                <section class="card chart-card h-100" data-chart="dash-cluster-cov">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-diagram-3"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Cluster coverage</h3><p class="chart-sub">{{ number_format($cc['total']) }} clusters by the share of their schools inspected this month</p></div>
-                    </header>
-                    @if ($cc['total'])
-                        <x-chart.columns :points="$cc['buckets']" unit="clusters" :every="1" height="10rem" :values="true" />
-                        <a href="{{ route('reports.coverage', ['level' => 'cluster', 'sort' => 'pct']) }}" class="chart-link">Open the Coverage Report <i class="bi bi-arrow-right"></i></a>
-                    @else
-                        <div class="dash-empty"><i class="bi bi-diagram-3"></i>No cluster with schools in this area.</div>
-                    @endif
-                </section>
-                @if ($three)@include('dashboard.partials.network-card')</div>@endif
+            {{-- 04-12-2026 (later): District Programmer / Block MIS: Cluster coverage with No internet under it, beside the
+                 10 lowest clusters. 04-12-2026 (later, user request): the State Admin has no "10 lowest clusters"; the Top 10
+                 drill-down takes that place (its own section is gone), Cluster coverage + No internet beside it. --}}
+            @if ($admin)
+                <div class="col-xl-8">@include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $month])</div>
+                <div class="col-xl-4">
+            @else
+                <div class="col-lg-6 col-xl-5">
+            @endif
+                <div class="dash-stack dash-cov-stack">
+                    <section class="card chart-card h-100" data-chart="dash-cluster-cov">
+                        <header class="chart-head">
+                            <span class="chart-head-icon"><i class="bi bi-diagram-3"></i></span>
+                            <div class="min-w-0"><h3 class="chart-title">Cluster coverage</h3><p class="chart-sub">{{ number_format($cc['total']) }} clusters by the share of their schools inspected this month</p></div>
+                        </header>
+                        @if ($cc['total'])
+                            <x-chart.columns :points="$cc['buckets']" unit="clusters" :every="1" height="10rem" :values="true" />
+                            <a href="{{ route('reports.coverage', ['level' => 'cluster', 'sort' => 'pct']) }}" class="chart-link">Open the Coverage Report <i class="bi bi-arrow-right"></i></a>
+                        @else
+                            <div class="dash-empty"><i class="bi bi-diagram-3"></i>No cluster with schools in this area.</div>
+                        @endif
+                    </section>
+                    @include('dashboard.partials.network-card')
+                </div>
             </div>
-            <div class="col-lg-6 col-xl-7">
-                <x-chart.meter-list class="h-100" data-chart="dash-lowest" title="10 lowest clusters" icon="bi-flag" subtitle="lowest coverage this month · need attention first"
-                    :series="[['key' => 'pct', 'label' => 'Coverage', 'class' => 's-gray']]" :limit="10" more=""
-                    :rows="collect($cc['lowest'])->map(fn ($r) => ['name' => $r['name'], 'sub' => $r['sub'], 'href' => $r['href'], 'values' => ['pct' => $r['pct']],
-                        'text' => ['pct' => $pct($r['pct'])], 'tips' => ['pct' => $r['name'].' · '.$pct($r['pct']).' · '.$r['inspected'].' of '.$r['schools'].' schools']])->all()" />
-            </div>
+            @unless ($admin)
+                <div class="col-lg-6 col-xl-7">
+                    <x-chart.meter-list class="h-100" data-chart="dash-lowest" title="10 lowest clusters" icon="bi-flag" subtitle="lowest coverage this month · need attention first"
+                        :series="[['key' => 'pct', 'label' => 'Coverage', 'class' => 's-gray']]" :limit="10" more=""
+                        :rows="collect($cc['lowest'])->map(fn ($r) => ['name' => $r['name'], 'sub' => $r['sub'], 'href' => $r['href'], 'values' => ['pct' => $r['pct']],
+                            'text' => ['pct' => $pct($r['pct'])], 'tips' => ['pct' => $r['name'].' · '.$pct($r['pct']).' · '.$r['inspected'].' of '.$r['schools'].' schools']])->all()" />
+                </div>
+            @endunless
         </div>
     </section>
 
@@ -94,28 +107,10 @@
     <section class="dash-section" data-section="schools">
         {!! $section('bi-building', 'Schools', $month.' · '.number_format($sc['inspected']).' of '.number_format($sc['total']).' schools inspected') !!}
         <div class="row g-4">
-            <div class="col-lg-6 col-xl-4">
-                <section class="card chart-card h-100" data-chart="dash-schools">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-patch-check"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Schools inspected this month</h3><p class="chart-sub">a submitted inspection since the 1st</p></div>
-                    </header>
-                    @if ($sc['total'])
-                        <div class="chart-gauge">
-                            <x-chart.pie unit="school(s)" :total="$sc['total']" :center="$pct($sc['pct'])" caption="coverage"
-                                :parts="[['label' => 'Inspected', 'value' => $sc['inspected'], 'class' => 'cv-done']]" />
-                            <div class="chart-gauge-sub">
-                                <b>{{ number_format($sc['inspected']) }}</b> of {{ number_format($sc['total']) }} schools
-                                <span class="cov-band tone-{{ $sc['band']['tone'] }}">{{ $sc['band']['label'] }}</span>
-                            </div>
-                        </div>
-                        <a href="{{ route('reports.coverage') }}" class="chart-link">Open the Coverage Report <i class="bi bi-arrow-right"></i></a>
-                    @else
-                        <div class="dash-empty"><i class="bi bi-building"></i>Load the School Master first.</div>
-                    @endif
-                </section>
-            </div>
-            <div class="col-lg-6 col-xl-4">
+            @unless ($mis){{-- the Block MIS has it in the Monitoring row --}}
+                <div class="col-lg-6 col-xl-4">@include('dashboard.partials.schools-card')</div>
+            @endunless
+            <div class="{{ $mis ? 'col-lg-6' : 'col-lg-6 col-xl-4' }}">
                 <section class="card chart-card h-100" data-chart="dash-school-counts">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-bar-chart"></i></span>
@@ -130,7 +125,7 @@
                     @endif
                 </section>
             </div>
-            <div class="col-lg-12 col-xl-4">
+            <div class="{{ $mis ? 'col-lg-6' : 'col-lg-12 col-xl-4' }}">
                 <section class="card chart-card h-100" data-chart="dash-trend">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-calendar-month"></i></span>
@@ -144,28 +139,12 @@
         </div>
     </section>
 
-    {{-- ================= Clusters (03-12-2026, later: Top 10 with Block and District, filterable; "No internet" beside it) =================
-         04-12-2026 (later, user request): State Admin only (no Top 10 for the District Programmer / Block MIS) --}}
-    @if ($ch['drill'])
-    <section class="dash-section" data-section="clusters">
-        {!! $section('bi-trophy', 'Top 10 · drill-down', $month.' · district › block › cluster · '.number_format($cl['inspected']).' of '.number_format($cl['total']).' clusters inspected · '.number_format($cl['full']).' fully covered') !!}
-        <div class="row g-4">
-            <div class="col-xl-8">
-                {{-- 03-12-2026 (later): one Top 10 drill-down report (District → Block → Cluster), moved by AJAX (dashboard-top.js) --}}
-                @include('dashboard.partials.top-card', ['t' => $ch['drill'], 'month' => $month])
-            </div>
-            <div class="col-xl-4">
-                @include('dashboard.partials.network-card')
-            </div>
-        </div>
-    </section>
-    @endif
-
-    {{-- ================= Activity (03-12-2026, later: inspections by level, coverage by district and officers by level removed) ================= --}}
+    {{-- ================= Activity (03-12-2026, later: inspections by level, coverage by district and officers by level removed;
+         04-12-2026, later: Top officers removed) ================= --}}
     <section class="dash-section" data-section="activity">
-        {!! $section('bi-activity', 'Activity', $month.' · submitted inspections and who did the most') !!}
+        {!! $section('bi-activity', 'Activity', 'submitted inspections, the last 30 days') !!}
         <div class="row g-4">
-            <div class="col-xl-8">
+            <div class="col-12">{{-- 04-12-2026 (later, user request): Top officers removed, full width --}}
                 <section class="card chart-card h-100" data-chart="dash-days">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
@@ -177,29 +156,6 @@
                     @else
                         <div class="dash-empty"><i class="bi bi-inbox"></i>No inspection submitted in the last 30 days.</div>
                     @endif
-                </section>
-            </div>
-            <div class="col-xl-4">
-                <section class="card chart-card h-100" data-chart="dash-top">
-                    <header class="chart-head">
-                        <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">Top officers</h3><p class="chart-sub">most inspections submitted this month</p></div>
-                    </header>
-                    @forelse ($ch['top'] as $i => $o)
-                        @if ($loop->first)<ol class="top-officers">@endif
-                        <li>
-                            <span class="rank-badge {{ $medal($i + 1) }}">{{ $i + 1 }}</span>
-                            <span class="top-officer-body">
-                                <span class="top-officer-name">{{ $o['name'] }}</span>
-                                <small>{{ $o['level'] }}@if ($o['place']) · {{ $o['place'] }}@endif</small>
-                                <span class="chart-track s-blue" aria-hidden="true"><i style="width: {{ round($o['count'] * 100 / $topMax) }}%"></i></span>
-                            </span>
-                            <b class="top-officer-count">{{ number_format($o['count']) }}</b>
-                        </li>
-                        @if ($loop->last)</ol>@endif
-                    @empty
-                        <div class="dash-empty"><i class="bi bi-trophy"></i>No inspection submitted this month yet.</div>
-                    @endforelse
                 </section>
             </div>
         </div>

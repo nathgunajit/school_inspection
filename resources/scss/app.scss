@@ -3598,15 +3598,6 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .chart-link { display: inline-flex; align-items: center; gap: .3rem; margin-top: .85rem; font-size: .75rem; font-weight: 600; color: #1565c0; text-decoration: none;
     &:hover { text-decoration: underline; } }
 .chart-meter-row.is-compact { grid-template-columns: minmax(7rem, 11rem) 1fr; }
-// Top officers: rank badge, name and place with a count bar, the count
-.top-officers { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem;
-    li { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; }
-    .rank-badge { min-width: 1.7rem; height: 1.7rem; font-size: .75rem; }
-    .chart-track { height: 6px; margin-top: .3rem; } }
-.top-officer-body { display: grid; min-width: 0; line-height: 1.25;
-    small { font-size: .72rem; color: #8a94a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
-.top-officer-name { font-size: .84rem; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-officer-count { font-size: 1rem; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
 @include media-breakpoint-down(md) {
     .dash-admin { gap: 1.5rem; }
     .chart-meter-row.is-compact { grid-template-columns: 1fr; }
@@ -3654,6 +3645,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .dash-admin .chart-card { padding: 1.25rem 1.3rem 1.15rem; border-radius: 14px; transition: box-shadow .2s ease, transform .2s ease; }
 .dash-admin .chart-card:hover { transform: translateY(-1px); box-shadow: 0 12px 28px -12px rgba(15, 23, 42, .18); }
 .dash-admin .chart-head { min-height: 2.4rem; margin-bottom: 1rem; }
+.dash-admin .chart-head:not(.top-head) { flex-wrap: nowrap; > .min-w-0 { flex: 1 1 auto; } } // 04-12-2026: the icon stays beside the title in narrow columns (not the Top 10 header with its buttons)
 .dash-admin .chart-head-icon { background: rgba(#1565c0, .08); color: #1565c0; }
 .dash-admin .chart-track { height: 10px; }
 .dash-admin .chart-legend-list li { font-size: .84rem; }
@@ -3760,7 +3752,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .area-card { display: flex; flex-direction: column; }
 // District Programmer / Block MIS: Cluster coverage with No internet under it, filling the column (dashboard/partials/admin-charts)
 .dash-cov-stack { height: 100%; gap: 1.5rem; > .chart-card { height: auto !important; } > .chart-card:last-child { flex: 1 1 auto; } }
-.area-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: -.2rem 0 .9rem; border: 1px solid #edf1f6; border-radius: 12px;
+.area-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: -.2rem 0 .9rem; border: 1px solid #edf1f6; border-radius: 12px;
     background: linear-gradient(180deg, #fbfcfe, #f5f8fc); overflow: hidden;
     > div { display: grid; gap: .1rem; padding: .55rem .8rem; min-width: 0; & + div { border-left: 1px solid #edf1f6; } }
     span { display: flex; align-items: center; gap: .35rem; font-size: .66rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8;
@@ -3781,14 +3773,19 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
         &:hover, &:focus-visible { text-decoration: underline; i { color: #1565c0; transform: translateX(2px); } } }
     small { font-size: .7rem; font-weight: 400; color: #94a3b8; } }
 .area-bar-line { min-width: 0; }
-.area-bar-track { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: rgba(#f39223, .28); cursor: default;
+.area-bar-track { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(#f39223, .28); cursor: default;
     box-shadow: inset 0 1px 2px rgba(15, 23, 42, .06);
     i { display: block; height: 100%; } .is-done { background: linear-gradient(90deg, #4cc07a, #1e9b4b); border-radius: 999px; transition: width .6s ease; } }
-.area-bar-val { display: grid; justify-items: end; gap: .1rem; line-height: 1.15; b { font-size: .78rem; font-weight: 700; } small { font-size: .68rem; color: #64748b; white-space: nowrap; } }
-@include media-breakpoint-down(lg) { .area-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); > div:nth-child(4) { border-left: 0; } > div:nth-child(n+4) { border-top: 1px solid #edf1f6; } } }
+.area-bar-val { display: grid; justify-items: end; gap: .1rem; line-height: 1.15; b { font-size: .78rem; font-weight: 700; min-width: 3.4rem; text-align: center; } small { font-size: .68rem; color: #64748b; white-space: nowrap; } }
+// more than 12 rows: two columns, filled top to bottom (--rows = half the rows), on xl screens only
+@include media-breakpoint-up(xl) {
+    .area-bars.is-two { grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); column-gap: 1.75rem; max-height: 30rem;
+        .area-bar-row { grid-template-columns: minmax(6.5rem, 10rem) 1fr 4.4rem; gap: .75rem; }
+        .area-bar-row + .area-bar-row { border-top: 0; } .area-bar-row { border-bottom: 1px solid #f1f4f8; } }
+}
 @include media-breakpoint-down(sm) {
     .area-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); > div { border-left: 0 !important; border-top: 1px solid #edf1f6; } > div:nth-child(even) { border-left: 1px solid #edf1f6 !important; }
-        > div:nth-child(-n+2) { border-top: 0; } > div:last-child { grid-column: 1 / -1; } }
+        > div:nth-child(-n+2) { border-top: 0; } }
     .area-bar-row { grid-template-columns: minmax(0, 1fr) 4.6rem; gap: .4rem .75rem; padding: .55rem .25rem .75rem; }
     .area-bar-line { grid-column: 1 / -1; grid-row: 2; }
 }

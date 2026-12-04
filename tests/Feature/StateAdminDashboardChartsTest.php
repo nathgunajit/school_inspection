@@ -68,11 +68,13 @@ class StateAdminDashboardChartsTest extends TestCase
             ->assertDontSee('Recent submissions')->assertDontSee('Continue where you left off')->assertDontSee('Drafts in progress')
             // 03-12-2026 (later, user request): the less relevant charts are gone; "No internet" replaces "Clusters by coverage"
             ->assertDontSee('Coverage by district')->assertDontSee('Inspections by level')->assertDontSee('Officers active by level')->assertDontSee('Clusters by coverage')
-            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'Top 10 districts', 'No internet at the school', 'data-section="activity"', 'Ratings &amp; calendar'], false);
-        foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-top', 'dash-network', 'dash-top-districts', 'dash-schools'] as $chart) {
+            // 04-12-2026 (later, user request): the Top 10 sits in Monitoring (its own section is gone), no Top officers, no 10 lowest clusters
+            ->assertSeeInOrder(['data-section="monitoring"', 'Top 10 districts', 'No internet at the school', 'data-section="schools"', 'data-section="activity"', 'Ratings &amp; calendar'], false)
+            ->assertDontSee('data-section="clusters"', false)->assertDontSee('Top officers')->assertDontSee('10 lowest clusters');
+        foreach (['dash-days', 'dash-bands', 'dash-trend', 'dash-network', 'dash-top-districts', 'dash-schools'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
-        foreach (['dash-coverage', 'dash-levels', 'dash-officers', 'dash-cluster-bands'] as $gone) {
+        foreach (['dash-coverage', 'dash-levels', 'dash-officers', 'dash-cluster-bands', 'dash-top', 'dash-lowest'] as $gone) {
             $res->assertDontSee('data-chart="'.$gone.'"', false);
         }
 
@@ -109,9 +111,7 @@ class StateAdminDashboardChartsTest extends TestCase
 
         $this->assertArrayNotHasKey('officers', $ch);
 
-        // top officers: the CRCC first (2), then the block and district officers (1 each)
-        $this->assertSame([$crcc->name, 2], [$ch['top'][0]['name'], $ch['top'][0]['count']]);
-        $this->assertCount(3, $ch['top']);
+        $this->assertArrayNotHasKey('top', $ch, 'Top officers removed (04-12-2026, later)');
 
         // 'no internet' by district
         $this->assertSame([['id' => $cluster->block->district_id, 'name' => $cluster->block->district->label, 'count' => 1]], $ch['network']);
@@ -139,7 +139,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
             ->assertDontSee('<span class="kpi-label">Pending approvals', false)->assertDontSee('<span class="kpi-label">Clusters inspected', false) // 04-12-2026 (user request): removed
             ->assertDontSee('Schools not inspected')->assertDontSee('Clusters needing attention')->assertSee('Not inspected') // 04-12-2026 (user request): back in the Monitoring status donut and the area bars
-            ->assertSeeInOrder(['data-section="schools"', 'data-section="clusters"', 'data-section="activity"'], false)
+            ->assertSeeInOrder(['data-section="monitoring"', 'data-section="schools"', 'data-section="activity"'], false)
             ->assertSee('How often schools were inspected')->assertSee('Top 10 districts')
             // 03-12-2026 (later): no "Good morning / afternoon / evening" banner on the State Admin dashboard
             ->assertDontSee('class="dash-hero"', false)->assertDontSee('Good afternoon');
@@ -229,11 +229,11 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->inspection($s2, $crcc, '2026-11-19', 'draft');                    // in progress
         $this->inspection($s1, $this->officer(UserLevel::Block, $cluster), '2026-11-10', 'draft'); // a draft at an inspected school: inspected
 
-        // the State Admin: districts, status donut, cluster coverage, the 10 lowest clusters
+        // the State Admin: districts, status donut, cluster coverage (04-12-2026, later: no 10 lowest clusters)
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
             ->assertSeeInOrder(['data-section="monitoring"', 'data-section="schools"'], false)
-            ->assertSee('District-wise inspection');
-        foreach (['dash-areas', 'dash-status', 'dash-cluster-cov', 'dash-lowest'] as $chart) {
+            ->assertSee('District-wise inspection')->assertDontSee('data-chart="dash-lowest"', false);
+        foreach (['dash-areas', 'dash-status', 'dash-cluster-cov', 'dash-network'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
         $ch = $res->viewData('charts');
@@ -244,7 +244,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame($st['schools'] - 2, $st['not_inspected']);
         $this->assertSame($ch['clusters']['total'], array_sum(array_column($ch['cluster_cov']['buckets'], 'value')));
         $this->assertSame(['0%', '1–25%', '26–50%', '51–75%', '76–100%'], array_column($ch['cluster_cov']['buckets'], 'label'));
-        $this->assertLessThanOrEqual(10, count($ch['cluster_cov']['lowest']));
+        $this->assertSame([], $ch['cluster_cov']['lowest'], 'not built for the State Admin');
 
         // a district drills into its blocks, a block into its clusters (AJAX card); a district outside the rows is ignored
         $districtId = $cluster->block->district_id;
@@ -266,7 +266,9 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertEqualsCanonicalizing(School::where('district_id', $districtId)->where('status', 'active')->distinct()->pluck('block_id')->all(), array_column($a['rows'], 'id'));
         // 04-12-2026 (later, user request): no Top 10 for the District Programmer; "No internet" sits in the Monitoring row, by block
         $this->assertNull($res->viewData('charts')['drill']);
-        $res->assertDontSee('Top 10 · drill-down')->assertDontSee('data-section="clusters"', false)->assertSee('data-chart="dash-network"', false)->assertSee('class="area-sum"', false);
+        $res->assertDontSee('Top 10 · drill-down')->assertDontSee('data-section="clusters"', false)->assertSee('data-chart="dash-network"', false)->assertSee('class="area-sum"', false)
+            ->assertSee('data-chart="dash-status"', false)->assertSee('data-chart="dash-lowest"', false)->assertDontSee('Top officers');
+        $this->assertNotEmpty($res->viewData('charts')['cluster_cov']['lowest']);
         $this->get(route('dashboard.top', ['areas', 'block_id' => $cluster->block_id]))->assertOk();
 
         // the Block MIS: the clusters of their block only
@@ -277,7 +279,11 @@ class StateAdminDashboardChartsTest extends TestCase
         $a = $res->viewData('charts')['areas'];
         $this->assertSame('cluster', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('block_id', $cluster->block_id)->where('status', 'active')->distinct()->pluck('cluster_id')->all(), array_column($a['rows'], 'id'));
-        $this->assertSame(School::where('block_id', $cluster->block_id)->where('status', 'active')->count(), $res->viewData('charts')['status']['schools']);
+        // 04-12-2026 (later, user request): "Schools inspected this month" (once) instead of the status card
+        $this->assertNull($res->viewData('charts')['status']);
+        $res->assertDontSee('data-chart="dash-status"', false)->assertSee('data-chart="dash-lowest"', false);
+        $this->assertSame(1, substr_count($res->getContent(), 'data-chart="dash-schools"'));
+        $this->assertSame(School::where('block_id', $cluster->block_id)->where('status', 'active')->count(), $res->viewData('charts')['schools']['total']);
 
         // a plain District officer keeps the banner and may not load the cards
         $plain = $this->officer(UserLevel::District, $cluster, ['mobile' => '9123400298']);

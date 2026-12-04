@@ -8,7 +8,6 @@ use App\Models\Block;
 use App\Models\Cluster;
 use App\Models\District;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 
 /**
@@ -125,7 +124,6 @@ class DashboardCharts
             'drill' => $user->isStateAdmin() ? $this->drill($user, $drill['level'] ?? 'districts', $drill, $f) : null,
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
-            'top' => $this->top($user, $from, $to),
             'network' => $this->network($user, $from, $to),
             'days' => collect($days)->map(fn ($n, $d) => ['date' => Carbon::parse($d), 'value' => $n])->values()->all(),
             'days_total' => array_sum($days),
@@ -134,7 +132,8 @@ class DashboardCharts
             'child' => self::childLevel($user),
             'areas' => $this->areaCard($user, [], $f),
             'cluster_cov' => $this->clusterCoverage($user, $f),
-            'status' => $this->status($user, $from, $to, $coverageTotal),
+            // 04-12-2026 (later, user request): Top officers removed; the Block MIS gets "Schools inspected this month" instead of the status card
+            'status' => $user->isBlockMis() ? null : $this->status($user, $from, $to, $coverageTotal),
             'levels' => $levels,
             'bands' => config('inspection.rating.display') ? $this->bands($user, $from, $to) : null,
         ];
@@ -308,7 +307,8 @@ class DashboardCharts
             'buckets' => collect(self::BUCKETS)->map(fn ($label, $k) => ['label' => $label, 'value' => $counts[$k],
                 'class' => $k === 0 ? 'is-zero-band' : '',
                 'tip' => $label.' coverage · '.number_format($counts[$k]).' cluster'.($counts[$k] === 1 ? '' : 's').($total ? ' ('.round($counts[$k] * 100 / $total).'%)' : '')])->values()->all(),
-            'lowest' => $rows->sortBy([fn ($a, $b) => ($a['pct'] ?? 0) <=> ($b['pct'] ?? 0), fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
+            // 04-12-2026 (later, user request): no "10 lowest clusters" on the State Admin's dashboard
+            'lowest' => $user->isStateAdmin() ? [] : $rows->sortBy([fn ($a, $b) => ($a['pct'] ?? 0) <=> ($b['pct'] ?? 0), fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
                 // 04-12-2026 (later): the Block MIS sees one block, so the sub line gives the schools instead of the block name
                 ->take(10)->map(fn ($r) => ['name' => $r['name'], 'sub' => $user->isBlockMis() ? $r['inspected'].' of '.$r['schools'].' schools' : ($r['block'] ?? ''), 'pct' => (float) ($r['pct'] ?? 0), 'inspected' => (int) $r['inspected'], 'schools' => (int) $r['schools'],
                     'href' => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']])])->values()->all(),
@@ -355,41 +355,6 @@ class DashboardCharts
         }
 
         return $out;
-    }
-
-    /** The 5 officers with the most submitted inspections this month: name, level, place, count. */
-    private function top(User $user, Carbon $from, Carbon $to): array
-    {
-        $rows = $this->j->inspections($user)->toBase()
-            ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
-            ->whereBetween('inspections.inspection_date', [$from->toDateString(), $to->toDateString()])
-            ->selectRaw('inspections.officer_id as id, count(*) as n, max(inspections.inspection_date) as last')
-            ->groupBy('inspections.officer_id')->orderByDesc('n')->orderByDesc('last')->orderBy('inspections.officer_id')->limit(5)->get();
-        if ($rows->isEmpty()) {
-            return [];
-        }
-        // one query for the names and the current posting (the open user_jurisdictions row; a transfer closes the old one)
-        $users = DB::table('users')
-            ->leftJoin('user_jurisdictions as uj', fn ($j) => $j->on('uj.user_id', '=', 'users.id')->whereNull('uj.end_date'))
-            ->leftJoin('clusters as c', 'c.id', '=', 'uj.cluster_id')
-            ->leftJoin('blocks as b', 'b.id', '=', 'uj.block_id')
-            ->leftJoin('districts as d', 'd.id', '=', 'uj.district_id')
-            ->whereIn('users.id', $rows->pluck('id'))
-            ->get(['users.id', 'users.name', 'users.level', 'c.name as c_name', 'c.code as c_code', 'b.name as b_name', 'b.code as b_code', 'd.name as d_name', 'd.code as d_code'])
-            ->unique('id')->keyBy('id');
-
-        return $rows->map(function ($r) use ($users) {
-            $u = $users->get($r->id);
-            $place = match (true) {
-                ! $u => '',
-                $u->c_name !== null => Cluster::labelFor($u->c_name, $u->c_code),
-                $u->b_name !== null => Block::labelFor($u->b_name, $u->b_code),
-                $u->d_name !== null => District::labelFor($u->d_name, $u->d_code),
-                default => 'State',
-            };
-
-            return ['name' => $u->name ?? '—', 'level' => $u ? (UserLevel::tryFrom((string) $u->level)?->label() ?? '') : '', 'place' => $place, 'count' => (int) $r->n];
-        })->all();
     }
 
     /**

@@ -6,6 +6,8 @@
     [data-top-card]); the breadcrumb goes back up.
     04-12-2026 (later, user request "more attractive, clean and elegant, less unused space"): a summary strip (schools,
     inspected, not inspected, coverage) and list rows: name over its school count, a soft bar, the % in its band colour.
+    04-12-2026 (later, user request "District-wise inspection more attractive, clean figures"): four figures in the strip (the
+    area count moved to the subtitle), slimmer bars, and more than 12 rows sit in two columns on wide screens (top to bottom).
 --}}
 @php
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
@@ -23,19 +25,19 @@
                 @foreach ($a['crumbs'] as $c)
                     @if ($loop->last)<span aria-current="true">{{ $c['label'] }}</span>@else<button type="button" data-top-href="{{ $c['href'] }}">{{ $c['label'] }}</button><i class="bi bi-chevron-right" aria-hidden="true"></i>@endif
                 @endforeach
-                <span class="top-crumbs-month">· {{ $month ?? today()->format('F Y') }}@if ($a['next']) · tap a name for its {{ strtolower($names[$a['next']]) }}s @endif</span>
+                <span class="top-crumbs-month">· @if ($a['rows']){{ number_format(count($a['rows'])) }} {{ \Illuminate\Support\Str::plural(strtolower($names[$a['level']]), count($a['rows'])) }} · @endif{{ $month ?? today()->format('F Y') }}@if ($a['next']) · tap a name for its {{ strtolower($names[$a['next']]) }}s @endif</span>
             </nav>
         </div>
     </header>
     @if ($a['rows'])
         <div class="area-sum">
-            <div><span>{{ \Illuminate\Support\Str::plural($names[$a['level']], count($a['rows'])) }}</span><b>{{ number_format(count($a['rows'])) }}</b></div>
             <div><span>Schools</span><b>{{ number_format($a['schools']) }}</b></div>
             <div><span><i class="chart-key cv-done"></i>Inspected</span><b>{{ number_format($a['inspected']) }}</b></div>
             <div><span><i class="chart-key cv-progress"></i>Not inspected</span><b>{{ number_format($a['schools'] - $a['inspected']) }}</b></div>
             <div><span>Coverage</span><b class="area-pct tone-{{ $tone($allPct) }}">{{ $pct($allPct) }}</b></div>
         </div>
-        <figure class="area-bars m-0" role="img" aria-label="{{ collect($a['rows'])->map(fn ($r) => $r['name'].' '.$r['inspected'].' of '.$r['schools'].' inspected')->implode(', ') }}">
+        @php $two = count($a['rows']) > 12; @endphp
+        <figure class="area-bars m-0 {{ $two ? 'is-two' : '' }}" @if ($two) style="--rows: {{ (int) ceil(count($a['rows']) / 2) }}" @endif role="img" aria-label="{{ collect($a['rows'])->map(fn ($r) => $r['name'].' '.$r['inspected'].' of '.$r['schools'].' inspected')->implode(', ') }}">
             @foreach ($a['rows'] as $r)
                 <div class="area-bar-row">
                     <div class="area-bar-name" title="{{ $r['name'] }}">
