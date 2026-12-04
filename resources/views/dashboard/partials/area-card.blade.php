@@ -8,6 +8,9 @@
     inspected, not inspected, coverage) and list rows: name over its school count, a soft bar, the % in its band colour.
     04-12-2026 (later, user request "District-wise inspection more attractive, clean figures"): four figures in the strip (the
     area count moved to the subtitle), slimmer bars, and more than 12 rows sit in two columns on wide screens (top to bottom).
+    04-12-2026 (later, user request "Block MIS: cluster-wise inspection, a more creative list, ascending and descending"):
+    $a['sortable'] (the Block MIS): a rank badge in the band colour on each row and a Descending / Ascending switch
+    (coverage %, ties: more schools inspected, then the name); dashboard-top.js reorders the rows and renumbers them.
 --}}
 @php
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
@@ -15,8 +18,13 @@
     $names = ['district' => 'District', 'block' => 'Block', 'cluster' => 'Cluster'];
     $allPct = $a['schools'] ? round($a['inspected'] * 100 / $a['schools'], 1) : null;
     $tone = fn ($p) => \App\Services\CoverageReportService::band($p)['tone']; // the Coverage Report's bands
+    $sortable = ($a['sortable'] ?? false) && count($a['rows']) > 1;
+    if ($a['sortable'] ?? false) { // highest coverage first (the Descending switch)
+        $a['rows'] = collect($a['rows'])->sortBy([fn ($x, $y) => ($y['pct'] ?? 0) <=> ($x['pct'] ?? 0), fn ($x, $y) => $y['inspected'] <=> $x['inspected'],
+            fn ($x, $y) => strnatcasecmp($x['name'], $y['name'])])->values()->all();
+    }
 @endphp
-<section class="card chart-card h-100 area-card" data-top-card data-chart="dash-areas" data-area-level="{{ $a['level'] }}">
+<section class="card chart-card h-100 area-card {{ ($a['sortable'] ?? false) ? 'is-ranked' : '' }}" data-top-card data-chart="dash-areas" data-area-level="{{ $a['level'] }}">
     <header class="chart-head top-head">
         <span class="chart-head-icon"><i class="bi bi-bar-chart-steps"></i></span>
         <div class="min-w-0 flex-grow-1">
@@ -28,6 +36,12 @@
                 <span class="top-crumbs-month">· @if ($a['rows']){{ number_format(count($a['rows'])) }} {{ \Illuminate\Support\Str::plural(strtolower($names[$a['level']]), count($a['rows'])) }} · @endif{{ $month ?? today()->format('F Y') }}@if ($a['next']) · tap a name for its {{ strtolower($names[$a['next']]) }}s @endif</span>
             </nav>
         </div>
+        @if ($sortable)
+            <div class="top-tabs area-sort" role="group" aria-label="Order by coverage">
+                <button type="button" class="active" data-area-sort="desc" aria-pressed="true" title="Highest coverage first"><i class="bi bi-sort-down"></i> Descending</button>
+                <button type="button" data-area-sort="asc" aria-pressed="false" title="Lowest coverage first"><i class="bi bi-sort-up"></i> Ascending</button>
+            </div>
+        @endif
     </header>
     @if ($a['rows'])
         <div class="area-sum">
@@ -39,7 +53,8 @@
         @php $two = count($a['rows']) > 12; @endphp
         <figure class="area-bars m-0 {{ $two ? 'is-two' : '' }}" @if ($two) style="--rows: {{ (int) ceil(count($a['rows']) / 2) }}" @endif role="img" aria-label="{{ collect($a['rows'])->map(fn ($r) => $r['name'].' '.$r['inspected'].' of '.$r['schools'].' inspected')->implode(', ') }}">
             @foreach ($a['rows'] as $r)
-                <div class="area-bar-row">
+                <div class="area-bar-row" @if ($a['sortable'] ?? false) data-pct="{{ (float) ($r['pct'] ?? 0) }}" data-done="{{ $r['inspected'] }}" data-name="{{ $r['name'] }}" @endif>
+                    @if ($a['sortable'] ?? false)<span class="area-rank tone-{{ $r['tone'] }}" aria-hidden="true">{{ $loop->iteration }}</span>@endif
                     <div class="area-bar-name" title="{{ $r['name'] }}">
                         @if ($r['drill_href'])<button type="button" data-top-href="{{ $r['drill_href'] }}">{{ $r['name'] }}<i class="bi bi-chevron-right" aria-hidden="true"></i></button>@else<span>{{ $r['name'] }}</span>@endif
                         <small>{{ number_format($r['schools']) }} {{ \Illuminate\Support\Str::plural('school', $r['schools']) }}</small>

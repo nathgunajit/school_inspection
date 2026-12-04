@@ -69,15 +69,56 @@ class DashboardCharts
         return $this->rowsMemo[$user->id.'|'.$level.'|'.md5(serialize($f))] ??= $this->coverage->areas($user, $f, $level)->filter(fn ($r) => $r['schools'] > 0)->values();
     }
 
-    /** @param  array{level?: string, district_id?: ?int, block_id?: ?int}  $drill  the Top 10 drill-down view (see drill()) */
-    public function for(User $user, array $drill = []): array
+    /** 04-12-2026 (later, user request): the Block MIS dashboard period filter (key => label). */
+    public const PERIODS = ['day' => 'Today', 'week' => 'This week', 'month' => 'This month', '6m' => 'Last 6 months'];
+
+    /**
+     * 04-12-2026 (later): the period the Block MIS dashboard counts in (everyone else: this month). Today, this week
+     * (Monday to today), this month (the 1st to today) or the last 6 months (the 1st of the month 5 months back to today).
+     */
+    public static function period(string $key = 'month'): array
+    {
+        $key = isset(self::PERIODS[$key]) ? $key : 'month';
+        $to = today();
+        $from = match ($key) {
+            'day' => today(),
+            'week' => today()->startOfWeek(Carbon::MONDAY),
+            '6m' => today()->startOfMonth()->subMonths(5),
+            default => today()->startOfMonth(),
+        };
+        [$when, $title] = match ($key) {
+            'day' => ['today', 'Today · '.$to->format('d M Y')],
+            'week' => ['this week', 'This week · '.$from->format('d M').' – '.$to->format('d M Y')],
+            '6m' => ['in the last 6 months', $from->format('M Y').' – '.$to->format('M Y')],
+            default => ['this month', $to->format('F Y')],
+        };
+
+        return ['key' => $key, 'label' => self::PERIODS[$key], 'when' => $when, 'title' => $title, 'from' => $from, 'to' => $to,
+            'since' => ['day' => 'since this morning', 'week' => 'since Monday', '6m' => 'since '.$from->format('d M Y')][$key] ?? 'since the 1st'];
+    }
+
+    /**
+     * @param  array{level?: string, district_id?: ?int, block_id?: ?int}  $drill  the Top 10 drill-down view (see drill())
+     * @param  string  $period  04-12-2026 (later): the Block MIS period filter (see PERIODS); ignored for everyone else
+     */
+    public function for(User $user, array $drill = [], string $period = 'month'): array
     {
         $from = today()->startOfMonth();
         $to = today();
-        $since = today()->subDays(29)->min($from); // 04-12-2026: the daily trend covers the last 30 days
+        $mis = $user->isBlockMis();
+        $p = self::period($mis ? $period : 'month');
+        $sixMonths = today()->startOfMonth()->subMonths(5);
+        // 04-12-2026: the daily trend covers the last 30 days; 04-12-2026 (later): the Block MIS graph also weeks and months
+        $since = today()->subDays(29)->min($from)->min($p['from']);
+        if ($mis) {
+            $since = $since->min($sixMonths);
+        }
 
-        // the Coverage Report's own figures (this month, the whole area)
+        // the Coverage Report's own figures (this month, the whole area); 04-12-2026 (later): the Block MIS period as a custom range
         $f = $this->coverage->defaultFilters($user);
+        if ($p['key'] !== 'month') {
+            $f = ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()] + $f;
+        }
 
         // one grouped query: submitted (or unlocked) inspections this month by level and day
         $rows = $this->j->inspections($user)->toBase()
@@ -87,6 +128,7 @@ class DashboardCharts
             ->groupBy('inspections.officer_level', 'inspections.inspection_date')->get();
 
         $levels = array_fill_keys(array_keys(self::LEVELS), 0);
+        $byDay = []; // every day since $since (the Block MIS weeks / months)
         $days = [];
         for ($d = today()->subDays(29); $d->lte($to); $d->addDay()) {
             $days[$d->toDateString()] = 0;
@@ -100,6 +142,7 @@ class DashboardCharts
             if (isset($days[$day])) {
                 $days[$day] += (int) $r->n;
             }
+            $byDay[$day] = ($byDay[$day] ?? 0) + (int) $r->n;
         }
 
         $coverageTotal = $this->coverage->summary($user, $f);
@@ -124,13 +167,18 @@ class DashboardCharts
             'drill' => $user->isStateAdmin() ? $this->drill($user, $drill['level'] ?? 'districts', $drill, $f) : null,
             'coverage_total' => $coverageTotal,
             'trend' => $this->trend($user, $coverageTotal['schools']),
-            'network' => $this->network($user, $from, $to),
+            'network' => $this->network($user, $p['from'], $p['to']),
+            // 04-12-2026 (later, user request): the Block MIS period filter and its inspections graph (Day / Week / Month)
+            'period' => $p,
+            'periods' => $mis ? collect(self::PERIODS)->map(fn ($label, $k) => route('dashboard', $k === 'month' ? [] : ['period' => $k]))->all() : null,
+            'coverage_args' => $p['key'] === 'month' ? [] : ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()],
+            'graph' => $mis ? $this->graph($byDay, $sixMonths) : null,
             'days' => collect($days)->map(fn ($n, $d) => ['date' => Carbon::parse($d), 'value' => $n])->values()->all(),
             'days_total' => array_sum($days),
             'total' => array_sum($levels),
             // 04-12-2026 (user request "graphs of cluster and school inspection for easy monitoring")
             'child' => self::childLevel($user),
-            'areas' => $this->areaCard($user, [], $f),
+            'areas' => $this->areaCard($user, [], $f) + ['sortable' => $mis],
             'cluster_cov' => $this->clusterCoverage($user, $f),
             // 04-12-2026 (later, user request): Top officers removed; the Block MIS gets "Schools inspected this month" instead of the status card
             'status' => $user->isBlockMis() ? null : $this->status($user, $from, $to, $coverageTotal),
@@ -308,10 +356,44 @@ class DashboardCharts
                 'class' => $k === 0 ? 'is-zero-band' : '',
                 'tip' => $label.' coverage · '.number_format($counts[$k]).' cluster'.($counts[$k] === 1 ? '' : 's').($total ? ' ('.round($counts[$k] * 100 / $total).'%)' : '')])->values()->all(),
             // 04-12-2026 (later, user request): no "10 lowest clusters" on the State Admin's dashboard
-            'lowest' => $user->isStateAdmin() ? [] : $rows->sortBy([fn ($a, $b) => ($a['pct'] ?? 0) <=> ($b['pct'] ?? 0), fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
+            // 04-12-2026 (later): nor on the Block MIS's (their sortable cluster-wise list has every cluster)
+            'lowest' => $user->isStateAdmin() || $user->isBlockMis() ? [] : $rows->sortBy([fn ($a, $b) => ($a['pct'] ?? 0) <=> ($b['pct'] ?? 0), fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
                 // 04-12-2026 (later): the Block MIS sees one block, so the sub line gives the schools instead of the block name
                 ->take(10)->map(fn ($r) => ['name' => $r['name'], 'sub' => $user->isBlockMis() ? $r['inspected'].' of '.$r['schools'].' schools' : ($r['block'] ?? ''), 'pct' => (float) ($r['pct'] ?? 0), 'inspected' => (int) $r['inspected'], 'schools' => (int) $r['schools'],
                     'href' => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']])])->values()->all(),
+        ];
+    }
+
+    /**
+     * 04-12-2026 (later, user request "School inspection graphs, months, week"): submitted inspections per day (the last
+     * 30 days), per week (the last 12 weeks, Monday to Sunday) and per month (the last 6 months), from the day counts the
+     * page already has (no extra query).
+     */
+    private function graph(array $byDay, Carbon $sixMonths): array
+    {
+        $count = fn (Carbon $a, Carbon $b) => collect($byDay)->filter(fn ($n, $d) => $d >= $a->toDateString() && $d <= $b->toDateString())->sum();
+        $plural = fn ($n) => number_format($n).' inspection'.($n === 1 ? '' : 's');
+
+        $day = [];
+        for ($d = today()->subDays(29); $d->lte(today()); $d->addDay()) {
+            $day[] = ['date' => $d->copy(), 'value' => (int) ($byDay[$d->toDateString()] ?? 0)];
+        }
+        $week = [];
+        for ($w = today()->startOfWeek(Carbon::MONDAY)->subWeeks(11); $w->lte(today()); $w->addWeek()) {
+            $end = $w->copy()->addDays(6);
+            $n = $count($w, $end);
+            $week[] = ['label' => $w->format('d M'), 'value' => $n, 'tip' => 'Week of '.$w->format('d M').' – '.$end->format('d M').' · '.$plural($n)];
+        }
+        $month = [];
+        for ($m = $sixMonths->copy(); $m->lte(today()); $m->addMonth()) {
+            $n = $count($m, $m->copy()->endOfMonth());
+            $month[] = ['label' => $m->format('M'), 'value' => $n, 'tip' => $m->format('F Y').' · '.$plural($n)];
+        }
+
+        return [
+            'day' => ['points' => $day, 'total' => array_sum(array_column($day, 'value')), 'every' => 7, 'hint' => 'last 30 days'],
+            'week' => ['points' => $week, 'total' => array_sum(array_column($week, 'value')), 'every' => 2, 'hint' => 'last 12 weeks'],
+            'month' => ['points' => $month, 'total' => array_sum(array_column($month, 'value')), 'every' => 1, 'hint' => 'last 6 months'],
         ];
     }
 

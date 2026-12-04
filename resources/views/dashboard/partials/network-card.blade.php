@@ -5,7 +5,7 @@
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-wifi-off"></i></span>
         <div class="min-w-0"><h3 class="chart-title">No internet at the school</h3><p class="chart-sub">inspections reporting it, by {{ $ch['child'] }}</p></div>
-        <div class="dash-chart-total"><b>{{ number_format(collect($ch['network'])->sum('count')) }}</b><span>this month</span></div>
+        <div class="dash-chart-total"><b>{{ number_format(collect($ch['network'])->sum('count')) }}</b><span>{{ $ch['period']['when'] }}</span></div>
     </header>
     @if ($ch['network'])
         <figure class="chart-meters m-0" role="img" aria-label="No internet: {{ collect($ch['network'])->map(fn ($n) => $n['name'].' '.$n['count'])->implode(', ') }}">
@@ -19,8 +19,8 @@
                 </div>
             @endforeach
         </figure>
-        <a href="{{ route('reports.network', ['from' => $ch['from']->toDateString(), 'to' => $ch['to']->toDateString()]) }}" class="chart-link">Open the Network report <i class="bi bi-arrow-right"></i></a>
+        <a href="{{ route('reports.network', ['from' => $ch['period']['from']->toDateString(), 'to' => $ch['period']['to']->toDateString()]) }}" class="chart-link">Open the Network report <i class="bi bi-arrow-right"></i></a>
     @else
-        <div class="dash-empty"><i class="bi bi-wifi"></i>No school reported a network problem this month.</div>
+        <div class="dash-empty"><i class="bi bi-wifi"></i>No school reported a network problem {{ $ch['period']['when'] }}.</div>
     @endif
 </section>

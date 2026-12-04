@@ -3562,7 +3562,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     &.is-zero i { background: #e2e8f0; }
     &:hover, &:focus-visible { background: rgba(#1565c0, .05); border-radius: 4px; i { background: #0d4f9c; } } }
 .chart-cols-axis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: .35rem 0 0 1.9rem;
-    span { text-align: center; font-size: .66rem; color: #94a3b8; font-variant-numeric: tabular-nums; min-height: .9rem; } }
+    span { text-align: center; font-size: .66rem; color: #94a3b8; font-variant-numeric: tabular-nums; min-height: .9rem; white-space: nowrap; overflow: visible; display: flex; justify-content: center; } } // 04-12-2026: a narrow column keeps "25" on one line
 @keyframes chart-rise { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { .chart-col i { animation: none !important; } }
 .chart-pie-row { display: grid; grid-template-columns: auto 1fr; gap: 1.25rem; align-items: center;
@@ -3766,7 +3766,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @each $k, $bg, $fg in (success, #e3f4ea, #167a3a) (primary, #e3eefb, #0d47a1) (warning, #fff1e0, #b45309) (danger, #fde8e7, #b42318) (secondary, #eef2f6, #475569) {
     .area-pct.tone-#{$k} { background: $bg; color: $fg; }
 }
-.area-bars { display: grid; align-content: start; flex: 1 1 auto; max-height: 26rem; overflow-y: auto; padding-right: .25rem; }
+.area-bars { display: grid; grid-auto-rows: max-content; /* 04-12-2026: rows keep their height inside the scroll box (phones) */ align-content: start; flex: 1 1 auto; max-height: 26rem; overflow-y: auto; padding-right: .25rem; }
 .area-bar-row { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr 5.2rem; gap: 1rem; align-items: center; min-height: 2.75rem; padding: .3rem .5rem;
     border-radius: 10px; transition: background .15s ease; & + .area-bar-row { border-top: 1px solid #f1f4f8; } &:hover { background: #f8fbff; } }
 .area-bar-name { display: grid; min-width: 0; line-height: 1.25; font-size: .82rem; font-weight: 600; color: #0f172a;
@@ -3793,7 +3793,37 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .area-bar-line { grid-column: 1 / -1; grid-row: 2; }
 }
 @media print { .area-bar-track, .area-bar-track i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-.chart-col.is-zero-band i { background: #d93025; } // 04-12-2026: clusters at 0% coverage
+.chart-col.is-zero-band i { background: #d93025; }
+// 04-12-2026 (later, user request): the Block MIS dashboard (dashboard/partials/mis-charts): the period filter bar, the
+// ranked cluster-wise list (rank badge in the band colour, Descending / Ascending), the Day / Week / Month graph
+.dash-period { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: 0 0 1.25rem; padding: .55rem .75rem; border: 1px solid #e6ecf4;
+    border-radius: 14px; background: linear-gradient(180deg, #fff, #f7faff); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    .top-tabs a { display: inline-flex; align-items: center; padding: .4rem .95rem; border-radius: 8px; font-size: .8rem; font-weight: 600; color: #64748b;
+        text-decoration: none; white-space: nowrap; transition: background .15s ease, color .15s ease;
+        &:hover { color: #0f172a; } &.active { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); } } }
+.dash-period-label { display: inline-flex; align-items: center; gap: .4rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #475569;
+    i { color: #1565c0; font-size: .9rem; } }
+.dash-period-dates { margin-left: auto; font-size: .8rem; font-weight: 600; color: #64748b; }
+.area-sort { flex: 0 0 auto; align-self: flex-start; button { display: inline-flex; align-items: center; gap: .3rem; } }
+.area-card.is-ranked {
+    .area-bar-row { grid-template-columns: 1.9rem minmax(8rem, 12rem) 1fr 5.2rem; gap: .85rem; }
+    .area-rank { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; font-size: .74rem; font-weight: 700;
+        font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .06); }
+}
+@each $k, $bg, $fg in (success, #e3f4ea, #167a3a) (primary, #e3eefb, #0d47a1) (warning, #fff1e0, #b45309) (danger, #fde8e7, #b42318) (secondary, #eef2f6, #475569) {
+    .area-rank.tone-#{$k} { background: $bg; color: $fg; }
+}
+@include media-breakpoint-up(xl) {
+    .area-card.is-ranked .area-bars.is-two .area-bar-row { grid-template-columns: 1.7rem minmax(6rem, 9rem) 1fr 4.4rem; gap: .6rem; }
+}
+@include media-breakpoint-down(sm) {
+    .area-card.is-ranked { .chart-head { flex-wrap: wrap; } .area-sort { width: 100%; button { flex: 1 1 0; justify-content: center; min-height: 40px; } }
+        .area-bar-row { grid-template-columns: 1.9rem minmax(0, 1fr) 4.6rem; } .area-bar-line { grid-column: 2 / -1; } }
+    .dash-period { .top-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .top-tabs a { justify-content: center; min-height: 40px; } .dash-period-dates { margin-left: 0; } }
+}
+.graph-total { margin: -.35rem 0 .6rem; font-size: .8rem; color: #64748b; b { font-size: 1.15rem; color: #0f172a; font-variant-numeric: tabular-nums; margin-right: .15rem; } }
+[data-graph] .top-head { flex-wrap: wrap; }
+.schools-legend { margin-top: .85rem; } // 04-12-2026: clusters at 0% coverage
 // 04-12-2026 (user request): one notification bell: the notices / approvals rows above the alerts
 .alert-menu-summary:not(:has(> a:not([hidden]))) { display: none; }
 .alert-menu-item.is-summary { align-items: center; .t { font-weight: 600; } }

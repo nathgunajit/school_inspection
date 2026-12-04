@@ -281,7 +281,9 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertEqualsCanonicalizing(School::where('block_id', $cluster->block_id)->where('status', 'active')->distinct()->pluck('cluster_id')->all(), array_column($a['rows'], 'id'));
         // 04-12-2026 (later, user request): "Schools inspected this month" (once) instead of the status card
         $this->assertNull($res->viewData('charts')['status']);
-        $res->assertDontSee('data-chart="dash-status"', false)->assertSee('data-chart="dash-lowest"', false);
+        // 04-12-2026 (later, user request): the ranked cluster-wise list (Descending / Ascending) replaces the 10 lowest clusters
+        $res->assertDontSee('data-chart="dash-status"', false)->assertDontSee('data-chart="dash-lowest"', false)
+            ->assertSee('data-area-sort="asc"', false)->assertSee('class="dash-period"', false)->assertSee('data-chart="dash-graph"', false);
         $this->assertSame(1, substr_count($res->getContent(), 'data-chart="dash-schools"'));
         $this->assertSame(School::where('block_id', $cluster->block_id)->where('status', 'active')->count(), $res->viewData('charts')['schools']['total']);
 
@@ -289,6 +291,49 @@ class StateAdminDashboardChartsTest extends TestCase
         $plain = $this->officer(UserLevel::District, $cluster, ['mobile' => '9123400298']);
         $this->actingAs($plain)->get(route('dashboard'))->assertOk()->assertSee('class="dash-hero"', false)->assertDontSee('data-admin-charts', false);
         $this->get(route('dashboard.top', 'areas'))->assertForbidden();
+    }
+
+    /**
+     * 04-12-2026 (later, user request): the Block MIS period filter (Today / This week / This month / Last 6 months) drives
+     * the cluster list, the pie, Cluster coverage and How often; the inspections graph has Day / Week / Month.
+     */
+    public function test_block_mis_period_filter_and_graph(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        [$s1, $s2, $s3] = School::where('cluster_id', $cluster->id)->orderBy('id')->take(3)->get()->all();
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        $this->inspection($s1, $crcc, '2026-11-20');   // today (Friday)
+        $this->inspection($s2, $crcc, '2026-11-17');   // this week (Monday)
+        $this->inspection($s3, $crcc, '2026-11-05');   // this month
+        $this->inspection($s1, $crcc, '2026-08-12');   // 3 months back
+        $mis = $this->blockMis($cluster);
+        $this->actingAs($mis);
+
+        $inspected = fn (?string $period) => $this->get(route('dashboard', array_filter(['period' => $period])))->assertOk()->viewData('charts')['schools']['inspected'];
+        $this->assertSame(1, $inspected('day'));
+        $this->assertSame(2, $inspected('week'));
+        $this->assertSame(3, $inspected(null));
+        $this->assertSame(3, $inspected('6m'));
+        $this->assertSame(3, $inspected('bogus'), 'an unknown period is this month');
+
+        $res = $this->get(route('dashboard', ['period' => 'week']))->assertSeeInOrder(['class="dash-period"', 'aria-current="page"', 'This week'], false)
+            ->assertSee('Schools inspected this week')->assertSee('type=custom', false);
+        $row = collect($res->viewData('charts')['areas']['rows'])->firstWhere('id', $cluster->id);
+        $this->assertSame(2, $row['inspected']);
+        $this->assertSame(2, $res->viewData('charts')['schools']['by_count']['1']);
+
+        $g = $res->viewData('charts')['graph'];
+        $this->assertCount(30, $g['day']['points']);
+        $this->assertCount(12, $g['week']['points']);
+        $this->assertSame(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($g['month']['points'], 'label'));
+        $this->assertSame([0, 0, 1, 0, 0, 3], array_column($g['month']['points'], 'value'));
+        $this->assertSame(2, end($g['week']['points'])['value']);
+        $this->assertSame(4, $g['month']['total']);
+
+        // the others keep this month and get no filter (a ?period= is ignored)
+        $res = $this->actingAs($this->admin())->get(route('dashboard', ['period' => 'day']))->assertOk()->assertDontSee('class="dash-period"', false);
+        $this->assertSame('month', $res->viewData('charts')['period']['key']);
+        $this->assertNull($res->viewData('charts')['graph']);
     }
 
     public function test_ratings_hidden_and_officers_keep_their_lists(): void

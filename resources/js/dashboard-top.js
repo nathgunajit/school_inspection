@@ -53,3 +53,34 @@ document.addEventListener('change', (e) => {
     if (!select.hasAttribute('data-top-district') && select.value) url.searchParams.set('block_id', select.value);
     refresh(select.closest('[data-top-card]'), url.toString(), '#' + select.id);
 });
+
+// 04-12-2026 (later, user request): the Block MIS cluster-wise list, Descending / Ascending by coverage % (ties: more
+// schools inspected, then the name); the rows are reordered in place and the rank badges renumbered.
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-top-card] [data-area-sort]');
+    if (!btn) return;
+    const card = btn.closest('[data-top-card]');
+    const list = card.querySelector('.area-bars');
+    if (!list) return;
+    const asc = btn.dataset.areaSort === 'asc';
+    card.querySelectorAll('[data-area-sort]').forEach((b) => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
+    const rows = [...list.querySelectorAll('.area-bar-row[data-pct]')];
+    const name = (r) => r.dataset.name || '';
+    rows.sort((a, b) => {
+        const d = (+a.dataset.pct - +b.dataset.pct) || (+a.dataset.done - +b.dataset.done);
+        return (asc ? d : -d) || name(a).localeCompare(name(b), undefined, { numeric: true, sensitivity: 'base' });
+    });
+    rows.forEach((r, i) => { list.appendChild(r); const rank = r.querySelector('.area-rank'); if (rank) rank.textContent = String(i + 1); });
+    list.scrollTop = 0;
+});
+
+// 04-12-2026 (later): the Block MIS "School inspections" graph, Day / Week / Month (all three are on the page)
+document.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-graph] [data-graph-tab]');
+    if (!tab) return;
+    const card = tab.closest('[data-graph]');
+    card.querySelectorAll('[data-graph-tab]').forEach((b) => { b.classList.toggle('active', b === tab); b.setAttribute('aria-pressed', String(b === tab)); });
+    card.querySelectorAll('[data-graph-pane]').forEach((p) => { p.hidden = p.dataset.graphPane !== tab.dataset.graphTab; });
+    const hint = card.querySelector('[data-graph-hint]');
+    if (hint) hint.textContent = tab.dataset.hint;
+});

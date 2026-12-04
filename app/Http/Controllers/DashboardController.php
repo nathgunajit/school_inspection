@@ -24,7 +24,7 @@ class DashboardController extends Controller
             'level' => (string) $request->query('top_level', \App\Services\DashboardCharts::defaultTop($user)),
             'district_id' => $request->integer('top_district') ?: null,
             'block_id' => $request->integer('top_block') ?: null,
-        ]) : null;
+        ], (string) $request->query('period', 'month')) : null; // 04-12-2026 (later): the Block MIS period filter (?period=day|week|month|6m)
 
         $drafts = $charts ? collect() : $user->inspections()->with('school')
             ->whereIn('status', [InspectionStatus::Draft, InspectionStatus::Unlocked])

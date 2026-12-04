@@ -88,7 +88,8 @@
 
     @if ($charts)
         {{-- 03-12-2026 (later): the State Admin's dashboard, full width in sections (graphs, then Calendar & Notices) --}}
-        @include('dashboard.partials.admin-charts', ['ch' => $charts])
+        {{-- 04-12-2026 (later): the Block MIS has its own layout with the period filter --}}
+        @include($charts['periods'] ? 'dashboard.partials.mis-charts' : 'dashboard.partials.admin-charts', ['ch' => $charts])
     @else
     {{-- 25-11-2026: work on the left, Calendar & Notices in the right rail --}}
     <div class="row g-4">
