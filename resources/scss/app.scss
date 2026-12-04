@@ -3444,3 +3444,20 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .map-nogps { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px;
     background: rgba(#f39223, .14); color: #9a5300; border: 1px solid rgba(#f39223, .35); white-space: nowrap;
     b { font-weight: 700; } &.is-zero { background: rgba(#1e9b4b, .1); color: #146c34; border-color: rgba(#1e9b4b, .3); } }
+// 04-12-2026 (user request): dashboard Monitoring section. Area-wise bars (inspected green / not inspected orange, bar
+// length = the area's schools against the largest), the in-progress donut colour, the small level donut.
+.chart-pie-arc.cv-progress { stroke: #f39223; } .chart-key.cv-progress { background: #f39223; }
+.chart-subhead { font-size: .75rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .04em; margin: 1.1rem 0 .6rem; padding-top: .9rem; border-top: 1px dashed #e2e8f0; }
+.chart-pie-stack.is-small .chart-pie { width: 7.5rem; }
+.area-bars { display: grid; gap: .45rem; max-height: 26rem; overflow-y: auto; padding-right: .25rem; }
+.area-bar-row { display: grid; grid-template-columns: minmax(7rem, 12rem) 1fr 4.6rem; gap: .75rem; align-items: center; min-height: 1.6rem; }
+.area-bar-name { min-width: 0; font-size: .78rem; font-weight: 600; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    button { all: unset; cursor: pointer; color: #1565c0; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+        &:hover, &:focus-visible { text-decoration: underline; } } }
+.area-bar-track { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: rgba(#f39223, .75); cursor: default;
+    i { display: block; height: 100%; } .is-done { background: #1e9b4b; transition: width .6s ease; } .is-left { flex: 1; } }
+.area-bar-val { display: grid; text-align: right; line-height: 1.15; b { font-size: .8rem; } small { font-size: .68rem; color: #64748b; } }
+.area-bar-foot { margin-top: .75rem; font-size: .72rem; color: #64748b; }
+@include media-breakpoint-down(sm) { .area-bar-row { grid-template-columns: minmax(5.5rem, 8rem) 1fr 3.8rem; gap: .5rem; } }
+@media print { .area-bar-track, .area-bar-track i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.chart-col.is-zero-band i { background: #d93025; } // 04-12-2026: clusters at 0% coverage

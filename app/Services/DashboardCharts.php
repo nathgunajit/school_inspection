@@ -28,13 +28,54 @@ class DashboardCharts
 {
     public const LEVELS = ['state' => 'State', 'district' => 'District', 'block' => 'Block', 'cluster' => 'Cluster'];
 
+    /** 04-12-2026: the area-wise bars levels (the child level of the viewer, and the drill below it). */
+    public const AREA_LEVELS = ['district' => 'Districts', 'block' => 'Blocks', 'cluster' => 'Clusters'];
+
+    /** 04-12-2026: coverage % groups of the cluster chart (upper bound => label). */
+    public const BUCKETS = [0 => '0%', 25 => '1–25%', 50 => '26–50%', 75 => '51–75%', 100 => '76–100%'];
+
+    /** @var array<string, \Illuminate\Support\Collection> the Coverage Report rows per level, once per request */
+    private array $rowsMemo = [];
+
     public function __construct(private JurisdictionService $j, private CoverageReportService $coverage) {}
+
+    /**
+     * 04-12-2026 (user request): who gets the graph dashboard: the State Admin, a District Programmer (their district)
+     * and a Block MIS (their block); everything stays scoped by JurisdictionService.
+     */
+    public static function allowed(User $user): bool
+    {
+        return $user->isStateAdmin() || $user->isDistrictProgrammer() || $user->isBlockMis();
+    }
+
+    /** 04-12-2026: the level just below the viewer's area: the state → districts, a district → blocks, a block → clusters. */
+    public static function childLevel(User $user): string
+    {
+        return match ($user->level) {
+            UserLevel::District => 'block',
+            UserLevel::Block, UserLevel::Cluster => 'cluster',
+            default => 'district',
+        };
+    }
+
+    /** 04-12-2026: the Top 10 drill opens on the viewer's child level. */
+    public static function defaultTop(User $user): string
+    {
+        return ['district' => 'districts', 'block' => 'blocks', 'cluster' => 'clusters'][self::childLevel($user)];
+    }
+
+    /** The Coverage Report rows of a level with at least one school (memoised: the bars, the clusters and the Top 10 share them). */
+    private function areaRows(User $user, array $f, string $level)
+    {
+        return $this->rowsMemo[$user->id.'|'.$level.'|'.md5(serialize($f))] ??= $this->coverage->areas($user, $f, $level)->filter(fn ($r) => $r['schools'] > 0)->values();
+    }
 
     /** @param  array{level?: string, district_id?: ?int, block_id?: ?int}  $drill  the Top 10 drill-down view (see drill()) */
     public function for(User $user, array $drill = []): array
     {
         $from = today()->startOfMonth();
         $to = today();
+        $since = today()->subDays(29)->min($from); // 04-12-2026: the daily trend covers the last 30 days
 
         // the Coverage Report's own figures (this month, the whole area)
         $f = $this->coverage->defaultFilters($user);
@@ -42,21 +83,21 @@ class DashboardCharts
         // one grouped query: submitted (or unlocked) inspections this month by level and day
         $rows = $this->j->inspections($user)->toBase()
             ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
-            ->whereBetween('inspections.inspection_date', [$from->toDateString(), $to->toDateString()])
+            ->whereBetween('inspections.inspection_date', [$since->toDateString(), $to->toDateString()])
             ->selectRaw('inspections.officer_level as lv, inspections.inspection_date as d, count(*) as n')
             ->groupBy('inspections.officer_level', 'inspections.inspection_date')->get();
 
         $levels = array_fill_keys(array_keys(self::LEVELS), 0);
         $days = [];
-        for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+        for ($d = today()->subDays(29); $d->lte($to); $d->addDay()) {
             $days[$d->toDateString()] = 0;
         }
         foreach ($rows as $r) {
             $lv = $r->lv === 'state_admin' ? 'state' : (string) $r->lv; // the State Admin counts with the State officers
-            if (isset($levels[$lv])) {
+            $day = substr((string) $r->d, 0, 10);
+            if (isset($levels[$lv]) && $day >= $from->toDateString()) { // the month figures: from the 1st only
                 $levels[$lv] += (int) $r->n;
             }
-            $day = substr((string) $r->d, 0, 10);
             if (isset($days[$day])) {
                 $days[$day] += (int) $r->n;
             }
@@ -86,7 +127,14 @@ class DashboardCharts
             'top' => $this->top($user, $from, $to),
             'network' => $this->network($user, $from, $to),
             'days' => collect($days)->map(fn ($n, $d) => ['date' => Carbon::parse($d), 'value' => $n])->values()->all(),
+            'days_total' => array_sum($days),
             'total' => array_sum($levels),
+            // 04-12-2026 (user request "graphs of cluster and school inspection for easy monitoring")
+            'child' => self::childLevel($user),
+            'areas' => $this->areaCard($user, [], $f),
+            'cluster_cov' => $this->clusterCoverage($user, $f),
+            'status' => $this->status($user, $from, $to, $coverageTotal),
+            'levels' => $levels,
             'bands' => config('inspection.rating.display') ? $this->bands($user, $from, $to) : null,
         ];
     }
@@ -127,7 +175,7 @@ class DashboardCharts
     {
         $level = self::TOP_KINDS[$kind];
         $f ??= $this->coverage->defaultFilters($user);
-        $rows = $this->coverage->areas($user, $f, $level)->filter(fn ($r) => $r['schools'] > 0)->values();
+        $rows = $this->areaRows($user, $f, $level);
 
         $districts = $kind === 'districts' ? collect()
             : $rows->mapWithKeys(fn ($r) => [(int) $r['district_id'] => $r['district'] ?? ''])->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE);
@@ -197,6 +245,93 @@ class DashboardCharts
         }], $t['top']);
 
         return $t;
+    }
+
+    /**
+     * 04-12-2026 (user request): area-wise bars, inspected and not inspected schools this month for each area of the
+     * viewer's child level (State: districts, District Programmer: blocks, Block MIS: clusters). A district drills into
+     * its blocks and a block into its clusters (dashboard.top kind=areas, the same AJAX swap as the Top 10). A filter id
+     * that is not among the viewer's own rows is ignored, so nothing outside the area can be asked for.
+     */
+    public function areaCard(User $user, array $filter = [], ?array $f = null): array
+    {
+        $f ??= $this->coverage->defaultFilters($user);
+        $top = self::childLevel($user);
+        $href = fn (array $q = []) => route('dashboard.top', ['kind' => 'areas'] + array_filter($q));
+        $crumbs = [['label' => 'All '.strtolower(self::AREA_LEVELS[$top]), 'href' => $href()]];
+        $level = $top;
+        $districtId = $blockId = null;
+        if ($level === 'district' && ! empty($filter['district_id'])
+            && ($d = $this->areaRows($user, $f, 'district')->firstWhere('id', (int) $filter['district_id']))) {
+            $districtId = (int) $d['id'];
+            $level = 'block';
+            $crumbs[] = ['label' => $d['name'], 'href' => $href(['district_id' => $districtId])];
+        }
+        if ($level === 'block' && ! empty($filter['block_id'])
+            && ($b = $this->areaRows($user, $f, 'block')->when($districtId, fn ($c) => $c->where('district_id', $districtId))->firstWhere('id', (int) $filter['block_id']))) {
+            $blockId = (int) $b['id'];
+            $level = 'cluster';
+            $crumbs[] = ['label' => $b['name'], 'href' => $href(['district_id' => $districtId, 'block_id' => $blockId])];
+        }
+        $next = ['district' => 'block', 'block' => 'cluster'][$level] ?? null;
+        $rows = $this->areaRows($user, $f, $level)
+            ->when($districtId, fn ($c) => $c->where('district_id', $districtId))
+            ->when($blockId, fn ($c) => $c->where('block_id', $blockId))
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()
+            ->map(fn ($r) => [
+                'id' => (int) $r['id'], 'name' => $r['name'], 'schools' => (int) $r['schools'], 'inspected' => (int) $r['inspected'],
+                'pending' => max(0, (int) $r['schools'] - (int) $r['inspected']), 'pct' => $r['pct'], 'tone' => $r['band']['tone'],
+                'drill_href' => $next ? $href(['district_id' => $level === 'district' ? $r['id'] : $districtId, 'block_id' => $level === 'block' ? $r['id'] : null]) : null,
+            ]);
+
+        return [
+            'level' => $level, 'next' => $next, 'crumbs' => $crumbs, 'rows' => $rows->all(),
+            'schools' => $rows->sum('schools'), 'inspected' => $rows->sum('inspected'),
+        ];
+    }
+
+    /** 04-12-2026: clusters by coverage % this month (0, 1–25, 26–50, 51–75, 76–100) and the 10 lowest. */
+    private function clusterCoverage(User $user, array $f): array
+    {
+        $rows = $this->areaRows($user, $f, 'cluster');
+        $counts = array_fill_keys(array_keys(self::BUCKETS), 0);
+        foreach ($rows as $r) {
+            $p = (float) ($r['pct'] ?? 0);
+            $key = $p <= 0 ? 0 : ($p <= 25 ? 25 : ($p <= 50 ? 50 : ($p <= 75 ? 75 : 100)));
+            $counts[$key]++;
+        }
+        $total = $rows->count();
+
+        return [
+            'total' => $total,
+            'buckets' => collect(self::BUCKETS)->map(fn ($label, $k) => ['label' => $label, 'value' => $counts[$k],
+                'class' => $k === 0 ? 'is-zero-band' : '',
+                'tip' => $label.' coverage · '.number_format($counts[$k]).' cluster'.($counts[$k] === 1 ? '' : 's').($total ? ' ('.round($counts[$k] * 100 / $total).'%)' : '')])->values()->all(),
+            'lowest' => $rows->sortBy([fn ($a, $b) => ($a['pct'] ?? 0) <=> ($b['pct'] ?? 0), fn ($a, $b) => $b['schools'] <=> $a['schools'], fn ($a, $b) => strcmp($a['name'], $b['name'])])
+                ->take(10)->map(fn ($r) => ['name' => $r['name'], 'sub' => $r['block'] ?? '', 'pct' => (float) ($r['pct'] ?? 0), 'inspected' => (int) $r['inspected'], 'schools' => (int) $r['schools'],
+                    'href' => route('reports.coverage', ['district_id' => $r['district_id'], 'block_id' => $r['block_id'], 'cluster_id' => $r['id']])])->values()->all(),
+        ];
+    }
+
+    /**
+     * 04-12-2026: the area's schools this month: inspected (the Coverage Report's figure), in progress (an open draft this
+     * month and no submission) and not inspected. One query.
+     */
+    private function status(User $user, Carbon $from, Carbon $to, array $total): array
+    {
+        $range = [$from->toDateString(), $to->toDateString()];
+        $progress = $this->j->inspections($user)->toBase()
+            ->where('inspections.status', InspectionStatus::Draft->value)
+            ->whereBetween('inspections.inspection_date', $range)
+            ->whereNotIn('inspections.school_id', $this->j->inspections($user)->toBase()->select('inspections.school_id')
+                ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
+                ->whereBetween('inspections.inspection_date', $range))
+            ->distinct()->count('inspections.school_id');
+        $schools = (int) $total['schools'];
+        $inspected = min($schools, (int) $total['inspected']);
+        $progress = min($progress, $schools - $inspected);
+
+        return ['schools' => $schools, 'inspected' => $inspected, 'in_progress' => $progress, 'not_inspected' => max(0, $schools - $inspected - $progress)];
     }
 
     /** Coverage % of each of the last 6 months (schools with a submitted inspection that month ÷ active schools now). */

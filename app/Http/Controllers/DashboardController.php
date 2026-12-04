@@ -18,8 +18,10 @@ class DashboardController extends Controller
         // 03-12-2026: the State Admin does not inspect: no "Recent submissions" / "Continue where you left off", graphs instead
         // 03-12-2026 (later): the Top 10 drill-down report (District → Block → Cluster) opens on the districts; it moves by AJAX
         // (DashboardTopController). ?top_level= / ?top_district= / ?top_block= open it at another view (direct links).
-        $charts = $user->isStateAdmin() ? app(\App\Services\DashboardCharts::class)->for($user, [
-            'level' => (string) $request->query('top_level', 'districts'),
+        // 04-12-2026 (user request): the District Programmer and the Block MIS get the graphs too (no welcome banner),
+        // over their own district / block; the Top 10 opens on their child level
+        $charts = \App\Services\DashboardCharts::allowed($user) ? app(\App\Services\DashboardCharts::class)->for($user, [
+            'level' => (string) $request->query('top_level', \App\Services\DashboardCharts::defaultTop($user)),
             'district_id' => $request->integer('top_district') ?: null,
             'block_id' => $request->integer('top_block') ?: null,
         ]) : null;

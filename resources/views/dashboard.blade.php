@@ -28,9 +28,10 @@
         // viewer's own inspections, which is always 0 for the State Admin. No "Drafts in progress" (the admin does not inspect).
         if ($charts) {
             $k = $charts['kpis'];
+            $where = $user->isStateAdmin() ? 'the state' : 'your '.$area; // 04-12-2026: District Programmer / Block MIS
             $fmtPct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
             $cards = [
-                ['Schools in the state', number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage'), number_format($k['inspected']).' inspected this month'],
+                ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage'), number_format($k['inspected']).' inspected this month'],
                 ['Coverage this month', $fmtPct($k['pct']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $k['band']['label']],
                 ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])],
                 ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area')],
@@ -39,6 +40,10 @@
                 // 03-12-2026 (later, user request): no "not inspected" figure on the admin dashboard
                 ['Clusters inspected', number_format($k['clusters_inspected']), 'bi-diagram-3', 'success', route('reports.coverage', ['level' => 'cluster']), 'of '.number_format($k['clusters']).' clusters'],
             ];
+            // 04-12-2026: a District Programmer / Block MIS approves registrations: their queue stays a tile
+            if ($pending && ! $user->isStateAdmin()) {
+                $cards[] = ['Pending approvals', $pending, 'bi-person-check', 'danger', route('admin.approvals.index')];
+            }
         }
         // 25-11-2026: quick links in the welcome banner, by permission
         $quick = array_filter([
@@ -53,7 +58,7 @@
         @include('dashboard.partials.ticker')
     @endif
 
-    {{-- Welcome banner; 03-12-2026 (later, user request): hidden on the State Admin dashboard (officers keep it: Start inspection, quick links) --}}
+    {{-- Welcome banner; 03-12-2026 (later, user request): hidden on the State Admin dashboard (officers keep it: Start inspection, quick links); 04-12-2026: hidden for the District Programmer and the Block MIS too (graphs instead) --}}
     @unless ($charts)
     <section class="dash-hero">
         <div class="dash-hero-pattern" aria-hidden="true"><i class="bi bi-mortarboard"></i><i class="bi bi-book"></i><i class="bi bi-building"></i></div>
