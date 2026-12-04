@@ -27,6 +27,7 @@ class AlertController extends Controller
             'count' => $this->alerts->unreadCount($user),
             'notices' => $user->isStateAdmin() ? 0 : app(\App\Services\NoticeService::class)->unreadCount($user),
             'approvals' => $user->can('approve_registrations') ? app(\App\Services\ApproverResolver::class)->pendingCountFor($user) : 0,
+            'mobile' => \App\Support\MobileRequestCount::for($user), // 04-12-2026: pending mobile number changes
             'items' => $request->boolean('items') ? $this->alerts->latest($user) : null,
         ])->header('Cache-Control', 'no-store, private');
     }

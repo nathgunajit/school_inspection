@@ -41,7 +41,7 @@
     $usersNav = array_values(array_filter([
         $u->can('approve_registrations') ? ['admin.approvals.index', 'admin.approvals.*', 'bi-person-check', 'Pending Approvals', 'pending'] : null,
         $u->can('manage_users') ? ['admin.users.index', 'admin.users.*', 'bi-people', 'User List', null] : null,
-        $u->can('manage_users') ? ['admin.mobile-requests.index', 'admin.mobile-requests.*', 'bi-phone', 'Mobile Changes', null] : null,
+        $u->can('manage_users') ? ['admin.mobile-requests.index', 'admin.mobile-requests.*', 'bi-phone', 'Mobile Changes', 'mobile'] : null,
     ]));
     // 25-11-2026: Masters (data) and Admin Settings (settings and monitoring) are separate groups
     // V16 (27-11-2026): District Programmers / Block MIS see the Location and School Master of their area (read-only)
@@ -71,6 +71,7 @@
     $pendingCount = $u->can('approve_registrations') ? app(\App\Services\ApproverResolver::class)->pendingCountFor($u) : 0;
     $noticeCount = app(\App\Services\NoticeService::class)->unreadCount($u); // V14 item 1
     $alertCount = app(\App\Services\AlertService::class)->unreadCount($u);   // V15: the bell (next-day schools, reminders, list changes)
+    $mobileCount = \App\Support\MobileRequestCount::for($u);                 // 04-12-2026: pending mobile number changes (user managers)
     // 25-11-2026: always rendered (hidden at 0) so notice-badge.js can update it live
     $navBadge = ['notices.index' => '<span class="badge rounded-pill text-bg-warning" data-notice-count'.($noticeCount ? '' : ' hidden').'>'.$noticeCount.'</span>'];
 @endphp
@@ -102,12 +103,13 @@
             @php $open = collect($items)->contains(fn ($i) => request()->routeIs($i[1])); @endphp
             <button type="button" class="nav-link nav-group-toggle {{ $open ? '' : 'collapsed' }}" data-bs-toggle="collapse" data-bs-target="#{{ $gid }}" aria-expanded="{{ $open ? 'true' : 'false' }}" aria-controls="{{ $gid }}">
                 <i class="bi {{ $gicon }}"></i><span>{{ $glabel }}</span>
-                @if ($gid === 'nav-users' && $pendingCount)<span class="badge rounded-pill text-bg-warning">{{ $pendingCount }}</span>@endif
+                @if ($gid === 'nav-users' && $pendingCount + $mobileCount)<span class="badge rounded-pill text-bg-warning">{{ $pendingCount + $mobileCount }}</span>@endif
                 <i class="bi bi-chevron-down nav-group-caret"></i>
             </button>
             <div class="collapse nav-group {{ $open ? 'show' : '' }}" id="{{ $gid }}">
                 @foreach ($items as [$route, $pattern, $icon, $label, $badge])
-                    {!! $link($route, $pattern, $icon, $label, $badge === 'pending' && $pendingCount ? '<span class="badge rounded-pill text-bg-warning">'.$pendingCount.'</span>' : '') !!}
+                    {!! $link($route, $pattern, $icon, $label, $badge === 'pending' && $pendingCount ? '<span class="badge rounded-pill text-bg-warning">'.$pendingCount.'</span>'
+                        : ($badge === 'mobile' && $mobileCount ? '<span class="badge rounded-pill text-bg-warning">'.$mobileCount.'</span>' : '')) !!}
                 @endforeach
             </div>
         @endforeach
@@ -128,9 +130,9 @@
                  in-app alerts (were three icons). The badge is the total; alert-badge.js keeps it live (alerts.count). --}}
             @php
                 $bellNotices = $u->isStateAdmin() ? 0 : $noticeCount;
-                $bellTotal = $alertCount + $bellNotices + $pendingCount;
+                $bellTotal = $alertCount + $bellNotices + $pendingCount + $mobileCount;
             @endphp
-            <div class="dropdown" data-alerts data-alerts-url="{{ route('alerts.count') }}" data-bell-alerts="{{ $alertCount }}" data-bell-notices="{{ $bellNotices }}" data-bell-approvals="{{ $pendingCount }}">
+            <div class="dropdown" data-alerts data-alerts-url="{{ route('alerts.count') }}" data-bell-alerts="{{ $alertCount }}" data-bell-notices="{{ $bellNotices }}" data-bell-approvals="{{ $pendingCount }}" data-bell-mobile="{{ $mobileCount }}">
                 <button type="button" class="topbar-icon" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications" title="Notifications">
                     <i class="bi bi-bell"></i><span class="dot" data-alert-count @if (! $bellTotal) hidden @endif>{{ $bellTotal > 9 ? '9+' : $bellTotal }}</span>
                 </button>
@@ -149,6 +151,13 @@
                                 <span class="alert-ico is-approval"><i class="bi bi-person-check"></i></span>
                                 <span class="min-w-0 flex-grow-1"><span class="t">Pending approvals</span><span class="b">Registrations waiting for you</span></span>
                                 <span class="alert-pill" data-bell-count="approvals">{{ $pendingCount }}</span>
+                            </a>
+                        @endcan
+                        @can('manage_users')
+                            <a href="{{ route('admin.mobile-requests.index') }}" class="alert-menu-item is-summary" data-bell-row="mobile" @if (! $mobileCount) hidden @endif>
+                                <span class="alert-ico is-mobile"><i class="bi bi-phone"></i></span>
+                                <span class="min-w-0 flex-grow-1"><span class="t">Mobile number changes</span><span class="b">Requests waiting for your decision</span></span>
+                                <span class="alert-pill" data-bell-count="mobile">{{ $mobileCount }}</span>
                             </a>
                         @endcan
                     </div>

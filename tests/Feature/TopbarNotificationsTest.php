@@ -43,4 +43,45 @@ class TopbarNotificationsTest extends TestCase
         $this->actingAs($this->officer(UserLevel::Cluster, $this->otherCluster($cluster)))->get(route('dashboard'))->assertOk()
             ->assertDontSee('data-bell-row="approvals"', false)->assertSee('aria-label="Notifications"', false);
     }
+
+    /** 04-12-2026 (follow-up "for all users only one notification icon"): every kind of user has the one bell only. */
+    public function test_every_user_has_one_notification_icon(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $users = [
+            'state admin' => $this->admin(),
+            'state' => $this->officer(UserLevel::State, null, ['mobile' => '9123400501']),
+            'district' => $this->officer(UserLevel::District, $cluster, ['mobile' => '9123400502']),
+            'district programmer' => $this->districtProgrammer($cluster, ['mobile' => '9123400503']),
+            'block' => $this->officer(UserLevel::Block, $cluster, ['mobile' => '9123400504']),
+            'block mis' => $this->blockMis($cluster, ['mobile' => '9123400505']),
+            'cluster' => $this->officer(UserLevel::Cluster, $cluster, ['mobile' => '9123400506']),
+        ];
+        foreach ($users as $who => $user) {
+            $html = $this->actingAs($user)->get(route('dashboard'))->assertOk()->getContent();
+            $this->assertSame(1, substr_count($html, 'class="topbar-icon"'), "$who: one icon in the top bar");
+            $this->assertSame(1, substr_count($html, 'aria-label="Notifications"'), "$who: the bell");
+            $this->assertStringNotContainsString('data-notice-count-wrap', $html, "$who: no separate notices icon");
+        }
+    }
+
+    public function test_mobile_number_changes_are_in_the_bell(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $mis = $this->blockMis($cluster);
+        $crcc = $this->officer(UserLevel::Cluster, $cluster, ['mobile' => '9123400601']);
+        \App\Models\MobileChangeRequest::create(['user_id' => $crcc->id, 'old_mobile' => $crcc->mobile, 'new_mobile' => '9123400602', 'status' => 'pending']);
+
+        $html = $this->actingAs($mis)->get(route('dashboard'))->assertOk()
+            ->assertSee('data-bell-row="mobile"', false)->assertSee('data-bell-mobile="1"', false)->assertSee('Mobile number changes')->getContent();
+        $this->assertStringContainsString('<span class="alert-pill" data-bell-count="mobile">1</span>', $html);
+        $this->getJson(route('alerts.count'))->assertOk()->assertJsonPath('mobile', 1);
+        $this->assertSame(1, $this->actingAs($this->admin())->getJson(route('alerts.count'))->json('mobile'), 'the State Admin decides every request');
+
+        // decided: the count drops at once (version key); a Cluster officer has no mobile row
+        \App\Models\MobileChangeRequest::query()->update(['status' => 'rejected']);
+        \App\Models\MobileChangeRequest::first()->save(); // a model save bumps the version (a mass update does not)
+        $this->actingAs($mis)->getJson(route('alerts.count'))->assertJsonPath('mobile', 0);
+        $this->actingAs($crcc)->get(route('dashboard'))->assertOk()->assertDontSee('data-bell-row="mobile"', false);
+    }
 }

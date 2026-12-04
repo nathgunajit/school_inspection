@@ -14,15 +14,17 @@ const counts = {
     alerts: Number(box?.dataset.bellAlerts) || 0,
     notices: Number(box?.dataset.bellNotices) || 0,
     approvals: Number(box?.dataset.bellApprovals) || 0,
+    mobile: Number(box?.dataset.bellMobile) || 0, // 04-12-2026: pending mobile number changes
 };
+const ROWS = ['notices', 'approvals', 'mobile'];
 
 function paint() {
-    const total = counts.alerts + counts.notices + counts.approvals;
+    const total = counts.alerts + counts.notices + counts.approvals + counts.mobile;
     document.querySelectorAll('[data-alert-count]').forEach((el) => {
         el.textContent = total > 9 ? '9+' : String(total);
         el.hidden = total === 0;
     });
-    ['notices', 'approvals'].forEach((k) => {
+    ROWS.forEach((k) => {
         const row = box?.querySelector(`[data-bell-row="${k}"]`);
         if (!row) return;
         row.hidden = counts[k] === 0;
@@ -47,7 +49,9 @@ function render(items) {
     const list = box.querySelector('[data-alert-items]');
     list.replaceChildren();
     if (!items || !items.length) {
-        list.appendChild(el('div', 'alert-menu-empty', 'No alerts yet.'));
+        // 04-12-2026: nothing at all waiting (no notices / approvals / mobile rows either)
+        const nothing = ROWS.every((k) => counts[k] === 0);
+        list.appendChild(el('div', 'alert-menu-empty', nothing ? "You're all caught up. No new notifications." : 'No alerts yet.'));
         return;
     }
     items.forEach((a) => {
@@ -75,6 +79,7 @@ async function load(withItems = false) {
             if (typeof data.count === 'number') counts.alerts = Math.max(0, data.count);
             if (typeof data.notices === 'number') counts.notices = Math.max(0, data.notices);
             if (typeof data.approvals === 'number') counts.approvals = Math.max(0, data.approvals);
+            if (typeof data.mobile === 'number') counts.mobile = Math.max(0, data.mobile);
             paint();
             if (withItems) render(data.items);
         }

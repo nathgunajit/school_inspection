@@ -13,5 +13,12 @@ class MobileChangeRequest extends Model
 
     protected $casts = ['decided_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        // 04-12-2026: the bell / sidebar count of pending requests (App\Support\MobileRequestCount)
+        static::saved(fn () => \App\Support\MobileRequestCount::flush());
+        static::deleted(fn () => \App\Support\MobileRequestCount::flush());
+    }
+
     public function user() { return $this->belongsTo(User::class); }
 }
