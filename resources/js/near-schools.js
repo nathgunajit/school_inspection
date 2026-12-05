@@ -87,11 +87,16 @@ if (el) {
     // from the Today's Schools page); the server checks the start again (StartRadius)
     const canOpen = (s) => !cfg.gate || inside(s);
     const distHtml = (s) => (km(s) === null ? '' : `<span class="near-tip-dist">${esc(fmtKm(km(s)))} away</span>`);
+    // 05-12-2026 (user request "distance On / Off"): with the near-school rule Off (cfg.gate false) the map shows only the
+    // distance: no faded pins, no Within / Outside the radius wording, every school opens
+    const gated = !!cfg.gate;
     const tooltipHtml = (s) => `<b>${esc(s.name)}</b>${distHtml(s)}`
         + (km(s) === null ? '<span class="near-tip-out">Turn on location to see the distance</span>'
+            : !gated ? ''
             : inside(s) ? `<span class="near-tip-in">Within the ${esc(fmtM(s.radius_m))} radius</span>` : `<span class="near-tip-out">Outside the ${esc(fmtM(s.radius_m))} radius</span>`);
     const noteHtml = (s) => (km(s) === null
-        ? '<div class="near-pop-note is-out"><i class="bi bi-geo-alt"></i> Turn on location to see the distance and open the school.</div>'
+        ? `<div class="near-pop-note is-out"><i class="bi bi-geo-alt"></i> Turn on location to see the distance${gated ? ' and open the school' : ''}.</div>`
+        : !gated ? ''
         : inside(s)
             ? `<div class="near-pop-note is-in"><i class="bi bi-check-circle-fill"></i> You are within the ${esc(fmtM(s.radius_m))} radius of this school.</div>`
             : `<div class="near-pop-note is-out"><i class="bi bi-exclamation-circle-fill"></i> You are outside the ${esc(fmtM(s.radius_m))} radius of this school (${esc(fmtKm(km(s)))} away).</div>`);
@@ -123,7 +128,7 @@ if (el) {
         return iconCache.get(k);
     };
     // faded = outside the radius once the position is known
-    const isOut = (s) => directions.position !== null && !inside(s);
+    const isOut = (s) => gated && directions.position !== null && !inside(s);
 
     function addPin(s) {
         const out = isOut(s);
@@ -225,11 +230,12 @@ if (el) {
         }
         if (!d.total) return ['No school of your area has a map location yet. Search by name or UDISE Code below.', 'muted'];
         const all = area ? `All ${num(area.total)} schools of your area are on the map. ` : '';
+        if (!gated) return [`${all}Nearest school: <b>${fmtKm(d.nearest_km)}</b> away. ${hint}`, 'ok']; // no distance rule
         if (d.within) return [`${all}<b>${n(d.within, 'school', 'schools')}</b> within the ${r} radius · nearest ${fmtKm(d.nearest_km)}. ${hint}`, 'ok'];
         return [`${all}You are outside the ${r} radius of every school. Nearest school: <b>${fmtKm(d.nearest_km)}</b> away. ${hint}`, 'warn'];
     }
     const noPositionText = () => (area
-        ? `All ${num(area.total)} schools of your area are on the map. Turn on location to see the nearest and open a school.`
+        ? `All ${num(area.total)} schools of your area are on the map. Turn on location to see the nearest${gated ? ' and open a school' : ''}.`
         : 'Finding your location…');
 
     /** Every school of the area (once). */

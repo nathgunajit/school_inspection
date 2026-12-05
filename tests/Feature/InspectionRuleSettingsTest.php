@@ -222,13 +222,19 @@ class InspectionRuleSettingsTest extends TestCase
         $log = AuditLog::where('action', 'inspection_rules_updated')->latest('id')->first();
         $this->assertSame([false, 500], [$log->meta['old']['radius_check'], $log->meta['old']['radius_m']]);
         $this->assertSame(['day', true, true, 800], [$log->meta['new']['repeat_window'], $log->meta['new']['cross_level'], $log->meta['new']['radius_check'], $log->meta['new']['radius_m']]);
-        $this->get(route('admin.inspection-rules'))->assertSee('Now: 800 m')->assertSee('Now: On');
+        $on = $this->get(route('admin.inspection-rules'))->assertSee('Now: 800 m')->assertSee('Now: On')->assertSee('On · 800 m')->getContent();
+        $this->assertMatchesRegularExpression('/id="radius-m"[^>]*\brequired\b/', $on); // 05-12-2026: the radius counts while On
+        $this->assertDoesNotMatchRegularExpression('/id="radius-m"[^>]*\bdisabled\b/', $on);
 
         // the switch unticked turns it off; the radius is kept when not sent; nothing in config overrides it
         $this->put(route('admin.inspection-rules.update'), ['repeat_window' => 'day', 'cross_level' => 1])->assertSessionHasNoErrors();
         $this->assertFalse(StartRadius::enabled());
         $this->assertSame(800, SchoolDisplaySetting::current()->fresh()->radius_m);
         $this->assertNull(config('inspection.start_radius_check'));
+        // 05-12-2026 (user request "distance On / Off"): Off greys the radius out (not required, not sent) and says Off
+        $off = $this->get(route('admin.inspection-rules'))->assertSee('Now: Off')->assertDontSee('On · 800 m')->getContent();
+        $this->assertMatchesRegularExpression('/id="radius-m"[^>]*\bdisabled\b/', $off);
+        $this->assertDoesNotMatchRegularExpression('/id="radius-m"[^>]*\brequired\b/', $off);
 
         // validation
         foreach ([10, 99999, 'x'] as $bad) {

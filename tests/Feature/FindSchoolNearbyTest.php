@@ -156,4 +156,16 @@ class FindSchoolNearbyTest extends TestCase
         // My Schools keeps its filters
         $this->get(route('schools.mine'))->assertOk()->assertSee('name="block_id"', false);
     }
+
+    /** 05-12-2026 (user request "distance On / Off"): the "outside the radius" key only while the near-school rule is On. */
+    public function test_the_outside_radius_key_follows_the_near_school_switch(): void
+    {
+        $officer = $this->officer(UserLevel::Cluster, Cluster::orderBy('id')->first());
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => false]);
+        $this->actingAs($officer)->get(route('schools.index'))->assertOk()
+            ->assertSee('"gate":false', false)->assertDontSee('Faded: outside the verification radius');
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => true]);
+        $this->get(route('schools.index'))->assertOk()
+            ->assertSee('"gate":true', false)->assertSee('Faded: outside the verification radius');
+    }
 }

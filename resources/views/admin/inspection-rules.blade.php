@@ -30,18 +30,21 @@
 
                 {{-- 03-12-2026: merged from School Display Settings --}}
                 <section class="card cov-card cov-set mb-4">
-                    <div class="cov-card-head"><h3 class="cov-title"><i class="bi bi-crosshair"></i>Open schools and start inspections near the school</h3><span class="cov-order">Applies to the whole state</span></div>
+                    <div class="cov-card-head"><h3 class="cov-title"><i class="bi bi-crosshair"></i>Open schools and start inspections near the school
+                        <span class="badge rounded-pill ms-1 {{ $display->radius_check ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $display->radius_check ? 'On · '.\App\Support\StartRadius::fmt($display->radius_m) : 'Off' }}</span></h3><span class="cov-order">Applies to the whole state</span></div>
                     <div class="cov-set-body">
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" role="switch" id="radius-check" name="radius_check" value="1" @checked(old('radius_check', $display->radius_check))>
                             <label class="form-check-label fw-semibold" for="radius-check">Only near the school: a school opens on "+ New inspection" and an inspection starts only within the radius below</label>
                         </div>
-                        <p class="cov-field-help mt-1">Switched off: officers may open any school of their area and start an inspection from anywhere; the "Schools near you" map and the nearest-first list stay.</p>
+                        <p class="cov-field-help mt-1">Switched off: no distance check anywhere. Officers may open any school of their area and start an inspection from anywhere; the "Schools near you" map and the nearest-first list stay and show only the distance. The radius below is kept for when the rule is switched on again.</p>
 
+                        {{-- 05-12-2026 (user request "distance On / Off"): the radius is greyed out (not required, not sent) while the switch is Off; the saved value is kept --}}
+                        @php $nearOn = (bool) old('radius_check', $display->radius_check); @endphp
                         <label class="form-label" for="radius-m">Radius <span class="opt">metres from the school</span></label>
                         <div class="input-group mb-1" style="max-width: 16rem">
                             <input type="number" id="radius-m" name="radius_m" min="{{ SD::MIN_RADIUS }}" max="{{ SD::MAX_RADIUS }}" step="10" value="{{ old('radius_m', $display->radius_m) }}"
-                                   class="form-control @error('radius_m') is-invalid @enderror" required>
+                                   class="form-control @error('radius_m') is-invalid @enderror" @if ($nearOn) required @else disabled @endif>
                             <span class="input-group-text">m</span>
                         </div>
                         @error('radius_m')<div class="text-danger text-sm mb-2">{{ $message }}</div>@enderror
@@ -108,8 +111,13 @@
                     none: 'another officer of the same level may inspect it again at once',
                 };
                 const fmt = (m) => (m >= 1000 ? `${+(m / 1000).toFixed(1)} km` : `${m} m`);
+                const radius = form.querySelector('#radius-m');
                 const sync = () => {
-                    const w = form.querySelector('input[name="repeat_window"]:checked')?.value ?? 'month';
+                    // 05-12-2026: the radius only counts while the near-school rule is On
+                    const on = form.querySelector('#radius-check').checked;
+                    radius.disabled = !on;
+                    radius.required = on;
+                    const w =form.querySelector('input[name="repeat_window"]:checked')?.value ?? 'month';
                     const cross = form.querySelector('#cross-level').checked;
                     const near = form.querySelector('#radius-check').checked;
                     const m = parseInt(form.querySelector('#radius-m').value, 10) || 0;

@@ -48,7 +48,7 @@
                 <span><i class="dot st-inspected"></i>Inspected before</span>
                 <span><i class="dot st-in_progress"></i>Your inspection today</span>
                 <span><i class="dot st-available"></i>Taken by another officer</span>
-                <span><i class="dot is-outside"></i>Faded: outside the verification radius</span>
+                @if ($nearConfig['gate'])<span><i class="dot is-outside"></i>Faded: outside the verification radius</span>@endif {{-- 05-12-2026: not while the near-school rule is Off --}}
                 <span><i class="near-me-pin" aria-hidden="true"></i>You</span>
                 {{-- 04-12-2026 (later, user request): the keys match the map: the district line is orange on a white casing
                      with a soft glow (drawDistrictOutline), the state line blue --}}
