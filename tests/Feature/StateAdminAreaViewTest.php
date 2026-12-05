@@ -100,19 +100,22 @@ class StateAdminAreaViewTest extends TestCase
         $this->actingAs($this->admin());
 
         $html = $this->get(route('dashboard'))->assertOk()
-            ->assertSee('id="dashMain"', false)->assertSee('data-filter-region', false)->assertSee('data-filter data-loader-text', false)
+            ->assertSee('id="dashMain"', false)->assertSee('data-filter-region', false)->assertSee('data-filter data-filter-region data-loader-text', false)
             ->assertSee('data-autosubmit data-clears="view_block,view_cluster"', false)->assertDontSee('Whole block')
             ->assertSee('data-no-partial', false) // the Top 10 / area cards keep their own AJAX
             ->getContent();
-        // the region holds the picker, the tiles and the graphs
+        // 05-12-2026 (later, user request "VIEW filter on the header top"): the picker is its own region in the top bar
+        // (id dashView, before #dashMain); #dashMain holds the tiles and the graphs
+        $top = substr($html, strpos($html, 'class="app-topbar"'), strpos($html, 'id="dashMain"') - strpos($html, 'class="app-topbar"'));
+        $this->assertStringContainsString('id="dashView"', substr($top, 0, strpos($top, 'topbar-right')));
         $region = substr($html, strpos($html, 'id="dashMain"'));
-        $this->assertStringContainsString('data-area-view', $region);
+        $this->assertStringNotContainsString('data-area-view', $region);
         $this->assertStringContainsString('kpi-card', $region);
         $this->assertStringContainsString('data-admin-charts', $region);
 
         // the section load (X-Filter-Partial) of a block view: the region with the Cluster select
         $this->get(route('dashboard', ['view_district' => $cluster->block->district_id, 'view_block' => $cluster->block_id]), ['X-Filter-Partial' => '1'])->assertOk()
-            ->assertSee('id="dashMain"', false)->assertSee('Whole block')->assertSee('name="view_cluster"', false);
+            ->assertSee('id="dashMain"', false)->assertSee('id="dashView"', false)->assertSee('Whole block')->assertSee('name="view_cluster"', false)->assertSee('as the Block MIS sees it');
 
         // 05-12-2026 (user request "Period filter ajax based without reload"): the District Programmer and the Block MIS have the
         // region too (no picker): a hidden filter form switches filter-partial.js on, the period bar is inside the region

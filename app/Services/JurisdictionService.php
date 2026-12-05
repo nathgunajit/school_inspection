@@ -50,6 +50,26 @@ class JurisdictionService
         };
     }
 
+    /**
+     * 05-12-2026: a cache key part naming the area scope() limits $user to ("state", "d:5", "b:12", "c:40", "bc:12:40"
+     * for the State Admin's Cluster view stand-in, "none"), so data that depends only on the area can be shared.
+     */
+    public function scopeKey(User $user): string
+    {
+        if ($user->level->isStateWide()) {
+            return 'state';
+        }
+        $j = $this->current($user);
+
+        return match (true) {
+            ! $j => 'none',
+            $user->level === UserLevel::District => 'd:'.$j->district_id,
+            $user->level === UserLevel::Block => $user->relationLoaded('areaViewCluster') ? 'bc:'.$j->block_id.':'.$j->cluster_id : 'b:'.$j->block_id,
+            $user->level === UserLevel::Cluster => 'c:'.$j->cluster_id,
+            default => 'none',
+        };
+    }
+
     public function schools(User $user): Builder
     {
         return $this->scope(School::query(), $user, 'schools');

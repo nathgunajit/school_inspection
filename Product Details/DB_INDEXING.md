@@ -197,3 +197,27 @@ Re-run the check on the server after the pilot with: `EXPLAIN select … from in
 - `DailyDisplaySetting::forDistrict()` is memoised: Cluster dashboard 23 → 19.
 - The six dashboard counts are cached for 60 s (`DashboardStats`).
 - `QueryBudgetTest` keeps these numbers from growing again.
+
+## 11. Map View, Find School and My Schools (05-12-2026)
+Measured on 44,197 schools (MySQL on XAMPP).
+
+**1. Correlated EXISTS replaced.**
+- Before: "inspected in the period" and "in progress" were an `exists (…)` per school. State-wide that was 3.1 s cold.
+- Now: `schools.id in (select i.school_id from inspections i …)` (`MapDataService::statusSql()`). It is uncorrelated, so it runs once and is looked up by hash: 0.17 s.
+- The same form is used for the My Schools tiles (one query instead of three) and for the Find School area pins.
+
+**2. Status indexes vs a table scan.**
+- The `(status, deleted_at, …)` indexes match nearly every school. With a small buffer pool (XAMPP: `innodb_buffer_pool_size` = 16 MB), MySQL fetched every row through them one by one: 2.2 s. A full scan takes about 30 ms.
+- `App\Support\WholeSchoolScan` adds `USE INDEX ()` to state-wide reads that touch every row: Map View without a parent, Find School pins.
+- A district, block or cluster keeps its index.
+- Paged lists keep the index: their count is index-only, and the scan was slower there.
+- **Production:** set `innodb_buffer_pool_size` well above the data size (512M–1G).
+
+**3. New index `schools_status_deleted_ac_idx`** `(status, deleted_at, ac_id, district_id)`, migration `2026_12_05_000002`: the Map View LAC list (`DISTINCT ac_id, district_id`) is read from the index alone (0.4 s → 19 ms). The list is also cached for 10 min per area.
+
+**4. Deferred join for the school lists** (`SchoolController::paginateLean()`):
+- First the ids are sorted alone, with the same filters and order (`status = 'active' desc, visits, last_inspected_on, name`).
+- Then the 25 rows are loaded with their badge sub-queries and relations.
+- Find School state-wide: 1.5 s → 0.27 s.
+
+**5. Heat map points:** the state and district views are grouped on a 0.02° / 0.01° grid. State-wide: 44k points, 933 KB → about 12k points, 186 KB.

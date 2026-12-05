@@ -3955,19 +3955,28 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .grp-tip-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: .4rem; font-weight: 600; color: #334155;
         em { font-style: normal; font-size: .64rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; padding-top: 1px; } } }
 
-// 05-12-2026 (user request): the State Admin's District / Block picker (partials/area-view-bar), above the period bar; while
-// an area is in view the bar is tinted and names it ("as the District Programmer / Block MIS sees it") with Back to state
-.dash-areaview { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 0 1rem; padding: .45rem .6rem .45rem .85rem;
-    border: 1px solid #e6ecf4; border-radius: .9rem; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-    .form-select { width: auto; min-width: 13rem; max-width: 100%; }
-    &.is-on { border-color: rgba($primary, .3); background: linear-gradient(90deg, rgba($primary, .06), #fff 70%); } }
-.dash-areaview-label { display: inline-flex; align-items: center; gap: .4rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #475569;
-    i { color: $primary; } }
-.dash-areaview-now { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .7rem; border-radius: 999px; background: rgba($primary, .1); color: darken($primary, 8%); font-size: .8rem;
-    b { font-weight: 700; } }
-.dash-areaview-back { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; }
-@include media-breakpoint-down(md) {
-    .dash-areaview { .form-select { flex: 1 1 100%; min-width: 0; } .dash-areaview-back { margin-left: 0; } }
+// 05-12-2026 (user request): the State Admin's District / Block / Cluster picker (partials/area-view-bar).
+// 05-12-2026 (later, user request "VIEW filter on the header top"): it sits in the top bar beside Map view: a "View" chip
+// and compact selects (tinted while an area is in view, × back to the state); below xl the top bar grows a second row for
+// it. The "as the District Programmer / Block MIS sees it" line is a strip at the top of #dashMain (.dash-areaview-now).
+.dash-areaview { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: .4rem; min-width: 0; margin: 0; padding: 3px; border-radius: 12px;
+    background: #f1f5f9; border: 1px solid #e3e9f2;
+    .form-select { width: 11rem; min-width: 0; max-width: 100%; border-color: transparent; background-color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
+    &.is-on { background: rgba($primary, .08); border-color: rgba($primary, .25); .form-select { border-color: rgba($primary, .2); } } }
+.dash-areaview-label { display: inline-flex; align-items: center; gap: .35rem; padding: 0 .45rem 0 .35rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #475569;
+    white-space: nowrap; i { color: $primary; } }
+.dash-areaview-reset { flex: 0 0 auto; width: 40px; padding: 0; display: inline-grid; place-items: center; color: #64748b; &:hover { color: $danger; } }
+.dash-areaview-now { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; margin: 0 0 .85rem; padding: .45rem .55rem .45rem .8rem; border-radius: 12px;
+    background: linear-gradient(90deg, rgba($primary, .1), rgba($primary, .03)); border: 1px solid rgba($primary, .18); color: darken($primary, 8%); font-size: .82rem;
+    b { font-weight: 700; }
+    .dash-areaview-back { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 8px; background: #fff;
+        font-weight: 600; font-size: .78rem; color: $primary; text-decoration: none; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); &:hover { background: $primary; color: #fff; } } }
+@include media-breakpoint-down(xl) {
+    .app-topbar:has(.dash-areaview) { height: auto; min-height: var(--si-topbar-h); flex-wrap: wrap; padding-top: .45rem; padding-bottom: .45rem;
+        .dash-areaview { order: 10; flex: 1 1 100%; .form-select { flex: 1 1 0; width: auto; } } }
+}
+@include media-breakpoint-down(sm) {
+    .dash-areaview { flex-wrap: wrap; .dash-areaview-label { display: none; } .form-select { flex: 1 1 100%; } }
 }
 
 // 05-12-2026 (user request "No Internet PDF upload after the signature with the officer matching checked, history"): the
@@ -3994,39 +4003,47 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 // every graph user (partials/period-bar): label, year stepper (‹ select ›), the months as a segmented track (the active one
 // a raised white pill, Whole year an outlined pill, future months faded), the dates pill; dashboard-top.js marks the choice
 // at once while #dashMain reloads.
-.dash-period.dash-period-year { display: flex; flex-wrap: nowrap; align-items: center; gap: .6rem .85rem; margin: 0 0 1rem; padding: .45rem .55rem .45rem .6rem;
+// 05-12-2026 (later, user request "Design issue of PERIOD, find and fix"): the 13 month segments could shrink below their
+// text (flex 1 1 0, min-width 0) and spill into each other when they shared one row with the stepper and the dates; the
+// select showed its own chevron beside the ‹ › arrows; the parts had different heights. Now: one row only from xxl, else
+// two (label + year + dates, then the months at full width); months keep a minimum width and the track scrolls; every
+// part is 36 px (44 px on phones).
+$dp-h: 36px;
+.dash-period.dash-period-year { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .75rem; margin: 0 0 1rem; padding: .5rem .6rem;
     border: 1px solid #e3e9f2; border-radius: 16px; background: linear-gradient(180deg, #fff, #f8fafd); box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -18px rgba(13, 71, 161, .35); }
 .dash-period-label { display: inline-flex; align-items: center; gap: .5rem; flex: 0 0 auto; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #334155; }
-.dash-period-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, #1565c0, #0d47a1); color: #fff;
-    font-size: .85rem; box-shadow: 0 4px 10px -4px rgba(21, 101, 192, .6); }
-.dash-year-step { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 2px; border-radius: 11px; background: #eef2f7;
-    .dash-year { width: auto; min-width: 5.6rem; height: 32px; min-height: 32px; padding: .15rem 1.9rem .15rem .7rem; border: 0; border-radius: 9px; background-color: #fff;
-        font-size: .84rem; font-weight: 700; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); text-align: center; }
+.dash-period-ico { display: inline-grid; place-items: center; width: $dp-h; height: $dp-h; border-radius: 11px; background: linear-gradient(135deg, #1565c0, #0d47a1); color: #fff;
+    font-size: .9rem; box-shadow: 0 4px 10px -4px rgba(21, 101, 192, .6); }
+.dash-year-step { display: inline-flex; align-items: center; flex: 0 0 auto; height: $dp-h; padding: 2px; border-radius: 11px; background: #eef2f7;
+    .dash-year { width: auto; min-width: 4.6rem; height: $dp-h - 4px; min-height: 0; padding: 0 .65rem; border: 0; border-radius: 9px; background-color: #fff; background-image: none;
+        font-size: .86rem; font-weight: 700; line-height: 1; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); text-align: center; text-align-last: center; cursor: pointer; }
 }
-.dash-year-arrow { display: inline-grid; place-items: center; width: 28px; height: 32px; border-radius: 9px; color: #475569; text-decoration: none; font-size: .78rem;
+.dash-year-arrow { display: inline-grid; place-items: center; width: 30px; height: $dp-h - 4px; border-radius: 9px; color: #475569; text-decoration: none; font-size: .78rem;
     transition: background .15s ease, color .15s ease;
     &:hover, &:focus-visible { background: #fff; color: #1565c0; }
     &.is-off { color: #cbd5e1; cursor: default; } }
-.dash-period-year .dash-months { position: relative; display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; padding: 3px; border-radius: 12px; background: #eef2f7;
-    a, span { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 0; min-width: 0; height: 30px; padding: 0 .35rem; border-radius: 9px;
+.dash-period-year .dash-months { order: 3; position: relative; display: flex; flex: 1 1 100%; min-width: 0; height: $dp-h; gap: 2px; padding: 3px; border-radius: 11px; background: #eef2f7;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    a, span { display: inline-flex; align-items: center; justify-content: center; flex: 1 0 auto; min-width: 2.75rem; height: 100%; padding: 0 .45rem; border-radius: 8px;
         font-size: .79rem; font-weight: 600; color: #64748b; text-decoration: none; white-space: nowrap; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
     a:hover { color: #0f172a; background: rgba(255, 255, 255, .6); }
     a.active { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(15, 23, 42, .14), 0 0 0 1px rgba(21, 101, 192, .12); }
-    a.is-year { flex: 1.9 1 0; margin-right: 3px; color: #0d47a1; box-shadow: inset 0 0 0 1px rgba(21, 101, 192, .3);
+    a.is-year { min-width: 5.5rem; margin-right: 3px; color: #0d47a1; box-shadow: inset 0 0 0 1px rgba(21, 101, 192, .3);
         &.active { background: #1565c0; color: #fff; box-shadow: 0 3px 8px -3px rgba(21, 101, 192, .65); } }
     .is-future { color: #c3ccd8; cursor: not-allowed; } }
-.dash-period-year .dash-period-dates { display: inline-flex; align-items: center; gap: .4rem; flex: 0 0 auto; padding: .35rem .8rem; border-radius: 99px;
-    background: #f1f6fd; border: 1px solid #dbe7f6; color: #0d47a1; font-size: .76rem; font-weight: 600; white-space: nowrap; i { color: #1565c0; } }
-@include media-breakpoint-down(xl) {
-    .dash-period.dash-period-year { flex-wrap: wrap; .dash-months { flex-basis: 100%; order: 3; } .dash-period-dates { margin-left: auto; } }
+.dash-period-year .dash-period-dates { display: inline-flex; align-items: center; gap: .4rem; flex: 0 1 auto; min-width: 0; height: $dp-h; margin-left: auto; padding: 0 .85rem; border-radius: 11px;
+    background: #f1f6fd; border: 1px solid #dbe7f6; color: #0d47a1; font-size: .76rem; font-weight: 500; white-space: nowrap;
+    i { color: #1565c0; } b { font-weight: 700; } .dash-period-range { color: #475569; overflow: hidden; text-overflow: ellipsis; } }
+@include media-breakpoint-up(xxl) {
+    .dash-period.dash-period-year { flex-wrap: nowrap; .dash-months { order: 0; flex: 1 1 auto; } .dash-period-dates { margin-left: 0; } }
 }
 @include media-breakpoint-down(sm) {
     .dash-period.dash-period-year { padding: .5rem; border-radius: 14px;
         .dash-period-label { display: none; }
-        .dash-year-step { flex: 1 1 auto; justify-content: space-between; .dash-year { flex: 1 1 auto; } }
-        .dash-year-arrow { width: 40px; height: 40px; }
-        .dash-months { overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
-            a, span, a.is-year { flex: 0 0 auto; min-width: 3rem; height: 40px; } } }
+        .dash-year-step { flex: 1 1 100%; height: 44px; justify-content: space-between; .dash-year { flex: 1 1 auto; height: 40px; } }
+        .dash-year-arrow { width: 44px; height: 40px; }
+        .dash-months { height: 44px; a, span { min-width: 3rem; } }
+        .dash-period-dates { order: 4; flex: 1 1 100%; height: auto; min-height: 40px; margin-left: 0; justify-content: center; flex-wrap: wrap; white-space: normal; text-align: center; padding: .35rem .75rem; } }
 }
 @media (prefers-reduced-motion: reduce) { .dash-period-year .dash-months a, .dash-year-arrow { transition: none; } }
 .dash-period-year.is-busy .dash-period-dates i { animation: dash-period-pulse 1s ease-in-out infinite; }

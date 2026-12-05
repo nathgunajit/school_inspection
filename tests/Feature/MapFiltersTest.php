@@ -187,7 +187,9 @@ class MapFiltersTest extends TestCase
 
         $heat = $this->actingAs($this->admin())->getJson(route('map.heat', ['level' => 'district', 'ac' => $ac->id]))->assertOk();
         $this->assertSame(2, $heat->json('count'));
-        $this->assertSame([26.1, 91.7, 1], $heat->json('points.0'));
+        // 05-12-2026: the state view groups the schools on a grid: both at one point, weight 2 (not inspected = 1 each)
+        $this->assertCount(1, $heat->json('points'));
+        $this->assertEquals([26.1, 91.7, 2], $heat->json('points.0'));
 
         $mine = School::where('cluster_id', $cluster->id)->where('status', 'active')->count();
         $this->actingAs($this->officer(UserLevel::Cluster, $cluster))

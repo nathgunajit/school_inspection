@@ -35,8 +35,8 @@ class SchoolController extends Controller
             $query->reorder()->orderByRaw("schools.status = 'active' desc")->orderByRaw('schools.latitude is null');
             $this->orderByDistance($query, ...$pos)->orderBy('schools.name')->orderBy('schools.id');
         }
-        $schools = $query->with(['block', 'cluster', 'category', 'latestRatedInspection.rating']) // V6 Module 9: current rating
-            ->paginate(config('inspection.per_page'))->withQueryString();
+        $schools = $this->paginateLean($query, ['block', 'cluster', 'category', 'latestRatedInspection.rating']) // V6 Module 9: current rating
+            ->withQueryString();
 
         // Live search (typing): return only the result list
         if ($request->ajax()) {
@@ -168,12 +168,18 @@ class SchoolController extends Controller
         $mineToday = \App\Models\Inspection::where('officer_id', $user->id)->where('inspection_date', today()->toDateString())
             ->where('status', '!=', InspectionStatus::Cancelled)->pluck('school_id')->flip();
 
-        $rows = $this->listQuery($user, new Request, false)->reorder()
-            ->where('schools.status', 'active')->whereNotNull('schools.latitude')->whereNotNull('schools.longitude')
-            ->toBase()->get(['schools.id', 'schools.name', 'schools.udise_code', 'schools.latitude', 'schools.longitude', 'schools.cluster_id', 'sv.last_inspected_on'])
+        // 05-12-2026 (user request "load time"): one lean query over the active schools of the area (no visits join, no
+        // sort; "inspected" is an IN sub-query run once), which also gives the totals (was a second count query)
+        $vis = \App\Support\InspectionVisibility::sql($user, 'i');
+        $all = \App\Support\WholeSchoolScan::apply($this->j->schools($user), $this->j->scopeKey($user) === 'state')->where('schools.status', 'active')->toBase()
+            ->select(['schools.id', 'schools.name', 'schools.udise_code', 'schools.latitude', 'schools.longitude', 'schools.cluster_id'])
+            ->selectRaw("case when schools.id in (select i.school_id from inspections i where i.status in (?, ?) and i.deleted_at is null$vis) then 1 else 0 end as done",
+                [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
+            ->get();
+        $rows = $all->filter(fn ($s) => $s->latitude !== null && $s->longitude !== null)->values()
             ->map(fn ($s) => [
                 $s->name, $s->udise_code, round((float) $s->latitude, 6), round((float) $s->longitude, 6),
-                isset($mineToday[$s->id]) ? 't' : ($s->last_inspected_on ? 'i' : 'p'),
+                isset($mineToday[$s->id]) ? 't' : ($s->done ? 'i' : 'p'),
                 (int) $s->cluster_id,
             ]);
 
@@ -183,8 +189,7 @@ class SchoolController extends Controller
         $districts = District::whereIn('id', $blocks->pluck('district_id')->unique()->values())->get(['id', 'name', 'code']);
 
         // 04-12-2026 (later, user request): only the total schools of the area and how many have a blank Lat / Long
-        $c = $this->j->schools($user)->where('schools.status', 'active')->toBase()
-            ->selectRaw('count(*) as n, sum(case when schools.latitude is null or schools.longitude is null then 1 else 0 end) as blank')->first();
+        $c = (object) ['n' => $all->count(), 'blank' => $all->count() - $rows->count()];
 
         return response()->json([
             'gate' => \App\Support\StartRadius::enabled(),
@@ -210,6 +215,27 @@ class SchoolController extends Controller
 
         return response()->json($this->pinRow($s, \App\Models\InspectionStartSetting::current()->windowLabel() ?? 'this month',
             \App\Support\StartRadius::todaySchoolIds($user)));
+    }
+
+    /**
+     * 05-12-2026 (user request "My School load time"): a page of listQuery() as a deferred join. The state-wide list sorted
+     * 44,000 full rows (and, on Find School, ran the badge sub-queries for each) to keep 25; now a light query sorts the
+     * ids alone (same filters and order), then only those 25 are loaded with their columns, badges and relations.
+     */
+    private function paginateLean(Builder $query, array $with): \Illuminate\Pagination\LengthAwarePaginator
+    {
+        $perPage = (int) config('inspection.per_page');
+        $page = \Illuminate\Pagination\Paginator::resolveCurrentPage();
+        $lean = $query->toBase()->cloneWithout(['columns'])->cloneWithoutBindings(['select'])
+            ->select('schools.id', 'sv.last_inspected_on')->selectRaw('coalesce(sv.visits, 0) as visits');
+        $total = (clone $lean)->getCountForPagination();
+        $ids = $total ? (clone $lean)->forPage($page, $perPage)->get()->pluck('id')->map(fn ($id) => (int) $id)->all() : [];
+        $order = array_flip($ids);
+        $rows = $ids === [] ? collect() : (clone $query)->reorder()->whereIn('schools.id', $ids)->with($with)->get()
+            ->sortBy(fn ($s) => $order[$s->id] ?? PHP_INT_MAX)->values();
+
+        return new \Illuminate\Pagination\LengthAwarePaginator($rows, $total, $perPage, $page,
+            ['path' => \Illuminate\Pagination\Paginator::resolveCurrentPath(), 'pageName' => 'page']);
     }
 
     /** Find School badges: my inspection today, another officer's draft, window block, other level today. */
@@ -263,21 +289,21 @@ class SchoolController extends Controller
         }
         $done = [InspectionStatus::Submitted, InspectionStatus::Unlocked];
 
-        $schools = $this->inspectedFilter($this->listQuery($user, $request), $request)
-            ->with(['block:id,name,code', 'cluster:id,name,code', 'category:id,label'])
-            ->paginate(config('inspection.per_page'))->withQueryString();
+        $schools = $this->paginateLean($this->inspectedFilter($this->listQuery($user, $request), $request),
+            ['block:id,name,code', 'cluster:id,name,code', 'category:id,label'])->withQueryString();
 
-        // the tiles count the whole jurisdiction (the filters only narrow the list)
-        $all = $this->j->schools($user);
-        $total = (clone $all)->count();
-        $inspected = (clone $all)->whereHas('inspections', fn ($w) => \App\Support\InspectionVisibility::apply($w->whereIn('status', $done), $user))->count(); // 25-11-2026: visible ones only
-        $stats = [
-            'total' => $total,
-            'inspected' => $inspected,
-            'not_inspected' => $total - $inspected,
-            'this_month' => (clone $all)->whereHas('inspections', fn ($w) => \App\Support\InspectionVisibility::apply($w->whereIn('status', $done)
-                ->where('inspection_date', '>=', now()->startOfMonth()->toDateString()), $user))->count(),
-        ];
+        // the tiles count the whole jurisdiction (the filters only narrow the list); 25-11-2026: visible inspections only.
+        // 05-12-2026 (user request "My School load time"): one query (was three full-area counts), with uncorrelated IN
+        // sub-queries that the database runs once
+        $vis = \App\Support\InspectionVisibility::sql($user, 'i');
+        $doneIn = "schools.id in (select i.school_id from inspections i where i.status in (?, ?) and i.deleted_at is null$vis";
+        $c = $this->j->schools($user)->toBase()->selectRaw("count(*) as total,
+            sum(case when $doneIn) then 1 else 0 end) as inspected,
+            sum(case when $doneIn and i.inspection_date >= ?) then 1 else 0 end) as this_month",
+            [...array_map(fn ($st) => $st->value, $done), ...array_map(fn ($st) => $st->value, $done), now()->startOfMonth()->toDateString()])->first();
+        $total = (int) ($c->total ?? 0);
+        $inspected = (int) ($c->inspected ?? 0);
+        $stats = ['total' => $total, 'inspected' => $inspected, 'not_inspected' => $total - $inspected, 'this_month' => (int) ($c->this_month ?? 0)];
 
         return view('schools.mine', ['schools' => $schools, 'q' => trim((string) $request->q), 'stats' => $stats,
             'scope' => $this->scopeLabel($user)] + $this->filterOptions($user, $request));

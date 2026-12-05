@@ -1,10 +1,15 @@
 <x-layouts.app title="Dashboard">
     {{-- 25-11-2026: Map view button (opens the Map View at the map) --}}
-    @can('view_reports')
+    {{-- 05-12-2026 (later, user request "VIEW filter on the header top"): the State Admin's District / Block / Cluster picker
+         sits in the top bar (its own AJAX region #dashView, swapped with #dashMain by filter-partial.js) --}}
+    @if ($areaPick || $user->can('view_reports'))
         <x-slot:actions>
-            <a href="{{ route('map.index') }}#mapCard" class="btn btn-primary" data-map-view><i class="bi bi-map"></i><span>Map view</span></a>
+            @if ($areaPick)@include('dashboard.partials.area-view-bar')@endif
+            @can('view_reports')
+                <a href="{{ route('map.index') }}#mapCard" class="btn btn-primary" data-map-view><i class="bi bi-map"></i><span>Map view</span></a>
+            @endcan
         </x-slot:actions>
-    @endcan
+    @endif
     @php
         $hour = now()->hour;
         $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -99,7 +104,12 @@
             <form method="GET" action="{{ route('dashboard') }}" data-filter data-loader-text="Loading the dashboard…" hidden aria-hidden="true"></form>
         @endunless
         <div id="dashMain" class="dash-main" data-filter-region data-filter-results>
-        @if ($areaPick)@include('dashboard.partials.area-view-bar')@endif
+        @if ($areaView)
+            {{-- 05-12-2026 (later): the area being shown, under the header picker (part of #dashMain, so it follows the picks) --}}
+            <div class="dash-areaview-now"><i class="bi {{ $areaView['kind'] === 'district' ? 'bi-bank2' : 'bi-diagram-3' }}"></i>
+                <span><b>{{ $areaView['label'] }}</b> · as the {{ $areaView['kind'] === 'district' ? 'District Programmer' : 'Block MIS' }} sees it{{ $areaView['kind'] === 'cluster' ? ', this cluster only' : '' }}</span>
+                <a href="{{ route('dashboard') }}" class="dash-areaview-back"><i class="bi bi-arrow-left"></i>Back to state</a></div>
+        @endif
     @endif
 
     {{-- 04-12-2026 (later, user request): the State Admin's period bar comes first; the tiles below follow it --}}

@@ -7,7 +7,8 @@ import L from './leaflet-global';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
-import 'leaflet.heat'; // 04-12-2026: heat map of the schools (extends the global L like markercluster)
+// 04-12-2026: heat map of the schools (leaflet.heat extends the global L like markercluster); 05-12-2026 (user request
+// "Map View load time"): loaded on first use (dynamic import, its own chunk), see ensureHeat()
 import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel, bindGroupTips, setupBaseLayers, bindLayersPopup, bindGoogleRoads } from './map-common';
 
 const el = document.getElementById('map');
@@ -935,8 +936,18 @@ if (el) {
 
     /* ---- 04-12-2026 (user request): heat map of the schools in view (on by itself above cfg.heatAuto schools, unless the
        user chose; localStorage si-map-heat) ---- */
-    const heatLayer = L.heatLayer([], { radius: 18, blur: 15, maxZoom: 12, minOpacity: 0.3,
-        gradient: { 0.2: '#1e9b4b', 0.45: '#c0ca33', 0.65: '#f39223', 0.85: '#e8590c', 1: '#d93025' } });
+    let heatLayer = null;
+    const ensureHeat = async () => {
+        if (!heatLayer) {
+            await import('leaflet.heat');
+            heatLayer ??= L.heatLayer([], { radius: 18, blur: 15, maxZoom: 12, minOpacity: 0.3,
+                gradient: { 0.2: '#1e9b4b', 0.45: '#c0ca33', 0.65: '#f39223', 0.85: '#e8590c', 1: '#d93025' } });
+        }
+        return heatLayer;
+    };
+    // the first heat fetch waits until the areas / pins are drawn and the browser is idle (the map shows first)
+    let heatStarted = false;
+    const whenIdle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 300)));
     let heatPref = null;
     try { heatPref = localStorage.getItem('si-map-heat'); } catch { /* private mode */ }
     let heatSeq = 0;
@@ -948,13 +959,16 @@ if (el) {
     async function refreshHeat(n) {
         const on = heatWanted(n);
         paintHeat(on);
-        if (!on) { map.removeLayer(heatLayer); return; }
+        if (!on) { if (heatLayer) map.removeLayer(heatLayer); return; }
         const seq = ++heatSeq;
+        if (!heatStarted) { heatStarted = true; await whenIdle(); }
         try {
             const data = await getJson(cfg.urls.heat + '?' + qs({ level: current.level, parent: current.parent, ...filters() }));
             if (seq !== heatSeq) return;
-            heatLayer.setLatLngs(data.points);
-            if (!map.hasLayer(heatLayer)) heatLayer.addTo(map);
+            const layer = await ensureHeat();
+            if (seq !== heatSeq) return;
+            layer.setLatLngs(data.points);
+            if (!map.hasLayer(layer)) layer.addTo(map);
         } catch (e) { /* the map works without the heat layer */ }
     }
     const lastCount = () => Number(document.querySelector('[data-key="coverage"]')?.textContent.split('of ')[1]?.replace(/,/g, '')) || 0;
@@ -1019,6 +1033,12 @@ if (el) {
         // boundaries are optional: the map works without them. The state outline is drawn first; the district
         // polygons load alongside it only when the map opens state-wide (otherwise on first use, see renderAreas)
         if (start.level === 'district') loadDistricts();
+        let moved = false; // the outline refits the view only while the user has not touched the map
+        ['pointerdown', 'wheel', 'keydown'].forEach((t) => el.addEventListener(t, () => { moved = true; }, { once: true, passive: true }));
+        // 05-12-2026 (user request "Map View load time"): the area / school data is asked for at once, alongside the
+        // state outline (it waited for the outline before); the view is fitted to the state when the outline arrives
+        if (start.level !== 'district') $('fDistrict').disabled = true; // state-wide users get the district select, others start lower
+        load(start.level, start.parent);
         if (cfg.geojson?.state) {
             try { geo.state = await getJson(cfg.geojson.state); } catch (e) { geo.state = null; }
         }
@@ -1028,10 +1048,6 @@ if (el) {
             stateLayer = L.geoJSON(geo.state, { interactive: false, style: { color: '#0d47a1', weight: 2.5, fill: false, opacity: 0.95, lineJoin: 'round' } }).addTo(map);
         }
         paintAssam();
-        // state-wide users also get the district list for the select, other users start lower
-        if (start.level !== 'district') {
-            $('fDistrict').disabled = true;
-        }
-        load(start.level, start.parent);
+        if (stateLayer && current.level === 'district' && !current.parent && !moved) fitTo(map, stateLayer.getBounds(), cfg);
     })();
 }

@@ -4273,3 +4273,14 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Dashboard: `dashboard.blade.php` (`#dashMain` region for every graph user, hidden `data-filter` form), `period-bar` (year stepper, segmented months), `dashboard-top.js`, `app.scss` (period bar, `.area-card.is-grid.is-ranked`, `.sig-*`).
 - Tests: new `SignedDeclarationCheckTest` (3); `NetworkDeclarationTest`, `TlmItemsTest`, `InspectionFlowTest`, `StateAdminAreaViewTest` updated. No query budget change.
 - Verification: `npm run icons`, `npm run build` OK; migrated on MySQL; `php artisan config:clear`; full `php artisan test`: 502 passed. Not checked in a browser.
+
+## 05-12-2026 — Period bar design fix; State Admin View picker in the top bar; Map View / Find School / My Schools load time
+- User requests: "Design issue of PERIOD in dashboard page, find and fix"; "Dashboard VIEW filter added on header top" (decided: move only, State Admin); "Map View load time optimize"; "My School load time optimize".
+- Period bar: `app.scss` (months keep a minimum width and the track scrolls; two rows below xxl; no select chevron; equal 36 / 44 px heights; phone layout), `period-bar.blade.php` (dates pill split), `dashboard-top.js` (comment).
+- View picker: `dashboard.blade.php` (in the `actions` slot, region `#dashView`; "as the … sees it" strip in `#dashMain`), `area-view-bar.blade.php`, `app.scss` `.dash-areaview*`.
+- Load time: `MapDataService` (IN sub-queries instead of a correlated EXISTS per school, heat points on a grid, LAC list cached per area), `JurisdictionService::scopeKey()`, new `App\Support\WholeSchoolScan` (`USE INDEX ()` for state-wide all-school reads on MySQL), migration `2026_12_05_000002_add_school_lac_index` (migrated on MySQL), `SchoolController` (`paginateLean()` deferred join, My Schools tiles in one query, lean area pins), `map.js` (data asked for alongside the state outline, `leaflet.heat` loaded on first use, first heat fetch when idle).
+- Measured on MySQL, 44,197 schools: map areas 1.15 → 0.46 s; heat 1.9 s / 933 KB → 0.45 s / 186 KB; Find School (state) 1.5 → 0.27 s; area pins 3.0 → 1.0 s; My Schools (state) 0.6 → 0.36 s.
+- Query budget raise (reason: the deferred join adds the id query, and the page is about 5× faster): `find school` 13 → 14. `my schools` 12 → 10. New budgets: `map view` 18 (measured 16), `map areas json` 17 (measured 15).
+- Tests: `StateAdminAreaViewTest`, `MapFiltersTest` (grouped heat point), `QueryBudgetTest`.
+- Docs: FEATURE_NOTES (3 sections), `Product Details/DB_INDEXING.md` section 11, Word file rebuilt.
+- Verification: `npm run build` OK (`leaflet-heat` its own chunk); `php artisan config:clear`; full `php artisan test`: 502 passed (7,531 assertions). Not checked in a browser (local server not running).

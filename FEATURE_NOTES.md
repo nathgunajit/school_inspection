@@ -498,3 +498,62 @@ New feature notes go here, not in `CLAUDE.md`. Rules that apply to every task st
 ## Block MIS Cluster-wise inspection card alignment (05-12-2026, later)
 - User request: "Cluster-wise inspection for Block MIS user more attractive alignment and clean".
 - The card is `.is-grid.is-ranked`; the ranked 4-column rule fought the tile areas, so the rank badge had no place. `app.scss` `.area-card.is-grid.is-ranked`: areas `rank name pct / rank line line / rank sub val`, the rank badge the full tile height, a left border in the band tone, names up to 2 lines, and the Descending / Ascending switch as a segmented control.
+
+## Period bar design fix (05-12-2026, later)
+- User request: "Design issue of PERIOD in dashboard page, find and fix".
+- What was wrong:
+  - the 13 month segments (`flex: 1 1 0; min-width: 0`) shrank below their text and spilled into each other when they shared one row with the stepper and the dates;
+  - the Year select showed its own chevron beside the ‹ › arrows;
+  - the parts had different heights;
+  - on phones the dates pill wrapped raggedly.
+- `app.scss` (period-bar block, `$dp-h: 36px`):
+  - one row only from `xxl`, else two: label + year + dates pill, then the months at full width;
+  - each month at least 2.75rem and Whole year 5.5rem, and the track scrolls (no scrollbar);
+  - the select has no chevron;
+  - every part is 36 px (44 px on phones);
+  - phones: stepper, months, then the dates pill full width.
+- `period-bar.blade.php`: the dates pill is the period name in bold plus `.dash-period-range`, with the full title as a tooltip.
+- `dashboard-top.js`: `showActiveMonth()` centres the active month whenever the track scrolls.
+
+## State Admin View picker in the top bar (05-12-2026, later)
+- User request: "Dashboard VIEW filter added on header top". Decided: move only, State Admin.
+- `dashboard.blade.php`: the picker (`partials/area-view-bar`) sits in the layout's `actions` slot, before Map view. The form is its own region, `id="dashView"` with `data-filter-region`. `filter-partial.js` swaps every `[data-filter-region][id]`, so it refreshes with `#dashMain`; no JS change.
+- The line "KOKRAJHAR (1801) · as the District Programmer sees it" + Back to state is now a strip (`.dash-areaview-now`) at the top of `#dashMain`. In the header, an × button goes back to the state.
+- `app.scss` `.dash-areaview`: compact (View chip, 11rem selects, tinted while an area is shown). Below `xl` the top bar wraps (`.app-topbar:has(.dash-areaview)`) and the picker takes a full-width second row. Phones: one select per row.
+- Tests: `StateAdminAreaViewTest` (the picker in the top bar before `#dashMain`, both regions in the partial response).
+
+## Map View, Find School and My Schools load time (05-12-2026, later)
+- User request: "Map View load time optimize; My School load time optimize".
+- Measured on the real master (44,197 schools, MySQL on XAMPP, `APP_DEBUG` off; scratch timing script). Before → after:
+
+  | Request | Before | After |
+  |---|---|---|
+  | `map.areas` districts | 1.15 s | 0.46 s |
+  | `map.heat` state | 1.9 s, 933 KB | 0.45 s, 186 KB |
+  | Find School, state officer | 1.5 s | 0.27 s |
+  | Find School area pins, state | 3.0 s | 1.0 s |
+  | My Schools, state officer | 0.6 s | 0.36 s, 12 → 10 queries |
+
+- `MapDataService`:
+  - `statusSql()` uses uncorrelated `schools.id in (select school_id …)` instead of an `exists` per school; the database runs it once. `inspections.school_id` is NOT NULL, so `not (… in …)` is safe.
+  - `heatPoints()` groups the state and district views on a grid (`HEAT_GRID`: 50 / 100 cells per degree), with the summed weight as the intensity.
+  - `acs()` (LAC filter list) is cached for 10 min per area (`JurisdictionService::scopeKey()`). A LAC change in the School Master shows within 10 minutes.
+- `App\Support\WholeSchoolScan`:
+  - `USE INDEX ()` on MySQL / MariaDB for reads of (nearly) every school state-wide: Map View without a parent, Find School pins.
+  - With a 16 MB InnoDB buffer pool, MySQL picked the status indexes and fetched 44k rows one by one (2.2 s); a scan takes about 30 ms.
+  - Not for the paged lists, where it was slower.
+- Migration `2026_12_05_000002_add_school_lac_index` (`schools (status, deleted_at, ac_id, district_id)`): the LAC list is answered from the index (0.4 s → 19 ms).
+- `map.js`:
+  - `map.areas` is asked for at once, alongside the state outline (it waited for it); the outline refits only while the user has not touched the map.
+  - `leaflet.heat` is a dynamic import (its own chunk) loaded on first use.
+  - The first heat fetch waits for an idle moment.
+- `SchoolController`:
+  - `paginateLean()`: a deferred join for Find School and My Schools. The ids are sorted alone, then the 25 rows are loaded with their badges and relations; before, every row ran the badge sub-queries before the sort.
+  - My Schools tiles: one query.
+  - `areaPins()`: one lean query (no visits join or sort) that also gives the totals.
+- Tests: `QueryBudgetTest`:
+  - `find school` 13 → 14 (deferred join);
+  - `my schools` 12 → 10;
+  - new `map view` 18 and `map areas json` 17.
+  - `MapFiltersTest` covers the grouped heat point.
+- Tip for the server: set `innodb_buffer_pool_size` well above the data (e.g. 512M–1G; XAMPP ships 16M).

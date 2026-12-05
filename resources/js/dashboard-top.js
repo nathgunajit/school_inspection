@@ -110,7 +110,7 @@ document.addEventListener('click', (e) => {
 const showActiveMonth = () => {
     const track = document.querySelector('[data-period-bar] .dash-months');
     const a = track?.querySelector('a.active');
-    if (!a || track.scrollWidth <= track.clientWidth) return; // only the scrolling track (phones); the page itself never moves
+    if (!a || track.scrollWidth <= track.clientWidth) return; // only when the track scrolls (phones, narrow screens); the page itself never moves
     track.scrollLeft = a.offsetLeft - (track.clientWidth - a.offsetWidth) / 2;
 };
 document.addEventListener('si:content', showActiveMonth);

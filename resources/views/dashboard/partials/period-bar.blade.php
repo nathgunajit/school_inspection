@@ -33,5 +33,6 @@
             @endif
         @endforeach
     </div>
-    <span class="dash-period-dates"><i class="bi bi-calendar3"></i> {{ $p['title'] }}</span>
+    {{-- 05-12-2026 (later): the period name bold, the dates beside it (they wrap under it on phones) --}}
+    <span class="dash-period-dates" title="{{ $p['title'] }}"><i class="bi bi-calendar3"></i><b>{{ $p['label'] }}</b><span class="dash-period-range">{{ $p['from']->format('d M') }} – {{ $p['to']->format('d M Y') }}</span></span>
 </nav>
