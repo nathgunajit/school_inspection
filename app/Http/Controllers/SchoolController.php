@@ -147,8 +147,13 @@ class SchoolController extends Controller
             'today' => in_array($s->id, $todayIds, true), // on Today's Schools: opens from anywhere
             'area' => trim(($s->cluster?->label ?? '').', '.($s->block?->label ?? ''), ', '),
             'url' => route('schools.show', $s),
-            // pin colour: orange = my inspection today, grey = another officer blocks it, green = inspected before, red = not yet
-            'status' => $s->mine_today ? 'in_progress' : ($blocked ? 'available' : ($s->last_inspected_on ? 'inspected' : 'pending')),
+            // pin colour: orange = my inspection today, purple = Inspection day (on Today's Schools, not started; 05-12-2026),
+            // grey = another officer blocks it, teal = inspected this week (Mon-today, 05-12-2026), green = inspected before, red = not yet
+            'status' => $s->mine_today ? 'in_progress'
+                : (in_array($s->id, $todayIds, true) ? 'today'
+                : ($blocked ? 'available'
+                : (! $s->last_inspected_on ? 'pending'
+                : (\Illuminate\Support\Carbon::parse($s->last_inspected_on)->gte(today()->startOfWeek(\Carbon\CarbonInterface::MONDAY)) ? 'week' : 'inspected')))),
             'blocked' => (bool) $blocked,
             'tags' => $tags,
         ];
@@ -157,7 +162,8 @@ class SchoolController extends Controller
     /**
      * 04-12-2026: every active school with a map location in the officer's area (State all, District its district,
      * Block its block, Cluster its cluster: JurisdictionService) for the Find School map, as light rows
-     * [name, udise, lat, lng, st, cluster_id] (st: t = my inspection today, i = inspected before, p = not yet; 05-12-2026
+     * [name, udise, lat, lng, st, cluster_id] (st: t = my inspection today, d = Inspection day (on Today's Schools, not
+     * started), w = inspected this week (Mon-today), i = inspected before, p = not yet; d / w added 05-12-2026; 05-12-2026
      * cluster_id + `areas` labels c / b / d for the group hover), plus the
      * area counts. The badges and the link of one school come from pin() (by UDISE) when its popup opens: badges and
      * encrypted keys for 44,000 rows were too heavy (4.8 MB, 3.8 s for the State Admin).
@@ -173,13 +179,17 @@ class SchoolController extends Controller
         $vis = \App\Support\InspectionVisibility::sql($user, 'i');
         $all = \App\Support\WholeSchoolScan::apply($this->j->schools($user), $this->j->scopeKey($user) === 'state')->where('schools.status', 'active')->toBase()
             ->select(['schools.id', 'schools.name', 'schools.udise_code', 'schools.latitude', 'schools.longitude', 'schools.cluster_id'])
-            ->selectRaw("case when schools.id in (select i.school_id from inspections i where i.status in (?, ?) and i.deleted_at is null$vis) then 1 else 0 end as done",
-                [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
+            // 05-12-2026 (user request): done = 2 when inspected this week (Monday to today), 1 when inspected before
+            ->selectRaw("case when schools.id in (select i.school_id from inspections i where i.status in (?, ?) and i.deleted_at is null and i.inspection_date >= ?$vis) then 2
+                when schools.id in (select i.school_id from inspections i where i.status in (?, ?) and i.deleted_at is null$vis) then 1 else 0 end as done",
+                [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value, today()->startOfWeek(\Carbon\CarbonInterface::MONDAY)->toDateString(),
+                    InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
             ->get();
+        $todayIds = array_flip(\App\Support\StartRadius::todaySchoolIds($user)); // Inspection day: the officer's Today's Schools
         $rows = $all->filter(fn ($s) => $s->latitude !== null && $s->longitude !== null)->values()
             ->map(fn ($s) => [
                 $s->name, $s->udise_code, round((float) $s->latitude, 6), round((float) $s->longitude, 6),
-                isset($mineToday[$s->id]) ? 't' : ($s->done ? 'i' : 'p'),
+                isset($mineToday[$s->id]) ? 't' : (isset($todayIds[$s->id]) ? 'd' : ((int) $s->done === 2 ? 'w' : ((int) $s->done === 1 ? 'i' : 'p'))),
                 (int) $s->cluster_id,
             ]);
 

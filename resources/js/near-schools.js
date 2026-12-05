@@ -69,7 +69,8 @@ if (el) {
         return { cluster: c[0], block: b?.[0], district: b ? area.areas.d?.[b[1]] : null };
     }, GROUP / 2);
 
-    const ST = { t: 'in_progress', i: 'inspected', p: 'pending' };
+    // 05-12-2026 (user request): d = Inspection day (Today's Schools, not started), w = inspected this week
+    const ST = { t: 'in_progress', d: 'today', w: 'week', i: 'inspected', p: 'pending' };
     const pins = new Map(); // udise -> { m, s, out }; s.full = badges loaded (nearby / pin)
     let area = null; // the area-pins answer (counts, radius)
     let near = []; // the nearest schools of the last nearby load (with badges)
@@ -110,7 +111,8 @@ if (el) {
     // 05-12-2026 (user request "popup like the Map View, Street View and other options"): the Map View's school popup
     // (coloured header, status chip, area, actions) with its icon row: route, Google directions, Google Maps, Street View
     const STATUS = {
-        pending: ['Not inspected', 'bi-clock'], inspected: ['Inspected before', 'bi-check2-circle'],
+        pending: ['Not inspected', 'bi-clock'], inspected: ['Inspected before this week', 'bi-check2-circle'],
+        today: ['Inspection day (Today\'s Schools)', 'bi-calendar-check'], week: ['Inspected this week', 'bi-calendar-week'],
         in_progress: ['Your inspection today', 'bi-hourglass-split'], available: ['Taken by another officer', 'bi-person-lock'],
     };
     const popupHtml = (s) => {

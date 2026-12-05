@@ -4284,3 +4284,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Tests: `StateAdminAreaViewTest`, `MapFiltersTest` (grouped heat point), `QueryBudgetTest`.
 - Docs: FEATURE_NOTES (3 sections), `Product Details/DB_INDEXING.md` section 11, Word file rebuilt.
 - Verification: `npm run build` OK (`leaflet-heat` its own chunk); `php artisan config:clear`; full `php artisan test`: 502 passed (7,531 assertions). Not checked in a browser (local server not running).
+
+## 05-12-2026 — Find School map: Inspection day / Inspected this week pin colours
+- User request: "Cluster User – Find School – Map View school icon: Inspection Day, Pending, Inspected this week display different colour".
+- Pins (first match wins): orange = your inspection today, **purple = Inspection day** (on today's Today's Schools, not started), grey = taken by another officer, **teal = inspected this week** (Monday to today, visible inspections), green = inspected before this week, red = not inspected. Same for every officer level.
+- Files: `SchoolController` (`areaPins()` codes `d` / `w`, `pinRow()` statuses `today` / `week`), `near-schools.js`, `schools/index.blade.php` (legend), `app.scss` (`$st-today`, `$st-week`; pins, group badges, legend, popup), `FindSchoolAreaPinsTest`, FEATURE_NOTES.
+- Verification: `npm run build` OK; `php artisan config:clear`; full `php artisan test`: 503 passed (7,545 assertions). Not checked in a browser.

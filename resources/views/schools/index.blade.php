@@ -48,8 +48,11 @@
                 @include('partials.map-layers', ['layers' => $nearConfig['layers'], 'googleRoads' => (bool) $nearConfig['googleRoads']])
             </div>
             <div class="near-legend" aria-hidden="true">
+                {{-- 05-12-2026 (user request): Inspection day (Today's Schools) and Inspected this week have their own colours --}}
+                <span><i class="dot st-today"></i>Inspection day (Today's Schools)</span>
                 <span><i class="dot st-pending"></i>Not inspected</span>
-                <span><i class="dot st-inspected"></i>Inspected before</span>
+                <span><i class="dot st-week"></i>Inspected this week</span>
+                <span><i class="dot st-inspected"></i>Inspected before this week</span>
                 <span><i class="dot st-in_progress"></i>Your inspection today</span>
                 <span><i class="dot st-available"></i>Taken by another officer</span>
                 @if ($nearConfig['gate'])<span><i class="dot is-outside"></i>Faded: outside the verification radius</span>@endif {{-- 05-12-2026: not while the near-school rule is Off --}}

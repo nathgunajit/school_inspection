@@ -1909,6 +1909,8 @@ input[type="date"].form-control { min-height: 44px; }
 $st-inspected: $success;
 $st-progress: $warning;
 $st-pending: $danger;
+$st-today: #7c3aed; // 05-12-2026 (user request): Find School map, Inspection day (Today's Schools, not started)
+$st-week: #0d9488;  // 05-12-2026 (user request): Find School map, inspected this week (Monday to today)
 $cov-mid: #e0a800;
 
 .si-map { height: clamp(360px, 62vh, 680px); border-radius: .6rem; background: #dfe7ef; z-index: 0; }
@@ -1921,6 +1923,7 @@ $cov-mid: #e0a800;
 .dot.st-inspected, .dot.cov-high { background: $st-inspected; }
 .dot.st-in_progress, .dot.cov-mid { background: $st-progress; }
 .dot.st-pending, .dot.cov-low { background: $st-pending; }
+.dot.st-today { background: $st-today; } .dot.st-week { background: $st-week; } // 05-12-2026: Find School popup chip
 .cursor-pointer { cursor: pointer; }
 
 .si-area-label { font-size: .72rem; font-weight: 600; padding: 1px 6px; }
@@ -1943,7 +1946,9 @@ $cov-mid: #e0a800;
     &.st-in_progress { background: $st-progress; }
     &.st-pending { background: $st-pending; }
     &.st-planned { background: $primary; }
-    &.st-available { background: #64748b; } }
+    &.st-available { background: #64748b; }
+    &.st-today { background: $st-today; }
+    &.st-week { background: $st-week; } }
 // 28-11-2026: internet connectivity (Map View "Internet" colour, ConnectivitySurvey)
 $net-no: #d93025; $net-ok: #1e9b4b; $net-none: #94a3b8;
 .si-pin.net-no, .si-cluster.net-no, .dot.net-no { background: $net-no; }
@@ -3088,6 +3093,7 @@ body.bars-hidden {
     &.st-in_progress { background: $st-progress; }
     &.st-pending { background: $st-pending; }
     &.st-available { background: #64748b; } // 01-12-2026: Find School map (taken by another officer)
+    &.st-today { background: $st-today; } &.st-week { background: $st-week; } // 05-12-2026: Find School map
     &.si-cluster-md > i { font-size: 1.2rem; }
     &.si-cluster-lg > i { font-size: 1.35rem; } }
 
@@ -3358,7 +3364,8 @@ $half-holiday: #0284c7;
     span { display: inline-flex; align-items: center; gap: .35rem; }
     .dot { width: .7rem; height: .7rem; border-radius: 50%; display: inline-block; background: #64748b; }
     .dot.st-pending { background: $st-pending; } .dot.st-inspected { background: $st-inspected; }
-    .dot.st-in_progress { background: $st-progress; } .dot.st-available { background: #64748b; } }
+    .dot.st-in_progress { background: $st-progress; } .dot.st-available { background: #64748b; }
+    .dot.st-today { background: $st-today; } .dot.st-week { background: $st-week; } }
 .near-tip { padding: 2px 7px; font-size: .72rem; line-height: 1.35; max-width: 260px; white-space: normal;
     b { display: block; color: #0f172a; } .near-tip-dist { color: $primary; font-weight: 600; } }
 // 05-12-2026 (user request "popup like the Map View"): the Find School popup is the Map View card (.map-pop), plus the
@@ -3366,6 +3373,11 @@ $half-holiday: #0284c7;
 .map-pop.near-pop {
     &.is-available { --mp: #64748b; --mp-dark: #475569; }
     .mp-status.st-available { background: #f1f5f9; color: #475569; }
+    // 05-12-2026 (user request): Inspection day and Inspected this week
+    &.is-today { --mp: #{$st-today}; --mp-dark: #{darken($st-today, 12%)}; }
+    &.is-week { --mp: #{$st-week}; --mp-dark: #{darken($st-week, 10%)}; }
+    .mp-status.st-today { background: rgba($st-today, .12); color: darken($st-today, 8%); }
+    .mp-status.st-week { background: rgba($st-week, .12); color: darken($st-week, 8%); }
     .near-pop-note { margin-top: .35rem; }
     .near-pop-tags { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .4rem; font-size: .74rem; color: #64748b; &:empty { display: none; } }
     .mp-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }

@@ -462,6 +462,22 @@ New feature notes go here, not in `CLAUDE.md`. Rules that apply to every task st
 ## Find School / school page map opens on Google Streets (05-12-2026, later)
 - `config('inspection.map.school_layer')` (`MAP_SCHOOL_LAYER`, default `google`); `MapController::layerConfig(?string $default)`; `SchoolController` (Find School and the school page) pass it. The Map View keeps `default_layer` (Terrain). With `MAP_GOOGLE_LAYERS=false` `setupBaseLayers()` falls back to Terrain.
 
+## Find School map: Inspection day / Inspected this week colours (05-12-2026, later)
+- User request: "Cluster User – Find School – Map View school icon: Inspection Day, Pending, Inspected this week display different colour". Applies to every officer's Find School map (same data rule; a Cluster officer sees their cluster).
+- Pin status, first match wins (`SchoolController::areaPins()` code / `pinRow()` status, the two must agree so the colour does not change when the popup loads):
+
+| Code | Status | Colour | Meaning |
+|---|---|---|---|
+| `t` | `in_progress` | orange | Your inspection today |
+| `d` | `today` | purple `$st-today` #7c3aed | **Inspection day**: on the officer's Today's Schools for today (`StartRadius::todaySchoolIds()`), not started |
+| – | `available` | grey | Taken by another officer (popup badges only) |
+| `w` | `week` | teal `$st-week` #0d9488 | **Inspected this week**: a visible submitted / unlocked inspection dated Monday to today |
+| `i` | `inspected` | green | Inspected before this week |
+| `p` | `pending` | red | Not inspected |
+
+- "Visible" = `InspectionVisibility` (own + lower levels), as before. `areaPins()` adds one more uncorrelated `IN` sub-query (`done` = 2 this week, 1 before).
+- Front end: `near-schools.js` (`ST`, `STATUS` labels / icons), legend in `schools/index.blade.php`, `app.scss` (`.si-pin`, `.si-cluster`, `.dot`, `.near-legend`, `.map-pop.near-pop.is-today / is-week`, `.mp-status`). Test: `FindSchoolAreaPinsTest::test_inspection_day_and_inspected_this_week_have_their_own_colours`.
+
 ## State Admin dashboard: District / Block view (05-12-2026)
 - User request: "State Admin dashboard design similar to District Programmer for district-level data and Block MIS for block-level data" (decided: a District / Block picker).
 - **Picker** `dashboard/partials/area-view-bar` (State Admin only, above the period bar): District select ("Whole state"), then a Block select of that district ("Whole district"); a change submits the GET form (`?view_district=&view_block=`). While an area is in view the bar is tinted, names it ("KOKRAJHAR (1801) · as the District Programmer sees it") and has **Back to state**.

@@ -83,6 +83,42 @@ class FindSchoolAreaPinsTest extends TestCase
         $this->assertSame(School::where('status', 'active')->count(), $this->pins($this->admin())['counts']['schools']);
     }
 
+    /** 05-12-2026 (user request): Inspection day (Today's Schools) and Inspected this week have their own pin colours. */
+    public function test_inspection_day_and_inspected_this_week_have_their_own_colours(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-02 10:00:00'); // a Wednesday: the week starts on Monday 30-11-2026
+        \App\Models\CalendarSetting::current()->update(['weekly_off' => []]);
+        $cluster = Cluster::orderBy('id')->first();
+        $extra = $this->schoolIn($cluster)->replicate();
+        $extra->fill(['udise_code' => '18999999902', 'name' => 'Fourth Test School'])->save();
+        $schools = School::where('cluster_id', $cluster->id)->orderBy('id')->get();
+        School::whereIn('id', $schools->pluck('id'))->update(['latitude' => 26.4, 'longitude' => 90.27, 'status' => 'active']);
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        \App\Models\DailySchoolList::create(['officer_id' => $crcc->id, 'list_date' => today()->toDateString(), 'school_id' => $schools[0]->id,
+            'position' => 1, 'reason' => 'manual', 'source' => 'manual', 'status' => 'pending']);   // Inspection day: d
+        $this->inspect($schools[1], $crcc, '2026-11-30');                                           // Monday, this week: w
+        $this->inspect($schools[2], $crcc, '2026-11-29');                                           // Sunday, last week: i
+
+        $rows = collect($this->pins($crcc)['schools'])->keyBy(1);
+        $this->assertSame('d', $rows[$schools[0]->udise_code][4]);
+        $this->assertSame('w', $rows[$schools[1]->udise_code][4]);
+        $this->assertSame('i', $rows[$schools[2]->udise_code][4]);
+        $this->assertSame('p', $rows[$schools[3]->udise_code][4]);
+
+        // the popup badges (pin) give the same status, so the colour does not change when they load
+        $status = fn (School $s) => $this->getJson(route('schools.pin', ['udise' => $s->udise_code]))->assertOk()->json('status');
+        $this->assertSame('today', $status($schools[0]));
+        $this->assertSame('week', $status($schools[1]));
+        $this->assertSame('inspected', $status($schools[2]));
+        $this->assertSame('pending', $status($schools[3]));
+
+        // started today: "Your inspection today" wins over Inspection day
+        $this->inspect($schools[0], $crcc, today()->toDateString(), 'draft');
+        $this->assertSame('t', collect($this->pins($crcc)['schools'])->keyBy(1)[$schools[0]->udise_code][4]);
+        $this->assertSame('in_progress', $status($schools[0]));
+        \Illuminate\Support\Carbon::setTestNow();
+    }
+
     public function test_one_pin_gives_its_badges_inside_the_area_only(): void
     {
         $cluster = Cluster::orderBy('id')->first();
