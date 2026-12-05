@@ -20,6 +20,14 @@ class DashboardController extends Controller
         // (DashboardTopController). ?top_level= / ?top_district= / ?top_block= open it at another view (direct links).
         // 04-12-2026 (user request): the District Programmer and the Block MIS get the graphs too (no welcome banner),
         // over their own district / block; the Top 10 opens on their child level
+        // 05-12-2026 (user request): the State Admin's District / Block view (?view_district=&view_block=): the dashboard of that
+        // area's District Programmer / Block MIS, in their layout (DashboardCharts::areaViewer(), a stand-in viewer)
+        $areaView = \App\Services\DashboardCharts::areaViewer($user, $request->integer('view_district') ?: null, $request->integer('view_block') ?: null);
+        if ($areaView) {
+            [$viewer, $viewQuery] = $areaView;
+            $charts = app(\App\Services\DashboardCharts::class)->withViewQuery($viewQuery)
+                ->for($viewer, ['level' => \App\Services\DashboardCharts::defaultTop($viewer)], (string) $request->query('period', 'month'));
+        } else
         $charts = \App\Services\DashboardCharts::allowed($user) ? app(\App\Services\DashboardCharts::class)->for($user, [
             'level' => (string) $request->query('top_level', \App\Services\DashboardCharts::defaultTop($user)),
             'district_id' => $request->integer('top_district') ?: null,
@@ -89,6 +97,14 @@ class DashboardController extends Controller
 
         return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts', 'tsAll', 'tsPage') + [
             'jurisdiction' => $j->current($user)?->loadMissing('district', 'block', 'cluster'), // 04-12-2026: no state name shown (areaLabel)
+            // 05-12-2026: the District / Block picker (State Admin): districts, and the blocks of the district in view
+            'areaView' => $areaView ? ['query' => $areaView[1], 'label' => $areaView[2], 'kind' => $areaView[3]] : null,
+            'areaPick' => $user->isStateAdmin() ? [
+                'districts' => \App\Models\District::query()->orderBy('name')->get(['id', 'code', 'name']),
+                'district' => $did = $areaView[1]['view_district'] ?? null,
+                'blocks' => $did ? \App\Models\Block::query()->where('district_id', $did)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
+                'block' => $areaView[1]['view_block'] ?? null,
+            ] : null,
         ]);
     }
 }

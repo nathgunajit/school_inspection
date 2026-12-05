@@ -27,7 +27,8 @@
         // viewer's own inspections, which is always 0 for the State Admin. No "Drafts in progress" (the admin does not inspect).
         if ($charts) {
             $k = $charts['kpis'];
-            $where = $user->isStateAdmin() ? 'the state' : 'your '.$area; // 04-12-2026: District Programmer / Block MIS
+            $where = $areaView ? $areaView['label'] : ($user->isStateAdmin() ? 'the state' : 'your '.$area); // 04-12-2026: District Programmer / Block MIS; 05-12-2026: the State Admin's District / Block view
+            $aa = $charts['area_args']; // 05-12-2026: the links open filtered to that area
             $fmtPct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
             // 04-12-2026 (user request): one row of four tiles: schools, schools inspected (coverage %), today, this month.
             // No "Clusters inspected" and no "Pending approvals" tile (the approval queue is in the notification bell).
@@ -46,10 +47,10 @@
                 ];
             } else
             $cards = [
-                ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage')],
-                ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage'), $fmtPct($k['pct']).' coverage this month'],
-                ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])],
-                ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area')],
+                ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $aa)],
+                ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $aa), $fmtPct($k['pct']).' coverage this month'],
+                ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()] + $aa)],
+                ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $aa)],
             ];
         }
         // 25-11-2026: quick links in the welcome banner, by permission
@@ -86,6 +87,11 @@
         </div>
     </section>
     @endunless
+
+    {{-- 05-12-2026 (user request): the State Admin's District / Block picker (the District Programmer / Block MIS dashboard of an area) --}}
+    @if ($areaPick)
+        @include('dashboard.partials.area-view-bar')
+    @endif
 
     {{-- 04-12-2026 (later, user request): the State Admin's period bar comes first; the tiles below follow it --}}
     @if ($charts && $charts['admin_periods'])

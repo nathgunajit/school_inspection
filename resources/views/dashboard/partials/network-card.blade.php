@@ -19,7 +19,7 @@
                 </div>
             @endforeach
         </figure>
-        <a href="{{ route('reports.network', ['from' => $ch['period']['from']->toDateString(), 'to' => $ch['period']['to']->toDateString()]) }}" class="chart-link">Open the Network report <i class="bi bi-arrow-right"></i></a>
+        <a href="{{ route('reports.network', ['from' => $ch['period']['from']->toDateString(), 'to' => $ch['period']['to']->toDateString()] + ($ch['area_args'] ?? [])) }}" class="chart-link">Open the Network report <i class="bi bi-arrow-right"></i></a>
     @else
         <div class="dash-empty"><i class="bi bi-wifi"></i>No school reported a network problem {{ $ch['period']['when'] }}.</div>
     @endif

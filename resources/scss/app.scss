@@ -3990,3 +3990,18 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .grp-tip-count { display: block; margin-bottom: 2px; font-size: .8rem; color: #0f172a; }
     .grp-tip-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); gap: .4rem; font-weight: 600; color: #334155;
         em { font-style: normal; font-size: .64rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; padding-top: 1px; } } }
+
+// 05-12-2026 (user request): the State Admin's District / Block picker (partials/area-view-bar), above the period bar; while
+// an area is in view the bar is tinted and names it ("as the District Programmer / Block MIS sees it") with Back to state
+.dash-areaview { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 0 1rem; padding: .45rem .6rem .45rem .85rem;
+    border: 1px solid #e6ecf4; border-radius: .9rem; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    .form-select { width: auto; min-width: 13rem; max-width: 100%; }
+    &.is-on { border-color: rgba($primary, .3); background: linear-gradient(90deg, rgba($primary, .06), #fff 70%); } }
+.dash-areaview-label { display: inline-flex; align-items: center; gap: .4rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #475569;
+    i { color: $primary; } }
+.dash-areaview-now { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .7rem; border-radius: 999px; background: rgba($primary, .1); color: darken($primary, 8%); font-size: .8rem;
+    b { font-weight: 700; } }
+.dash-areaview-back { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; }
+@include media-breakpoint-down(md) {
+    .dash-areaview { .form-select { flex: 1 1 100%; min-width: 0; } .dash-areaview-back { margin-left: 0; } }
+}

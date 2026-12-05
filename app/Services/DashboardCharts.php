@@ -9,6 +9,7 @@ use App\Models\Block;
 use App\Models\Cluster;
 use App\Models\District;
 use App\Models\User;
+use App\Models\UserJurisdiction;
 use Illuminate\Support\Carbon;
 
 /**
@@ -48,6 +49,53 @@ class DashboardCharts
     }
 
     public function __construct(private JurisdictionService $j, private CoverageReportService $coverage) {}
+
+    /** 05-12-2026: the State Admin's District / Block view (?view_district=&view_block=), carried by the dashboard's own links */
+    private array $viewQuery = [];
+
+    public function withViewQuery(array $query): static
+    {
+        $this->viewQuery = $query;
+
+        return $this;
+    }
+
+    /**
+     * 05-12-2026 (user request "State Admin dashboard like the District Programmer's for district-level data and the Block
+     * MIS's for block-level data"): the State Admin picks a district (or a block) and sees the dashboard that area's
+     * District Programmer (or Block MIS) sees, in their layout. The viewer is a stand-in, never saved: a District level
+     * District Programmer (Block level Block MIS) posted to the area, so JurisdictionService, the Coverage Report filters,
+     * childLevel() and the layouts all treat it as that officer (InspectionVisibility: their own level's officers are not
+     * counted, as on that officer's dashboard). Returns null (the state view) for anyone else, an unknown area or a block
+     * outside the district. [viewer, query (view_district / view_block), label, kind (district | block)]
+     */
+    public static function areaViewer(User $admin, ?int $districtId, ?int $blockId): ?array
+    {
+        if (! $admin->isStateAdmin() || (! $districtId && ! $blockId)) {
+            return null;
+        }
+        $block = $blockId ? Block::query()->with('district:id,code,name')->find($blockId, ['id', 'code', 'name', 'district_id']) : null;
+        if ($blockId && (! $block || ($districtId && $block->district_id !== $districtId))) {
+            return null;
+        }
+        $district = $block?->district ?? District::query()->find($districtId, ['id', 'code', 'name']);
+        if (! $district) {
+            return null;
+        }
+        $viewer = (new User)->forceFill([
+            'id' => $admin->id, 'name' => $admin->name, 'status' => UserStatus::Active,
+            'level' => $block ? UserLevel::Block : UserLevel::District,
+            'designation_id' => User::designationIdFor($block ? User::BLOCK_MIS : User::DISTRICT_PROGRAMMER),
+        ]);
+        $viewer->setRelation('currentJurisdiction', new UserJurisdiction(['district_id' => $district->id, 'block_id' => $block?->id]));
+
+        return [
+            $viewer,
+            array_filter(['view_district' => $district->id, 'view_block' => $block?->id]),
+            $block ? $block->label.' · '.$district->label : $district->label,
+            $block ? 'block' : 'district',
+        ];
+    }
 
     /**
      * 04-12-2026 (user request): who gets the graph dashboard: the State Admin, a District Programmer (their district)
@@ -239,6 +287,10 @@ class DashboardCharts
             [$from, $to] = [$p['from']->copy(), $p['to']->copy()];
             $this->periodQuery = $p['query'];
         }
+        $this->periodQuery += $this->viewQuery; // 05-12-2026: the State Admin's District / Block view stays on the drill links
+        // 05-12-2026: that view's links (tiles, Coverage / Network report) open filtered to the area
+        $jur = $this->viewQuery ? $this->j->current($user) : null;
+        $areaArgs = array_filter(['district_id' => $jur?->district_id, 'block_id' => $jur?->block_id]);
         $sixMonths = today()->startOfMonth()->subMonths(5);
         // 04-12-2026: the daily trend covers the last 30 days; 04-12-2026 (later): the Block MIS graph also weeks and months
         $since = today()->subDays(29)->min($from)->min($p['from']);
@@ -306,8 +358,9 @@ class DashboardCharts
             'network' => $this->network($user, $p['from'], $p['to']),
             // 04-12-2026 (later, user request): the Block MIS period filter and its inspections graph (Day / Week / Month)
             'period' => $p,
-            'periods' => $mis ? collect(self::PERIODS)->map(fn ($label, $k) => route('dashboard', $k === 'month' ? [] : ['period' => $k]))->all() : null,
-            'coverage_args' => $p['key'] === 'month' ? [] : ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()],
+            'periods' => $mis ? collect(self::PERIODS)->map(fn ($label, $k) => route('dashboard', ($k === 'month' ? [] : ['period' => $k]) + $this->viewQuery))->all() : null,
+            'coverage_args' => ($p['key'] === 'month' ? [] : ['type' => 'custom', 'from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()]) + $areaArgs,
+            'area_args' => $areaArgs, // 05-12-2026: [] unless the State Admin views a district / block
             'graph' => $mis ? $this->graph($byDay, $sixMonths) : null,
             'activity' => $activity,
             'admin_periods' => $admin ? $this->periodChoices($p) : null,
