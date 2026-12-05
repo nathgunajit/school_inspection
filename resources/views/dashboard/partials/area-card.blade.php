@@ -32,7 +32,7 @@
             fn ($x, $y) => strnatcasecmp($x['name'], $y['name'])])->values()->all();
     }
 @endphp
-<section class="card chart-card h-100 area-card{{ ($a['sortable'] ?? false) ? ' is-ranked' : '' }}{{ $grid ? ' is-grid' : '' }}" data-top-card data-chart="dash-areas" data-area-level="{{ $a['level'] }}">
+<section class="card chart-card h-100 area-card{{ ($a['sortable'] ?? false) ? ' is-ranked' : '' }}{{ $grid ? ' is-grid' : '' }}" data-top-card data-no-partial data-chart="dash-areas" data-area-level="{{ $a['level'] }}">
     <header class="chart-head top-head">
         <span class="chart-head-icon"><i class="bi bi-bar-chart-steps"></i></span>
         <div class="min-w-0 flex-grow-1">

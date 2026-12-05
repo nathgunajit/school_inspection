@@ -91,7 +91,8 @@ class CoverageReportService
             if (in_array($user->level->value, ['block', 'cluster'], true)) {
                 $f['block_id'] = $jur?->block_id;
             }
-            if ($user->level->value === 'cluster') {
+            // 05-12-2026: the State Admin's Cluster view (a Block MIS stand-in narrowed to one cluster, DashboardCharts::areaViewer())
+            if ($user->level->value === 'cluster' || $user->relationLoaded('areaViewCluster')) {
                 $f['cluster_id'] = $jur?->cluster_id;
             }
         }

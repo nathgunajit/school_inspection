@@ -3,6 +3,8 @@
 // from dashboard.top (DashboardTopController) and swap it in place: no page reload. Delegated, so a swapped card works
 // again without setup. A newer request cancels the older one; a failure keeps the card and says so under the header.
 
+import { loadPartial } from './filter-partial';
+
 const pending = new WeakMap(); // card -> AbortController
 
 async function refresh(card, url, focusSelector) {
@@ -85,8 +87,12 @@ document.addEventListener('click', (e) => {
     if (hint) hint.textContent = tab.dataset.hint;
 });
 
-// 04-12-2026 (later): the State Admin's period bar: the Year select opens that year (its options are the page addresses)
+// 04-12-2026 (later): the State Admin's period bar: the Year select opens that year (its options are the page addresses);
+// 05-12-2026 (later): by AJAX inside the dashboard region (#dashMain), no page reload
 document.addEventListener('change', (e) => {
     const select = e.target.closest('[data-period-year]');
-    if (select?.value) location.assign(select.value);
+    if (!select?.value) return;
+    if (select.closest('[data-filter-region]')) loadPartial(select.value);
+    else location.assign(select.value);
 });
+

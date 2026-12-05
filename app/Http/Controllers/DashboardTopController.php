@@ -26,7 +26,7 @@ class DashboardTopController extends Controller
         // 04-12-2026: the area-wise bars card (districts › blocks › clusters inside the viewer's area)
         if ($kind === 'areas') {
             // 05-12-2026: the State Admin's District / Block view drills as that area's District Programmer / Block MIS
-            if ($view = DashboardCharts::areaViewer($request->user(), $request->integer('view_district') ?: null, $request->integer('view_block') ?: null)) {
+            if ($view = DashboardCharts::areaViewer($request->user(), $request->integer('view_district') ?: null, $request->integer('view_block') ?: null, $request->integer('view_cluster') ?: null)) {
                 $charts->withPeriodQuery($view[1]);
 
                 return view('dashboard.partials.area-card', ['a' => $charts->areaCard($view[0], $filter) + ['summary' => true, 'sortable' => $view[0]->isBlockMis()], 'month' => DashboardCharts::period()['title']]);

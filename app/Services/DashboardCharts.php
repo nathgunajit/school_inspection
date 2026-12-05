@@ -69,11 +69,17 @@ class DashboardCharts
      * counted, as on that officer's dashboard). Returns null (the state view) for anyone else, an unknown area or a block
      * outside the district. [viewer, query (view_district / view_block), label, kind (district | block)]
      */
-    public static function areaViewer(User $admin, ?int $districtId, ?int $blockId): ?array
+    public static function areaViewer(User $admin, ?int $districtId, ?int $blockId, ?int $clusterId = null): ?array
     {
-        if (! $admin->isStateAdmin() || (! $districtId && ! $blockId)) {
+        if (! $admin->isStateAdmin() || (! $districtId && ! $blockId && ! $clusterId)) {
             return null;
         }
+        // 05-12-2026 (later, user request): a cluster: the Block MIS dashboard of its block, narrowed to that cluster
+        $cluster = $clusterId ? Cluster::query()->find($clusterId, ['id', 'code', 'name', 'block_id']) : null;
+        if ($clusterId && (! $cluster || ($blockId && $cluster->block_id !== $blockId))) {
+            return null;
+        }
+        $blockId = $cluster?->block_id ?? $blockId;
         $block = $blockId ? Block::query()->with('district:id,code,name')->find($blockId, ['id', 'code', 'name', 'district_id']) : null;
         if ($blockId && (! $block || ($districtId && $block->district_id !== $districtId))) {
             return null;
@@ -87,13 +93,16 @@ class DashboardCharts
             'level' => $block ? UserLevel::Block : UserLevel::District,
             'designation_id' => User::designationIdFor($block ? User::BLOCK_MIS : User::DISTRICT_PROGRAMMER),
         ]);
-        $viewer->setRelation('currentJurisdiction', new UserJurisdiction(['district_id' => $district->id, 'block_id' => $block?->id]));
+        $viewer->setRelation('currentJurisdiction', new UserJurisdiction(['district_id' => $district->id, 'block_id' => $block?->id, 'cluster_id' => $cluster?->id]));
+        if ($cluster) { // the marker JurisdictionService::scope() / CoverageReportService::filters() narrow on
+            $viewer->setRelation('areaViewCluster', $cluster);
+        }
 
         return [
             $viewer,
-            array_filter(['view_district' => $district->id, 'view_block' => $block?->id]),
-            $block ? $block->label.' · '.$district->label : $district->label,
-            $block ? 'block' : 'district',
+            array_filter(['view_district' => $district->id, 'view_block' => $block?->id, 'view_cluster' => $cluster?->id]),
+            $cluster ? $cluster->label.' · '.$block->label : ($block ? $block->label.' · '.$district->label : $district->label),
+            $cluster ? 'cluster' : ($block ? 'block' : 'district'),
         ];
     }
 
@@ -290,7 +299,7 @@ class DashboardCharts
         $this->periodQuery += $this->viewQuery; // 05-12-2026: the State Admin's District / Block view stays on the drill links
         // 05-12-2026: that view's links (tiles, Coverage / Network report) open filtered to the area
         $jur = $this->viewQuery ? $this->j->current($user) : null;
-        $areaArgs = array_filter(['district_id' => $jur?->district_id, 'block_id' => $jur?->block_id]);
+        $areaArgs = array_filter(['district_id' => $jur?->district_id, 'block_id' => $jur?->block_id, 'cluster_id' => $jur?->cluster_id]);
         $sixMonths = today()->startOfMonth()->subMonths(5);
         // 04-12-2026: the daily trend covers the last 30 days; 04-12-2026 (later): the Block MIS graph also weeks and months
         $since = today()->subDays(29)->min($from)->min($p['from']);

@@ -91,6 +91,68 @@ class StateAdminAreaViewTest extends TestCase
         $this->assertSame('week', $this->get(route('dashboard', ['period' => 'week', 'view_block' => $block->id]))->viewData('charts')['period']['key']);
     }
 
+    /** 05-12-2026 (later, user request): the picker reloads the dashboard section by AJAX (filter-partial.js, #dashMain). */
+    public function test_the_picker_and_the_dashboard_figures_form_one_ajax_region(): void
+    {
+        $cluster = Cluster::orderBy('id')->first();
+        $this->actingAs($this->admin());
+
+        $html = $this->get(route('dashboard'))->assertOk()
+            ->assertSee('id="dashMain"', false)->assertSee('data-filter-region', false)->assertSee('data-filter data-loader-text', false)
+            ->assertSee('data-autosubmit data-clears="view_block,view_cluster"', false)->assertDontSee('Whole block')
+            ->assertSee('data-no-partial', false) // the Top 10 / area cards keep their own AJAX
+            ->getContent();
+        // the region holds the picker, the tiles and the graphs
+        $region = substr($html, strpos($html, 'id="dashMain"'));
+        $this->assertStringContainsString('data-area-view', $region);
+        $this->assertStringContainsString('kpi-card', $region);
+        $this->assertStringContainsString('data-admin-charts', $region);
+
+        // the section load (X-Filter-Partial) of a block view: the region with the Cluster select
+        $this->get(route('dashboard', ['view_district' => $cluster->block->district_id, 'view_block' => $cluster->block_id]), ['X-Filter-Partial' => '1'])->assertOk()
+            ->assertSee('id="dashMain"', false)->assertSee('Whole block')->assertSee('name="view_cluster"', false);
+
+        // officers have no region
+        $this->actingAs($this->districtProgrammer($cluster))->get(route('dashboard'))->assertOk()->assertDontSee('id="dashMain"', false);
+    }
+
+    /** 05-12-2026 (later, user request): a cluster shows the Block MIS dashboard of its block, narrowed to that cluster. */
+    public function test_a_cluster_shows_the_block_mis_dashboard_of_that_cluster_only(): void
+    {
+        $block = Block::query()->whereIn('id', School::where('status', 'active')->select('block_id'))->orderBy('id')->get()
+            ->first(fn ($b) => School::where('block_id', $b->id)->where('status', 'active')->distinct()->count('cluster_id') > 1);
+        $this->assertNotNull($block, 'a block with schools in two clusters');
+        [$c1, $c2] = Cluster::with('block')->where('block_id', $block->id)->whereIn('id', School::where('status', 'active')->select('cluster_id'))->orderBy('id')->take(2)->get()->all();
+        $this->inspection($this->schoolIn($c1), $this->officer(UserLevel::Cluster, $c1), '2026-11-10');
+        $this->inspection($this->schoolIn($c2), $this->officer(UserLevel::Cluster, $c2), '2026-11-11');
+        $this->inspection($this->schoolIn($c2), $this->officer(UserLevel::Cluster, $c2), '2026-11-12');
+        $admin = $this->admin();
+
+        $q = ['view_district' => $block->district_id, 'view_block' => $block->id, 'view_cluster' => $c1->id];
+        $res = $this->actingAs($admin)->get(route('dashboard', $q))->assertOk()
+            ->assertSee('dash-mis', false)->assertSee('as the Block MIS sees it, this cluster only')->assertSee($c1->label)
+            ->assertSee(e(route('dashboard', ['period' => 'week'] + $q)), false);
+        $ch = $res->viewData('charts');
+        $this->assertSame(School::where('cluster_id', $c1->id)->where('status', 'active')->count(), $ch['kpis']['schools']);
+        $this->assertSame(1, $ch['kpis']['month']);
+        $this->assertSame([$c1->id], array_column($ch['areas']['rows'], 'id'));
+        $this->assertSame(['district_id' => $block->district_id, 'block_id' => $block->id, 'cluster_id' => $c1->id], $ch['area_args']);
+        $this->assertSame($c1->id, $res->viewData('areaPick')['cluster']);
+
+        // the whole block counts both clusters
+        $this->assertSame(3, $this->get(route('dashboard', ['view_district' => $block->district_id, 'view_block' => $block->id]))->viewData('charts')['kpis']['month']);
+        // a cluster alone finds its block and district
+        $this->assertSame('cluster', $this->get(route('dashboard', ['view_cluster' => $c2->id]))->viewData('areaView')['kind']);
+
+        // a cluster outside the picked block: the state view
+        $other = Cluster::where('block_id', '!=', $block->id)->orderBy('id')->first();
+        if ($other) {
+            $this->get(route('dashboard', ['view_block' => $block->id, 'view_cluster' => $other->id]))->assertOk()->assertSee('dash-state', false);
+        }
+        // a District Programmer cannot narrow through the parameter
+        $this->assertNull(\App\Services\DashboardCharts::areaViewer($this->districtProgrammer($c1), null, null, $c1->id));
+    }
+
     public function test_unknown_areas_and_other_users_keep_their_own_view(): void
     {
         $cluster = Cluster::orderBy('id')->first();

@@ -41,7 +41,10 @@ class JurisdictionService
 
         return match ($user->level) {
             UserLevel::District => $query->where("$table.district_id", $j->district_id),
-            UserLevel::Block => $query->where("$table.block_id", $j->block_id),
+            // 05-12-2026: the State Admin's Cluster view: a never-saved Block MIS stand-in narrowed to one cluster
+            // (DashboardCharts::areaViewer(); a real user never has the areaViewCluster relation)
+            UserLevel::Block => $query->where("$table.block_id", $j->block_id)
+                ->when($user->relationLoaded('areaViewCluster'), fn ($q) => $q->where("$table.cluster_id", $j->cluster_id)),
             UserLevel::Cluster => $query->where("$table.cluster_id", $j->cluster_id),
             default => $query->whereRaw('1 = 0'),
         };

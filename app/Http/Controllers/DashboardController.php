@@ -22,7 +22,8 @@ class DashboardController extends Controller
         // over their own district / block; the Top 10 opens on their child level
         // 05-12-2026 (user request): the State Admin's District / Block view (?view_district=&view_block=): the dashboard of that
         // area's District Programmer / Block MIS, in their layout (DashboardCharts::areaViewer(), a stand-in viewer)
-        $areaView = \App\Services\DashboardCharts::areaViewer($user, $request->integer('view_district') ?: null, $request->integer('view_block') ?: null);
+        // 05-12-2026 (later, user request): also a cluster (?view_cluster=), and the picker works by AJAX (filter-partial.js, #dashMain)
+        $areaView = \App\Services\DashboardCharts::areaViewer($user, $request->integer('view_district') ?: null, $request->integer('view_block') ?: null, $request->integer('view_cluster') ?: null);
         if ($areaView) {
             [$viewer, $viewQuery] = $areaView;
             $charts = app(\App\Services\DashboardCharts::class)->withViewQuery($viewQuery)
@@ -103,7 +104,9 @@ class DashboardController extends Controller
                 'districts' => \App\Models\District::query()->orderBy('name')->get(['id', 'code', 'name']),
                 'district' => $did = $areaView[1]['view_district'] ?? null,
                 'blocks' => $did ? \App\Models\Block::query()->where('district_id', $did)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
-                'block' => $areaView[1]['view_block'] ?? null,
+                'block' => $bid = $areaView[1]['view_block'] ?? null,
+                'clusters' => $bid ? \App\Models\Cluster::query()->where('block_id', $bid)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
+                'cluster' => $areaView[1]['view_cluster'] ?? null,
             ] : null,
         ]);
     }

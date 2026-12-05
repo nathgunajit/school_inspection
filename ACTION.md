@@ -4249,3 +4249,10 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Query budget: `dashboard admin` 31 → 32 (the picker's district list, one query).
 - Tests: `StateAdminAreaViewTest` (district → District Programmer layout and figures, block → Block MIS layout with period tabs, AJAX drill keeps the area, unknown / mismatched areas and non-admins ignored).
 - Verification: `npm run build`; `php artisan config:clear`; full `php artisan test`: 496 passed + the budget fix (QueryBudget, StateAdminDashboardCharts, StateAdminAreaView: 12 passed after it). Not checked in a browser.
+
+## 05-12-2026 — State Admin dashboard: District / Block / Cluster filter by AJAX
+- User request: "state admin dashboard click filter district block and cluster ajax based without refresh the page; figures auto populated without refreshing". Decided: Cluster = the Block MIS dashboard narrowed to that cluster; update on filter change (no timer).
+- Cluster view: `DashboardCharts::areaViewer()` takes `$clusterId` (marker relation `areaViewCluster`), narrowing in `JurisdictionService::scope()` and `CoverageReportService::filters()`; `DashboardController` (`view_cluster`, cluster list), `DashboardTopController`.
+- AJAX: `dashboard.blade.php` region `#dashMain`; `area-view-bar` is a `data-filter` form with `data-autosubmit` / `data-clears` selects (inline script removed); `filter-partial.js` exports `loadPartial()`, used by the Year select (`dashboard-top.js`); `data-no-partial` on `area-card` / `top-card`.
+- Tests: `StateAdminAreaViewTest` +2 (AJAX region and partial load; cluster figures, area_args, mismatched cluster, DP ignored). No query budget change.
+- Verification: `npm run build` OK; `php artisan config:clear`; full `php artisan test`: 499 passed. Not checked in a browser.

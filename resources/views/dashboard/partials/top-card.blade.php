@@ -17,7 +17,7 @@
     $tabLabels = ['districts' => 'Districts', 'blocks' => 'Blocks', 'clusters' => 'Clusters'];
     $next = ['districts' => 'blocks', 'blocks' => 'clusters'][$level] ?? null;
 @endphp
-<section class="card chart-card h-100 top-card" id="dash-top" data-top-card data-top-level="{{ $level }}" data-chart="dash-top-{{ $level }}">
+<section class="card chart-card h-100 top-card" id="dash-top" data-top-card data-no-partial data-top-level="{{ $level }}" data-chart="dash-top-{{ $level }}">
     <header class="chart-head top-head">
         <span class="chart-head-icon"><i class="bi {{ $cfg[$level][1] }}"></i></span>
         <div class="min-w-0 flex-grow-1">

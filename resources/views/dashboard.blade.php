@@ -89,7 +89,10 @@
     @endunless
 
     {{-- 05-12-2026 (user request): the State Admin's District / Block picker (the District Programmer / Block MIS dashboard of an area) --}}
+    {{-- 05-12-2026 (later, user request): the picker, the period bar, the tiles and the graphs reload by AJAX (filter-partial.js
+         swaps #dashMain; the URL changes, Back works); closed after the charts below --}}
     @if ($areaPick)
+        <div id="dashMain" class="dash-main" data-filter-region data-filter-results>
         @include('dashboard.partials.area-view-bar')
     @endif
 
@@ -116,6 +119,7 @@
         {{-- 04-12-2026 (later): the Block MIS has its own layout with the period filter --}}
         {{-- 04-12-2026 (later): the State Admin's own layout with the Year / month period bar (state-charts) --}}
         @include($charts['periods'] ? 'dashboard.partials.mis-charts' : ($charts['admin_periods'] ? 'dashboard.partials.state-charts' : 'dashboard.partials.admin-charts'), ['ch' => $charts])
+        @if ($areaPick)</div>@endif {{-- #dashMain --}}
     @else
     {{-- 25-11-2026: work on the left, Calendar & Notices in the right rail --}}
     <div class="row g-4">

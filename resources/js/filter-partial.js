@@ -72,7 +72,17 @@ function init(root) {
     root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => window.bootstrap?.Tooltip.getOrCreateInstance(el));
 }
 
-const sameList = (a) => a.origin === location.origin && a.pathname === location.pathname;
+// 05-12-2026: for a control that is not a link or a submit (the dashboard's Year select): load a same-page URL into the
+// regions; a normal page load when the page has no filter regions
+export function loadPartial(url) {
+    if (!document.querySelector('form[data-filter]') || !regions().length) {
+        location.assign(url);
+        return;
+    }
+    load(new URL(url, location.href).toString(), { text: document.querySelector('form[data-filter]')?.dataset.loaderText });
+}
+
+const sameList = (a) =>a.origin === location.origin && a.pathname === location.pathname;
 
 if (document.querySelector('form[data-filter]')) {
     history.replaceState({ siFilter: true }, '', location.href);
