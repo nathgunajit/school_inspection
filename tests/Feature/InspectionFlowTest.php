@@ -334,7 +334,7 @@ class InspectionFlowTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('errors.teacher_name.0', "Please enter the teacher's name.")
             ->assertJsonPath('errors.teacher_type.0', "Please select the teacher's type.");
-        $this->classroom($i, ['tlm_used' => null])->assertStatus(422)->assertJsonPath('errors.tlm_used.0', 'Please choose Yes or No for use of TLM.');
+        $this->classroom($i, ['tlm_used' => null])->assertStatus(422)->assertJsonPath('errors.tlm_used.0', 'Please choose Yes or No for use of TLM / ECCE.');
 
         // Rows can be edited (update), with the same validation; rows of another inspection are refused
         $t = $i->absentTeachers()->first();

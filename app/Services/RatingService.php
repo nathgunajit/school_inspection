@@ -47,7 +47,7 @@ class RatingService
             $inspection->answerMap(),
             [
                 'absent' => $inspection->absentTeachers->map(fn ($r) => ['reason' => $r->reason])->all(),
-                'classrooms' => $inspection->classroomObservations->map(fn ($r) => ['tlm_used' => $r->tlm_used, 'participation' => $r->participation])->all(),
+                'classrooms' => $inspection->classroomObservations->map(fn ($r) => ['tlm_used' => $r->tlm_used, 'participation' => $r->participation, 'class' => $r->class])->all(),
                 'funds' => $inspection->fundPositions->map(fn ($r) => $r->only(\App\Models\InspectionFundPosition::AMOUNT_COLUMNS))->all(),
             ],
         );

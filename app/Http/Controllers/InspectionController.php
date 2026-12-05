@@ -164,14 +164,26 @@ class InspectionController extends Controller
             'financialYears' => InspectionFundPosition::financialYears(),
             // 28-11-2026: only the TLM items of the school's category (TlmItem::appliesTo; no category ticked = every school)
             'tlmItems' => TlmItem::offeredFor($inspection->school?->category_id)->map->toPickArray()->all(),
+            // 05-12-2026 (user request): the officer's earlier signed no-internet declarations, to check the signature against
+            'priorDeclarations' => $step === 7 ? self::priorDeclarations($inspection) : collect(),
         ]);
+    }
+
+    /** 05-12-2026: the officer's last 5 signed declarations (NET_02 PDFs) on their other, not cancelled, inspections. */
+    public static function priorDeclarations(Inspection $inspection): \Illuminate\Support\Collection
+    {
+        return \App\Models\InspectionEvidence::query()
+            ->with('inspection:id,school_id,inspection_date,officer_id', 'inspection.school:id,name,udise_code')
+            ->where('question_code', 'NET_02')->where('kind', 'document')->where('inspection_id', '!=', $inspection->id)
+            ->whereHas('inspection', fn ($q) => $q->where('officer_id', $inspection->officer_id)->where('status', '!=', \App\Enums\InspectionStatus::Cancelled))
+            ->latest('id')->take(5)->get();
     }
 
     /** Auto-save of a single answer (PRD 8.2: saved automatically after every answer). */
     /** Friendly field names / messages for the repeating rows (shown next to each field in the form). */
     private const ROW_ATTRIBUTES = [
         'teacher_name' => "teacher's name", 'teacher_type' => "teacher's type", 'reason' => 'reason for absence',
-        'class' => 'class', 'subject' => 'subject', 'tlm_used' => 'use of TLM', 'tlm_items' => 'TLM items', 'participation' => 'participation of students',
+        'class' => 'class', 'subject' => 'subject', 'tlm_used' => 'use of TLM / ECCE', 'tlm_items' => 'TLM / ECCE items', 'participation' => 'participation of students',
         'remarks' => 'remarks',
     ];
 
@@ -180,8 +192,8 @@ class InspectionController extends Controller
         'teacher_type.required' => "Please select the teacher's type.",
         'reason.required' => 'Please select the reason for absence.',
         'class.required' => 'Please select the class.',
-        'tlm_used.required' => 'Please choose Yes or No for use of TLM.',
-        'tlm_items.required' => 'Tick at least one TLM item used.',
+        'tlm_used.required' => 'Please choose Yes or No for use of TLM / ECCE.',
+        'tlm_items.required' => 'Tick at least one TLM / ECCE item used.',
         'tlm_items.*.in' => "A ticked TLM item is not in the TLM list for this school's category. Untick it and choose from the items shown.",
         'participation.required' => 'Please choose the participation of students.',
         'in' => 'Please choose a valid :attribute from the list.',
@@ -404,6 +416,12 @@ class InspectionController extends Controller
         // FLN TLM: when TLM was used, tick at least one item; every active item of the school's category is offered
         // (grouped by class; 28-11-2026: TlmItem::offeredFor)
         $offered = TlmItem::offeredFor($inspection->school()->value('category_id'))->pluck('id')->all();
+        // 05-12-2026 (user request): TLM / ECCE only for Class I–V; a higher class saves "No" and takes no items
+        $tlmClass = InspectionClassroomObservation::tlmAllowed($request->input('class'));
+        // (the wizard hides the question for those classes; an older page or a queued offline row is saved as "No" too)
+        if (! $tlmClass && in_array($request->input('class'), array_keys(InspectionClassroomObservation::CLASSES), true)) {
+            $request->merge(['tlm_used' => 'no', 'tlm_items' => []]);
+        }
         $tlmYes = $request->input('tlm_used') === 'yes';
         // an item made inactive later stays valid on the row that already has it
         $kept = $existing ? $existing->tlmItems()->pluck('tlm_items.id')->all() : [];

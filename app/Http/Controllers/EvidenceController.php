@@ -40,6 +40,7 @@ class EvidenceController extends Controller
             'accuracy' => ['nullable', 'numeric', 'min:0'],
             'no_location_reason' => [$request->input('kind') === 'photo' ? 'required_without:latitude' : 'nullable', 'nullable', 'string', 'max:255'],
             'sha256' => ['nullable', 'regex:/^[a-f0-9]{64}$/i'],
+            'signature_checked' => ['nullable', 'boolean'],
         ], [
             'no_location_reason.required_without' => 'Location is not available: please enter a reason.',
             'category.required_without' => 'Choose what the photo shows (the photo type), then save it again.',
@@ -67,6 +68,19 @@ class EvidenceController extends Controller
             if (! empty($rule['pdf_only']) && $request->file('file')?->getMimeType() !== 'application/pdf') {
                 throw ValidationException::withMessages(['file' => 'Attach the signed declaration as a PDF file. Scan the signed paper as PDF, then attach it again.']);
             }
+            // 05-12-2026 (user request): the officer confirms the signature matches their earlier signed declarations, and
+            // a signed PDF already attached to another inspection cannot be attached again
+            if (! empty($rule['signature_check'])) {
+                if (! $request->boolean('signature_checked')) {
+                    throw ValidationException::withMessages(['signature_checked' => 'Tick that you checked the signature before attaching the signed declaration.']);
+                }
+                $data['signature_checked_at'] = now();
+                $reused = self::reusedDeclaration($inspection, $data['question_code'], hash_file('sha256', $request->file('file')->getRealPath()));
+                if ($reused) {
+                    throw ValidationException::withMessages(['file' => 'This signed PDF was already attached to the inspection of '.($reused->inspection?->school?->name ?? 'another school')
+                        .' on '.($reused->inspection?->inspection_date?->format('d-m-Y') ?? 'an earlier day').'. Attach the declaration signed for this inspection.']);
+                }
+            }
         }
 
         // 26-11-2026: the count is checked with the inspection row locked, so two uploads at once cannot pass the limit
@@ -82,7 +96,8 @@ class EvidenceController extends Controller
             return $this->storeFile($inspection, $request, $data);
         });
 
-        AuditLogger::log('evidence_uploaded', $evidence, ['inspection_id' => $inspection->id, 'kind' => $evidence->kind, 'source' => $evidence->source, 'sha256' => $evidence->sha256]);
+        AuditLogger::log('evidence_uploaded', $evidence, ['inspection_id' => $inspection->id, 'kind' => $evidence->kind, 'source' => $evidence->source, 'sha256' => $evidence->sha256]
+            + ($evidence->signature_checked_at ? ['signature_checked' => true] : []));
 
         return response()->json($evidence->load('category')->toClientArray(), 201);
     }
@@ -103,7 +118,18 @@ class EvidenceController extends Controller
             'longitude' => $data['longitude'] ?? null,
             'accuracy' => $data['accuracy'] ?? null,
             'no_location_reason' => isset($data['latitude']) ? null : ($data['no_location_reason'] ?? null),
+            'signature_checked_at' => $data['signature_checked_at'] ?? null,
         ]);
+    }
+
+    /** 05-12-2026: the same signed declaration file (by fingerprint) on another, not cancelled, inspection. */
+    public static function reusedDeclaration(Inspection $inspection, string $questionCode, string $sha256): ?InspectionEvidence
+    {
+        return InspectionEvidence::with('inspection.school:id,name')
+            ->where('question_code', $questionCode)->where('kind', 'document')->where('sha256', $sha256)
+            ->where('inspection_id', '!=', $inspection->id)
+            ->whereHas('inspection', fn ($q) => $q->where('status', '!=', \App\Enums\InspectionStatus::Cancelled))
+            ->first();
     }
 
     /** Retake / delete before submission only (PRD 9.2, 9.8). */

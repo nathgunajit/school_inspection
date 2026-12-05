@@ -170,7 +170,7 @@
                     </form>
                 </div>
             </div>
-            <div class="alert alert-light border text-sm mt-3"><i class="bi bi-info-circle me-1"></i>Officers see the FLN and the ECCE lists on Step 4 (Classroom performance) when "Use of TLM by teacher" is Yes. FLN items are grouped by class, ECCE items by group. An item with school categories is shown only for schools of those categories (none ticked = every school). Items are not deleted: make them inactive instead, so older reports keep them.</div>
+            <div class="alert alert-light border text-sm mt-3"><i class="bi bi-info-circle me-1"></i>Officers see the FLN and the ECCE lists on Step 4 (Classroom performance) when "Use of TLM / ECCE by teacher" is Yes (Class 1–5 only). FLN items are grouped by class, ECCE items by group. An item with school categories is shown only for schools of those categories (none ticked = every school). Items are not deleted: make them inactive instead, so older reports keep them.</div>
         </div>
     </div>
 </x-layouts.app>

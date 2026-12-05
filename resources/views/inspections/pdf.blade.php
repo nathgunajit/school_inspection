@@ -51,21 +51,22 @@
     .val { font-size: 10pt; font-weight: bold; color: #0f172a; margin-top: .6mm; }
     .mono { font-family: DejaVu Sans Mono, monospace; letter-spacing: .5pt; }
 
-    /* Section heading: numbered badge + title + hairline */
+    /* Section heading: numbered badge + title + hairline (05-12-2026: rounded badge, accent rule) */
     .h { margin: 6.5mm 0 2.2mm; page-break-after: avoid; }
     .h td { vertical-align: middle; }
     .h td { padding: 0; }
-    .h .n { width: 6.5mm; height: 6.5mm; background: #1565c0; color: #fff; text-align: center; vertical-align: middle; font-size: 8.5pt; font-weight: bold; }
-    .h .t { font-size: 11pt; font-weight: bold; color: #0d47a1; padding-left: 2.5mm; }
+    .h .n { width: 6.5mm; height: 6.5mm; background: #1565c0; color: #fff; text-align: center; vertical-align: middle; font-size: 8.5pt; font-weight: bold; border-radius: 1.4mm; }
+    .h .t { font-size: 11pt; font-weight: bold; color: #0d47a1; padding-left: 2.8mm; letter-spacing: .3pt; }
     .h .c { text-align: right; font-size: 7.5pt; color: #64748b; }
-    .h-rule { border-top: .6px solid #dbe3ef; margin: -1mm 0 2mm; }
+    .h-rule { border-top: .6px solid #dbe3ef; margin: -1mm 0 2.4mm; }
+    .h-rule:before { content: ''; display: block; width: 18mm; border-top: .8mm solid #f39223; margin-top: -.7mm; }
 
     /* Key / value and question tables: zebra rows, no vertical borders */
-    .kv td { padding: 1.8mm 2.4mm; border-bottom: .6px solid #e5e9f0; vertical-align: top; }
+    .kv td { padding: 2mm 2.6mm; border-bottom: .5px solid #edf1f6; vertical-align: top; }
     .kv tr:nth-child(even) td { background: #f8fafc; }
     .kv td.k { width: 21%; color: #64748b; }
     .kv td.v { width: 29%; font-weight: bold; color: #0f172a; }
-    .qa td { padding: 1.8mm 2.4mm; border-bottom: .6px solid #e5e9f0; vertical-align: top; }
+    .qa td { padding: 2mm 2.6mm; border-bottom: .5px solid #edf1f6; vertical-align: top; }
     .qa tr.z td { background: rgba(15, 23, 42, .03); } /* see-through, so the background logo shows */
     .qa td.no { width: 6%; color: #94a3b8; }
     .qa td.v { width: 34%; font-weight: bold; color: #0f172a; }
@@ -73,14 +74,14 @@
     .d { font-size: 8pt; padding-right: 1.2mm; color: #cbd5e1; }
     .d.g { color: #1e9b4b; } .d.m { color: #f39223; } .d.b { color: #d93025; }
 
-    /* Data tables: dark-blue head, zebra rows, Sl. column */
+    /* Data tables: light head with a blue rule (05-12-2026, cleaner than the solid dark head), zebra rows, Sl. column */
     .dt { margin-top: 1mm; table-layout: fixed; }
     .dt td { word-wrap: break-word; }
-    .dt th { background: #0d47a1; color: #fff; text-align: left; font-size: 7.4pt; font-weight: bold; padding: 1.8mm 2.2mm; letter-spacing: .3pt; }
-    .dt td { padding: 1.8mm 2.2mm; border-bottom: .6px solid #e5e9f0; vertical-align: top; }
+    .dt th { background: #eef4fb; color: #0d47a1; text-align: left; font-size: 7.2pt; font-weight: bold; padding: 1.9mm 2.2mm; letter-spacing: .4pt; text-transform: uppercase; border-bottom: .8px solid #1565c0; }
+    .dt td { padding: 1.9mm 2.2mm; border-bottom: .5px solid #edf1f6; vertical-align: top; }
     .dt tr:nth-child(even) td { background: #f8fafc; }
     .dt td.sl, .dt th.sl { width: 7%; text-align: center; color: #64748b; }
-    .dt th.sl { color: #fff; }
+    .dt th.sl { color: #0d47a1; }
     .dt tr.tot td { background: #eaf2fc; font-weight: bold; color: #0d47a1; border-bottom: 0; }
     .r, .dt th.r, .dt td.r { text-align: right; }
     .keep { page-break-inside: avoid; }
@@ -99,7 +100,7 @@
     .dt td.nw { white-space: nowrap; overflow: hidden; }
     .dt.abs .pill { padding: .2mm 1.4mm; font-size: 7pt; }
     .pill { display: inline-block; padding: .2mm 1.8mm; border-radius: 2mm; font-size: 7.4pt; font-weight: bold; }
-    .pill.ok { background: #e3f4e9; color: #166534; } .pill.bad { background: #fde8e7; color: #b42318; } .pill.warn { background: #fef1df; color: #9a4a00; }
+    .pill.na { background: #eef2f6; color: #475569; } .pill.ok { background: #e3f4e9; color: #166534; } .pill.bad { background: #fde8e7; color: #b42318; } .pill.warn { background: #fef1df; color: #9a4a00; }
     .small { font-size: 7.4pt; color: #475569; margin-top: .6mm; }
     .fy { margin: 2.4mm 0 .6mm; font-weight: bold; color: #0f172a; }
     .fy span { font-weight: normal; color: #64748b; font-size: 7.6pt; }
@@ -116,7 +117,7 @@
 
     /* Photos */
     .photos td { width: 50%; padding: 1.6mm; vertical-align: top; }
-    .frame { border: .6px solid #dbe3ef; border-radius: 1.6mm; padding: 1.6mm; background: #fff; }
+    .frame { border: .5px solid #dbe3ef; border-radius: 1.8mm; padding: 1.4mm; background: #fbfcfe; }
     /* 25-11-2026: every photo is a 4:3 image (PdfPhoto), so a full-width image is the same size in every card */
     .frame img { width: 100%; height: auto; display: block; }
     .cap { font-size: 7.4pt; color: #334155; margin-top: 1.2mm; line-height: 1.4; min-height: 15mm; }
@@ -140,7 +141,7 @@
     .decl-note { margin-top: 3mm; font-size: 8pt; color: #334155; }
     .sig { margin-top: 16mm; page-break-inside: avoid; }
     .sig td { vertical-align: bottom; }
-    .sig td.box { width: 42%; border-top: .8px solid #64748b; text-align: center; padding-top: 2mm; font-size: 8.5pt; }
+    .sig td.box { width: 42%; border-top: .8px solid #1565c0; text-align: center; padding-top: 2mm; font-size: 8.5pt; color: #0f172a; }
     .sig .role { font-size: 7.2pt; text-transform: uppercase; letter-spacing: .8pt; color: #64748b; margin-bottom: .6mm; }
 </style>
 </head>
@@ -265,13 +266,13 @@
     @endif
     @if ($n === 4)
         @if ($inspection->classroomObservations->isNotEmpty())
-            <table class="dt cls"><thead><tr><th class="sl">Sl.</th><th style="width:13%">Class</th><th style="width:29%">Subject &amp; teacher</th><th style="width:14%">Use of TLM</th><th style="width:18%">Participation</th><th style="width:19%">Remarks</th></tr></thead>
+            <table class="dt cls"><thead><tr><th class="sl">Sl.</th><th style="width:13%">Class</th><th style="width:29%">Subject &amp; teacher</th><th style="width:14%">Use of TLM / ECCE</th><th style="width:18%">Participation</th><th style="width:19%">Remarks</th></tr></thead>
                 @foreach ($inspection->classroomObservations as $i => $c)
                     @php $groups = $c->tlmGroups(); $z = $i % 2 ? 'z' : ''; @endphp
                     <tr class="{{ $z }} {{ $groups ? 'main' : '' }}"><td class="sl">{{ $i + 1 }}</td>
                         <td><b>{{ \App\Models\InspectionClassroomObservation::CLASSES[$c->class] ?? $c->class }}</b></td>
                         <td><b>{{ $c->subject }}</b><div class="small">{{ $c->teacher_name }}</div></td>
-                        <td><span class="pill {{ $c->tlm_used ? 'ok' : 'bad' }}">{{ $c->tlm_used ? 'Yes' : 'No' }}</span>
+                        <td>@if (! $c->tlm_used && ! \App\Models\InspectionClassroomObservation::tlmAllowed($c->class))<span class="pill na">N/A</span>@else<span class="pill {{ $c->tlm_used ? 'ok' : 'bad' }}">{{ $c->tlm_used ? 'Yes' : 'No' }}</span>@endif
                             @foreach ($groups as $g)<span class="tag {{ $g['list'] }}">{{ $g['short'] }} {{ count($g['items']) }}</span>@endforeach</td>
                         <td><span class="pill {{ $c->participation === 'satisfactory' ? 'ok' : 'bad' }}">{{ $c->participationLabel() }}</span></td>
                         <td>{{ $c->remarks ?: '—' }}</td></tr>
@@ -370,6 +371,10 @@
         @if (! empty($remarks['NET_01']))<div class="rem" style="margin-top:1.6mm">Problem observed: {{ $remarks['NET_01'] }}</div>@endif
         @unless ($declaration)
             <div class="rem" style="margin-top:1.6mm">Declaration ticked: {{ $declared ? 'Yes' : 'No' }} · Signed declaration (PDF): {{ $declDocs->isNotEmpty() ? 'attached ('.$declDocs->pluck('original_name')->implode(', ').')' : 'not attached' }}</div>
+            {{-- 05-12-2026: the officer's signature check at upload --}}
+            @foreach ($declDocs as $d)
+                <div class="rem">{{ $d->original_name }}: {{ $d->signature_checked_at ? 'Signature checked by the officer · '.$d->signature_checked_at->format('d-m-Y H:i') : 'Signature check: not recorded' }}</div>
+            @endforeach
         @endunless
     </div>
     @if ($declaration)

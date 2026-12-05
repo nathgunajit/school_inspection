@@ -64,8 +64,9 @@ This document lists every entry in the inspection form and how it is checked. Ea
 | Name of the teacher | Required, letters only. **New: cannot be a teacher marked absent today.** The name suggestions leave out absent teachers (`?present=1`) | The same. Case and extra spaces are ignored | At least 2 characters | "Rina Das is marked absent today on step 3. Choose a teacher who is present, or remove them from the absent list." |
 | Class | Required | I to XII | I to XII only | "Please select the class." |
 | Subject | Required, 2 to 100 characters | The same (the minimum of 2 is new on the server) | At least 2 characters | "The subject is too short: write at least 2 characters." |
-| Use of TLM | Required | Yes / No | — | "Please choose Yes or No for use of TLM." (was "Please choose yes.") |
-| TLM items | At least one tick when Yes | Active items, or items the row already has | Pairs are unique | "Tick at least one TLM item used." / "A ticked TLM item is no longer in the TLM list." |
+| Use of TLM / ECCE | Required for Class I–V (05-12-2026: not asked for Class VI–XII, saved as No) | Yes / No | — | "Please choose Yes or No for use of TLM / ECCE." (was "Please choose yes.") |
+| TLM / ECCE items | At least one tick when Yes (Class I–V only; dropped for higher classes) | Active items, or items the row already has | Pairs are unique | "Tick at least one TLM / ECCE item used." / "A ticked TLM item is no longer in the TLM list." |
+| Signed declaration (NET_02 PDF) | 05-12-2026: the signature check tick before attaching | PDF only; the same file (SHA-256) on another inspection is refused | — | "Tick that you checked the signature before attaching the signed declaration." / "This signed PDF was already attached to the inspection of … on …" |
 | Participation | Required | One of the two values | Only those values | "Please choose the participation of students." (was "Please choose satisfactory.") |
 | At submit | — | At least one record. No absent teacher among the observed teachers | — | "Add at least one classroom performance record" / the absent-name message above. |
 

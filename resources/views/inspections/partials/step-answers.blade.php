@@ -74,6 +74,10 @@
                             @else
                                 <a href="{{ route('evidence.show', [$d, 'download' => 1]) }}" download data-no-loader>{{ $d->original_name }}</a>{{ $loop->last ? '' : ',' }}
                             @endif
+                            @if (! empty($q['document']['signature_check']))
+                                {{-- 05-12-2026: the officer's signature check at upload --}}
+                                <span class="sig-state {{ $d->signature_checked_at ? 'is-ok' : '' }}"><i class="bi {{ $d->signature_checked_at ? 'bi-patch-check-fill' : 'bi-dash-circle' }}"></i>{{ $d->signature_checked_at ? 'Signature checked by the officer · '.$d->signature_checked_at->format('d-m-Y H:i') : 'Signature check: not recorded' }}</span>
+                            @endif
                         @empty
                             <span class="text-danger">not attached</span>
                         @endforelse</span></div>
@@ -127,7 +131,7 @@
         </div>
         <div class="rv-table-wrap">
             <table class="rv-table rv-cls">
-                <thead><tr><th>Sl.</th><th>Class</th><th>Subject &amp; teacher</th><th>Use of TLM</th><th>Participation</th><th>Remarks</th></tr></thead>
+                <thead><tr><th>Sl.</th><th>Class</th><th>Subject &amp; teacher</th><th>Use of TLM / ECCE</th><th>Participation</th><th>Remarks</th></tr></thead>
                 @foreach ($obs as $i => $c)
                     @php $ca = $c->toClientArray(); $groups = $ca['tlm_groups']; @endphp
                     <tbody class="rv-cls-rec">
@@ -135,9 +139,13 @@
                         <td class="rv-sl">{{ $i + 1 }}</td>
                         <td class="rv-badge"><span class="rs-classbadge" title="{{ $ca['class'] }}">{{ $c->class }}</span></td>
                         <td class="rv-wide"><span class="rv-name">{{ $ca['subject'] }}</span><span class="rv-sub"><i class="bi bi-person me-1"></i>{{ $ca['teacher_name'] }} · {{ $ca['class'] }}</span></td>
-                        <td data-label="Use of TLM">
+                        <td data-label="Use of TLM / ECCE">
                             <div class="tlm-use">
+                                @if (! $c->tlm_used && ! \App\Models\InspectionClassroomObservation::tlmAllowed($c->class)){{-- 05-12-2026: Class 1–5 only --}}
+                                    <span class="rs-chip type"><i class="bi bi-dash-circle"></i>Not applicable</span>
+                                @else
                                 <span class="rs-chip {{ $ca['tlm_ok'] ? 'ok' : 'bad' }}"><i class="bi {{ $ca['tlm_ok'] ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }}"></i>{{ $ca['tlm_ok'] ? 'Yes' : 'No' }}</span>
+                                @endif
                                 @foreach ($groups as $g)<span class="tlm-badge is-{{ $g['list'] }}">{{ $g['short'] }} <b>{{ count($g['items']) }}</b></span>@endforeach
                             </div>
                         </td>

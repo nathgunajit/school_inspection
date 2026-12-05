@@ -3867,16 +3867,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @media (prefers-reduced-motion: reduce) { .area-card.is-grid .area-bar-row:hover { transform: none; } }
 @media print { .area-bar-track, .area-bar-track i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .chart-col.is-zero-band i { background: #d93025; }
-// 04-12-2026 (later, user request): the Block MIS dashboard (dashboard/partials/mis-charts): the period filter bar, the
-// ranked cluster-wise list (rank badge in the band colour, Descending / Ascending), the Day / Week / Month graph
-.dash-period { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; margin: 0 0 1.25rem; padding: .55rem .75rem; border: 1px solid #e6ecf4;
-    border-radius: 14px; background: linear-gradient(180deg, #fff, #f7faff); box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-    .top-tabs a { display: inline-flex; align-items: center; padding: .4rem .95rem; border-radius: 8px; font-size: .8rem; font-weight: 600; color: #64748b;
-        text-decoration: none; white-space: nowrap; transition: background .15s ease, color .15s ease;
-        &:hover { color: #0f172a; } &.active { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); } } }
-.dash-period-label { display: inline-flex; align-items: center; gap: .4rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #475569;
-    i { color: #1565c0; font-size: .9rem; } }
-.dash-period-dates { margin-left: auto; font-size: .8rem; font-weight: 600; color: #64748b; }
+// 04-12-2026 (later, user request): the Block MIS ranked cluster-wise list (rank badge in the band colour, Descending / Ascending)
 .area-sort { flex: 0 0 auto; align-self: flex-start; button { display: inline-flex; align-items: center; gap: .3rem; } }
 .area-card.is-ranked {
     .area-bar-row { grid-template-columns: 1.9rem minmax(8rem, 12rem) 1fr 5.2rem; gap: .85rem; }
@@ -3892,18 +3883,6 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @include media-breakpoint-down(sm) {
     .area-card.is-ranked { .chart-head { flex-wrap: wrap; } .area-sort { width: 100%; button { flex: 1 1 0; justify-content: center; min-height: 40px; } }
         .area-bar-row { grid-template-columns: 1.9rem minmax(0, 1fr) 4.6rem; } .area-bar-line { grid-column: 2 / -1; } }
-    .dash-period { .top-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .top-tabs a { justify-content: center; min-height: 40px; } .dash-period-dates { margin-left: 0; } }
-}
-// 04-12-2026 (later, user request): the State Admin dashboard (dashboard/partials/state-charts): Year + month period bar,
-// numbered sections, and the "Inspections by officer level" card (since 05-12-2026 a donut + officer table, below)
-.dash-period-year {
-    .dash-year { width: auto; min-width: 6.2rem; font-weight: 700; color: #0f172a; border-radius: 10px; }
-    .dash-months { flex-wrap: wrap; gap: 2px;
-        a, span { display: inline-flex; align-items: center; justify-content: center; min-width: 2.9rem; padding: .4rem .6rem; border-radius: 8px;
-            font-size: .8rem; font-weight: 600; white-space: nowrap; }
-        a.is-year { padding-inline: .85rem; margin-right: .25rem; color: #0d47a1; background: rgba(21, 101, 192, .08); &.active { background: #1565c0; color: #fff; } }
-        .is-future { color: #cbd5e1; cursor: not-allowed; } }
-    .dash-period-dates { display: inline-flex; align-items: center; gap: .35rem; i { color: #94a3b8; } }
 }
 // 05-12-2026 (user request): "Inspections by officer level" = three totals, then a donut with its legend
 .level-donut { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.5rem; align-items: center; margin-bottom: .25rem;
@@ -3946,18 +3925,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .level-donut { grid-template-columns: 1fr; justify-items: center; .chart-legend-list { width: 100%; } }
     .level-totals { gap: .4rem; > div { padding: .5rem .55rem; } dt { font-size: .6rem; white-space: normal; } dd { font-size: 1.1rem; } }
 }
-// 04-12-2026 (later, user request "remove unnecessary space; the period bar clean and elegant"): the State Admin's period
-// bar sits above the KPI tiles (partials/period-bar) in one slim row: the month chips share the whole width, the dates in a
-// pill at the right; the sections, rows and cards are tighter (.dash-state only, other dashboards unchanged)
-.dash-period.dash-period-year { margin: 0 0 1rem; padding: .4rem .5rem .4rem .85rem; gap: .5rem .75rem; flex-wrap: nowrap;
-    .dash-year { flex: 0 0 auto; height: 34px; min-height: 34px; padding-top: .2rem; padding-bottom: .2rem; font-size: .82rem; }
-    .dash-months { flex: 1 1 auto; min-width: 0; display: flex;
-        a, span { flex: 1 1 0; min-width: 0; padding: .4rem .35rem; }
-        a.is-year { flex: 1.8 1 0; } }
-    .dash-period-dates { flex: 0 0 auto; margin-left: 0; padding: .3rem .7rem; border-radius: 99px; background: #f1f5f9; color: #475569; font-size: .76rem; white-space: nowrap; } }
-@include media-breakpoint-down(xl) {
-    .dash-period.dash-period-year { flex-wrap: wrap; .dash-months { flex-basis: 100%; order: 3; } .dash-period-dates { margin-left: auto; } }
-}
+// 04-12-2026 (later): the sections, rows and cards of the dashboards are tighter (.dash-state)
 .dash-state { gap: 1.25rem;
     .dash-section-title { margin-bottom: .85rem; padding-bottom: .6rem; }
     .chart-card { padding: 1rem 1.1rem .95rem; }
@@ -3970,10 +3938,6 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
         .top-hint { margin-top: auto; padding-top: .75rem; }
         > .dash-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; } } }
 @include media-breakpoint-down(md) { .dash-state { gap: 1rem; } }
-@include media-breakpoint-down(sm) {
-    .dash-period.dash-period-year { .dash-months { display: flex; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
-        a, span, a.is-year { flex: 0 0 auto; min-height: 40px; } } .dash-year { flex: 1 1 auto; } }
-}
 .graph-total { margin: -.35rem 0 .6rem; font-size: .8rem; color: #64748b; b { font-size: 1.15rem; color: #0f172a; font-variant-numeric: tabular-nums; margin-right: .15rem; } }
 [data-graph] .top-head { flex-wrap: wrap; }
 .schools-legend { margin-top: .85rem; } // 04-12-2026: clusters at 0% coverage
@@ -4004,4 +3968,92 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .dash-areaview-back { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; }
 @include media-breakpoint-down(md) {
     .dash-areaview { .form-select { flex: 1 1 100%; min-width: 0; } .dash-areaview-back { margin-left: 0; } }
+}
+
+// 05-12-2026 (user request "No Internet PDF upload after the signature with the officer matching checked, history"): the
+// NET_02 upload box: the officer's earlier signed declarations to compare, and the signature check tick before attaching
+.sig-check { display: grid; gap: .6rem; margin: 0 0 .75rem; }
+.sig-history { border: 1px solid #e6ecf4; border-radius: 10px; background: #fbfcfe; overflow: hidden; }
+.sig-history-head { display: flex; align-items: center; gap: .45rem; padding: .5rem .75rem; font-size: .78rem; font-weight: 700; color: #0f172a;
+    border-bottom: 1px solid #eef2f7; background: #f5f8fc; i { color: #1565c0; } span { margin-left: auto; font-weight: 500; color: #94a3b8; font-size: .72rem; } }
+.sig-history-row { display: flex; align-items: center; gap: .6rem; padding: .45rem .75rem; font-size: .8rem; & + .sig-history-row { border-top: 1px solid #f1f4f8; }
+    .btn { flex: 0 0 auto; } }
+.sig-history-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: #0f172a;
+    small { margin-left: .35rem; font-weight: 400; color: #64748b; } }
+.sig-history-state { flex: 0 0 auto; padding: .1rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; background: #f1f5f9; color: #64748b;
+    &.is-ok { background: #e3f4ea; color: #167a3a; } }
+.sig-history-none { padding: .55rem .75rem; font-size: .78rem; color: #64748b; }
+.sig-confirm { margin: 0; padding: .55rem .75rem .55rem 2.25rem; border: 1px dashed #cbd5e1; border-radius: 10px; background: #fff; font-size: .8rem;
+    &.is-invalid { border-color: #d93025; background: #fdf3f2; } }
+.sig-done { display: block; margin-top: .1rem; font-size: .7rem; color: #167a3a; i { margin-right: .25rem; } }
+.sig-state { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .7rem; background: #f1f5f9; color: #64748b;
+    &.is-ok { background: #e3f4ea; color: #167a3a; } }
+@include media-breakpoint-down(sm) { .sig-history-head span { display: none; } .sig-history-row { flex-wrap: wrap; } }
+
+// 05-12-2026 (user request "Dashboard Period filter attractive, clean and elegant, ajax based without reload"): one rail for
+// every graph user (partials/period-bar): label, year stepper (‹ select ›), the months as a segmented track (the active one
+// a raised white pill, Whole year an outlined pill, future months faded), the dates pill; dashboard-top.js marks the choice
+// at once while #dashMain reloads.
+.dash-period.dash-period-year { display: flex; flex-wrap: nowrap; align-items: center; gap: .6rem .85rem; margin: 0 0 1rem; padding: .45rem .55rem .45rem .6rem;
+    border: 1px solid #e3e9f2; border-radius: 16px; background: linear-gradient(180deg, #fff, #f8fafd); box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -18px rgba(13, 71, 161, .35); }
+.dash-period-label { display: inline-flex; align-items: center; gap: .5rem; flex: 0 0 auto; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #334155; }
+.dash-period-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, #1565c0, #0d47a1); color: #fff;
+    font-size: .85rem; box-shadow: 0 4px 10px -4px rgba(21, 101, 192, .6); }
+.dash-year-step { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 2px; border-radius: 11px; background: #eef2f7;
+    .dash-year { width: auto; min-width: 5.6rem; height: 32px; min-height: 32px; padding: .15rem 1.9rem .15rem .7rem; border: 0; border-radius: 9px; background-color: #fff;
+        font-size: .84rem; font-weight: 700; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); text-align: center; }
+}
+.dash-year-arrow { display: inline-grid; place-items: center; width: 28px; height: 32px; border-radius: 9px; color: #475569; text-decoration: none; font-size: .78rem;
+    transition: background .15s ease, color .15s ease;
+    &:hover, &:focus-visible { background: #fff; color: #1565c0; }
+    &.is-off { color: #cbd5e1; cursor: default; } }
+.dash-period-year .dash-months { position: relative; display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; padding: 3px; border-radius: 12px; background: #eef2f7;
+    a, span { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 0; min-width: 0; height: 30px; padding: 0 .35rem; border-radius: 9px;
+        font-size: .79rem; font-weight: 600; color: #64748b; text-decoration: none; white-space: nowrap; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
+    a:hover { color: #0f172a; background: rgba(255, 255, 255, .6); }
+    a.active { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(15, 23, 42, .14), 0 0 0 1px rgba(21, 101, 192, .12); }
+    a.is-year { flex: 1.9 1 0; margin-right: 3px; color: #0d47a1; box-shadow: inset 0 0 0 1px rgba(21, 101, 192, .3);
+        &.active { background: #1565c0; color: #fff; box-shadow: 0 3px 8px -3px rgba(21, 101, 192, .65); } }
+    .is-future { color: #c3ccd8; cursor: not-allowed; } }
+.dash-period-year .dash-period-dates { display: inline-flex; align-items: center; gap: .4rem; flex: 0 0 auto; padding: .35rem .8rem; border-radius: 99px;
+    background: #f1f6fd; border: 1px solid #dbe7f6; color: #0d47a1; font-size: .76rem; font-weight: 600; white-space: nowrap; i { color: #1565c0; } }
+@include media-breakpoint-down(xl) {
+    .dash-period.dash-period-year { flex-wrap: wrap; .dash-months { flex-basis: 100%; order: 3; } .dash-period-dates { margin-left: auto; } }
+}
+@include media-breakpoint-down(sm) {
+    .dash-period.dash-period-year { padding: .5rem; border-radius: 14px;
+        .dash-period-label { display: none; }
+        .dash-year-step { flex: 1 1 auto; justify-content: space-between; .dash-year { flex: 1 1 auto; } }
+        .dash-year-arrow { width: 40px; height: 40px; }
+        .dash-months { overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+            a, span, a.is-year { flex: 0 0 auto; min-width: 3rem; height: 40px; } } }
+}
+@media (prefers-reduced-motion: reduce) { .dash-period-year .dash-months a, .dash-year-arrow { transition: none; } }
+.dash-period-year.is-busy .dash-period-dates i { animation: dash-period-pulse 1s ease-in-out infinite; }
+@keyframes dash-period-pulse { 50% { opacity: .35; } }
+
+// 05-12-2026 (user request "Cluster-wise inspection for the Block MIS more attractive, alignment and clean"): the Block MIS
+// card is both a tile grid (.is-grid) and ranked (.is-ranked); the two layouts fought (4 plain columns against the named
+// tile areas), so the rank badge had no place and the tiles lost their alignment. One tile layout: the rank badge in its
+// own column the full tile height, name and % on top, the bar, then "n schools" and "inspected n / m".
+.area-card.is-grid.is-ranked {
+    .area-bar-row { grid-template-columns: 2.1rem minmax(0, 1fr) auto; grid-template-areas: "rank name pct" "rank line line" "rank sub val";
+        column-gap: .75rem; row-gap: .3rem; align-items: center; padding: .65rem .85rem .6rem .8rem; }
+    .area-rank { grid-area: rank; align-self: center; justify-self: start; width: 2.1rem; height: 2.1rem; font-size: .78rem; }
+    .area-bar-line { grid-area: line; grid-column: auto; }
+    .area-bar-name > button, .area-bar-name > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+    .area-bar-row::before { display: none; } // the rank badge carries the band colour
+    .area-bar-row { border-left: 3px solid #cbd5e1; }
+    .chart-head { align-items: center; }
+}
+@each $k, $c in (success: #1e9b4b, primary: #1565c0, warning: #f39223, danger: #d93025, secondary: #94a3b8, none: #cbd5e1) {
+    .area-card.is-grid.is-ranked .area-bar-row.tone-#{$k} { border-left-color: $c; }
+}
+.area-card.is-ranked .area-sort { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: #eef2f7;
+    button { height: 30px; padding: 0 .75rem; border: 0; border-radius: 8px; background: transparent; font-size: .76rem; font-weight: 600; color: #64748b;
+        &:hover { color: #0f172a; }
+        &.active { background: #fff; color: #1565c0; box-shadow: 0 1px 3px rgba(15, 23, 42, .14); } } }
+@include media-breakpoint-down(sm) {
+    .area-card.is-grid.is-ranked .area-bar-row { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+    .area-card.is-ranked .area-sort button { height: 40px; }
 }

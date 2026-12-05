@@ -114,8 +114,19 @@ class StateAdminAreaViewTest extends TestCase
         $this->get(route('dashboard', ['view_district' => $cluster->block->district_id, 'view_block' => $cluster->block_id]), ['X-Filter-Partial' => '1'])->assertOk()
             ->assertSee('id="dashMain"', false)->assertSee('Whole block')->assertSee('name="view_cluster"', false);
 
-        // officers have no region
-        $this->actingAs($this->districtProgrammer($cluster))->get(route('dashboard'))->assertOk()->assertDontSee('id="dashMain"', false);
+        // 05-12-2026 (user request "Period filter ajax based without reload"): the District Programmer and the Block MIS have the
+        // region too (no picker): a hidden filter form switches filter-partial.js on, the period bar is inside the region
+        $dp = $this->districtProgrammer($cluster);
+        $html = $this->actingAs($dp)->get(route('dashboard'))->assertOk()
+            ->assertSee('id="dashMain"', false)->assertSee('data-filter data-loader-text="Loading the dashboard…" hidden', false)
+            ->assertDontSee('data-area-view', false)->assertSee('data-period-bar', false)->assertSee('dash-year-arrow', false)->getContent();
+        $this->assertStringContainsString('data-period-bar', substr($html, strpos($html, 'id="dashMain"')));
+        $part = $this->get(route('dashboard', ['year' => 2026, 'month' => 9]), ['X-Filter-Partial' => '1'])->assertOk()->assertSee('id="dashMain"', false);
+        $this->assertSame(9, $part->viewData('charts')['period']['month']);
+        $this->actingAs($this->blockMis($cluster))->get(route('dashboard'))->assertOk()
+            ->assertSee('id="dashMain"', false)->assertSee('data-period-bar', false)->assertDontSee('data-area-view', false);
+        // an inspecting officer (no graphs) has no region
+        $this->actingAs($this->officer(UserLevel::Cluster, $cluster))->get(route('dashboard'))->assertOk()->assertDontSee('id="dashMain"', false);
     }
 
     /** 05-12-2026 (later, user request): a cluster shows the Block MIS dashboard of its block, narrowed to that cluster. */

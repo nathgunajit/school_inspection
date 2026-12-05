@@ -96,3 +96,22 @@ document.addEventListener('change', (e) => {
     else location.assign(select.value);
 });
 
+// 05-12-2026 (user request "Period filter ajax based without reload"): a month / Whole year / year arrow is marked at once
+// while filter-partial.js reloads #dashMain (the new bar replaces it); on phones the chosen month is scrolled into view
+document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-period-bar] .dash-months a, [data-period-bar] .dash-year-arrow[href]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const bar = a.closest('[data-period-bar]');
+    if (a.closest('.dash-months')) {
+        bar.querySelectorAll('.dash-months a').forEach((x) => { x.classList.toggle('active', x === a); x.toggleAttribute('aria-current', x === a); });
+    }
+    bar.classList.add('is-busy');
+});
+const showActiveMonth = () => {
+    const track = document.querySelector('[data-period-bar] .dash-months');
+    const a = track?.querySelector('a.active');
+    if (!a || track.scrollWidth <= track.clientWidth) return; // only the scrolling track (phones); the page itself never moves
+    track.scrollLeft = a.offsetLeft - (track.clientWidth - a.offsetWidth) / 2;
+};
+document.addEventListener('si:content', showActiveMonth);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showActiveMonth); else showActiveMonth();

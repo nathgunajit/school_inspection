@@ -404,7 +404,7 @@ function validateRequired(form) {
             : (form.querySelector(`label[for="${el.id}"]`) || el.closest('[class*="col-"]')?.querySelector('.form-label'));
         const label = labelEl?.textContent.replace('*', '').trim().toLowerCase() || 'this field';
         if (el.type === 'radio') {
-            if (!form.querySelector(`input[name="${el.name}"]:checked`)) { setFieldError(form, el.name, el.name === 'tlm_used' ? 'Please choose Yes or No for use of TLM.' : `Please choose the ${label}.`); ok = false; }
+            if (!form.querySelector(`input[name="${el.name}"]:checked`)) { setFieldError(form, el.name, el.name === 'tlm_used' ? 'Please choose Yes or No for use of TLM / ECCE.' : `Please choose the ${label}.`); ok = false; }
         } else if (!el.value.trim()) {
             setFieldError(form, el.name, el.tagName === 'SELECT' ? `Please select ${label}.` : `Please enter ${label}.`);
             ok = false;
@@ -419,7 +419,7 @@ function validateRequired(form) {
             ok = false;
         }
     });
-    if (form.id === 'classroom-form' && !tlmPicked()) { setFieldError(form, 'tlm_items', 'Tick at least one TLM item used.'); ok = false; }
+    if (form.id === 'classroom-form' && !tlmPicked()) { setFieldError(form, 'tlm_items', 'Tick at least one TLM / ECCE item used.'); ok = false; }
     if (!ok) focusFirstError(form);
     return ok;
 }
@@ -430,11 +430,26 @@ const tlmBlock = document.getElementById('tlm-items');
  * Rebuilds the TLM ticks: every active item, in two lists (Modification V10): FLN grouped by class
  * (Class I, Class II, …, All classes), then ECCE grouped by its group (TLM for students / schools). Keeps the ticks given or current.
  */
+const tlmClassOk = (cls) => (SI.tlmClasses5 || ['I', 'II', 'III', 'IV', 'V']).includes(String(cls));
 function renderTlm(keep) {
     const form = document.getElementById('classroom-form');
     if (!form || !tlmBlock) return;
     const list = tlmBlock.querySelector('[data-tlm-list]');
     const ticked = (keep ?? [...list.querySelectorAll('input:checked')].map((i) => i.value)).map(String);
+    // 05-12-2026 (user request): TLM / ECCE only for Class I–V; a higher class hides the question and saves "No"
+    const cls = form.elements.class?.value || '';
+    const na = cls !== '' && !tlmClassOk(cls);
+    const no = document.getElementById('tlm_no');
+    document.getElementById('tlm-use')?.classList.toggle('d-none', na);
+    document.getElementById('tlm-class-note')?.classList.toggle('d-none', !na);
+    if (na) {
+        if (no && !no.checked) { no.checked = true; no.dataset.auto = '1'; }
+        tlmBlock.classList.add('d-none');
+        document.getElementById('tlm-none')?.classList.add('d-none');
+        list.innerHTML = '';
+        return;
+    }
+    if (no?.dataset.auto) { no.checked = false; delete no.dataset.auto; } // back to Class I–V: the officer answers again
     const yes = form.querySelector('input[name="tlm_used"]:checked')?.value === 'yes';
     const all = SI.tlmItems || [];
     tlmBlock.classList.toggle('d-none', !yes || !all.length);
@@ -488,7 +503,8 @@ function tlmPicked() {
     return !boxes.length || boxes.some((b) => b.checked);
 }
 document.getElementById('classroom-form')?.addEventListener('change', (e) => {
-    if (e.target.name === 'tlm_used') renderTlm();
+    if (e.target.name === 'tlm_used') { delete document.getElementById('tlm_no')?.dataset.auto; renderTlm(); }
+    if (e.target.name === 'class') renderTlm();
 });
 
 // clear a field's message as soon as it is corrected
@@ -571,12 +587,12 @@ const sections = {
     classrooms: {
         list: '#classroom-list', form: '#classroom-form', key: 'classrooms', done: 'Classroom record added', updated: 'Classroom record updated',
         empty: '<i class="bi bi-easel"></i><strong>No classroom records yet</strong><span>Add at least one classroom observation below.</span>',
-        head: ['Sl.', 'Class', 'Subject & teacher', 'Use of TLM', 'Participation', ''],
+        head: ['Sl.', 'Class', 'Subject & teacher', 'Use of TLM / ECCE', 'Participation', ''],
         row: (c, i) => `<div class="rs-item rs-grid rs-class-row" data-id="${esc(c.id)}">
             <span class="rs-sl">${i + 1}</span>
             <span class="rs-classbadge" title="${esc(c.class)}">${esc(String(c.values.class))}</span>
             <div class="rs-who"><div><span class="rs-title">${esc(c.subject)}</span><span class="rs-sub"><i class="bi bi-person"></i>${esc(c.teacher_name)}</span></div></div>
-            <div class="rs-cell" data-label="Use of TLM"><div class="tlm-use">${chip(`<i class="bi ${c.tlm_ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}"></i>` + (c.tlm_ok ? 'Yes' : 'No'), c.tlm_ok ? 'ok' : 'bad')}${tlmBadges(c)}</div></div>
+            <div class="rs-cell" data-label="Use of TLM / ECCE"><div class="tlm-use">${tlmClassOk(c.values.class) ? chip(`<i class="bi ${c.tlm_ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}"></i>` + (c.tlm_ok ? 'Yes' : 'No'), c.tlm_ok ? 'ok' : 'bad') : chip('<i class="bi bi-dash-circle"></i>Not applicable', 'type')}${tlmBadges(c)}</div></div>
             <div class="rs-cell" data-label="Participation">${chip(`<i class="bi ${c.participation_ok ? 'bi-emoji-smile' : 'bi-emoji-frown'}"></i>` + esc(c.participation), c.participation_ok ? 'ok' : 'bad')}</div>
             ${rowActions(c)}
             ${tlmGroupsOf(c).length || c.remarks ? `<div class="rs-extra">

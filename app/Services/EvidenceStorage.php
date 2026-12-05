@@ -149,6 +149,7 @@ class EvidenceStorage
             'sha256' => $hash,
             'status' => EvidenceStatus::Uploaded,
             'uploaded_by' => $user->id,
+            'signature_checked_at' => $meta['signature_checked_at'] ?? null, // 05-12-2026: NET_02
         ]);
     }
 

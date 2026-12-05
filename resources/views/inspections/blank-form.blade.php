@@ -171,7 +171,7 @@
     @elseif ($n === 4)
         <table class="dt cls">
             <thead><tr><th class="c" style="width:6%">Sl.</th><th style="width:21%">Name of the teacher</th><th class="c" style="width:8%">Class</th><th style="width:14%">Subject</th>
-                <th style="width:12%">Use of TLM</th><th style="width:20%">TLM items used</th><th style="width:19%">Participation</th></tr></thead>
+                <th style="width:12%">Use of TLM / ECCE<br><small>(Class 1–5 only)</small></th><th style="width:20%">TLM items used</th><th style="width:19%">Participation</th></tr></thead>
             <tbody>
             @for ($r = 1; $r <= $classRows; $r++)
                 <tr><td class="sl" rowspan="2">{{ $r }}</td><td></td><td></td><td></td>

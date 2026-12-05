@@ -18,6 +18,7 @@ class InspectionEvidence extends Model
         'evidence_uid', 'inspection_id', 'kind', 'source', 'category_id', 'question_code', 'caption',
         'taken_at', 'received_at', 'latitude', 'longitude', 'accuracy', 'no_location_reason',
         'original_name', 'mime', 'size_bytes', 'storage_path', 'sha256', 'status', 'uploaded_by',
+        'signature_checked_at', // 05-12-2026: NET_02 signed declaration, the officer checked the signature
     ];
 
     protected $hidden = ['storage_path'];
@@ -28,6 +29,7 @@ class InspectionEvidence extends Model
             'status' => EvidenceStatus::class,
             'taken_at' => 'datetime',
             'received_at' => 'datetime',
+            'signature_checked_at' => 'datetime',
             'latitude' => 'float',
             'longitude' => 'float',
             'accuracy' => 'float',
@@ -61,6 +63,7 @@ class InspectionEvidence extends Model
             'thumb_url' => $this->kind === 'photo' ? route('evidence.show', [$this, 'size' => 'thumb']) : null,
             'delete_url' => route('evidence.destroy', $this),
             'original_name' => $this->original_name,
+            'signature_checked_at' => $this->signature_checked_at?->format('d-m-Y H:i'),
         ];
     }
 }

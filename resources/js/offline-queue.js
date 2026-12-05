@@ -13,7 +13,7 @@
  * before and say so.
  */
 const DB_NAME = 'si-offline';
-const PHOTO_FIELDS = ['evidence_uid', 'kind', 'source', 'category', 'question_code', 'caption', 'taken_at', 'latitude', 'longitude', 'accuracy', 'no_location_reason', 'sha256'];
+const PHOTO_FIELDS = ['evidence_uid', 'kind', 'source', 'category', 'question_code', 'caption', 'taken_at', 'latitude', 'longitude', 'accuracy', 'no_location_reason', 'sha256', 'signature_checked'];
 
 let dbPromise = null;
 function db() {

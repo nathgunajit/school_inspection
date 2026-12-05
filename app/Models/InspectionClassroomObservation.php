@@ -14,6 +14,9 @@ class InspectionClassroomObservation extends Model
     public const CLASSES = ['I' => 'Class I', 'II' => 'Class II', 'III' => 'Class III', 'IV' => 'Class IV', 'V' => 'Class V', 'VI' => 'Class VI',
         'VII' => 'Class VII', 'VIII' => 'Class VIII', 'IX' => 'Class IX', 'X' => 'Class X', 'XI' => 'Class XI', 'XII' => 'Class XII'];
 
+    /** 05-12-2026 (user request "Use of TLM by teacher only Class 1 to 5"): TLM / ECCE is asked only for these classes. */
+    public const TLM_CLASSES = ['I', 'II', 'III', 'IV', 'V'];
+
     public const PARTICIPATION = ['satisfactory' => 'Satisfactory', 'not_satisfactory' => 'Not Satisfactory'];
 
     protected $fillable = ['inspection_id', 'row_uid', 'teacher_name', 'class', 'subject', 'tlm_used', 'participation', 'remarks'];
@@ -26,11 +29,16 @@ class InspectionClassroomObservation extends Model
         return $this->belongsToMany(TlmItem::class, 'inspection_classroom_tlm', 'classroom_observation_id', 'tlm_item_id')->orderBy('sort')->orderBy('name');
     }
 
+    public static function tlmAllowed(?string $class): bool
+    {
+        return in_array($class, self::TLM_CLASSES, true);
+    }
+
     /** "Yes: Karjyapatra (Literacy), HPC" / "Yes" / "No" for reports. */
     public function tlmText(): string
     {
         if (! $this->tlm_used) {
-            return 'No';
+            return self::tlmAllowed($this->class) ? 'No' : 'Not applicable (Class 1–5 only)';
         }
         $names = $this->tlmItems->map->fullLabel()->all();
 

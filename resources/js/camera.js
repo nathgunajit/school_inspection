@@ -86,7 +86,7 @@ function render() {
     // 28-11-2026: documents attached to a question (NET_02 signed declaration) are listed under that question only
     const docRow = (d) => `<div class="list-item py-2" data-uid="${d.evidence_uid}">
             <i class="bi bi-file-earmark-${d.original_name?.toLowerCase().endsWith('.pdf') ? 'pdf text-danger' : 'image text-primary'} fs-5"></i>
-            <div class="flex-grow-1 min-w-0 text-sm text-truncate">${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.original_name)}</a>` : esc(d.original_name)}</div>
+            <div class="flex-grow-1 min-w-0 text-sm text-truncate">${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.original_name)}</a>` : esc(d.original_name)}${d.question_code && d.signature_checked_at ? `<small class="sig-done"><i class="bi bi-patch-check-fill"></i>Signature checked · ${esc(d.signature_checked_at)}</small>` : ''}</div>
             ${d.status === 'pending' ? '<span class="spinner-border spinner-border-sm text-warning"></span>' : ''}
             ${d.status === 'failed' && d.refused ? `<span class="text-xs text-danger">${esc(d.error)} Remove it and attach the file again.</span>` : ''}
             ${d.status === 'failed' && !d.refused ? `<button type="button" class="btn btn-sm btn-soft-primary" data-retry="${d.evidence_uid}">Retry</button>` : ''}
@@ -117,7 +117,7 @@ async function upload(item, attempt = 1) {
     uploading++;
     const fd = new FormData();
     fd.append('file', item.blob, item.filename);
-    for (const k of ['evidence_uid', 'kind', 'source', 'category', 'question_code', 'caption', 'taken_at', 'latitude', 'longitude', 'accuracy', 'no_location_reason', 'sha256']) {
+    for (const k of ['evidence_uid', 'kind', 'source', 'category', 'question_code', 'caption', 'taken_at', 'latitude', 'longitude', 'accuracy', 'no_location_reason', 'sha256', 'signature_checked']) {
         if (item[k] !== null && item[k] !== undefined && item[k] !== '') fd.append(k, item[k]);
     }
     try {
@@ -197,6 +197,11 @@ $('#doc-input')?.addEventListener('change', async (e) => {
     upload(item);
 });
 
+// 05-12-2026: ticking the signature check clears its warning
+document.addEventListener('change', (e) => {
+    if (e.target.matches?.('[data-sig-confirm]') && e.target.checked) e.target.closest('.sig-confirm')?.classList.remove('is-invalid');
+});
+
 // 28-11-2026: a document attached to a question (NET_02: the declaration signed by the Block / District officer, PDF only)
 document.addEventListener('change', async (e) => {
     const input = e.target.closest?.('input[data-doc-question]');
@@ -207,12 +212,19 @@ document.addEventListener('change', async (e) => {
     if (SI.evidence.filter((x) => x.kind === 'document' && !x.refused).length >= (SI.maxDocuments || 5)) {
         return window.toast(`You already added ${SI.maxDocuments || 5} documents, the most allowed. Remove one to add another.`, 'warning');
     }
+    // 05-12-2026 (user request): the signature is checked against the earlier signed declarations first
+    const sig = document.querySelector(`[data-sig-confirm="${input.dataset.docQuestion}"]`);
+    if (sig && !sig.checked) {
+        sig.closest('.sig-confirm')?.classList.add('is-invalid');
+        sig.focus();
+        return window.toast('Tick that you checked the signature before attaching the signed declaration.', 'warning');
+    }
     const pdfOnly = input.dataset.pdfOnly === '1';
     if (pdfOnly && !/\.pdf$/i.test(file.name)) return window.toast('Attach the signed declaration as a PDF file. Scan the signed paper as PDF, then attach it again.', 'danger');
     if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) return window.toast('Only PDF, JPG or PNG documents are allowed. Save the file in one of these formats.', 'danger');
     if (file.size > 5 * 1024 * 1024) return window.toast('The file is larger than 5 MB. Scan it at a lower quality and attach it again.', 'danger');
     const item = { evidence_uid: uuid(), kind: 'document', question_code: input.dataset.docQuestion, blob: file, filename: file.name,
-        original_name: file.name, sha256: await sha256(file), status: 'pending' };
+        original_name: file.name, sha256: await sha256(file), status: 'pending', signature_checked: sig ? 1 : null };
     SI.evidence.push(item);
     upload(item);
 });

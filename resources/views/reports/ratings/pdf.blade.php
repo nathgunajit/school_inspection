@@ -71,7 +71,7 @@
     .rank .sc { text-align: right; width: 30mm; }
 
     /* data tables */
-    .list th { background: #1565c0; color: #fff; font-size: 7pt; text-align: left; padding: 1.5mm 1.6mm; }
+    .list th { background: #eef4fb; color: #0d47a1; font-size: 7pt; text-align: left; padding: 1.6mm 1.6mm; border-bottom: .8px solid #1565c0; text-transform: uppercase; letter-spacing: .3pt; } /* 05-12-2026: lighter head */
     .list th.r, .list td.r { text-align: right; }
     .list td { padding: 1.3mm 1.6mm; border-bottom: .5px solid #e1e7ef; vertical-align: middle; }
     .list tbody tr:nth-child(even) td { background: #f7f9fc; }

@@ -95,8 +95,31 @@
                                accept="{{ $pdfOnly ? '.pdf,application/pdf' : '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png' }}"></label>
                 </div>
             </div>
+            {{-- 05-12-2026 (user request): the officer checks the signature against their earlier signed declarations first --}}
+            @if (! empty($q['document']['signature_check']))
+                @php $prior = $priorDeclarations ?? collect(); @endphp
+                <div class="sig-check" data-sig-box="{{ $code }}">
+                    <div class="sig-history">
+                        <div class="sig-history-head"><i class="bi bi-clock-history"></i>Your earlier signed declarations <span>compare the signature and seal</span></div>
+                        @forelse ($prior as $d)
+                            <div class="sig-history-row">
+                                <i class="bi bi-file-earmark-pdf text-danger"></i>
+                                <span class="sig-history-name">{{ $d->inspection?->school?->name ?? 'School' }} <small>{{ $d->inspection?->inspection_date?->format('d-m-Y') }}</small></span>
+                                <span class="sig-history-state {{ $d->signature_checked_at ? 'is-ok' : '' }}">{{ $d->signature_checked_at ? 'Signature checked' : 'Not recorded' }}</span>
+                                <a href="{{ route('evidence.show', $d) }}" target="_blank" rel="noopener" class="btn btn-sm btn-soft-primary" data-no-loader><i class="bi bi-eye"></i>View</a>
+                            </div>
+                        @empty
+                            <div class="sig-history-none">No earlier signed declaration: this is your first one.</div>
+                        @endforelse
+                    </div>
+                    <div class="form-check sig-confirm">
+                        <input class="form-check-input" type="checkbox" id="{{ $code }}__sig" data-sig-confirm="{{ $code }}">
+                        <label class="form-check-label" for="{{ $code }}__sig">I have checked the signature and seal on the signed form: they match the officer's earlier signed declarations.</label>
+                    </div>
+                </div>
+            @endif
             <div class="list-card" data-doc-list data-question="{{ $code }}"></div>
-            <div class="form-text">Print the form, get it signed and sealed by the Block / District officer, scan it as a PDF (max 5 MB) and attach it here.</div>
+            <div class="form-text">Print the form, get it signed and sealed by the Block / District officer, scan it as a PDF (max 5 MB) and attach it here.@if (! empty($q['document']['signature_check'])) Tick the signature check first; a PDF already attached to another inspection is refused.@endif</div>
         </div>
     @endif
 

@@ -203,7 +203,8 @@ class RatingCalculator
 
                 return $ratio((float) (count($absent) - $ul), (float) count($absent));
             case 'classroom_tlm':
-                $c = $rows['classrooms'] ?? [];
+                // 05-12-2026: TLM / ECCE is asked for Class I–V only, so only those rows count (rows without a class: older callers)
+                $c = array_filter($rows['classrooms'] ?? [], fn ($r) => ! isset($r['class']) || \App\Models\InspectionClassroomObservation::tlmAllowed($r['class']));
 
                 return $ratio((float) count(array_filter($c, fn ($r) => (bool) ($r['tlm_used'] ?? false))), (float) count($c));
             case 'classroom_participation':

@@ -19,9 +19,9 @@
     .meta span { display: inline-block; background: #f1f5f9; border: .5px solid #d8dee8; border-radius: 1.2mm; padding: .3mm 1.6mm; margin: 0 1mm .8mm 0; }
     .meta b { color: #0d47a1; }
     .sec { font-size: 9pt; font-weight: bold; color: #0d47a1; margin: 4mm 0 1.4mm; }
-    .list th { background: #1565c0; color: #fff; font-size: 7.5pt; text-align: left; padding: 1.4mm 1.6mm; border: .5px solid #1565c0; }
-    .list td { padding: 1mm 1.6mm; border-bottom: .5px solid #d5dce6; }
-    .list tr.z td { background: #f6f9fd; } /* 04-12-2026 (later): zebra rows */
+    .list th { background: #eef4fb; color: #0d47a1; font-size: 7pt; text-align: left; padding: 1.6mm 1.6mm; border-bottom: .8px solid #1565c0; text-transform: uppercase; letter-spacing: .3pt; } /* 05-12-2026: lighter head */
+    .list td { padding: 1.2mm 1.6mm; border-bottom: .5px solid #e6ecf4; }
+    .list tr.z td { background: #f8fafc; } /* 04-12-2026 (later): zebra rows */
     .list td.c-sl, .list th.c-sl { text-align: center; width: 7mm; }
     .list td.c-sl { color: #64748b; }
     .list td.c-nw { white-space: nowrap; }

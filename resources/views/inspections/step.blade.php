@@ -31,6 +31,7 @@
         'absentLimit' => $absentLimit ?? null,
         'tlmItems' => $tlmItems ?? [],
         'tlmClasses' => \App\Models\InspectionClassroomObservation::CLASSES,
+        'tlmClasses5' => \App\Models\InspectionClassroomObservation::TLM_CLASSES, // 05-12-2026: TLM / ECCE only for Class I–V
         'tlmLists' => \App\Models\TlmItem::LISTS, // Modification V10: FLN and ECCE shown as two blocks
         'missing' => $progress['missing'],
         'mandatory' => $mandatory,
@@ -227,14 +228,16 @@
                                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="c_subject_list">
                                         <div class="ac-list d-none" id="c_subject_list" role="listbox" aria-label="Subject suggestions"></div>
                                     </div></div>
-                                <div class="col-md-6"><label class="form-label text-sm d-block">Use of TLM by teacher <span class="req">*</span></label>
+                                <div class="col-md-6" id="tlm-use"><label class="form-label text-sm d-block">Use of TLM / ECCE by teacher <span class="req">*</span></label>
                                     <div class="choice-group seg" data-field="tlm_used"><input type="radio" name="tlm_used" id="tlm_yes" value="yes" required><label for="tlm_yes" class="tone-good">Yes</label>
                                         <input type="radio" name="tlm_used" id="tlm_no" value="no"><label for="tlm_no" class="tone-bad">No</label></div></div>
                                 {{-- FLN TLM master: which TLM items were used (shown when TLM = Yes and the class has items) --}}
                                 <div class="col-12 d-none" id="tlm-items">
-                                    <label class="form-label text-sm d-block">Which TLM was used? <span class="req">*</span> <span class="text-xs text-secondary">tick all that apply</span></label>
+                                    <label class="form-label text-sm d-block">Which TLM / ECCE was used? <span class="req">*</span> <span class="text-xs text-secondary">tick all that apply</span></label>
                                     <div class="tlm-pick" role="group" aria-label="TLM items used" data-field="tlm_items" data-tlm-list></div>
                                 </div>
+                                {{-- 05-12-2026 (user request): TLM / ECCE is asked for Class I–V only --}}
+                                <div class="col-md-6 d-none" id="tlm-class-note"><span class="form-label text-sm d-block">Use of TLM / ECCE by teacher</span><div class="tlm-na"><i class="bi bi-info-circle"></i>TLM / ECCE is for Class 1–5 only: not asked for this class.</div></div>
                                 {{-- 28-11-2026: TLM lists are for lower primary (school categories with Class 1–5) --}}
                                 <div class="col-12 d-none" id="tlm-none"><div class="text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>No TLM list for this school's category: the FLN and ECCE TLM lists are for lower primary (Class 1–5).</div></div>
                                 <div class="col-md-6"><label class="form-label text-sm d-block">Participation of students <span class="req">*</span></label>

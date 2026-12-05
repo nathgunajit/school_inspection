@@ -161,7 +161,7 @@ class QuestionnaireDefinition
                 ['code' => 'NET_02', 'label' => 'Declaration: there was no internet / network at the school during this inspection; the details in this form are true, and the declaration signed by the Block / District officer is attached',
                     'type' => 'multi', 'options' => ['agree' => 'I declare'],
                     'show_if' => ['NET_01', ['yes']], 'required_if' => ['NET_01', ['yes']],
-                    'document' => ['required_if' => ['agree'], 'pdf_only' => true, 'label' => 'Signed declaration (PDF)'],
+                    'document' => ['required_if' => ['agree'], 'pdf_only' => true, 'label' => 'Signed declaration (PDF)', 'signature_check' => true], // 05-12-2026: signature checked + no reused file
                     'hint' => 'Download the declaration form (it holds everything you entered), get it signed by the Block / District officer, then attach the scanned PDF'],
             ],
         ];

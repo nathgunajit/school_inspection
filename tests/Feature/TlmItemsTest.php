@@ -47,7 +47,7 @@ class TlmItemsTest extends TestCase
     public function test_tlm_yes_needs_at_least_one_item_from_the_whole_list(): void
     {
         $i = $this->draft();
-        $this->classroom($i)->assertStatus(422)->assertJsonPath('errors.tlm_items.0', 'Tick at least one TLM item used.');
+        $this->classroom($i)->assertStatus(422)->assertJsonPath('errors.tlm_items.0', 'Tick at least one TLM / ECCE item used.');
         // every active item is offered, whatever the class observed (grouped by class on the form)
         $this->classroom($i, ['class' => 'V'])->assertStatus(422)->assertJsonValidationErrors('tlm_items');
         $this->classroom($i, ['class' => 'V', 'tlm_items' => [$this->ids('II')[0]]])->assertOk();
@@ -196,5 +196,35 @@ class TlmItemsTest extends TestCase
         $officer = $this->officer(UserLevel::Cluster);
         $this->actingAs($officer)->get(route('admin.tlm.index'))->assertForbidden();
         $this->actingAs($officer)->post(route('admin.tlm.store'), ['class' => 'I', 'name' => 'X item'])->assertForbidden();
+    }
+
+    /** 05-12-2026 (user request "Use of TLM by teacher only Class 1 to 5; more than that, TLM & ECCE cannot be used"). */
+    public function test_tlm_and_ecce_are_asked_for_class_one_to_five_only(): void
+    {
+        $i = $this->draft();
+        $step = $this->get(route('inspections.step', [$i, 4]))->assertOk()
+            ->assertSee('Use of TLM / ECCE by teacher')->assertSee('id="tlm-class-note"', false)->assertSee('TLM / ECCE is for Class 1–5 only');
+        $this->assertStringContainsString('"tlmClasses5":["I","II","III","IV","V"]', $step->getContent());
+
+        // Class VI: saved as No, the ticks dropped, even when Yes was sent (an older page or a queued offline row)
+        $this->classroom($i, ['class' => 'VI', 'tlm_items' => [$this->ids('I')[0]]])->assertOk();
+        $row = InspectionClassroomObservation::where('inspection_id', $i->id)->latest('id')->first();
+        $this->assertFalse($row->tlm_used);
+        $this->assertSame(0, $row->tlmItems()->count());
+        $this->assertSame('Not applicable (Class 1–5 only)', $row->tlmText());
+        // without the answer at all
+        $this->classroom($i, ['class' => 'IX', 'tlm_used' => null])->assertOk();
+
+        // Class III as before: Yes needs a tick
+        $this->classroom($i, ['class' => 'III'])->assertStatus(422)->assertJsonValidationErrors('tlm_items');
+
+        // the rating counts Class I–V rows only
+        $rows = ['classrooms' => [['tlm_used' => true, 'class' => 'II'], ['tlm_used' => false, 'class' => 'VII'], ['tlm_used' => false, 'class' => 'VIII']]];
+        $D = \App\Rating\DefaultScheme::class;
+        $all = [['section' => $D::METRICS['classroom_tlm'][0], 'code' => 'classroom_tlm', 'label' => 'TLM', 'kind' => 'metric', 'weight' => 1, 'points' => null]];
+        $points = collect(\App\Rating\RatingCalculator::calculate($all, \App\Rating\DefaultScheme::BANDS, [], $rows)['details'])->pluck('points', 'code');
+        $this->assertEquals(1.0, $points['classroom_tlm']);
+        $none = collect(\App\Rating\RatingCalculator::calculate($all, \App\Rating\DefaultScheme::BANDS, [], ['classrooms' => [['tlm_used' => false, 'class' => 'X']]])['details'])->pluck('points', 'code');
+        $this->assertNull($none['classroom_tlm']);
     }
 }

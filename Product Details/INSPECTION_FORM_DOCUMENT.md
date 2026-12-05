@@ -164,7 +164,8 @@ Every step page has the same frame:
 - **At least one row is required** to submit.
 
 > **FLN TLM list (20-11-2026, `Documents/FLN TLM list_2026-27.docx`):**
-> - When **Use of TLM by teacher = Yes**, a list of TLM items appears. The officer ticks every item used (several are allowed).
+> - **Use of TLM / ECCE by teacher** (renamed 05-12-2026) is asked only when the observed class is **Class I–V**; for Class VI–XII the question is hidden, a note says "TLM / ECCE is for Class 1–5 only", and the row is saved as No (the server does the same; the rating's TLM share counts Class I–V rows only).
+> - When **Use of TLM / ECCE by teacher = Yes**, a list of TLM items appears. The officer ticks every item used (several are allowed).
 > - The list shows **every active item, grouped by class**, whatever class is observed: Class I, Class II, …, and "All classes" last. Each group shows how many items are ticked. The document gives:
 >   - Class I: 6 items (Karjyapatra Vidya Pravesh / Literacy / Numeracy, Reading Books, English Activity Book, HPC)
 >   - Class II: 5 items

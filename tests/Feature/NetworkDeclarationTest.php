@@ -30,13 +30,14 @@ class NetworkDeclarationTest extends TestCase
 
     private function attach(Inspection $i, UploadedFile $file, ?string $code = 'NET_02')
     {
-        return $this->postJson(route('evidence.store', $i), ['file' => $file, 'evidence_uid' => (string) Str::uuid(), 'kind' => 'document']
+        // 05-12-2026: the signed declaration needs the signature check (SignedDeclarationCheckTest)
+        return $this->postJson(route('evidence.store', $i), ['file' => $file, 'evidence_uid' => (string) Str::uuid(), 'kind' => 'document', 'signature_checked' => 1]
             + ($code ? ['question_code' => $code] : []));
     }
 
     private function pdf(): UploadedFile
     {
-        return UploadedFile::fake()->createWithContent('signed.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+        return UploadedFile::fake()->createWithContent('signed.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n%".Str::random(12)); // unique: the same signed file twice is refused (05-12-2026)
     }
 
     /** Missing items of the last step, where the Declaration section is (28-11-2026). */
