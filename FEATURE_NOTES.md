@@ -501,6 +501,12 @@ New feature notes go here, not in `CLAUDE.md`. Rules that apply to every task st
 - Step 4 (`step.blade.php`, `wizard.js` `renderTlm()` / `tlmClassOk()`): "Use of TLM / ECCE by teacher", "Which TLM / ECCE was used?"; a higher class hides the question and shows `#tlm-class-note` (No is ticked automatically and unticked again when the class goes back to I–V); saved rows show "Not applicable". Report, PDF ("N/A"), blank form ("Class 1–5 only") and the TLM master note renamed.
 - Tests: `TlmItemsTest::test_tlm_and_ecce_are_asked_for_class_one_to_five_only`; messages updated in `InspectionFlowTest`, `TlmItemsTest`.
 
+## Step 4 Class list by school category (05-12-2026, later)
+- User request: "School Inspection Form - School category wise display the Class".
+- `InspectionClassroomObservation::CATEGORY_CLASSES` (category code → first / last class) and `classesFor(?School)`: primary I–V, primary_upper I–VIII, upper_primary VI–VIII, secondary_full I–X, secondary VI–X, secondary_only IX–X, pr_to_hsec I–XII, upr_to_hsec VI–XII, sec_hsec IX–XII, higher_secondary XI–XII. No category or another code = I–XII. `rangeLabel()` gives "Class I – Class V".
+- Step 4 (`step.blade.php`): the Class select lists `$classOptions` (from `InspectionController`), with the category and range under it when the list is narrowed (`$classCategory`). `classroomData()` accepts only those classes ("This school has Class I – Class V only (its category)…"), plus the class a row already has (an earlier row can be edited without changing it). `wizard.js` adds a temporary `<option data-temp>` when an edited row's class is not in the list.
+- Blank paper form legend lists the category's classes. The TLM / ECCE Class I–V rule is unchanged. Test: `ClassroomClassByCategoryTest`.
+
 ## PDF reports: lighter, cleaner styling (05-12-2026, later)
 - User request: "PDF reports more attractive, clean and elegant". DomPDF-safe CSS only (tables, DejaVu).
 - `pdf/partials/header-styles` (slimmer two-tone band, orange accent on a light rule, pill chips on the strip, lighter footer rule) → every report. `inspections/pdf.blade.php`: rounded section badges with an orange accent rule, hairline zebra rows, data-table heads light blue with a blue rule (no solid dark head), `pill.na`, softer photo frames, blue signature line. Same light table head in `admin/exports/master-pdf` and `reports/ratings/pdf`. Margins, page numbers and chunking unchanged.

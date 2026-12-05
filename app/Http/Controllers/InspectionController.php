@@ -164,6 +164,10 @@ class InspectionController extends Controller
             'financialYears' => InspectionFundPosition::financialYears(),
             // 28-11-2026: only the TLM items of the school's category (TlmItem::appliesTo; no category ticked = every school)
             'tlmItems' => TlmItem::offeredFor($inspection->school?->category_id)->map->toPickArray()->all(),
+            // 05-12-2026 (user request "School category wise display the class"): only the classes of the school's category
+            'classOptions' => $classOptions = InspectionClassroomObservation::classesFor($inspection->school),
+            'classCategory' => $step === 4 && count($classOptions) < count(InspectionClassroomObservation::CLASSES)
+                ? MasterValue::whereKey($inspection->school->category_id)->value('label') : null,
             // 05-12-2026 (user request): the officer's earlier signed no-internet declarations, to check the signature against
             'priorDeclarations' => $step === 7 ? self::priorDeclarations($inspection) : collect(),
         ]);
@@ -425,17 +429,23 @@ class InspectionController extends Controller
         $tlmYes = $request->input('tlm_used') === 'yes';
         // an item made inactive later stays valid on the row that already has it
         $kept = $existing ? $existing->tlmItems()->pluck('tlm_items.id')->all() : [];
+        // 05-12-2026 (user request): only the classes of the school's category; a row saved earlier keeps its class
+        $classes = InspectionClassroomObservation::classesFor($inspection->school);
+        $allowed = array_values(array_unique(array_filter([...array_keys($classes), $existing?->class])));
+        $classMsg = count($classes) < count(InspectionClassroomObservation::CLASSES)
+            ? 'This school has '.InspectionClassroomObservation::rangeLabel($classes).' only (its category). Please select one of those classes.'
+            : 'Please choose a valid class from the list.';
 
         $data = $request->validate([
             'teacher_name' => ['required', 'string', 'min:2', 'max:120', 'regex:'.self::NAME_PATTERN],
-            'class' => ['required', Rule::in(array_keys(InspectionClassroomObservation::CLASSES))],
+            'class' => ['required', Rule::in($allowed)],
             'subject' => ['required', 'string', 'min:2', 'max:100'],
             'tlm_used' => ['required', 'in:yes,no'],
             'tlm_items' => [$tlmYes && $offered ? 'required' : 'nullable', 'array'],
             'tlm_items.*' => $tlmYes ? ['integer', Rule::in(array_merge($offered, $kept))] : ['nullable'],
             'participation' => ['required', Rule::in(array_keys(InspectionClassroomObservation::PARTICIPATION))],
             'remarks' => ['nullable', 'string', 'max:500'],
-        ], self::ROW_MESSAGES, self::ROW_ATTRIBUTES);
+        ], self::ROW_MESSAGES + ['class.in' => $classMsg], self::ROW_ATTRIBUTES);
         $data['teacher_name'] = trim(preg_replace('/\s+/u', ' ', $data['teacher_name']));
         // 26-11-2026: a teacher marked absent today (step 3) cannot be the observed teacher
         $absent = $inspection->absentTeachers()->pluck('teacher_name')->map(fn ($n) => InspectionAbsentTeacher::sameName($n));

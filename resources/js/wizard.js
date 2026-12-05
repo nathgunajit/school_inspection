@@ -707,10 +707,17 @@ function setEditMode(s, form, row) {
     form.querySelector('.rf-icon i').className = row ? 'bi bi-pencil-square' : (s.key === 'teachers' ? 'bi bi-person-plus' : 'bi bi-journal-plus');
     clearFormErrors(form);
     form.reset();
+    form.querySelectorAll('option[data-temp]').forEach((o) => o.remove());
     if (row) {
         for (const [name, value] of Object.entries(row.values || {})) {
             const el = form.elements[name];
             if (!el) continue;
+            // 05-12-2026: the Class list follows the school category; a row saved earlier with another class keeps it
+            if (el instanceof HTMLSelectElement && value && ![...el.options].some((o) => o.value === String(value))) {
+                const o = new Option((SI.tlmClasses || {})[value] || String(value), String(value));
+                o.dataset.temp = '1';
+                el.add(o);
+            }
             if (el instanceof RadioNodeList) { for (const r of el) r.checked = r.value === String(value); } else { el.value = value ?? ''; }
         }
     }

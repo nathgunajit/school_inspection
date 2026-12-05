@@ -17,7 +17,41 @@ class InspectionClassroomObservation extends Model
     /** 05-12-2026 (user request "Use of TLM by teacher only Class 1 to 5"): TLM / ECCE is asked only for these classes. */
     public const TLM_CLASSES = ['I', 'II', 'III', 'IV', 'V'];
 
-    public const PARTICIPATION = ['satisfactory' => 'Satisfactory', 'not_satisfactory' => 'Not Satisfactory'];
+    /**
+     * 05-12-2026 (user request "School category wise display the class"): the classes each school category has
+     * (master_values type `category` code => [first, last] key of CLASSES). Any other code, or no category, = every class.
+     */
+    public const CATEGORY_CLASSES = [
+        'primary' => ['I', 'V'], 'primary_upper' => ['I', 'VIII'], 'upper_primary' => ['VI', 'VIII'],
+        'secondary_full' => ['I', 'X'], 'secondary' => ['VI', 'X'], 'secondary_only' => ['IX', 'X'],
+        'pr_to_hsec' => ['I', 'XII'], 'upr_to_hsec' => ['VI', 'XII'], 'sec_hsec' => ['IX', 'XII'], 'higher_secondary' => ['XI', 'XII'],
+    ];
+
+    /** @return array<string, string> the CLASSES the school's category has (key => label), in order */
+    public static function classesFor(?School $school): array
+    {
+        $code = $school?->category_id
+            ? \App\Support\RequestMemo::remember('category-code.'.$school->category_id, fn () => MasterValue::whereKey($school->category_id)->value('code'))
+            : null;
+        if (! $code || ! isset(self::CATEGORY_CLASSES[$code])) {
+            return self::CLASSES;
+        }
+        $keys = array_keys(self::CLASSES);
+        [$from, $to] = self::CATEGORY_CLASSES[$code];
+        $slice = array_slice($keys, array_search($from, $keys, true), array_search($to, $keys, true) - array_search($from, $keys, true) + 1);
+
+        return array_intersect_key(self::CLASSES, array_flip($slice));
+    }
+
+    /** "Class I – Class V" for a class list (messages, hints). */
+    public static function rangeLabel(array $classes): string
+    {
+        $labels = array_values($classes);
+
+        return count($labels) > 1 ? $labels[0].' – '.end($labels) : ($labels[0] ?? '');
+    }
+
+    public const PARTICIPATION =['satisfactory' => 'Satisfactory', 'not_satisfactory' => 'Not Satisfactory'];
 
     protected $fillable = ['inspection_id', 'row_uid', 'teacher_name', 'class', 'subject', 'tlm_used', 'participation', 'remarks'];
 

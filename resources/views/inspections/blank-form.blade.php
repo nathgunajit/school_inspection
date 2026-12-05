@@ -182,7 +182,8 @@
             @endfor
             </tbody>
         </table>
-        <div class="legend"><b>Classes:</b> {{ implode(', ', array_keys(CO::CLASSES)) }} · FLN and ECCE TLM item names are listed in the app (step 4, “Which TLM was used?”).</div>
+        {{-- 05-12-2026 (user request): the classes of the school's category --}}
+        <div class="legend"><b>Classes:</b> {{ implode(', ', array_keys(CO::classesFor($school))) }} · FLN and ECCE TLM item names are listed in the app (step 4, “Which TLM was used?”).</div>
     @elseif ($n === 5)
         @for ($y = 1; $y <= 2; $y++)
             <table class="dt" style="margin-bottom:3mm">
