@@ -101,7 +101,7 @@ class StateAdminDashboardChartsTest extends TestCase
         // 05-12-2026 (later, user request "simple and clean"): three totals (registered, started, inspections), then the donut by level
         $res->assertSeeInOrder(['class="level-totals"', 'Officers registered', 'Started inspection', 'Inspections', 'class="level-donut"'], false)
             ->assertDontSee('class="level-officers"', false)
-            ->assertSeeInOrder(['class="level-legend"', '>Officers<', '>Started<', '>Insp.<', '<tr class="lv-state', '<tr class="lv-district', '<tr class="lv-block', '<tr class="lv-cluster'], false); // per level: registered, started, inspections
+            ->assertSeeInOrder(['class="level-legend"', '>Officers<', '>Started<', '>Insp.<', '>Share<', '<tr class="lv-state', '<tr class="lv-district', '<tr class="lv-block', '<tr class="lv-cluster'], false); // per level: registered, started, inspections
         $this->assertSame(['state' => 0, 'district' => 1, 'block' => 1, 'cluster' => 1], array_map(fn ($o) => $o['started'], $ch['level_officers']), 'the draft officer already counts; October does not');
         $this->assertSame($ch['levels'], array_map(fn ($o) => $o['inspections'], $ch['level_officers']));
         $this->assertSame(2, $ch['bands']['rated']);
@@ -119,11 +119,12 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame([1, 4, 3], [$k['today'], $k['month'], $k['inspected']]);
         $res->assertSeeInOrder(['Schools in the state', 'Schools inspected', 'Inspected today', 'Inspections this month']); // 04-12-2026: one row of four tiles
 
-        // coverage, last 6 months: Jun … Nov; October has one school, November three
-        $this->assertSame(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($ch['trend'], 'label'));
+        // coverage, last 12 months (05-12-2026, later): Dec … Nov; October has one school, November three
+        $this->assertSame(['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($ch['trend'], 'label'));
         $schools = $ch['coverage_total']['schools'];
-        $this->assertSame(round(100 / $schools, 1), $ch['trend'][4]['value']);
-        $this->assertSame(round(300 / $schools, 1), $ch['trend'][5]['value']);
+        $this->assertSame(round(100 / $schools, 1), $ch['trend'][10]['value']);
+        $this->assertSame(round(300 / $schools, 1), $ch['trend'][11]['value']);
+        $res->assertSee('Coverage, last 12 months')->assertSee('December 2025 – November 2026');
 
         $this->assertArrayNotHasKey('officers', $ch);
 
@@ -451,7 +452,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertStringContainsString('month=10', $ch['drill']['top'][0]['drill_href']);
         $this->assertStringContainsString('month=10', $ch['drill']['export_url']);
         $this->assertStringContainsString('type=custom', $ch['drill']['report_url']);
-        $this->assertSame(['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'], array_column($ch['trend'], 'label'), 'six months to October');
+        $this->assertSame(['Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'], array_column($ch['trend'], 'label'), 'twelve months to October');
 
         // the AJAX Top 10 and its download keep October
         $t = $this->get($ch['drill']['top'][0]['drill_href'])->assertOk()->assertSee('October 2026')->viewData('t');

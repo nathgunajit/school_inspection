@@ -3660,6 +3660,18 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .dash-admin .chart-head { min-height: 2.4rem; margin-bottom: 1rem; }
 .dash-admin .chart-head:not(.top-head) { flex-wrap: nowrap; > .min-w-0 { flex: 1 1 auto; } } // 04-12-2026: the icon stays beside the title in narrow columns (not the Top 10 header with its buttons)
 .dash-admin .chart-head-icon { background: rgba(#1565c0, .08); color: #1565c0; }
+// 05-12-2026 (later, user request "card headers of the reports more attractive, clean and elegant"): every dashboard card
+// header: a soft gradient icon tile with a thin ring, a bolder title, a quieter subtitle, a hairline under the header and
+// the period figure in a pill (State Admin, District Programmer and Block MIS dashboards)
+.dash-admin .chart-head { align-items: center; padding-bottom: .8rem; border-bottom: 1px solid #eef2f7; }
+.dash-admin .chart-head-icon { width: 38px; height: 38px; border-radius: 11px; font-size: 1.05rem;
+    background: linear-gradient(135deg, rgba(#1565c0, .16), rgba(#1565c0, .04)); box-shadow: inset 0 0 0 1px rgba(#1565c0, .12); }
+.dash-admin .chart-title { font-size: .98rem; font-weight: 700; letter-spacing: -.01em; color: #0f172a; }
+.dash-admin .chart-sub { font-size: .74rem; color: #64748b; margin-top: .15rem; }
+.dash-admin .dash-chart-total { flex: 0 0 auto; padding: .35rem .75rem; border-radius: 10px; background: #f5f8fc; border: 1px solid #e8eef6;
+    b { font-size: 1.1rem; } span { font-size: .62rem; } }
+.dash-admin .chart-link i { transition: transform .15s ease; }
+.dash-admin .chart-link:hover i { transform: translateX(3px); }
 .dash-admin .chart-track { height: 10px; }
 .dash-admin .chart-legend-list li { font-size: .84rem; }
 .chart-foot i { color: #1e9b4b; }
@@ -3818,10 +3830,39 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 @include media-breakpoint-up(md) {
     .area-card.is-grid .area-bars { grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows2), auto); }
 }
-@include media-breakpoint-up(xxl) {
+@include media-breakpoint-up(xl) {
     .area-card.is-grid .area-bars { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows3), auto); }
 }
+@include media-breakpoint-up(xxl) {
+    .area-card.is-grid .area-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows4), auto); }
+}
 @include media-breakpoint-down(md) { .area-key { display: none; } .area-card.is-grid .area-bars { max-height: 30rem; overflow-y: auto; padding-right: .25rem; } } // phones: one column in a scroll box
+// 05-12-2026 (later, user request "District-wise inspection more attractive, elegant and clean"): each area a tile: name |
+// % pill, the bar, then "n schools" | "inspected n / m"; a left accent in the coverage band tone (grey at 0)
+.area-card.is-grid {
+    .area-bars { gap: .6rem .75rem; padding: .1rem; }
+    .area-bar-row { position: relative; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name pct" "line line" "sub val"; gap: .35rem .6rem;
+        padding: .6rem .8rem .55rem .95rem; border: 1px solid #e9eef5; border-bottom: 1px solid #e9eef5; border-radius: 10px; background: #fbfcfe;
+        transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease;
+        &::before { content: ''; position: absolute; left: 0; top: .55rem; bottom: .55rem; width: 3px; border-radius: 0 3px 3px 0; background: #cbd5e1; }
+        & + .area-bar-row { border-top: 1px solid #e9eef5; }
+        &:hover { background: #fff; border-color: #dbe4ef; transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(15, 23, 42, .18); } }
+    .area-bar-name, .area-bar-val { display: contents; }
+    .area-bar-name > button, .area-bar-name > span { grid-area: name; align-self: center; min-width: 0; font-size: .84rem; font-weight: 600; }
+    .area-bar-name > small { grid-area: sub; font-size: .7rem; color: #94a3b8; }
+    .area-bar-val > b { grid-area: pct; justify-self: end; align-self: center; }
+    .area-bar-val > small { grid-area: val; justify-self: end; font-size: .7rem; color: #64748b; font-variant-numeric: tabular-nums; }
+    .area-insp-lbl { color: #94a3b8; }
+    .area-bar-track { height: 7px; background: #edf1f6; }
+    .area-pct { padding: .1rem .5rem; font-size: .76rem; font-weight: 700; min-width: 3.2rem; text-align: center;
+        &.is-zero { background: #f1f5f9; color: #94a3b8; } } }
+@each $k, $bg, $fg in (success, #e3f4ea, #167a3a) (primary, #e3eefb, #0d47a1) (warning, #fff1e0, #b45309) (danger, #fde8e7, #b42318) (secondary, #eef2f6, #475569) {
+    .area-card.is-grid .area-pct.tone-#{$k}:not(.is-zero) { background: $bg; color: $fg; }
+}
+@each $k, $c in (success: #1e9b4b, primary: #1565c0, warning: #f39223, danger: #d93025, secondary: #94a3b8) {
+    .area-card.is-grid .area-bar-row.tone-#{$k}::before { background: $c; }
+}
+@media (prefers-reduced-motion: reduce) { .area-card.is-grid .area-bar-row:hover { transform: none; } }
 @media print { .area-bar-track, .area-bar-track i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .chart-col.is-zero-band i { background: #d93025; }
 // 04-12-2026 (later, user request): the Block MIS dashboard (dashboard/partials/mis-charts): the period filter bar, the
@@ -3887,8 +3928,13 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     thead th:first-child, tbody th { text-align: left; }
     tbody th { font-weight: 500; color: #334155; white-space: nowrap; .chart-key { width: 10px; height: 10px; margin-right: .5rem; vertical-align: .05em; } }
     td { text-align: right; color: #0f172a; font-weight: 600; white-space: nowrap; }
-    td small { display: inline-block; min-width: 2.4rem; margin-left: .35rem; font-size: .7rem; font-weight: 500; color: #94a3b8; }
     tr.is-empty { opacity: .5; } }
+// 05-12-2026 (later, user request): Insp. and Share in two columns of the same style; the share a pill in the level colour
+.level-share { display: inline-block; min-width: 3.1rem; padding: .12rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 700; text-align: center;
+    &.is-zero { background: #f1f5f9 !important; color: #94a3b8 !important; } }
+@each $name, $c in $chart-levels {
+    .level-legend tr.lv-#{$name} .level-share { background: rgba($c, .12); color: darken($c, 12%); }
+}
 .level-empty + .level-legend { margin-top: .25rem; }
 .chart-pie-row.is-large { gap: 1.75rem; padding: .25rem 0;
     .chart-pie { width: 11rem; }
@@ -3913,7 +3959,7 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 .dash-state { gap: 1.25rem;
     .dash-section-title { margin-bottom: .85rem; padding-bottom: .6rem; }
     .chart-card { padding: 1rem 1.1rem .95rem; }
-    .chart-head { margin-bottom: .75rem; }
+    .chart-head { margin-bottom: .9rem; padding-bottom: .7rem; }
     .chart-link { margin-top: .6rem; }
     .dash-cov-stack { gap: 1rem; }
     // 05-12-2026 (user request): the Top 10 card keeps its background the full height of the row (data or not); the hint

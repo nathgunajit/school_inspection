@@ -302,7 +302,7 @@ class DashboardCharts
             'drill' => $user->isStateAdmin() ? $this->drill($user, $drill['level'] ?? 'districts', $drill, $f) : null,
             'coverage_total' => $coverageTotal,
             'trend' => $admin ? $this->trend($user, $coverageTotal['schools'], $p['whole'] ? $p['to']->copy()->startOfMonth() : $p['from']->copy(),
-                $p['whole'] ? $p['to']->month : 6) : $this->trend($user, $coverageTotal['schools']),
+                $p['whole'] ? $p['to']->month : 12) : $this->trend($user, $coverageTotal['schools']), // 05-12-2026 (later, user request): the State Admin's last 12 months
             'network' => $this->network($user, $p['from'], $p['to']),
             // 04-12-2026 (later, user request): the Block MIS period filter and its inspections graph (Day / Week / Month)
             'period' => $p,
@@ -590,6 +590,7 @@ class DashboardCharts
     /**
      * Coverage % of each of the last 6 months (schools with a submitted inspection that month ÷ active schools now).
      * 04-12-2026 (later): the State Admin's ends at the chosen month ($end), or covers January to the year's last month.
+     * 05-12-2026 (later, user request): the State Admin's month view covers 12 months (the others keep 6).
      */
     private function trend(User $user, int $schools, ?Carbon $end = null, int $months = 6): array
     {

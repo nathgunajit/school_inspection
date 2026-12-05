@@ -34,13 +34,15 @@
     @endif
     @php
         $fig = fn ($k, $key) => isset($officers[$k]) ? number_format($officers[$k][$key]) : '—';
-        $legend = '<table class="level-legend"><caption class="visually-hidden">Officers registered, officers who started an inspection and inspections by level, '.e($p['when']).'</caption>'
-            .'<thead><tr><th scope="col">Level</th><th scope="col">Officers</th><th scope="col">Started</th><th scope="col">Insp.</th></tr></thead><tbody>';
+        // 05-12-2026 (later, user request "inspection count and percentage look different"): the count and its share in
+        // two columns of the same style (Insp. | Share), the share a soft pill in the level colour
+        $legend = '<table class="level-legend"><caption class="visually-hidden">Officers registered, officers who started an inspection, inspections and their share by level, '.e($p['when']).'</caption>'
+            .'<thead><tr><th scope="col">Level</th><th scope="col">Officers</th><th scope="col">Started</th><th scope="col">Insp.</th><th scope="col">Share</th></tr></thead><tbody>';
         foreach ($levels as $k => $n) {
             $quiet = ! $n && empty($officers[$k]['registered']) && empty($officers[$k]['started']);
             $legend .= '<tr class="lv-'.$k.($quiet ? ' is-empty' : '').'"><th scope="row"><i class="chart-key lv-'.$k.'"></i>'.e($names[$k]).'</th>'
                 .'<td>'.$fig($k, 'registered').'</td><td>'.$fig($k, 'started').'</td>'
-                .'<td><b>'.number_format($n).'</b><small>'.$share($n, $total).'%</small></td></tr>';
+                .'<td>'.number_format($n).'</td><td><span class="level-share'.($n ? '' : ' is-zero').'">'.$share($n, $total).'%</span></td></tr>';
         }
         $legend .= '</tbody></table>';
     @endphp
