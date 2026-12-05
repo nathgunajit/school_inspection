@@ -2486,7 +2486,6 @@ $rating-colors: (green: $success, blue: $primary, yellow: #d4a500, orange: $warn
 .ml-gsat .ml-thumb { background: radial-gradient(circle at 25% 30%, #6a8f42 0 20%, transparent 21%), radial-gradient(circle at 72% 68%, #8a7550 0 22%, transparent 23%), radial-gradient(circle at 60% 20%, #2f5f78 0 12%, transparent 13%), linear-gradient(135deg, #25391f, #36532a 55%, #183247); }
 // the school popup: Google Maps place and Street View under the directions buttons
 .si-dir-google .btn { font-size: .78rem; }
-.ml-gterrain .ml-thumb { background: repeating-radial-gradient(circle at 60% 40%, #e3eed3 0 5px, #cbdcb0 5px 6px), linear-gradient(35deg, transparent 46%, #fff 46% 51%, transparent 51%), #e3eed3; }
 .ml-dark .ml-thumb { background: linear-gradient(35deg, transparent 47%, #4b5563 47% 52%, transparent 52%), linear-gradient(-60deg, transparent 48%, #374151 48% 52%, transparent 52%), linear-gradient(135deg, #1f2937, #111827 60%, #0b1220); }
 
 // ---------- Map View: school and area popups (item 1) ----------

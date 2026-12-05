@@ -74,8 +74,8 @@ return [
         // 04-12-2026 (later, user request): Google Streets / Satellite / Terrain first (Google Streets is the default for a new
         // user). These are Google's public tile servers without an API key: MAP_GOOGLE_LAYERS=false leaves them out.
         'google_layers' => (bool) env('MAP_GOOGLE_LAYERS', true),
-        // 05-12-2026 (user request): the Map View opens on Terrain (Google Terrain; OpenTopoMap 'terrain' when the Google layers are off)
-        'default_layer' => env('MAP_DEFAULT_LAYER', 'gterrain'),
+        // 05-12-2026 (user request): the Map View opens on Terrain (OpenTopoMap 'terrain'; Google Terrain removed, later the same day)
+        'default_layer' => env('MAP_DEFAULT_LAYER', 'terrain'),
         'google' => [
             'google' => ['label' => 'Google Streets', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
@@ -84,8 +84,7 @@ return [
                 'attribution' => 'Imagery &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
             'gsat' => ['label' => 'Google Satellite', 'url' => 'https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Imagery &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
-            'gterrain' => ['label' => 'Google Terrain', 'url' => 'https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}&hl=en',
-                'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
+            // 05-12-2026 (user request): Google Terrain (lyrs=p) removed; Terrain = OpenTopoMap below
         ],
         // 04-12-2026 (later): Google roads and place names only (transparent), an overlay switch in the Layers button
         'google_roads' => ['url' => 'https://mt{s}.google.com/vt/lyrs=h&x={x}&y={y}&z={z}&hl=en', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],

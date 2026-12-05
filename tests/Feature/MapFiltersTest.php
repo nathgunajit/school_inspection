@@ -33,7 +33,8 @@ class MapFiltersTest extends TestCase
     public function test_google_layers_come_first_and_can_be_switched_off(): void
     {
         $layers = \App\Http\Controllers\MapController::baseLayers();
-        $this->assertSame(['google', 'ghybrid', 'gsat', 'gterrain'], array_slice(array_keys($layers), 0, 4));
+        $this->assertSame(['google', 'ghybrid', 'gsat'], array_slice(array_keys($layers), 0, 3));
+        $this->assertArrayNotHasKey('gterrain', $layers); // 05-12-2026 (user request): Google Terrain removed
         $this->assertSame(['0', '1', '2', '3'], $layers['google']['subdomains']);
         // 04-12-2026 (later): Hybrid = lyrs=y, Satellite = lyrs=s (imagery only), roads overlay = lyrs=h
         $this->assertStringContainsString('lyrs=y', $layers['ghybrid']['url']);

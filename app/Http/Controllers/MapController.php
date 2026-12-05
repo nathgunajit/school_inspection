@@ -292,7 +292,7 @@ class MapController extends Controller
         ];
     }
 
-    /** 04-12-2026 (later): the base maps, Google Streets / Satellite / Terrain first unless MAP_GOOGLE_LAYERS=false. */
+    /** 04-12-2026 (later): the base maps, Google Streets / Hybrid / Satellite first (Google Terrain removed 05-12-2026) unless MAP_GOOGLE_LAYERS=false. */
     public static function baseLayers(): array
     {
         $google = config('inspection.map.google_layers') ? (array) config('inspection.map.google', []) : [];

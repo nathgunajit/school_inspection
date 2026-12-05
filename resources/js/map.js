@@ -48,8 +48,8 @@ if (el) {
         baseChosen(key);
     };
     if (baseKeys.length) {
-        // 05-12-2026 (later, user request "Map View default only Terrain"): always opens on Terrain (cfg.defaultLayer, else
-        // OpenTopoMap); another base map picked from the Layers button lasts for this visit only (nothing remembered)
+        // 05-12-2026 (later, user request "Map View default only Terrain"): always opens on Terrain (cfg.defaultLayer =
+        // OpenTopoMap 'terrain'; Google Terrain removed 05-12-2026); another base map picked from the Layers button lasts for this visit only (nothing remembered)
         const first = [cfg.defaultLayer, 'terrain'].find((k) => k && bases[k]) || baseKeys[0];
         bases[first].addTo(map);
         baseNow = first;

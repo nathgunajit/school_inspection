@@ -23,10 +23,10 @@ class MapViewLayoutTest extends TestCase
             ->assertSeeInOrder(['id="mapFilters"', 'map-panel', 'id="mfCount"', 'id="fReset"', 'id="fGroup"', 'id="fDistrict"', 'id="fAc"', 'id="fBlock"', 'id="fCluster"', 'id="fSchool"',
                 'id="fYear"', 'id="fMonth"', 'id="mfDates"', 'id="fFrom"', 'id="fTo"', 'id="fOfficer"', 'id="fStatus"', 'name="mfStatus"', 'id="fNoNet"',
                 'name="colourBy"', 'id="mapCard"', 'class="map-stage"', 'id="map"', 'map-float-key', 'data-office-key', 'id="mapKeyPeriod"', 'id="mapLegend"',
-                'id="mapLayersBtn"', 'data-map-layer="google"', 'data-map-layer="ghybrid"', 'data-map-layer="gsat"', 'data-map-layer="gterrain"', 'data-map-layer="voyager"', 'id="fHeat"', 'id="fAssam"', 'id="fGRoads"'], false)
+                'id="mapLayersBtn"', 'data-map-layer="google"', 'data-map-layer="ghybrid"', 'data-map-layer="gsat"', 'data-map-layer="voyager"', 'id="fHeat"', 'id="fAssam"', 'id="fGRoads"'], false)
             ->assertSee('<select id="fBlock" class="form-select" data-level="block">', false) // 04-12-2026 (later): filled from config.areas, not disabled
             ->assertSee('"areas":{"districts":', false)
-            ->assertSee('"defaultLayer":"gterrain"', false) // 05-12-2026 (user request): Terrain by default
+            ->assertSee('"defaultLayer":"terrain"', false)->assertDontSee('data-map-layer="gterrain"', false)->assertDontSee('lyrs=p', false) // 05-12-2026 (user request): Terrain (OpenTopoMap) by default, no Google Terrain
             ->assertSee('Hide filters')->assertSee('No internet schools only')->assertSee('LAC-wise')->assertSee('Heat map of schools');
     }
 

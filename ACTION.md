@@ -4231,3 +4231,8 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Fix: `resources/js/near-schools.js` (`gated = cfg.gate`: no faded pins, no Within / Outside wording, status line "Nearest school: x km away" when Off); `resources/views/schools/index.blade.php` (key only while On); `resources/views/admin/inspection-rules.blade.php` (On · radius / Off badge in the card title, Radius box disabled and not required while Off, toggled live by the switch; the saved radius is kept).
 - Tests: `InspectionRuleSettingsTest` (required / disabled radius, badge), `FindSchoolNearbyTest::test_the_outside_radius_key_follows_the_near_school_switch`.
 - Verification: `npm run build`; `php artisan config:clear`; `php artisan test --filter="InspectionRule|StartRadius|FindSchool|QueryBudget|RequiredStar"`: 31 passed. Not checked in a browser.
+## 05-12-2026: Map View: Google Terrain removed, opens on Terrain (OpenTopoMap)
+- User request: "map view default terrain remove the google terrain".
+- `config/inspection.php` (no `gterrain` in `map.google`; `default_layer` = `terrain`), `resources/scss/app.scss` (`.ml-gterrain` thumb removed), `resources/js/map.js` / `MapController::baseLayers()` (comments), `.env.example`, `FEATURE_NOTES.md`. An old `MAP_DEFAULT_LAYER=gterrain` falls back to `terrain` in `map.js`.
+- Tests: `MapFiltersTest` (Google layers = Streets / Hybrid / Satellite, no `gterrain`), `MapViewLayoutTest` (`"defaultLayer":"terrain"`, no Google Terrain button, no `lyrs=p`).
+- Verification: `npm run build`; `php artisan config:clear`; `php artisan test --filter="MapFilters|MapViewLayout"`: 11 passed. Not checked in a browser.
