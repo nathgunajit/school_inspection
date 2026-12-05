@@ -26,13 +26,14 @@ class DashboardTopController extends Controller
         // 04-12-2026: the area-wise bars card (districts › blocks › clusters inside the viewer's area)
         if ($kind === 'areas') {
             // 05-12-2026: the State Admin's District / Block view drills as that area's District Programmer / Block MIS
+            // 05-12-2026 (later): in the chosen Year / month, like the dashboard
             if ($view = DashboardCharts::areaViewer($request->user(), $request->integer('view_district') ?: null, $request->integer('view_block') ?: null, $request->integer('view_cluster') ?: null)) {
-                $charts->withPeriodQuery($view[1]);
+                $charts->withPeriodQuery($p['query'] + $view[1]);
 
-                return view('dashboard.partials.area-card', ['a' => $charts->areaCard($view[0], $filter) + ['summary' => true, 'sortable' => $view[0]->isBlockMis()], 'month' => DashboardCharts::period()['title']]);
+                return view('dashboard.partials.area-card', ['a' => $charts->areaCard($view[0], $filter, $charts->coverageFilters($view[0], $p)) + ['summary' => false, 'sortable' => DashboardCharts::childLevel($view[0]) === 'cluster'], 'month' => $p['label']]);
             }
 
-            return view('dashboard.partials.area-card', ['a' => $charts->areaCard($request->user(), $filter, $f) + ['summary' => ! $request->user()->isStateAdmin()], 'month' => $p['label']]);
+            return view('dashboard.partials.area-card', ['a' => $charts->areaCard($request->user(), $filter, $f) + ['summary' => false, 'sortable' => DashboardCharts::childLevel($request->user()) === 'cluster'], 'month' => $p['label']]);
         }
         abort_unless(isset(DashboardCharts::TOP_KINDS[$kind]), 404);
 
@@ -42,14 +43,11 @@ class DashboardTopController extends Controller
     }
 
     /**
-     * 04-12-2026 (later): the State Admin's Year / month (?year=&month=, see DashboardCharts::adminPeriod()) and its
-     * Coverage filters; everyone else: this month (null filters = the Coverage Report's default).
+     * 04-12-2026 (later): the Year / month (?year=&month=, see DashboardCharts::adminPeriod()) and its Coverage filters.
      */
     private function period(Request $request, DashboardCharts $charts): array
     {
-        if (! $request->user()->isStateAdmin()) {
-            return [DashboardCharts::adminPeriod(), null]; // this month, the default Coverage figures
-        }
+        // 05-12-2026 (later): the District Programmer / Block MIS have the Year / month too
         $p = DashboardCharts::adminPeriod($request->integer('year') ?: null, $request->query('month') === 'all' ? 'all' : ($request->integer('month') ?: null));
         $charts->withPeriodQuery($p['query']);
 
@@ -82,7 +80,7 @@ class DashboardTopController extends Controller
             default => [],
         }, [$r['pct'] === null ? '—' : round($r['pct'], 1), $r['inspected'], $r['schools'], max(0, $r['schools'] - $r['inspected']), $r['band']]), $t['top'], array_keys($t['top']));
 
-        $area = $t['filter']['label'] ?? 'All districts';
+        $area = $t['filter']['label'] ?? 'All '.$t['top_kind']; // 05-12-2026 (later): All blocks / All clusters below the state
         $file = 'top-10-'.Str::slug($t['level']).'-'.Str::slug($area).'-'.($p['month'] ? $p['from']->format('Y-m') : $p['year']).'.'.($format === 'pdf' ? 'pdf' : 'xlsx');
         AuditLogger::log('dashboard_top_exported', null, ['format' => $format, 'level' => $kind, 'district_id' => $t['filter']['district_id'], 'block_id' => $t['filter']['block_id']]);
 

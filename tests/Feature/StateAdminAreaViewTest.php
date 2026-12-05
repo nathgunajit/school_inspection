@@ -52,7 +52,9 @@ class StateAdminAreaViewTest extends TestCase
             ->assertSee('data-area-view', false)->assertSee('Whole state')->assertSee('dash-state', false)->assertDontSee('Back to state');
 
         $res = $this->get(route('dashboard', ['view_district' => $district->id]))->assertOk()
-            ->assertSee('data-admin-charts', false)->assertDontSee('dash-state', false)->assertDontSee('dash-period-year', false)
+            // 05-12-2026 (later): the District Programmer's dashboard is the State Admin's layout over the district
+            ->assertSee('data-admin-charts', false)->assertSee('dash-state', false)->assertSee('dash-period-year', false)
+            ->assertSee(e(route('dashboard', ['year' => 2026, 'month' => 10, 'view_district' => $district->id])), false)
             ->assertSee('Block-wise inspection')->assertSee('Schools in '.$district->label)
             ->assertSee('as the District Programmer sees it')->assertSee('Back to state')
             ->assertSee('Whole district') // the block select of the district
@@ -62,7 +64,7 @@ class StateAdminAreaViewTest extends TestCase
         $this->assertEqualsCanonicalizing(School::where('district_id', $district->id)->where('status', 'active')->distinct()->pluck('block_id')->all(), array_column($ch['areas']['rows'], 'id'));
         $this->assertSame(School::where('district_id', $district->id)->where('status', 'active')->count(), $ch['kpis']['schools']);
         $this->assertSame(1, $ch['kpis']['month']);
-        $this->assertNull($ch['drill']);
+        $this->assertSame('blocks', $ch['drill']['level']);
         $this->assertSame(['district_id' => $district->id], $ch['area_args']);
         // the block rows drill with the view kept (AJAX card)
         $this->assertStringContainsString('view_district='.$district->id, $ch['areas']['rows'][0]['drill_href']);
@@ -78,17 +80,17 @@ class StateAdminAreaViewTest extends TestCase
         $cluster = Cluster::orderBy('id')->first();
         $block = $cluster->block;
         $res = $this->actingAs($this->admin())->get(route('dashboard', ['view_district' => $block->district_id, 'view_block' => $block->id]))->assertOk()
-            ->assertSee('dash-mis', false)->assertSee('Cluster-wise inspection')->assertSee('as the Block MIS sees it')
-            ->assertSee(e(route('dashboard', ['period' => 'week', 'view_district' => $block->district_id, 'view_block' => $block->id])), false);
+            ->assertSee('dash-state', false)->assertSee('Cluster-wise inspection')->assertSee('as the Block MIS sees it')
+            ->assertSee(e(route('dashboard', ['year' => 2026, 'month' => 10, 'view_district' => $block->district_id, 'view_block' => $block->id])), false);
         $ch = $res->viewData('charts');
         $this->assertSame('cluster', $ch['areas']['level']);
         $this->assertEqualsCanonicalizing(School::where('block_id', $block->id)->where('status', 'active')->distinct()->pluck('cluster_id')->all(), array_column($ch['areas']['rows'], 'id'));
         $this->assertSame(['district_id' => $block->district_id, 'block_id' => $block->id], $ch['area_args']);
 
-        // the Block MIS period tabs keep the block
-        $this->get(route('dashboard', ['period' => 'week', 'view_district' => $block->district_id, 'view_block' => $block->id]))->assertOk()
-            ->assertSee('dash-mis', false);
-        $this->assertSame('week', $this->get(route('dashboard', ['period' => 'week', 'view_block' => $block->id]))->viewData('charts')['period']['key']);
+        // the Year / month keeps the block
+        $this->assertSame('custom', $this->get(route('dashboard', ['year' => 2026, 'month' => 10, 'view_block' => $block->id]))->assertOk()->assertSee('dash-state', false)
+            ->viewData('charts')['period']['key']);
+        $this->assertSame(['clusters'], array_keys($ch['drill']['tabs']));
     }
 
     /** 05-12-2026 (later, user request): the picker reloads the dashboard section by AJAX (filter-partial.js, #dashMain). */
@@ -130,8 +132,8 @@ class StateAdminAreaViewTest extends TestCase
 
         $q = ['view_district' => $block->district_id, 'view_block' => $block->id, 'view_cluster' => $c1->id];
         $res = $this->actingAs($admin)->get(route('dashboard', $q))->assertOk()
-            ->assertSee('dash-mis', false)->assertSee('as the Block MIS sees it, this cluster only')->assertSee($c1->label)
-            ->assertSee(e(route('dashboard', ['period' => 'week'] + $q)), false);
+            ->assertSee('dash-state', false)->assertSee('as the Block MIS sees it, this cluster only')->assertSee($c1->label)
+            ->assertSee(e(route('dashboard', ['year' => 2026, 'month' => 10] + $q)), false);
         $ch = $res->viewData('charts');
         $this->assertSame(School::where('cluster_id', $c1->id)->where('status', 'active')->count(), $ch['kpis']['schools']);
         $this->assertSame(1, $ch['kpis']['month']);

@@ -9,6 +9,7 @@
     inspection, inspections), then the donut by level; the per-level table is gone (each legend row's title names its officers).
     05-12-2026 (later, user request "officer level wise officers registered"): the legend is a small table, per level: Officers
     registered · Started · Insp. (+ %), also shown under the empty text when there is no inspection.
+    05-12-2026 (later): a District Programmer / Block MIS sees the levels below them only ($ch['levels']), their area's officers.
 --}}
 @php
     $levels = $ch['levels'];
@@ -56,5 +57,5 @@
         <div class="dash-empty level-empty"><i class="bi bi-person-badge"></i>No inspection submitted {{ $p['when'] }}.</div>
         {!! $legend !!}
     @endif
-    <a href="{{ route('inspections.area', ['from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()]) }}" class="chart-link">Open the inspections <i class="bi bi-arrow-right"></i></a>
+    <a href="{{ route('inspections.area', ['from' => $p['from']->toDateString(), 'to' => $p['to']->toDateString()] + ($ch['area_args'] ?? [])) }}" class="chart-link">Open the inspections <i class="bi bi-arrow-right"></i></a>
 </section>

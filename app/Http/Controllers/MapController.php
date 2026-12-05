@@ -302,11 +302,11 @@ class MapController extends Controller
      * 05-12-2026 (user request "Find School all map layers like Map View"): the base maps, the opening layer (Terrain) and
      * the Google roads overlay for a map's JS config (Map View, Find School, school page; map-common setupBaseLayers()).
      */
-    public static function layerConfig(): array
+    public static function layerConfig(?string $default = null): array
     {
         return [
             'layers' => self::baseLayers(),
-            'defaultLayer' => config('inspection.map.default_layer'),
+            'defaultLayer' => $default ?? config('inspection.map.default_layer'), // 05-12-2026 (later): Find School / school page pass map.school_layer
             'googleRoads' => config('inspection.map.google_layers') ? config('inspection.map.google_roads') : null,
         ];
     }

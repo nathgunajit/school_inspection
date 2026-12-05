@@ -54,7 +54,7 @@ class DemoInspectionsTest extends TestCase
         // they show on the pages
         $one = Inspection::where('inspection_no', 'like', DemoInspections::PREFIX.'%')->firstOrFail();
         $this->actingAs($admin)->get(route('inspections.show', $one))->assertOk()->assertSee($one->inspection_no);
-        $this->actingAs(User::where('mobile', '9000000025')->firstOrFail())->get(route('dashboard', ['period' => '6m']))->assertOk();
+        $this->actingAs(User::where('mobile', '9000000025')->firstOrFail())->get(route('dashboard', ['year' => today()->year, 'month' => 'all']))->assertOk();
 
         $this->artisan('inspections:demo', ['--clear' => true])->assertSuccessful();
         $this->assertSame(0, Inspection::withTrashed()->where('inspection_no', 'like', DemoInspections::PREFIX.'%')->count());

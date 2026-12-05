@@ -156,7 +156,7 @@ class FindSchoolNearbyTest extends TestCase
         // 05-12-2026 (user request "all map layers like Map View"): the Layers button, opening on Terrain, Google roads
         $this->get(route('schools.index'))->assertOk()
             ->assertSee('id="mapLayersBtn"', false)->assertSee('data-map-layer="google"', false)->assertSee('data-map-layer="ghybrid"', false)
-            ->assertSee('data-map-layer="terrain"', false)->assertSee('"defaultLayer":"terrain"', false)->assertSee('id="fGRoads"', false)
+            ->assertSee('data-map-layer="terrain"', false)->assertSee('"defaultLayer":"google"', false)->assertSee('id="fGRoads"', false)
             ->assertDontSee('id="fHeat"', false); // the Map View's own overlays stay there
         config(['inspection.map.google_layers' => false]);
         $this->get(route('schools.index'))->assertOk()->assertDontSee('data-map-layer="google"', false)->assertDontSee('id="fGRoads"', false)

@@ -40,18 +40,24 @@
 
     <div class="top-bar">
         <div class="top-tabs" role="tablist" aria-label="Level">
-            @foreach ($tabLabels as $k => $label)
-                <button type="button" role="tab" aria-selected="{{ $k === $level ? 'true' : 'false' }}" class="{{ $k === $level ? 'active' : '' }}" data-top-href="{{ $t['tabs'][$k] }}">{{ $label }}</button>
+            {{-- 05-12-2026 (later): only the viewer's levels (District Programmer: Blocks / Clusters, Block MIS: Clusters) --}}
+            @foreach ($t['tabs'] as $k => $tabHref)
+                <button type="button" role="tab" aria-selected="{{ $k === $level ? 'true' : 'false' }}" class="{{ $k === $level ? 'active' : '' }}" data-top-href="{{ $tabHref }}">{{ $tabLabels[$k] }}</button>
             @endforeach
         </div>
-        @if ($level !== 'districts')
+        {{-- 05-12-2026 (later): a filter with one choice only (the viewer's own district / block) is not shown --}}
+        @if ($level !== 'districts' && (count($fl['districts']) > 1 || count($fl['blocks']) > 1))
             <form class="top10-filter" data-top-filter data-top-action="{{ $t['action'] }}" onsubmit="return false">
+                @if (count($fl['districts']) > 1)
                 <label class="visually-hidden" for="t10-d">District</label>
                 <select id="t10-d" name="district_id" class="form-select form-select-sm" data-top-district>
                     <option value="">All districts</option>
                     @foreach ($fl['districts'] as $id => $name)<option value="{{ $id }}" @selected($fl['district_id'] === $id)>{{ $name }}</option>@endforeach
                 </select>
-                @if ($level === 'clusters' && $fl['district_id'])
+                @else
+                <input type="hidden" name="district_id" value="{{ $fl['district_id'] }}" data-top-district>
+                @endif
+                @if ($level === 'clusters' && $fl['district_id'] && count($fl['blocks']) > 1)
                     <label class="visually-hidden" for="t10-b">Block</label>
                     <select id="t10-b" name="block_id" class="form-select form-select-sm">
                         <option value="">All blocks</option>

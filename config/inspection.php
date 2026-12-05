@@ -76,6 +76,8 @@ return [
         'google_layers' => (bool) env('MAP_GOOGLE_LAYERS', true),
         // 05-12-2026 (user request): the Map View opens on Terrain (OpenTopoMap 'terrain'; Google Terrain removed, later the same day)
         'default_layer' => env('MAP_DEFAULT_LAYER', 'terrain'),
+        // 05-12-2026 (later, user request): Find School and the school page open on Google Streets (Terrain when the Google layers are off)
+        'school_layer' => env('MAP_SCHOOL_LAYER', 'google'),
         'google' => [
             'google' => ['label' => 'Google Streets', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],

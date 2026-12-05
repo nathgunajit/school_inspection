@@ -24,18 +24,20 @@ class DashboardController extends Controller
         // area's District Programmer / Block MIS, in their layout (DashboardCharts::areaViewer(), a stand-in viewer)
         // 05-12-2026 (later, user request): also a cluster (?view_cluster=), and the picker works by AJAX (filter-partial.js, #dashMain)
         $areaView = \App\Services\DashboardCharts::areaViewer($user, $request->integer('view_district') ?: null, $request->integer('view_block') ?: null, $request->integer('view_cluster') ?: null);
+        // 04-12-2026 (later, user request): the Year / month (?year=2026&month=11, month=all = the whole year); 05-12-2026
+        // (later, user request): every graph dashboard (State Admin, District Programmer, Block MIS) has the State Admin's
+        // design and period bar, over the viewer's own area
+        $period = \App\Services\DashboardCharts::adminPeriod($request->integer('year') ?: null, $request->query('month') === 'all' ? 'all' : ($request->integer('month') ?: null));
         if ($areaView) {
             [$viewer, $viewQuery] = $areaView;
             $charts = app(\App\Services\DashboardCharts::class)->withViewQuery($viewQuery)
-                ->for($viewer, ['level' => \App\Services\DashboardCharts::defaultTop($viewer)], (string) $request->query('period', 'month'));
+                ->for($viewer, ['level' => \App\Services\DashboardCharts::defaultTop($viewer)], $period);
         } else
         $charts = \App\Services\DashboardCharts::allowed($user) ? app(\App\Services\DashboardCharts::class)->for($user, [
             'level' => (string) $request->query('top_level', \App\Services\DashboardCharts::defaultTop($user)),
             'district_id' => $request->integer('top_district') ?: null,
             'block_id' => $request->integer('top_block') ?: null,
-        ], (string) $request->query('period', 'month'), // 04-12-2026 (later): the Block MIS period filter (?period=day|week|month|6m)
-            // 04-12-2026 (later, user request): the State Admin's Year / month (?year=2026&month=11, month=all = the whole year)
-            $user->isStateAdmin() ? \App\Services\DashboardCharts::adminPeriod($request->integer('year') ?: null, $request->query('month') === 'all' ? 'all' : ($request->integer('month') ?: null)) : null) : null;
+        ], $period) : null;
 
         $drafts = $charts ? collect() : $user->inspections()->with('school')
             ->whereIn('status', [InspectionStatus::Draft, InspectionStatus::Unlocked])

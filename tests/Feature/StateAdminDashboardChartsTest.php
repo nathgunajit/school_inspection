@@ -310,7 +310,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame($st['schools'] - 2, $st['not_inspected']);
         $this->assertSame($ch['clusters']['total'], array_sum(array_column($ch['cluster_cov']['buckets'], 'value')));
         $this->assertSame(['0%', '1–25%', '26–50%', '51–75%', '76–100%'], array_column($ch['cluster_cov']['buckets'], 'label'));
-        $this->assertSame([], $ch['cluster_cov']['lowest'], 'not built for the State Admin');
+        $this->assertArrayNotHasKey('lowest', $ch['cluster_cov'], '05-12-2026 (later): the 10 lowest clusters are gone');
 
         // a district drills into its blocks, a block into its clusters (AJAX card); a district outside the rows is ignored
         $districtId = $cluster->block->district_id;
@@ -322,85 +322,52 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertCount(3, $a['crumbs']);
         $this->assertSame('district', $this->get(route('dashboard.top', ['areas', 'district_id' => 999999]))->viewData('a')['level']);
 
-        // the District Programmer: no greeting, the blocks of their district only
+        // 05-12-2026 (later, user request): the District Programmer: the State Admin's layout over their district, no greeting
         $dp = $this->districtProgrammer($cluster);
         $res = $this->actingAs($dp)->get(route('dashboard'))->assertOk()
-            ->assertSee('data-admin-charts', false)->assertDontSee('class="dash-hero"', false)
-            ->assertSee('Schools in your district')->assertSee('Block-wise inspection')
-            ->assertDontSee('area-card is-grid', false)->assertSee('class="dash-section-badge"', false); // the list layout stays; the same title style
-        $a = $res->viewData('charts')['areas'];
+            ->assertSee('data-admin-charts', false)->assertSee('dash-state', false)->assertSee('data-period-year', false)->assertDontSee('class="dash-hero"', false)
+            ->assertSee('Schools in your district')->assertSee('Block-wise inspection')->assertSee('area-card is-grid', false)
+            ->assertSeeInOrder(['data-section="overview"', 'data-section="schools"', 'data-section="districts"', 'data-section="top"', 'data-section="calendar"'], false)
+            ->assertSee('<h2>Blocks</h2>', false)->assertDontSee('data-chart="dash-lowest"', false);
+        foreach (['dash-status', 'dash-levels', 'dash-days', 'dash-network', 'dash-cluster-cov'] as $chart) {
+            $res->assertSee('data-chart="'.$chart.'"', false);
+        }
+        $ch = $res->viewData('charts');
+        $a = $ch['areas'];
         $this->assertSame('block', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('district_id', $districtId)->where('status', 'active')->distinct()->pluck('block_id')->all(), array_column($a['rows'], 'id'));
-        // 04-12-2026 (later, user request): no Top 10 for the District Programmer; "No internet" sits in the Monitoring row, by block
-        $this->assertNull($res->viewData('charts')['drill']);
-        $res->assertDontSee('Top 10 · drill-down')->assertDontSee('data-section="clusters"', false)->assertSee('data-chart="dash-network"', false)->assertSee('class="area-sum"', false)
-            ->assertSee('data-chart="dash-status"', false)->assertSee('data-chart="dash-lowest"', false)->assertDontSee('Top officers');
-        $this->assertNotEmpty($res->viewData('charts')['cluster_cov']['lowest']);
+        // the Top 10 opens on the blocks (Blocks / Clusters only, no All districts); the officer card shows Block and Cluster
+        $this->assertSame('blocks', $ch['drill']['level']);
+        $this->assertSame(['blocks', 'clusters'], array_keys($ch['drill']['tabs']));
+        $this->assertSame('All blocks', $ch['drill']['crumbs'][0]['label']);
+        $this->assertSame(['block', 'cluster'], array_keys($ch['levels']));
+        $this->assertSame(['block', 'cluster'], array_keys($ch['level_officers']));
+        $this->assertSame(1, $ch['level_officers']['block']['registered'], 'the block officer of the district');
+        $res->assertDontSee('All districts');
+        $t = $this->get(route('dashboard.top', ['districts']))->assertOk()->viewData('t');
+        $this->assertSame('blocks', $t['level'], 'nothing above their blocks');
         $this->get(route('dashboard.top', ['areas', 'block_id' => $cluster->block_id]))->assertOk();
 
-        // the Block MIS: the clusters of their block only
+        // the Block MIS: the same layout over their block, clusters only
         $mis = $this->blockMis($cluster);
         $res = $this->actingAs($mis)->get(route('dashboard'))->assertOk()
-            ->assertSee('data-admin-charts', false)->assertDontSee('class="dash-hero"', false)->assertSee('Cluster-wise inspection')
-            ->assertDontSee('Top 10 · drill-down')->assertSee('data-chart="dash-network"', false); // 04-12-2026 (later): no Top 10
-        $a = $res->viewData('charts')['areas'];
+            ->assertSee('data-admin-charts', false)->assertSee('dash-state', false)->assertDontSee('class="dash-hero"', false)->assertSee('Cluster-wise inspection')
+            ->assertSee('<h2>Clusters</h2>', false)->assertSee('data-chart="dash-network"', false)->assertSee('data-chart="dash-status"', false)
+            ->assertSee('data-area-sort="asc"', false)->assertDontSee('data-chart="dash-graph"', false);
+        $ch = $res->viewData('charts');
+        $a = $ch['areas'];
         $this->assertSame('cluster', $a['level']);
         $this->assertEqualsCanonicalizing(School::where('block_id', $cluster->block_id)->where('status', 'active')->distinct()->pluck('cluster_id')->all(), array_column($a['rows'], 'id'));
-        // 04-12-2026 (later, user request): "Schools inspected this month" (once) instead of the status card
-        $this->assertNull($res->viewData('charts')['status']);
-        // 04-12-2026 (later, user request): the ranked cluster-wise list (Descending / Ascending) replaces the 10 lowest clusters
-        $res->assertDontSee('data-chart="dash-status"', false)->assertDontSee('data-chart="dash-lowest"', false)
-            ->assertSee('data-area-sort="asc"', false)->assertSee('class="dash-period"', false)->assertSee('data-chart="dash-graph"', false);
-        $this->assertSame(1, substr_count($res->getContent(), 'data-chart="dash-schools"'));
-        $this->assertSame(School::where('block_id', $cluster->block_id)->where('status', 'active')->count(), $res->viewData('charts')['schools']['total']);
+        $this->assertSame(['clusters'], array_keys($ch['drill']['tabs']));
+        $this->assertSame(['cluster'], array_keys($ch['levels']));
+        $this->assertSame(1, $ch['level_officers']['cluster']['registered']);
+        $this->assertSame(School::where('block_id', $cluster->block_id)->where('status', 'active')->count(), $ch['schools']['total']);
+        $res->assertDontSee('id="t10-d"', false)->assertDontSee('id="t10-b"', false); // their one district / block: no filter
 
         // a plain District officer keeps the banner and may not load the cards
         $plain = $this->officer(UserLevel::District, $cluster, ['mobile' => '9123400298']);
         $this->actingAs($plain)->get(route('dashboard'))->assertOk()->assertSee('class="dash-hero"', false)->assertDontSee('data-admin-charts', false);
         $this->get(route('dashboard.top', 'areas'))->assertForbidden();
-    }
-
-    /**
-     * 04-12-2026 (later, user request): the Block MIS period filter (Today / This week / This month / Last 6 months) drives
-     * the cluster list, the pie, Cluster coverage and How often; the inspections graph has Day / Week / Month.
-     */
-    public function test_block_mis_period_filter_and_graph(): void
-    {
-        $cluster = Cluster::orderBy('id')->first();
-        [$s1, $s2, $s3] = School::where('cluster_id', $cluster->id)->orderBy('id')->take(3)->get()->all();
-        $crcc = $this->officer(UserLevel::Cluster, $cluster);
-        $this->inspection($s1, $crcc, '2026-11-20');   // today (Friday)
-        $this->inspection($s2, $crcc, '2026-11-17');   // this week (Monday)
-        $this->inspection($s3, $crcc, '2026-11-05');   // this month
-        $this->inspection($s1, $crcc, '2026-08-12');   // 3 months back
-        $mis = $this->blockMis($cluster);
-        $this->actingAs($mis);
-
-        $inspected = fn (?string $period) => $this->get(route('dashboard', array_filter(['period' => $period])))->assertOk()->viewData('charts')['schools']['inspected'];
-        $this->assertSame(1, $inspected('day'));
-        $this->assertSame(2, $inspected('week'));
-        $this->assertSame(3, $inspected(null));
-        $this->assertSame(3, $inspected('6m'));
-        $this->assertSame(3, $inspected('bogus'), 'an unknown period is this month');
-
-        $res = $this->get(route('dashboard', ['period' => 'week']))->assertSeeInOrder(['class="dash-period"', 'aria-current="page"', 'This week'], false)
-            ->assertSee('Schools inspected this week')->assertSee('type=custom', false);
-        $row = collect($res->viewData('charts')['areas']['rows'])->firstWhere('id', $cluster->id);
-        $this->assertSame(2, $row['inspected']);
-        $this->assertSame(2, $res->viewData('charts')['schools']['by_count']['1']);
-
-        $g = $res->viewData('charts')['graph'];
-        $this->assertCount(30, $g['day']['points']);
-        $this->assertCount(12, $g['week']['points']);
-        $this->assertSame(['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($g['month']['points'], 'label'));
-        $this->assertSame([0, 0, 1, 0, 0, 3], array_column($g['month']['points'], 'value'));
-        $this->assertSame(2, end($g['week']['points'])['value']);
-        $this->assertSame(4, $g['month']['total']);
-
-        // the others keep this month and get no filter (a ?period= is ignored)
-        $res = $this->actingAs($this->admin())->get(route('dashboard', ['period' => 'day']))->assertOk()->assertDontSee('class="dash-period"', false);
-        $this->assertSame('month', $res->viewData('charts')['period']['key']);
-        $this->assertNull($res->viewData('charts')['graph']);
     }
 
     public function test_ratings_hidden_and_officers_keep_their_lists(): void
@@ -472,8 +439,14 @@ class StateAdminDashboardChartsTest extends TestCase
         $this->assertSame('month', $this->get(route('dashboard', ['year' => 2026, 'month' => 12]))->viewData('charts')['period']['key']);
         $this->assertSame(2026, $this->get(route('dashboard', ['year' => 1999, 'month' => 3]))->viewData('charts')['period']['year']);
 
-        // the District Programmer has no period bar (this month)
-        $this->actingAs($this->districtProgrammer($cluster))->get(route('dashboard', ['year' => 2026, 'month' => 10]))->assertOk()
-            ->assertDontSee('data-period-year', false)->assertSee('class="area-sum"', false);
+        // 05-12-2026 (later): the District Programmer and the Block MIS have the Year / month too
+        $ch = $this->actingAs($this->districtProgrammer($cluster))->get(route('dashboard', ['year' => 2026, 'month' => 10]))->assertOk()
+            ->assertSee('data-period-year', false)->assertDontSee('class="area-sum"', false)->viewData('charts');
+        $this->assertSame(['block' => 1, 'cluster' => 1], $ch['levels']);
+        $this->assertSame(2, $ch['coverage_total']['inspected']);
+        $this->assertStringContainsString('month=10', $ch['drill']['export_url']);
+        $ch = $this->actingAs($this->blockMis($cluster))->get(route('dashboard', ['year' => 2026, 'month' => 'all']))->assertOk()->viewData('charts');
+        $this->assertSame(['cluster' => 2], $ch['levels'], 'the Block MIS counts the Cluster officers only');
+        $this->assertSame(['clusters'], array_keys($this->get(route('dashboard.top', ['clusters', 'year' => 2026, 'month' => 10]))->assertOk()->viewData('t')['tabs']));
     }
 }

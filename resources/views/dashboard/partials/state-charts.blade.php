@@ -12,7 +12,10 @@
       4 Top 10     the drill-down Top 10 · cluster coverage + no internet
       5 Calendar & notices
     05-12-2026 (user request): Schools & activity before Districts; the status card wider (1/2) with a larger donut.
-    The District Programmer keeps admin-charts, the Block MIS mis-charts.
+    05-12-2026 (later, user request "State Admin dashboard design and report for the District Programmer and the Block MIS,
+    by their level"): their dashboards use this layout too, over their own district / block (admin-charts and mis-charts
+    removed): section 3 lists their blocks / clusters, the Top 10 opens on their child level, the officer-level card shows
+    the levels below them.
 --}}
 @php
     $p = $ch['period'];
@@ -105,9 +108,16 @@
         </div>
     </section>
 
-    {{-- ================= 3 Districts ================= --}}
+    {{-- ================= 3 Districts (a District Programmer: Blocks, a Block MIS: Clusters) ================= --}}
+    @php
+        [$areaTitle, $areaIcon, $areaHint] = match ($ch['child']) {
+            'block' => ['Blocks', 'bi-diagram-3', 'every block, tap a name for its clusters'],
+            'cluster' => ['Clusters', 'bi-grid-3x3-gap', 'every cluster, sort by coverage'],
+            default => ['Districts', 'bi-geo-alt', 'every district, tap a name for its blocks and clusters'],
+        };
+    @endphp
     <section class="dash-section" data-section="districts">
-        {!! $section(3, 'bi-geo-alt', 'Districts', $p['label'].' · every district, tap a name for its blocks and clusters') !!}
+        {!! $section(3, $areaIcon, $areaTitle, $p['label'].' · '.$areaHint) !!}
         <div class="row g-3">
             <div class="col-12">@include('dashboard.partials.area-card', ['a' => $ch['areas'], 'month' => $p['label']])</div>
         </div>

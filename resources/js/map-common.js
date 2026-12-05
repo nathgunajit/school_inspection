@@ -422,7 +422,7 @@ export function bindDirectionsPanel(el, dir) {
 /**
  * 05-12-2026 (user request "Find School all map layers like Map View"): the base maps of cfg.layers (Google Streets /
  * Hybrid / Satellite, Voyager, Street, Light, Dark, Satellite, Terrain), shared by the Map View, Find School and the
- * school page. Opens on cfg.defaultLayer (Terrain); a pick lasts for the visit. The [data-map-layer] buttons and the
+ * school page. Opens on cfg.defaultLayer (Map View: Terrain; Find School / school page: Google Streets), else Terrain; a pick lasts for the visit. The [data-map-layer] buttons and the
  * [data-layer-thumb] picture inside `root` follow the choice.
  */
 export function setupBaseLayers(map, cfg, root = document) {

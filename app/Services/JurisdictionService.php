@@ -93,7 +93,9 @@ class JurisdictionService
             default => null,
         };
 
-        return $q->whereHas('currentJurisdiction', fn ($w) => $w->where($col[0], $col[1]));
+        // 05-12-2026 (later): the State Admin's Cluster view (a Block MIS stand-in, see scope()) counts that cluster's officers
+        return $q->whereHas('currentJurisdiction', fn ($w) => $w->where($col[0], $col[1])
+            ->when($user->relationLoaded('areaViewCluster'), fn ($x) => $x->where('cluster_id', $j->cluster_id)));
     }
 
     /** Is jurisdiction $inner inside (or equal to) the jurisdiction of $outer user? */

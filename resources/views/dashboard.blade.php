@@ -41,9 +41,9 @@
                     ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $charts['coverage_args'])],
                     ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $charts['coverage_args']), $fmtPct($k['pct']).' coverage '.$pp['when']],
                     $pp['has_today']
-                        ? ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()])]
+                        ? ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()] + $aa)]
                         : ['Clusters inspected', number_format($k['clusters_inspected']), 'bi-diagram-3', 'info', route('reports.coverage', $charts['coverage_args'] + ['level' => 'cluster']), 'of '.number_format($k['clusters']).' clusters'],
-                    ['Inspections '.$pp['when'], number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $range)],
+                    ['Inspections '.$pp['when'], number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $range + $aa)],
                 ];
             } else
             $cards = [
@@ -118,7 +118,8 @@
         {{-- 03-12-2026 (later): the State Admin's dashboard, full width in sections (graphs, then Calendar & Notices) --}}
         {{-- 04-12-2026 (later): the Block MIS has its own layout with the period filter --}}
         {{-- 04-12-2026 (later): the State Admin's own layout with the Year / month period bar (state-charts) --}}
-        @include($charts['periods'] ? 'dashboard.partials.mis-charts' : ($charts['admin_periods'] ? 'dashboard.partials.state-charts' : 'dashboard.partials.admin-charts'), ['ch' => $charts])
+        {{-- 05-12-2026 (later, user request): the District Programmer and the Block MIS have the State Admin's layout too, over their own area --}}
+        @include('dashboard.partials.state-charts', ['ch' => $charts])
         @if ($areaPick)</div>@endif {{-- #dashMain --}}
     @else
     {{-- 25-11-2026: work on the left, Calendar & Notices in the right rail --}}
