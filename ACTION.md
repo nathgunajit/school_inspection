@@ -4236,3 +4236,9 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - `config/inspection.php` (no `gterrain` in `map.google`; `default_layer` = `terrain`), `resources/scss/app.scss` (`.ml-gterrain` thumb removed), `resources/js/map.js` / `MapController::baseLayers()` (comments), `.env.example`, `FEATURE_NOTES.md`. An old `MAP_DEFAULT_LAYER=gterrain` falls back to `terrain` in `map.js`.
 - Tests: `MapFiltersTest` (Google layers = Streets / Hybrid / Satellite, no `gterrain`), `MapViewLayoutTest` (`"defaultLayer":"terrain"`, no Google Terrain button, no `lyrs=p`).
 - Verification: `npm run build`; `php artisan config:clear`; `php artisan test --filter="MapFilters|MapViewLayout"`: 11 passed. Not checked in a browser.
+
+## 05-12-2026: Find School and school page maps: Map View layers, Map View popup with Street View
+- User request: "Find School all map layer added like Map View and popup school view same also. Street View and other option added." (decided: Find School + school page).
+- `resources/views/partials/map-layers.blade.php` (new, the Map View Layers button; Map View now includes it), `resources/js/map-common.js` (`setupBaseLayers`, `bindLayersPopup`, `bindGoogleRoads`; `map.js` uses them), `MapController::layerConfig()`, `SchoolController` (`nearConfig`, `mapConfig`), `schools/index` + `schools/show` (Layers button on the map), `near-schools.js` (Map View popup: status, area, Open & inspect, icon row with route / Directions / Google Maps / Street View), `school-map.js`, `app.scss` (`.map-layers-host`, `.map-pop.near-pop`; old `.near-pop-*` rules removed).
+- Tests: `FindSchoolNearbyTest` (Layers button, Terrain default, no Google layers when switched off), `SchoolDirectionsTest` (Layers on the school map).
+- Verification: `npm run build`; `php artisan config:clear`; `php artisan test --filter="FindSchool|SchoolDirections|MapView|MapFilters|IconSubset"`: 37 passed. Not checked in a browser.

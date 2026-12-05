@@ -9,18 +9,25 @@
  *  - the area counts above the map (schools, not inspected, inspected today, Today's Schools, within the radius);
  *  - the location stays live: after an error it is tried again quietly every 30 s, when the page is shown again and
  *    when the browser permission becomes "allowed".
+ * 05-12-2026 (user request): the Map View's Layers button (base maps, opens on Terrain) and its school popup (icon row with
+ * route, Google directions, Google Maps and Street View).
  * Never import from './app'.
  */
 import L from './leaflet-global';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
-import { createMap, schoolIcon, esc, createDirections, haversineKm, fmtKm, directionsUrl, drawDistrictOutline, bindGroupTips } from './map-common';
+import { createMap, schoolIcon, esc, createDirections, haversineKm, fmtKm, drawDistrictOutline, bindGroupTips, directionsPanelHtml, bindDirectionsPanel, setupBaseLayers, bindLayersPopup, bindGoogleRoads } from './map-common';
 
 const el = document.getElementById('nearMap');
 if (el) {
     const cfg = JSON.parse(el.dataset.config);
     const map = createMap(el, cfg);
+    // 05-12-2026 (user request "all map layers like Map View"): the Layers button (base maps, opens on Terrain; Google roads)
+    const layersBox = document.getElementById('mapLayers');
+    setupBaseLayers(map, cfg, layersBox || document);
+    bindLayersPopup(layersBox);
+    bindGoogleRoads(map, cfg, layersBox || document);
     const directions = createDirections(map, cfg);
     const status = document.getElementById('nearStatus');
     const countsBox = document.getElementById('nearCounts');
@@ -100,22 +107,33 @@ if (el) {
         : inside(s)
             ? `<div class="near-pop-note is-in"><i class="bi bi-check-circle-fill"></i> You are within the ${esc(fmtM(s.radius_m))} radius of this school.</div>`
             : `<div class="near-pop-note is-out"><i class="bi bi-exclamation-circle-fill"></i> You are outside the ${esc(fmtM(s.radius_m))} radius of this school (${esc(fmtKm(km(s)))} away).</div>`);
-    const popupHtml = (s) => `<div class="near-pop">
-        <div class="near-pop-name">${esc(s.name)}</div>
-        <div class="near-pop-meta"><span class="udise">${esc(s.udise)}</span>${s.area ? ` · ${esc(s.area)}` : ''}</div>
-        ${km(s) === null ? '' : `<div class="near-pop-dist"><i class="bi bi-geo-alt"></i> ${esc(fmtKm(km(s)))} away</div>`}
-        ${noteHtml(s)}
-        ${s.full ? `<div class="near-pop-tags">${s.today ? '<span class="school-tag today">Today\'s school</span>' : ''}${(s.tags || []).map((t) => `<span class="school-tag">${esc(t)}</span>`).join('')}</div>`
-        : s.failed ? '<div class="near-pop-tags text-danger">The details could not be loaded.</div>'
-        : '<div class="near-pop-tags"><span class="spinner-border spinner-border-sm" role="status"></span> Loading…</div>'}
-        <div class="near-pop-actions">
-            ${!s.full ? '<span class="btn btn-primary disabled" aria-disabled="true"><i class="bi bi-clipboard-check"></i>Open</span>'
-        : canOpen(s)
-        ? `<a class="btn btn-primary" href="${esc(s.url)}"><i class="bi bi-clipboard-check"></i>${s.blocked ? 'Open school' : 'Open &amp; inspect'}</a>`
-        : `<span class="btn btn-primary disabled" aria-disabled="true" title="${km(s) === null ? 'Turn on location' : 'Outside the verification radius'}"><i class="bi bi-lock"></i>${km(s) === null ? 'Turn on location' : 'Outside the radius'}</span>`}
-            <a class="btn btn-outline-secondary" href="${esc(directionsUrl([s.lat, s.lng], directions.position))}" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right"></i>Directions</a>
-        </div>
-    </div>`;
+    // 05-12-2026 (user request "popup like the Map View, Street View and other options"): the Map View's school popup
+    // (coloured header, status chip, area, actions) with its icon row: route, Google directions, Google Maps, Street View
+    const STATUS = {
+        pending: ['Not inspected', 'bi-clock'], inspected: ['Inspected before', 'bi-check2-circle'],
+        in_progress: ['Your inspection today', 'bi-hourglass-split'], available: ['Taken by another officer', 'bi-person-lock'],
+    };
+    const popupHtml = (s) => {
+        const [label, ico] = STATUS[s.status] || STATUS.pending;
+        const tags = s.full
+            ? `${s.today ? '<span class="school-tag today">Today&#39;s school</span>' : ''}${(s.tags || []).map((t) => `<span class="school-tag">${esc(t)}</span>`).join('')}`
+            : s.failed ? '<span class="text-danger">The details could not be loaded.</span>'
+            : '<span class="spinner-border spinner-border-sm" role="status"></span> Loading…';
+        const open = !s.full ? '<span class="btn btn-primary btn-sm disabled" aria-disabled="true"><i class="bi bi-clipboard-check"></i>Open</span>'
+            : canOpen(s) ? `<a class="btn btn-primary btn-sm" href="${esc(s.url)}"><i class="bi bi-clipboard-check"></i>${s.blocked ? 'Open school' : 'Open &amp; inspect'}</a>`
+            : `<span class="btn btn-primary btn-sm disabled" aria-disabled="true" title="${km(s) === null ? 'Turn on location' : 'Outside the verification radius'}"><i class="bi bi-lock"></i>${km(s) === null ? 'Turn on location' : 'Outside the radius'}</span>`;
+        return `<div class="map-pop map-pop-school near-pop is-${esc(s.status)}">
+            <div class="mp-head"><div class="mp-icon"><i class="bi ${ico}"></i></div>
+                <div class="min-w-0"><div class="mp-title">${esc(s.name)}</div><div class="mp-sub">UDISE ${esc(s.udise)}</div></div></div>
+            <div class="mp-body">
+                <div class="mp-chips"><span class="mp-status st-${esc(s.status)}"><span class="dot st-${esc(s.status)}"></span>${label}</span></div>
+                ${s.area ? `<div class="mp-row"><i class="bi bi-geo-alt"></i><span class="min-w-0 text-truncate" title="${esc(s.area)}">${esc(s.area)}</span></div>` : ''}
+                ${noteHtml(s)}
+                <div class="near-pop-tags">${tags}</div>
+                <div class="mp-actions">${open}</div>
+                ${directionsPanelHtml(s.lat, s.lng, { compact: true })}
+            </div></div>`;
+    };
     // icons are shared per status and in / out of the radius (44,000 pins for the State Admin)
     const iconCache = new Map();
     const icon = (s, out) => {
@@ -147,10 +165,18 @@ if (el) {
         if (p.m.options.siStatus !== s.status) { p.m.options.siStatus = s.status; layer.refreshClusters(p.m); }
         p.out = isOut(s);
         p.m.setIcon(icon(s, p.out));
-        if (p.m.isPopupOpen()) p.m.setPopupContent(popupHtml(s));
+        repaintPopup(p);
         return p;
     }
 
+    // an open popup redrawn (badges loaded, position moved) gets its icon row wired again
+    const repaintPopup = (p) => {
+        if (!p.m.isPopupOpen()) return;
+        p.m.setPopupContent(popupHtml(p.s));
+        bindDirectionsPanel(p.m.getPopup().getElement()?.querySelector('.si-dir'), directions);
+    };
+    // 05-12-2026: the popup's icon row (route, distance, Street View from the officer's position); re-bound after a refresh
+    map.on('popupopen', (e) => bindDirectionsPanel(e.popup.getElement()?.querySelector('.si-dir'), directions));
     // tooltips and popups are made on first use (cheap for 44,000 pins)
     layer.on('mouseover', (e) => {
         if (touch) return;
@@ -162,7 +188,7 @@ if (el) {
     layer.on('click', async (e) => {
         const p = pins.get(e.layer.siUdise);
         if (!p) return;
-        if (!e.layer.getPopup()) e.layer.bindPopup(() => popupHtml(pins.get(e.layer.siUdise).s), { maxWidth: 300, minWidth: 220, className: 'near-popup', autoPanPadding: [16, 16] });
+        if (!e.layer.getPopup()) e.layer.bindPopup(() => popupHtml(pins.get(e.layer.siUdise).s), { maxWidth: 300, minWidth: 240, className: 'near-popup', autoPanPadding: [16, 16] });
         e.layer.openPopup();
         if (p.s.full) return;
         try {
@@ -172,7 +198,7 @@ if (el) {
             enrich(await r.json());
         } catch (err) {
             p.s = { ...p.s, failed: true };
-            if (p.m.isPopupOpen()) p.m.setPopupContent(popupHtml(p.s));
+            repaintPopup(p);
         }
     });
 
@@ -297,7 +323,7 @@ if (el) {
             const out = isOut(p.s);
             if (out !== p.out) { p.out = out; p.m.setIcon(icon(p.s, out)); }
             if (p.m.isTooltipOpen?.()) p.m.setTooltipContent(tooltipHtml(p.s));
-            if (p.m.isPopupOpen()) p.m.setPopupContent(popupHtml(p.s));
+            repaintPopup(p);
         });
     }
 

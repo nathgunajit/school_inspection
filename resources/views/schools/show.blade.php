@@ -66,7 +66,11 @@
                         <span><i class="bi bi-signpost-split me-2 text-primary"></i>Location &amp; route</span>
                         <button type="button" class="btn btn-sm btn-soft-primary" data-locate-me><i class="bi bi-crosshair"></i>My location</button>
                     </div>
-                    <div id="schoolMap" class="si-map school-map" data-config='@json($mapConfig)' role="region" aria-label="Map of {{ $school->name }}"></div>
+                    {{-- 05-12-2026 (user request): the Map View's Layers button on the school map --}}
+                    <div class="map-layers-host">
+                        <div id="schoolMap" class="si-map school-map" data-config='@json($mapConfig)' role="region" aria-label="Map of {{ $school->name }}"></div>
+                        @include('partials.map-layers', ['layers' => $mapConfig['layers'], 'googleRoads' => (bool) $mapConfig['googleRoads']])
+                    </div>
                     <div class="card-body pt-2" id="schoolDir"></div>
                 </div>
             @endif

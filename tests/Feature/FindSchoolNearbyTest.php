@@ -153,6 +153,16 @@ class FindSchoolNearbyTest extends TestCase
         }
         $this->getJson(route('schools.index', ['q' => $mine->udise_code]), ['X-Requested-With' => 'XMLHttpRequest'])->assertJsonPath('total', 1);
 
+        // 05-12-2026 (user request "all map layers like Map View"): the Layers button, opening on Terrain, Google roads
+        $this->get(route('schools.index'))->assertOk()
+            ->assertSee('id="mapLayersBtn"', false)->assertSee('data-map-layer="google"', false)->assertSee('data-map-layer="ghybrid"', false)
+            ->assertSee('data-map-layer="terrain"', false)->assertSee('"defaultLayer":"terrain"', false)->assertSee('id="fGRoads"', false)
+            ->assertDontSee('id="fHeat"', false); // the Map View's own overlays stay there
+        config(['inspection.map.google_layers' => false]);
+        $this->get(route('schools.index'))->assertOk()->assertDontSee('data-map-layer="google"', false)->assertDontSee('id="fGRoads"', false)
+            ->assertSee('data-map-layer="voyager"', false);
+        config(['inspection.map.google_layers' => true]);
+
         // My Schools keeps its filters
         $this->get(route('schools.mine'))->assertOk()->assertSee('name="block_id"', false);
     }

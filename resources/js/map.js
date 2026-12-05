@@ -8,7 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.heat'; // 04-12-2026: heat map of the schools (extends the global L like markercluster)
-import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel, bindGroupTips } from './map-common';
+import { createMap, schoolIcon, officeIcon, OFFICE, haversineKm, fmtKm, esc, coverageClass, coverageColors, fitTo, drawDistrictOutline, createDirections, directionsPanelHtml, bindDirectionsPanel, bindGroupTips, setupBaseLayers, bindLayersPopup, bindGoogleRoads } from './map-common';
 
 const el = document.getElementById('map');
 if (el) {
@@ -16,66 +16,11 @@ if (el) {
     const start = JSON.parse(el.dataset.start);
     const map = createMap(el, cfg);
 
-    /* ---- 04-12-2026 (user request "attractive layer"): base maps (Street / Light / Satellite / Terrain), from the panel
-       buttons or the layer control on the map; since 05-12-2026 not remembered: it always opens on Terrain ---- */
-    const bases = {};
-    Object.entries(cfg.layers || {}).forEach(([key, l]) => {
-        // 04-12-2026 (later): Google layers use the subdomains mt0–mt3 (Leaflet's default is a, b, c)
-        const base = L.tileLayer(l.url, { maxZoom: l.maxZoom || 18, maxNativeZoom: l.maxZoom || 18, attribution: l.attribution, crossOrigin: true, zIndex: 1,
-            ...(l.subdomains ? { subdomains: l.subdomains } : {}) });
-        bases[key] = l.labels ? L.layerGroup([base, L.tileLayer(l.labels, { maxZoom: l.maxZoom || 18, zIndex: 2 })]) : base;
-    });
-    const baseKeys = Object.keys(bases);
-    let baseNow = null;
-    const paintBase = (key) => {
-        document.querySelectorAll('[data-map-layer]').forEach((b) => {
-            const on = b.dataset.mapLayer === key;
-            b.classList.toggle('active', on);
-            b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-        // the Layers button shows the current base map's picture
-        const thumb = document.querySelector('[data-layer-thumb]');
-        if (thumb) thumb.parentElement.className = `map-layers-fab ml-${key}`;
-    };
-    const baseChosen = (key) => {
-        baseNow = key;
-        paintBase(key);
-    };
-    const setBase = (key) => {
-        if (!bases[key] || key === baseNow) return;
-        if (baseNow) map.removeLayer(bases[baseNow]);
-        bases[key].addTo(map);
-        baseChosen(key);
-    };
-    if (baseKeys.length) {
-        // 05-12-2026 (later, user request "Map View default only Terrain"): always opens on Terrain (cfg.defaultLayer =
-        // OpenTopoMap 'terrain'; Google Terrain removed 05-12-2026); another base map picked from the Layers button lasts for this visit only (nothing remembered)
-        const first = [cfg.defaultLayer, 'terrain'].find((k) => k && bases[k]) || baseKeys[0];
-        bases[first].addTo(map);
-        baseNow = first;
-        paintBase(first);
-        document.querySelectorAll('[data-map-layer]').forEach((b) => b.addEventListener('click', () => setBase(b.dataset.mapLayer)));
-    }
-
-    /* ---- 04-12-2026 (later, user request): the Layers button on the map opens the base maps (Google first), the Heat
-       map and the Assam layer; closes on a click outside or Esc ---- */
-    const layersBox = document.getElementById('mapLayers');
-    const layersPop = document.getElementById('mapLayersPop');
-    const layersBtn = document.getElementById('mapLayersBtn');
-    const showLayers = (open) => {
-        if (!layersPop) return;
-        layersPop.hidden = !open;
-        layersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        layersBox.classList.toggle('is-open', open);
-    };
-    if (layersBox) {
-        L.DomEvent.disableClickPropagation(layersBox);
-        L.DomEvent.disableScrollPropagation(layersBox);
-        layersBtn.addEventListener('click', () => showLayers(layersPop.hidden));
-        layersBox.querySelector('[data-layers-close]')?.addEventListener('click', () => showLayers(false));
-        document.addEventListener('click', (e) => { if (!layersPop.hidden && !layersBox.contains(e.target)) showLayers(false); });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !layersPop.hidden) { showLayers(false); layersBtn.focus(); } });
-    }
+    /* ---- 04-12-2026 (user request "attractive layer"): base maps from the Layers button on the map; always opens on
+       Terrain (cfg.defaultLayer); 05-12-2026: shared with Find School and the school page (map-common) ---- */
+    const layersRoot = document.getElementById('mapLayers') || document;
+    setupBaseLayers(map, cfg, layersRoot);
+    bindLayersPopup(document.getElementById('mapLayers'));
 
     // 25-11-2026: /map#mapCard (the dashboard's Map view button) opens with the map in view
     const showMap = (smooth = true) => {
@@ -1067,19 +1012,8 @@ if (el) {
     };
     $('fAssam')?.addEventListener('change', (e) => chooseAssam(e.target.checked));
 
-    /* ---- 04-12-2026 (later, user request): Google roads and place names over any base map; localStorage si-map-groads ---- */
-    if (cfg.googleRoads && $('fGRoads')) {
-        const g = cfg.googleRoads;
-        const roads = L.tileLayer(g.url, { maxZoom: g.maxZoom || 20, maxNativeZoom: g.maxZoom || 20, subdomains: g.subdomains || 'abc', zIndex: 3 });
-        const paintRoads = (on) => { $('fGRoads').checked = on; if (on) roads.addTo(map); else map.removeLayer(roads); };
-        let roadsOn = false;
-        try { roadsOn = localStorage.getItem('si-map-groads') === 'on'; } catch { /* private mode */ }
-        paintRoads(roadsOn);
-        $('fGRoads').addEventListener('change', (e) => {
-            try { localStorage.setItem('si-map-groads', e.target.checked ? 'on' : 'off'); } catch { /* private mode */ }
-            paintRoads(e.target.checked);
-        });
-    }
+    /* ---- 04-12-2026 (later, user request): Google roads and place names over any base map (map-common bindGoogleRoads) ---- */
+    bindGoogleRoads(map, cfg, document.getElementById('mapLayers') || document);
 
     (async () => {
         // boundaries are optional: the map works without them. The state outline is drawn first; the district

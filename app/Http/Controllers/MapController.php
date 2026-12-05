@@ -46,9 +46,7 @@ class MapController extends Controller
                 'attribution' => config('inspection.map.attribution'),
                 'center' => config('inspection.map.center'),
                 'zoom' => config('inspection.map.zoom'),
-                'layers' => $layers,
-                'defaultLayer' => config('inspection.map.default_layer'), // 05-12-2026: Terrain
-                'googleRoads' => config('inspection.map.google_layers') ? config('inspection.map.google_roads') : null,
+                ...self::layerConfig(), // base maps, Terrain first, Google roads (05-12-2026: shared with Find School)
                 'areas' => $this->map->areaOptions($user), // 04-12-2026 (later): every district / block / cluster, grouped in the selects
                 'heatAuto' => (int) config('inspection.map.heat_auto', 2000), // 04-12-2026: heat map on above this many schools
                 'geojson' => ['state' => $geo('state'), 'districts' => $geo('districts')],
@@ -298,5 +296,18 @@ class MapController extends Controller
         $google = config('inspection.map.google_layers') ? (array) config('inspection.map.google', []) : [];
 
         return $google + (array) config('inspection.map.layers', []);
+    }
+
+    /**
+     * 05-12-2026 (user request "Find School all map layers like Map View"): the base maps, the opening layer (Terrain) and
+     * the Google roads overlay for a map's JS config (Map View, Find School, school page; map-common setupBaseLayers()).
+     */
+    public static function layerConfig(): array
+    {
+        return [
+            'layers' => self::baseLayers(),
+            'defaultLayer' => config('inspection.map.default_layer'),
+            'googleRoads' => config('inspection.map.google_layers') ? config('inspection.map.google_roads') : null,
+        ];
     }
 }

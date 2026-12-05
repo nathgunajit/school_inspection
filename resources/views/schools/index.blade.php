@@ -42,7 +42,11 @@
                 </div>
                 <button type="button" class="btn btn-outline-primary near-locate" id="nearLocate"><i class="bi bi-crosshair"></i><span>My location</span></button>
             </div>
-            <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
+            {{-- 05-12-2026 (user request "all map layers like Map View"): the Layers button (base maps, Google roads) --}}
+            <div class="map-layers-host">
+                <div id="nearMap" class="si-map near-map" data-config='@json($nearConfig)' role="region" aria-label="Map of the schools near you"></div>
+                @include('partials.map-layers', ['layers' => $nearConfig['layers'], 'googleRoads' => (bool) $nearConfig['googleRoads']])
+            </div>
             <div class="near-legend" aria-hidden="true">
                 <span><i class="dot st-pending"></i>Not inspected</span>
                 <span><i class="dot st-inspected"></i>Inspected before</span>

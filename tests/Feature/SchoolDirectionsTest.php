@@ -22,6 +22,10 @@ class SchoolDirectionsTest extends TestCase
         $this->assertSame(['lat' => 26.1445, 'lng' => 91.7362, 'name' => $school->name], $config['school']);
         $this->assertSame(config('inspection.map.routing'), $config['routing']);
         $this->assertSame('https://router.project-osrm.org', $config['routing']['url']);
+        // 05-12-2026 (user request): the Map View's Layers button on the school map, opening on Terrain
+        $res->assertSee('id="mapLayersBtn"', false)->assertSee('data-map-layer="google"', false)->assertSee('data-map-layer="terrain"', false)->assertSee('id="fGRoads"', false);
+        $this->assertSame('terrain', $config['defaultLayer']);
+        $this->assertArrayHasKey('voyager', $config['layers']);
 
         $school->update(['latitude' => null, 'longitude' => null]);
         $this->actingAs($officer)->get(route('schools.show', $school))->assertOk()->assertDontSee('id="schoolMap"', false);

@@ -418,3 +418,78 @@ export function bindDirectionsPanel(el, dir) {
         }
     });
 }
+
+/**
+ * 05-12-2026 (user request "Find School all map layers like Map View"): the base maps of cfg.layers (Google Streets /
+ * Hybrid / Satellite, Voyager, Street, Light, Dark, Satellite, Terrain), shared by the Map View, Find School and the
+ * school page. Opens on cfg.defaultLayer (Terrain); a pick lasts for the visit. The [data-map-layer] buttons and the
+ * [data-layer-thumb] picture inside `root` follow the choice.
+ */
+export function setupBaseLayers(map, cfg, root = document) {
+    const bases = {};
+    Object.entries(cfg.layers || {}).forEach(([key, l]) => {
+        // Google layers use the subdomains mt0–mt3 (Leaflet's default is a, b, c)
+        const base = L.tileLayer(l.url, { maxZoom: l.maxZoom || 18, maxNativeZoom: l.maxZoom || 18, attribution: l.attribution, crossOrigin: true, zIndex: 1,
+            ...(l.subdomains ? { subdomains: l.subdomains } : {}) });
+        bases[key] = l.labels ? L.layerGroup([base, L.tileLayer(l.labels, { maxZoom: l.maxZoom || 18, zIndex: 2 })]) : base;
+    });
+    const keys = Object.keys(bases);
+    let now = null;
+    const paint = (key) => {
+        root.querySelectorAll('[data-map-layer]').forEach((b) => {
+            const on = b.dataset.mapLayer === key;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        // the Layers button shows the current base map's picture
+        const thumb = root.querySelector('[data-layer-thumb]');
+        if (thumb) thumb.parentElement.className = `map-layers-fab ml-${key}`;
+    };
+    const setBase = (key) => {
+        if (!bases[key] || key === now) return;
+        if (now) map.removeLayer(bases[now]);
+        bases[key].addTo(map);
+        now = key;
+        paint(key);
+    };
+    if (keys.length) {
+        setBase([cfg.defaultLayer, 'terrain'].find((k) => k && bases[k]) || keys[0]);
+        root.querySelectorAll('[data-map-layer]').forEach((b) => b.addEventListener('click', () => setBase(b.dataset.mapLayer)));
+    }
+
+    return { setBase, get current() { return now; } };
+}
+
+/** 05-12-2026: the Layers button on a map ([data-map-layers] box): opens the popup; closes on a click outside or Esc. */
+export function bindLayersPopup(box) {
+    if (!box) return;
+    const pop = box.querySelector('[data-layers-pop]');
+    const btn = box.querySelector('[data-layers-btn]');
+    const show = (open) => {
+        pop.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        box.classList.toggle('is-open', open);
+    };
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    btn.addEventListener('click', () => show(pop.hidden));
+    box.querySelector('[data-layers-close]')?.addEventListener('click', () => show(false));
+    document.addEventListener('click', (e) => { if (!pop.hidden && !box.contains(e.target)) show(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { show(false); btn.focus(); } });
+}
+
+/** 05-12-2026: Google roads and place names over any base map (the [data-google-roads] switch); localStorage si-map-groads. */
+export function bindGoogleRoads(map, cfg, root = document) {
+    const sw = root.querySelector('[data-google-roads]');
+    if (!cfg.googleRoads || !sw) return;
+    const g = cfg.googleRoads;
+    const roads = L.tileLayer(g.url, { maxZoom: g.maxZoom || 20, maxNativeZoom: g.maxZoom || 20, subdomains: g.subdomains || 'abc', zIndex: 3 });
+    const paint = (on) => { sw.checked = on; if (on) roads.addTo(map); else map.removeLayer(roads); };
+    let on = false;
+    try { on = localStorage.getItem('si-map-groads') === 'on'; } catch { /* private mode */ }
+    paint(on);
+    sw.addEventListener('change', (e) => {
+        try { localStorage.setItem('si-map-groads', e.target.checked ? 'on' : 'off'); } catch { /* private mode */ }
+        paint(e.target.checked);
+    });
+}

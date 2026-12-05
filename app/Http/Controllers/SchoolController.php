@@ -63,6 +63,7 @@ class SchoolController extends Controller
             // 04-12-2026: the KML boundary: the officer's district outline (map:boundaries), else the state outline
             'outline' => app(DistrictBoundaryService::class)->urlForId($this->j->current($user)?->district_id),
             'stateOutline' => ($p = config('inspection.map.geojson.state')) && is_file(public_path($p)) ? asset($p) : null,
+            ...MapController::layerConfig(), // 05-12-2026 (user request): the Map View's base maps (Layers button), opens on Terrain
         ];
 
         return view('schools.index', ['schools' => $schools, 'q' => $q, 'near' => (bool) $pos, 'nearConfig' => $nearConfig, 'todayIds' => \App\Support\StartRadius::todaySchoolIds($user)]);
@@ -468,6 +469,7 @@ class SchoolController extends Controller
             'routing' => config('inspection.map.routing'),
             'outline' => app(DistrictBoundaryService::class)->urlForId($school->district_id),
             'school' => ['lat' => $school->latitude, 'lng' => $school->longitude, 'name' => $school->name],
+            ...MapController::layerConfig(), // 05-12-2026 (user request): the Map View's base maps (Layers button)
         ] : null;
 
         // 28-11-2026: internet connectivity recorded against the school (all time, the viewer's visible inspections)

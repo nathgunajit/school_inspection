@@ -3361,22 +3361,26 @@ $half-holiday: #0284c7;
     .dot.st-in_progress { background: $st-progress; } .dot.st-available { background: #64748b; } }
 .near-tip { padding: 2px 7px; font-size: .72rem; line-height: 1.35; max-width: 260px; white-space: normal;
     b { display: block; color: #0f172a; } .near-tip-dist { color: $primary; font-weight: 600; } }
-.near-popup .leaflet-popup-content { margin: .8rem .9rem; }
-.near-pop { display: grid; gap: .4rem; font-size: .82rem; }
-.near-pop-name { font-weight: 700; font-size: .92rem; color: #0f172a; line-height: 1.3; }
-.near-pop-meta { color: #64748b; .udise { font-variant-numeric: tabular-nums; color: #334155; font-weight: 600; } }
-.near-pop-dist { color: $primary; font-weight: 700; }
-.near-pop-tags { display: flex; flex-wrap: wrap; gap: .25rem; }
-.near-pop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-top: .2rem;
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; font-size: .8rem; padding-left: .4rem; padding-right: .4rem; min-height: 40px; }
-    .leaflet-container & .btn-primary, .btn-primary { color: #fff; } .btn-outline-secondary { color: #475569; &:hover { color: #fff; } } }
+// 05-12-2026 (user request "popup like the Map View"): the Find School popup is the Map View card (.map-pop), plus the
+// radius note, the school tags and the taken-by-another-officer colour
+.map-pop.near-pop {
+    &.is-available { --mp: #64748b; --mp-dark: #475569; }
+    .mp-status.st-available { background: #f1f5f9; color: #475569; }
+    .near-pop-note { margin-top: .35rem; }
+    .near-pop-tags { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .4rem; font-size: .74rem; color: #64748b; &:empty { display: none; } }
+    .mp-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
+    .mp-actions .btn-primary { color: #fff; }
+    .mp-actions .btn.disabled { opacity: .55; pointer-events: none; } }
+// 05-12-2026: the Layers button on the Find School and school page maps (partials/map-layers)
+.map-layers-host { position: relative;
+    .map-layers { bottom: 1.5rem; }
+    .map-layers-pop { max-height: min(24rem, 60vh); } }
 @include media-breakpoint-down(md) {
     .near-card { padding: .7rem; border-radius: .85rem; }
     .near-locate span { display: none; } // icon-only button on phones (still 44 px tall)
     .near-locate { min-width: 44px; justify-content: center; }
-    .near-pop-actions .btn { min-height: 44px; }
+    .map-pop.near-pop .mp-actions .btn { min-height: 44px; }
 }
-.near-pop-dist.is-off { color: #64748b; font-weight: 500; }
 // 01-12-2026: the officer (person badge), schools outside the verification radius, inside / outside notes, errors
 // 04-12-2026 (later, user request): "my location" pin (map-common.js mePinIcon): a blue teardrop holding the officer's photo,
 // a pulsing glow on the ground at the tip (the position, 40 px from the top: 17 px centre + 16·√2); 04-12-2026 (later): smaller, under the school pins, no taps and a "You" tag under it
@@ -3421,7 +3425,6 @@ $half-holiday: #0284c7;
     &.is-ok { background: rgba($success, .12); color: darken($success, 8%); }
     &.is-locked { background: rgba($warning, .16); color: #a35a05; } }
 .school-tag.today { background: rgba($primary, .12); color: $primary; font-weight: 600; }
-.near-pop-actions .btn.disabled { opacity: .55; pointer-events: none; }
 // 01-12-2026: school page: Start inspection greyed out outside the verification radius
 .start-gate { margin-top: .5rem; font-size: .78rem; font-weight: 600; padding: .45rem .6rem; border-radius: .5rem; line-height: 1.4;
     &:empty { display: none; }
