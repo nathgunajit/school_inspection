@@ -40,6 +40,7 @@ class ModificationV12Test extends TestCase
 
     public function test_second_visit_starts_with_present_0_blank_absentees_and_last_classrooms(): void
     {
+        config(['inspection.tlm_items' => true]); // 08-12-2026: the TLM item list is off by default; this test copies ticks
         $officer = $this->officer(UserLevel::Cluster);
         $school = $this->schoolIn($officer->currentJurisdiction->cluster);
         $tlm = TlmItem::where('is_active', true)->orderBy('id')->firstOrFail();
@@ -82,9 +83,10 @@ class ModificationV12Test extends TestCase
         $officer = $this->officer(UserLevel::Cluster);
         $i = $this->startInspection($officer, $this->schoolIn($officer->currentJurisdiction->cluster));
         $page = $this->get(route('inspections.show', $i))->assertOk();
-        foreach (range(1, 7) as $n) {
+        foreach (array_keys(\App\Questionnaire\QuestionnaireDefinition::steps()) as $n) {
             $page->assertSee('href="#rp-step-'.$n.'"', false);
         }
+        $page->assertDontSee('href="#rp-step-5"', false); // 08-12-2026: Fund Details removed
         $page->assertSee('No photos uploaded yet.');
     }
 

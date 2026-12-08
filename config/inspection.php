@@ -53,6 +53,10 @@ return [
 
     'captcha_enabled' => (bool) env('CAPTCHA_ENABLED', true),
 
+    // 08-12-2026 (user request "TLM List hide from this form"): the FLN / ECCE TLM item list on step 4 ("Which TLM / ECCE
+    // was used?"), its column on the blank form and the ticked items in the report / PDF. Off: only Use of TLM / ECCE (Yes / No).
+    'tlm_items' => (bool) env('TLM_ITEMS', false),
+
     // Demo accounts panel on the login page (DemoUserSeeder). Never shown when APP_ENV=production.
     'demo_logins' => (bool) env('DEMO_LOGINS', true),
 

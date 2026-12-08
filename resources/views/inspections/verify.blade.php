@@ -54,7 +54,7 @@
             @unless ($cancelled)
                 @foreach ($steps as $n => $st)
                     @php
-                        $last = $n === count($steps);
+                        $last = $n === array_key_last($steps); // 08-12-2026: keys have a gap (Fund Details removed)
                         // the last step (photographs) shows only its questions (the no-internet declaration), never the photos
                         $shown = $last ? collect($questions[$n] ?? [])->filter(fn ($q) => V::visible($q, $answers))->isNotEmpty() : true;
                     @endphp
@@ -62,7 +62,7 @@
                     <section class="card rp-card rp-step mb-3">
                         <div class="rp-card-head">
                             <span class="rp-card-icon"><i class="bi {{ $last ? 'bi-pen' : $st['icon'] }}"></i></span>
-                            <h3><small>{{ $last ? 'Declaration' : 'Step '.$n }}</small>{{ $last ? 'No internet at the school' : $st['title'] }}</h3>
+                            <h3><small>{{ $last ? 'Declaration' : 'Step '.$st['no'] }}</small>{{ $last ? 'No internet at the school' : $st['title'] }}</h3>
                         </div>
                         <div class="rp-card-body">
                             @include('inspections.partials.step-answers', ['skipBasic' => true, 'remarks' => $remarks, 'downloads' => false, 'public' => true])

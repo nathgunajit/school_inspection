@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\InspectionStatus;
 use App\Models\Inspection;
-use App\Models\InspectionFundPosition;
 use App\Questionnaire\InspectionValidator;
 use App\Questionnaire\QuestionnaireDefinition as Q;
 
@@ -12,9 +11,10 @@ use App\Questionnaire\QuestionnaireDefinition as Q;
  * Modification V11 item 4: the next visit to a school starts from the previous inspection.
  *
  * Copied from the school's latest submitted (or unlocked) inspection, by any officer, on the current
- * questionnaire version: the answers (and their remarks) of steps 1, 2, 5 and 6, the fund years and
+ * questionnaire version: the answers (and their remarks) of steps 1, 2 and 6 and
  * (V12 item 4) the classroom observations with their TLM ticks, ready to edit.
- * Never copied: today's figures (FRESH), absent teachers, suggestions and photographs.
+ * Never copied: today's figures (FRESH), absent teachers, suggestions, photographs and (08-12-2026: Fund Details
+ * removed from the form) fund years.
  * V12 item 1: Teachers present (TSI_09) starts at 0, so the officer enters today's figure.
  * Only a brand-new draft is filled; the source inspection is read, never changed.
  */
@@ -24,9 +24,9 @@ class InspectionPrefill
     public const FRESH = ['TSI_01', 'TSI_02', 'TSI_09', 'NET_01', 'NET_02'];
 
     /** Steps whose answers are copied (the banner also shows on step 4, whose rows are copied). */
-    public const STEPS = [1, 2, 5, 6];
+    public const STEPS = [1, 2, 6]; // 08-12-2026: step 5 (Fund Details) removed
 
-    public const BANNER_STEPS = [1, 2, 4, 5, 6];
+    public const BANNER_STEPS = [1, 2, 4, 6];
 
     /** V12 item 1: asked fresh, but shown as 0 on the next visit. */
     public const ZERO = ['TSI_09'];
@@ -47,7 +47,7 @@ class InspectionPrefill
         if (! $src) {
             return 0;
         }
-        $src->loadMissing(['answers', 'fundPositions', 'classroomObservations.tlmItems']);
+        $src->loadMissing(['answers', 'classroomObservations.tlmItems']);
         $answers = $src->answerMap();
 
         $copied = 0;
@@ -62,10 +62,6 @@ class InspectionPrefill
             $copied++;
         }
 
-        foreach ($src->fundPositions as $fp) {
-            $new->fundPositions()->create(collect($fp->only(array_diff((new InspectionFundPosition)->getFillable(), ['inspection_id'])))->all());
-        }
-
         foreach (self::ZERO as $code) {
             $new->answers()->create(['step' => Q::find($code)['step'], 'question_code' => $code, 'value' => 0]);
         }
@@ -76,7 +72,7 @@ class InspectionPrefill
         }
 
         $new->forceFill(['prefilled_from_id' => $src->id])->save();
-        AuditLogger::log('inspection_prefilled', $new, ['from' => $src->inspection_no, 'answers' => $copied, 'fund_years' => $src->fundPositions->count(), 'classrooms' => $src->classroomObservations->count()]);
+        AuditLogger::log('inspection_prefilled', $new, ['from' => $src->inspection_no, 'answers' => $copied, 'classrooms' => $src->classroomObservations->count()]);
 
         return $copied;
     }

@@ -452,8 +452,9 @@ function renderTlm(keep) {
     if (no?.dataset.auto) { no.checked = false; delete no.dataset.auto; } // back to Class I–V: the officer answers again
     const yes = form.querySelector('input[name="tlm_used"]:checked')?.value === 'yes';
     const all = SI.tlmItems || [];
-    tlmBlock.classList.toggle('d-none', !yes || !all.length);
-    document.getElementById('tlm-none')?.classList.toggle('d-none', !yes || all.length > 0); // 28-11-2026: no list for this category
+    const pick = SI.tlmPick !== false; // 08-12-2026: the item list can be switched off (TLM_ITEMS); only Yes / No is asked then
+    tlmBlock.classList.toggle('d-none', !pick || !yes || !all.length);
+    document.getElementById('tlm-none')?.classList.toggle('d-none', !pick || !yes || all.length > 0); // 28-11-2026: no list for this category
     const labels = SI.tlmClasses || {};
     const lists = SI.tlmLists || { fln: 'FLN TLM' };
     const chip = (t) => `<input type="checkbox" class="btn-check" name="tlm_items[]" id="tlm_i_${esc(t.id)}" value="${esc(t.id)}"${ticked.includes(String(t.id)) ? ' checked' : ''}>`
@@ -555,6 +556,7 @@ const SRC = { ssa: 'SSA', govt: 'Govt', other: 'Other' };
 // TLM ticks as coloured groups: FLN (blue) and ECCE (orange). Older payloads have only tlm_items strings ("ECCE · name").
 const TLM_ICON = { fln: 'bi-book-half', ecce: 'bi-balloon-heart' };
 function tlmGroupsOf(c) {
+    if (SI.tlmPick === false) return []; // 08-12-2026: item list switched off, no item badges
     if (Array.isArray(c.tlm_groups)) return c.tlm_groups;
     const items = c.tlm_items || [];
     const ecce = items.filter((n) => String(n).startsWith('ECCE · ')).map((n) => String(n).slice(7));

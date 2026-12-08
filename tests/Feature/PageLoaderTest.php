@@ -10,7 +10,7 @@ class PageLoaderTest extends TestCase
     public function test_login_page_has_loader_and_network_banner(): void
     {
         $this->get(route('login'))->assertOk()
-            ->assertSee('id="si-loader"', false)->assertSee('Assam School Monitoring')
+            ->assertSee('id="si-loader"', false)->assertSee('Assam School Education')
             ->assertSee('SSA LOGO.png', false)->assertSee('id="si-net-banner"', false);
     }
 

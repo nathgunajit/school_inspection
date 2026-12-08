@@ -36,7 +36,7 @@ This document goes deeper into the form than `PROJECT_DOCUMENT.md` (section 4.4)
 | 2 | Teacher's & Student's Information | 13 numbers: students present and absent, benches, teachers by type, teachers present, trained and untrained | `inspection_answers` (`TSI_01`–`TSI_13`) | Yes. All 13 |
 | 3 | Teachers Absentee Form | One row per absent teacher: name, type, reason for leave | `inspection_absent_teachers` | No. Leave it empty if all were present; a warning shows if the numbers don't match |
 | 4 | Class Room Performance | One row per class observed: teacher, class, subject, TLM used, participation, remarks | `inspection_classroom_observations` | Yes. At least 1 row |
-| 5 | Fund Received & Expenditure | Per financial year, in lakh: received and spent for ASG, MDM, Government and Other | `inspection_fund_positions` | No (optional) |
+| 5 | ~~Fund Received & Expenditure~~ **(removed 08-12-2026)** | Per financial year, in lakh: received and spent for ASG, MDM, Government and Other | `inspection_fund_positions` | No (optional) |
 | 6 | School Governance | 24 questions (`GOVR_01`–`GOVR_24`) plus up to 3 suggestions | `inspection_answers`, `inspection_remarks` | Yes. Every visible question |
 | 7 | Photographs of School | 4 mandatory photos (School, Toilet Block, ICT/Smart Class, Classroom Transaction), extra photos, documents | `inspection_evidence`, plus files on the `private` disk | Yes. 1 photo in each of the 4 categories, all uploaded |
 | — | Review & Submit | All answers on one page, with the missing items listed | `inspections` (status, number, GPS) | Confirm tick |
@@ -207,7 +207,9 @@ Every step page has the same frame:
 
 > **Field size (20-11-2026):** every input, dropdown, number box and button uses the portal standard: **14 px text, 40 px tall** on desktop and tablet, and 16 px / 44 px on phones (no iOS zoom, easy to tap).
 
-### Step 5: Fund Received & Expenditure
+### Step 5: Fund Received & Expenditure (removed)
+> **Removed 08-12-2026** (user request "Fund Details hide in the Inspection Form and remove"): step 5 is left out by `QuestionnaireDefinition::HIDDEN_STEPS` = [5]. The form has 6 steps (keys 1, 2, 3, 4, 6, 7, shown as Step 1–6 through `steps()[n]['no']`; keys are not renumbered because answers store their step); move with `nextStep()` / `prevStep()` / `lastStep()`. Not shown in the wizard, review, report, PDF, verify page or blank form (the step after Class Room Performance starts the next blank-form page); `/step/5` is 404. Stored `inspection_fund_positions` rows are kept, unshown; pre-fill no longer copies them. `POST /inspections/{id}/funds` stays only so offline-queued saves can replay. Rating: `fund_utilisation` left the default scheme, and migration `2026_12_08_000002` made a new active version without it (`RatingService::withoutCriteria()`); older ratings keep their version. Tests: `FundStepRemovedTest`.
+
 ![Step 5](../docs/screenshots/09-step5-fund.png)
 > **Modification V9 (20-11-2026):** fund details are **optional** again. The step counts as done with no year saved, and Submit is not blocked.
 > - Amounts are formatted when the officer leaves the box: `.2` → `0.20`, `5` → `5.00`.

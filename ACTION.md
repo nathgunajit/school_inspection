@@ -4338,3 +4338,18 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - Tests: new `SchedulesModuleTest` (5); `tests/TestCase.php` turns the module on for the other tests. QueryBudget +1 (the switch read, memoized per request, on every page with the sidebar): dashboard district 17→18, dashboard admin 32→33, my schools 10→11, my inspections 10→11, area inspections 13→14.
 - Verification: `php artisan config:clear`; full `php artisan test`: 513 passed (7,602 assertions). Not checked in a browser.
 - Notes: FEATURE_NOTES (Schedules), CLAUDE.md New Modules line.
+
+## 08-12-2026 — Fund Details (step 5) removed from the inspection form
+- User request: "Fund Details hide in the Inspection Form and remove." Decisions: hide everywhere (stored fund rows kept, not shown); remove from the rating through a new scheme version.
+- `QuestionnaireDefinition`: `HIDDEN_STEPS = [5]`; `steps()` skips it and adds `no` (shown number 1–6); new `lastStep()`, `nextStep()`, `prevStep()`. Step keys NOT renumbered (answers store their step).
+- Views: `step` (fund block removed, Back / Next via prev / next, "Step n of 6"), `partials/stepper`, `review`, `show` (Fund balance tile removed), `verify`, `pdf` (fund table removed, last step by key), `blank-form` (fund tables removed; the step after Class Room Performance starts the next page), `partials/step-answers`; `partials/fund-summary` deleted. `/step/5` → 404.
+- `InspectionController::step()` no longer passes fund rows; the `funds` store / destroy endpoints are kept so offline-queued saves replay. `InspectionPrefill` no longer copies fund years (STEPS [1, 2, 6]).
+- Rating: `DefaultScheme` without `fund_utilisation`; `RatingService::withoutCriteria()`; migration `2026_12_08_000002_remove_fund_rating_criterion` (run on `schoolinspection_new`: v1 inactive, v2 active with 51 criteria, no fund). Older ratings keep their version; the calculator still knows the metric.
+- Tests: new `FundStepRemovedTest` (4); updated InspectionFlowTest, InspectionPdfContentTest, ModificationV9/V11/V12Test, StepCompletionTest. `php artisan config:clear`; full `php artisan test`: 517 passed (7,626 assertions). Not checked in a browser.
+- Docs: CLAUDE.md (questionnaire line), FEATURE_NOTES (questionnaire step 5), `Product Details/INSPECTION_FORM_DOCUMENT.md`; Word file rebuilt.
+
+## 08-12-2026 — TLM item list hidden; app renamed "Assam School Education Application"
+- User request: "TLM List hide From This Form, Add Project Title Assam School Education Application, SSA". Decisions: hide the TLM item list everywhere; rename the whole app (was "Assam School Monitoring Application" earlier today).
+- TLM: `config('inspection.tlm_items')` (`TLM_ITEMS`, default off, `.env.example`), `TlmItem::asked()`. `InspectionController` (step config `tlmPick`, no items offered; `classroomData()` needs no ticks and keeps a row's existing ones), `step.blade.php`, `wizard.js` (`renderTlm`, `tlmGroupsOf`), `partials/step-answers`, `pdf`, `blank-form` (TLM items column dropped, widths re-spread). Use of TLM / ECCE (Yes / No) and the rating unchanged; TLM Master unchanged.
+- Rename: `APP_NAME="Assam School Education Application"`, `APP_SHORT_NAME="Assam School Education"` (`.env`, `.env.example`, `config/app.php` fallbacks); DemoNoticeSeeder texts (re-seeded); tests; CLAUDE.md, FEATURE_NOTES, `Product Details/*.md`, docx builder; Word file rebuilt. The session cookie name follows APP_NAME, so users sign in again once.
+- Tests: new `TlmItemsHiddenTest` (6); `TlmItemsTest` / `TlmCategoryTest` set the list on in setUp, `InspectionPdfContentTest` / `ModificationV12Test` per test. `npm run build` OK; `php artisan config:clear`; full `php artisan test`: 523 passed (7,656 assertions). Not checked in a browser.

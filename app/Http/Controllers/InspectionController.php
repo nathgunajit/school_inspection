@@ -160,10 +160,10 @@ class InspectionController extends Controller
             'photoCategories' => MasterValue::ofType('photo_category')->get(),
             'teacherRows' => $this->teacherRows($inspection),
             'classroomRows' => $this->classroomRows($inspection),
-            'fundRows' => $this->fundRows($inspection),
-            'financialYears' => InspectionFundPosition::financialYears(),
+            // 08-12-2026: no fund rows (Fund Details step removed, QuestionnaireDefinition::HIDDEN_STEPS)
             // 28-11-2026: only the TLM items of the school's category (TlmItem::appliesTo; no category ticked = every school)
-            'tlmItems' => TlmItem::offeredFor($inspection->school?->category_id)->map->toPickArray()->all(),
+            'tlmItems' => TlmItem::asked() ? TlmItem::offeredFor($inspection->school?->category_id)->map->toPickArray()->all() : [],
+            'tlmPick' => TlmItem::asked(), // 08-12-2026: TLM item list off by default
             // 05-12-2026 (user request "School category wise display the class"): only the classes of the school's category
             'classOptions' => $classOptions = InspectionClassroomObservation::classesFor($inspection->school),
             'classCategory' => $step === 4 && count($classOptions) < count(InspectionClassroomObservation::CLASSES)
@@ -419,7 +419,9 @@ class InspectionController extends Controller
     {
         // FLN TLM: when TLM was used, tick at least one item; every active item of the school's category is offered
         // (grouped by class; 28-11-2026: TlmItem::offeredFor)
-        $offered = TlmItem::offeredFor($inspection->school()->value('category_id'))->pluck('id')->all();
+        // 08-12-2026: with the item list switched off (TlmItem::asked()) nothing is offered, so no tick is needed
+        $asked = TlmItem::asked();
+        $offered = $asked ? TlmItem::offeredFor($inspection->school()->value('category_id'))->pluck('id')->all() : [];
         // 05-12-2026 (user request): TLM / ECCE only for Class I–V; a higher class saves "No" and takes no items
         $tlmClass = InspectionClassroomObservation::tlmAllowed($request->input('class'));
         // (the wizard hides the question for those classes; an older page or a queued offline row is saved as "No" too)
@@ -442,7 +444,7 @@ class InspectionController extends Controller
             'subject' => ['required', 'string', 'min:2', 'max:100'],
             'tlm_used' => ['required', 'in:yes,no'],
             'tlm_items' => [$tlmYes && $offered ? 'required' : 'nullable', 'array'],
-            'tlm_items.*' => $tlmYes ? ['integer', Rule::in(array_merge($offered, $kept))] : ['nullable'],
+            'tlm_items.*' => $tlmYes && $asked ? ['integer', Rule::in(array_merge($offered, $kept))] : ['nullable'],
             'participation' => ['required', Rule::in(array_keys(InspectionClassroomObservation::PARTICIPATION))],
             'remarks' => ['nullable', 'string', 'max:500'],
         ], self::ROW_MESSAGES + ['class.in' => $classMsg], self::ROW_ATTRIBUTES);
@@ -455,6 +457,9 @@ class InspectionController extends Controller
         $data['tlm_used'] = $data['tlm_used'] === 'yes';
         $data['remarks'] ??= null;
         $tlm = $data['tlm_used'] ? array_values(array_unique(array_map('intval', $data['tlm_items'] ?? []))) : [];
+        if (! $asked) {
+            $tlm = $data['tlm_used'] ? $kept : []; // list switched off: a row keeps the ticks it already had
+        }
         unset($data['tlm_items']);
 
         return [$data, $tlm];

@@ -1,6 +1,5 @@
 @php
     use App\Questionnaire\QuestionnaireDefinition as QD;
-    use App\Models\InspectionFundPosition as FP;
     $s = $inspection->school;
     $photos = $inspection->evidence->where('kind', 'photo')->values();
     $docs = $inspection->evidence->where('kind', 'document');
@@ -12,13 +11,10 @@
     $totS = QD::totalStudents($answers);
     $totT = QD::totalTeachers($answers);
     $presT = $answers['TSI_09'] ?? null;
-    $funds = $inspection->fundPositions;
-    $fundBal = $funds->sum(fn ($f) => $f->balance());
     $statusTone = match ($inspection->status->value) { 'submitted' => 'ok', 'unlocked' => 'info', 'draft' => 'warn', default => 'off' };
     $counts = [
         3 => $inspection->absentTeachers->count().' absent',
         4 => $inspection->classroomObservations->count().' observed',
-        5 => $funds->count().' year(s)',
         6 => $suggestions->count().' suggestion(s)',
         7 => $photos->count().' photo(s)',
     ];
@@ -89,7 +85,7 @@
             {{-- Jump to a section --}}
             <nav class="rp-nav" aria-label="Report sections">
                 @foreach ($showSteps as $n => $st)
-                    <a href="#rp-step-{{ $n }}"><span>{{ $n }}</span>{{ $st['tab'] ?? $st['short'] }}</a>
+                    <a href="#rp-step-{{ $n }}"><span>{{ $st['no'] }}</span>{{ $st['tab'] ?? $st['short'] }}</a>
                 @endforeach
             </nav>
 
@@ -97,7 +93,7 @@
                 <section class="card rp-card rp-step rp-step-{{ $n }} mb-4" id="rp-step-{{ $n }}">
                     <div class="rp-card-head">
                         <span class="rp-card-icon"><i class="bi {{ $st['icon'] }}"></i></span>
-                        <h3><small>Step {{ $n }}</small>{{ $st['title'] }}</h3>
+                        <h3><small>Step {{ $st['no'] }}</small>{{ $st['title'] }}</h3>
                         @isset($counts[$n])<span class="rp-count">{{ $counts[$n] }}</span>@endisset
                     </div>
                     <div class="rp-card-body">
@@ -120,9 +116,6 @@
                         <div class="kpi-green"><i class="bi bi-person-workspace"></i><span>Total teachers</span><b>{{ $totT === null ? '—' : number_format($totT) }}</b><small>Present {{ $presT ?? 0 }}@if ($totT !== null) · Absent {{ max(0, $totT - (int) ($presT ?? 0)) }}@endif</small></div>
                         <div class="kpi-red"><i class="bi bi-person-x"></i><span>Absent teachers</span><b>{{ $inspection->absentTeachers->count() }}</b><small>recorded on step 3</small></div>
                         <div class="kpi-orange"><i class="bi bi-easel"></i><span>Classrooms</span><b>{{ $inspection->classroomObservations->count() }}</b><small>observed</small></div>
-                        @php $fr = $funds->sum(fn ($f) => $f->isLegacy() ? (float) $f->amount_received : $f->totalReceived()); $fe = $fr - $fundBal; $pct = $fr > 0 ? max(0, min(100, round($fe / $fr * 100))) : 0; @endphp
-                        <div class="wide rp-fund"><span>Fund balance ({{ $funds->count() }} year(s))</span><b class="{{ $fundBal < 0 ? 'text-danger' : 'text-success' }}">₹ {{ FP::lakh($fundBal) }} L</b>
-                            @if ($fr > 0)<div class="rp-bar" title="{{ $pct }}% spent"><i style="width: {{ $pct }}%"></i></div><small>₹ {{ FP::lakh($fe) }} L spent of ₹ {{ FP::lakh($fr) }} L received · {{ $pct }}%</small>@endif</div>
                         <div class="wide"><span>Required photographs</span>
                             <div class="rp-req">
                                 @foreach ($mandatory as $cat => $min)

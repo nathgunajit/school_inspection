@@ -104,7 +104,7 @@ class ModificationV9Test extends TestCase
         $this->completeWithoutOptional($i);
         $p = (new InspectionValidator($i->fresh()))->progress();
         $this->assertTrue($p['can_submit'], json_encode($p['missing']));
-        $this->assertTrue($p['steps'][5]['complete']); // no fund year: fine
+        $this->assertArrayNotHasKey(5, $p['steps']); // 08-12-2026: Fund Details removed from the form
 
         $this->post(route('inspections.submit', $i), ['confirm' => 1])->assertRedirect(route('inspections.submitted', $i));
         $answers = $i->fresh()->answerMap();

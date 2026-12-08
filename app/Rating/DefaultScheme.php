@@ -56,7 +56,8 @@ class DefaultScheme
         $rows[] = $m('absentee_authorised');
         $rows[] = $m('classroom_tlm');
         $rows[] = $m('classroom_participation');
-        $rows[] = $m('fund_utilisation');
+        // 08-12-2026: no fund_utilisation (Fund Details removed from the form); the metric stays in METRICS and
+        // RatingCalculator so ratings made with an older version still show it
 
         $rows[] = $q('governance', 'GOVR_01', ['non_conventional' => 1, 'conventional' => 0.5]);
         foreach (['GOVR_02', 'GOVR_04', 'GOVR_05', 'GOVR_06', 'GOVR_08', 'GOVR_11', 'GOVR_12', 'GOVR_14', 'GOVR_15', 'GOVR_16', 'GOVR_17', 'GOVR_18', 'GOVR_19'] as $code) {

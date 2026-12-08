@@ -25,17 +25,63 @@ class QuestionnaireDefinition
     private const YN = ['yes' => 'Yes', 'no' => 'No'];
     private const SU = ['satisfactory' => 'Satisfactory', 'unsatisfactory' => 'Unsatisfactory'];
 
+    /**
+     * 08-12-2026 (user request "Fund Details hide in the inspection form and remove"): steps left out of the form,
+     * the reports, the PDF and the blank form. Step keys are NOT renumbered (answers store their step number), so the
+     * form has a gap: use 'no' (1, 2, 3…) to show a step number and nextStep() / prevStep() / lastStep() to move.
+     * Stored fund rows (inspection_fund_positions) are kept, just not shown.
+     */
+    public const HIDDEN_STEPS = [5];
+
+    /** The steps of the form, keyed by step number, each with 'no' = its position as shown to the officer. */
     public static function steps(): array
     {
-        return [
+        static $steps;
+        if ($steps) {
+            return $steps;
+        }
+        $all = [
             1 => ['key' => 'condition', 'title' => 'Condition of the School', 'short' => 'Condition', 'tab' => 'School Condition', 'icon' => 'bi-building'],
             2 => ['key' => 'strength', 'title' => "Teacher's & Student's Information", 'short' => 'Strength', 'tab' => 'Students & Teachers', 'icon' => 'bi-people'],
             3 => ['key' => 'absentee', 'title' => 'Teachers Absentee Form', 'short' => 'Absentee', 'tab' => 'Absent Teachers', 'icon' => 'bi-person-x'],
             4 => ['key' => 'classroom', 'title' => 'Class Room Performance', 'short' => 'Classroom', 'tab' => 'Classroom Observation', 'icon' => 'bi-easel'],
-            5 => ['key' => 'fund', 'title' => 'Fund Received & Expenditure', 'short' => 'Fund', 'tab' => 'Fund Details', 'icon' => 'bi-cash-coin'],
+            5 => ['key' => 'fund', 'title' => 'Fund Received & Expenditure', 'short' => 'Fund', 'tab' => 'Fund Details', 'icon' => 'bi-cash-coin'], // hidden (HIDDEN_STEPS)
             6 => ['key' => 'governance', 'title' => 'School Governance', 'short' => 'Governance', 'tab' => 'School Governance', 'icon' => 'bi-diagram-3'],
             7 => ['key' => 'photos', 'title' => 'Photographs of School', 'short' => 'Photos', 'tab' => 'Photographs', 'icon' => 'bi-camera'],
         ];
+        $steps = [];
+        $no = 0;
+        foreach ($all as $n => $s) {
+            if (! in_array($n, self::HIDDEN_STEPS, true)) {
+                $steps[$n] = $s + ['no' => ++$no];
+            }
+        }
+
+        return $steps;
+    }
+
+    /** The last step of the form (Photographs). */
+    public static function lastStep(): int
+    {
+        return array_key_last(self::steps());
+    }
+
+    /** The step after $step, or null after the last one. */
+    public static function nextStep(int $step): ?int
+    {
+        $keys = array_keys(self::steps());
+        $i = array_search($step, $keys, true);
+
+        return $i === false ? null : ($keys[$i + 1] ?? null);
+    }
+
+    /** The step before $step, or null before the first one. */
+    public static function prevStep(int $step): ?int
+    {
+        $keys = array_keys(self::steps());
+        $i = array_search($step, $keys, true);
+
+        return $i === false || $i === 0 ? null : $keys[$i - 1];
     }
 
     /** @return array<int, array<int, array>> step => questions */

@@ -61,6 +61,12 @@ class TlmItem extends Model
         return $categoryId === null || $ids === [] || in_array($categoryId, $ids, true);
     }
 
+    /** 08-12-2026: whether the TLM item list is asked and shown at all (config inspection.tlm_items, TLM_ITEMS; off by default). */
+    public static function asked(): bool
+    {
+        return (bool) config('inspection.tlm_items');
+    }
+
     /** Active items offered on step 4 for a school category, in the step 4 order (FLN, then ECCE). */
     public static function offeredFor(?int $categoryId): \Illuminate\Support\Collection
     {

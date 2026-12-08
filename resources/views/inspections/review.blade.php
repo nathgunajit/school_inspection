@@ -5,18 +5,17 @@
     $canSubmit = $progress['can_submit'];
     $missingCount = collect($progress['missing'])->flatten(1)->count();
     $doneSteps = collect($progress['steps'])->where('complete', true)->count();
-    $totalSteps = count($steps);
+    $totalSteps = count($steps); // 08-12-2026: steps shown (Fund Details removed); the last key is lastStep()
     $photos = $inspection->evidence->where('kind', 'photo');
     $docs = $inspection->evidence->where('kind', 'document');
     $suggestions = $inspection->remarks->where('type', 'suggestion')->pluck('body')->filter()->values();
     $counts = [
         3 => V::absentLimit($answers) === 0 && $inspection->absentTeachers->isEmpty() ? 'All teachers present' : $inspection->absentTeachers->count().' absent teacher(s)',
         4 => $inspection->classroomObservations->count().' classroom record(s)',
-        5 => $inspection->fundPositions->count().' year(s) entered',
         7 => $photos->count().' photo(s)'.($docs->count() ? ' · '.$docs->count().' document(s)' : ''),
     ];
 @endphp
-<x-layouts.app title="Review & Submit" :back="route('inspections.step', [$inspection, $totalSteps])">
+<x-layouts.app title="Review & Submit" :back="route('inspections.step', [$inspection, \App\Questionnaire\QuestionnaireDefinition::lastStep()])">
     @include('inspections.partials.stepper', ['current' => 'review'])
 
     <div class="row justify-content-center">
@@ -65,13 +64,13 @@
                                 <button class="review-step-btn {{ $open ? '' : 'collapsed' }}" type="button" data-bs-toggle="collapse" data-bs-target="#rs-{{ $n }}" aria-expanded="{{ $open ? 'true' : 'false' }}">
                                     <span class="review-step-icon"><i class="bi {{ $st['complete'] ? 'bi-check-lg' : $s['icon'] }}"></i></span>
                                     <span class="min-w-0 flex-grow-1 text-start">
-                                        <span class="d-block review-step-title">{{ $n }}. {{ $s['title'] }}</span>
+                                        <span class="d-block review-step-title">{{ $s['no'] }}. {{ $s['title'] }}</span>
                                         <span class="d-block review-step-meta">{{ $counts[$n] ?? count(array_filter($questions[$n] ?? [], fn ($q) => V::isFilled($answers[$q['code']] ?? null))).' answered' }}</span>
                                     </span>
                                     <span class="review-chip {{ $st['complete'] ? 'ok' : 'warn' }}">{{ $st['complete'] ? 'Complete' : $st['pct'].'%' }}</span>
                                     <span class="review-caret"><span class="rc-text" data-show="Show" data-hide="Hide">{{ $open ? 'Hide' : 'Show' }}</span><i class="bi bi-chevron-down"></i></span>
                                 </button>
-                                <a href="{{ route('inspections.step', [$inspection, $n]) }}" class="review-edit" title="Edit step {{ $n }}" aria-label="Edit step {{ $n }}"><i class="bi bi-pencil"></i></a>
+                                <a href="{{ route('inspections.step', [$inspection, $n]) }}" class="review-edit" title="Edit step {{ $s['no'] }}" aria-label="Edit step {{ $s['no'] }}"><i class="bi bi-pencil"></i></a>
                             </div>
                             <div id="rs-{{ $n }}" class="collapse {{ $open ? 'show' : '' }}">
                                 <div class="review-step-body">

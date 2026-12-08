@@ -3,8 +3,8 @@
 Guidance for Claude Code (and developers) working in this repository.
 
 ## Project
-**Assam School Monitoring Application, Phase 1.** Inspecting officers at State, District, Block and Cluster level register themselves and are approved by a higher officer. They pick schools by UDISE code, fill a fixed six-step questionnaire, capture geo-stamped photos with the in-app camera, and submit locked reports.
-- **Name** (08-12-2026, was "School Inspection"): `config('app.name')` (`APP_NAME`, "Assam School Monitoring Application") and `config('app.short_name')` (`APP_SHORT_NAME`, "Assam School Monitoring": sidebar, top bar, loader, SMS). Never hard-code the name. Report / form titles ("SCHOOL INSPECTION REPORT / FORM") keep their wording.
+**Assam School Education Application, Phase 1.** Inspecting officers at State, District, Block and Cluster level register themselves and are approved by a higher officer. They pick schools by UDISE code, fill a fixed six-step questionnaire, capture geo-stamped photos with the in-app camera, and submit locked reports.
+- **Name** (08-12-2026, was "School Inspection", then "Assam School Monitoring Application" the same day): `config('app.name')` (`APP_NAME`, "Assam School Education Application") and `config('app.short_name')` (`APP_SHORT_NAME`, "Assam School Education": sidebar, top bar, loader, SMS). Never hard-code the name. Report / form titles ("SCHOOL INSPECTION REPORT / FORM") keep their wording.
 - Spec: `Documents/School_Inspection_PRD.docx` (v3.0). The section numbers quoted in code comments (e.g. "PRD 8.2") refer to it.
 - Paper form screenshots: `Documents/*.png`.
 - Phase 2 (review, configurable questionnaire, offline, dashboards, notifications) is **out of scope**. Don't build it, but don't block it either.
@@ -53,7 +53,7 @@ Demo officers (`DemoUserSeeder`, non-production only; password `Demo@1234` for a
 ## Where things are
 Full per-module notes (what each feature does, files, routes, settings, dates) are in **`FEATURE_NOTES.md`**. It is not loaded automatically: **read the section for the module you are changing before you change it** (search its name, route or class).
 - `app/Enums/` (UserLevel, UserStatus, InspectionStatus, EvidenceStatus); `app/Services/` (business logic); `app/Support/` (helpers); `app/Http/Controllers/{Auth,Admin,...}`, `app/Policies/`, `app/Http/Middleware/`; `config/inspection.php` (the configurable "Proposed" values, PRD 30)
-- Questionnaire: `app/Questionnaire/QuestionnaireDefinition.php` (fixed, Version 2, 7 steps; drives rendering, `InspectionValidator`, the blank form). Validation rules: `Product Details/INSPECTION_VALIDATION.md`
+- Questionnaire: `app/Questionnaire/QuestionnaireDefinition.php` (fixed, Version 2; 7 step keys, **6 shown** since 08-12-2026: step 5 Fund Details hidden by `HIDDEN_STEPS`, use `nextStep()` / `prevStep()` / `lastStep()` and `['no']`, never `$step ± 1` or `count($steps)` as the last step; drives rendering, `InspectionValidator`, the blank form). Validation rules: `Product Details/INSPECTION_VALIDATION.md`
 - Wizard / offline: `resources/js/wizard.js`, `offline-queue.js`, `camera.js`, `review.js`; pre-fill `InspectionPrefill`
 - Map View `MapController` + `map.js` / `map-common.js`; Schedules `ScheduleController` / `ScheduleService`; Rating `app/Rating/`, `RatingService`; Today's Schools `TodaySchoolsController` / `DailySchoolListService`; Holidays `HolidayCalendar`; Notices `NoticeService`; Coverage / Ranking / Network reports under `app/Services/*Report*`
 - Masters and imports: `Admin\*Controller`, `MasterImportService`, `ImportMasterFile` job; heavy downloads `App\Http\Middleware\AllowLongDownloads`, `MasterPdf`

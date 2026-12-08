@@ -132,6 +132,28 @@ class RatingService
         return $scheme;
     }
 
+    /**
+     * 08-12-2026: a NEW active version without the given criterion codes (e.g. fund_utilisation once Fund Details left
+     * the form). Weights, points and bands are kept; earlier ratings keep their version. Null when nothing to remove.
+     */
+    public function withoutCriteria(array $codes, ?User $by = null): ?RatingScheme
+    {
+        $current = RatingScheme::where('is_active', true)->latest('id')->with('criteria')->first();
+        if (! $current || $current->criteria->whereIn('code', $codes)->isEmpty()) {
+            return null;
+        }
+        $rows = $current->criteria->reject(fn ($c) => in_array($c->code, $codes, true))
+            ->map(fn ($c) => ['section' => $c->section, 'code' => $c->code, 'label' => $c->label, 'kind' => $c->kind, 'weight' => $c->weight, 'points' => $c->points])
+            ->values()->all();
+
+        return DB::transaction(function () use ($current, $rows, $codes, $by) {
+            $scheme = $this->createVersion($current->name ?: DefaultScheme::NAME, $current->bands, $rows, $by);
+            AuditLogger::log('rating_scheme_saved', $scheme, ['version' => $scheme->version, 'previous_version' => $current->version, 'removed' => array_values($codes)], $by);
+
+            return $scheme;
+        });
+    }
+
     private function createVersion(string $name, array $bands, array $criteria, ?User $by): RatingScheme
     {
         RatingScheme::where('is_active', true)->update(['is_active' => false]);

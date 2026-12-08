@@ -26,7 +26,7 @@ class StepCompletionTest extends TestCase
         return (new InspectionValidator($i->fresh()))->progress()['steps'];
     }
 
-    public function test_new_draft_shows_absentee_as_not_started_and_fund_as_optional(): void
+    public function test_new_draft_shows_absentee_as_not_started_and_has_no_fund_step(): void
     {
         $i = $this->draft();
         $p = (new InspectionValidator($i->fresh()))->progress();
@@ -35,8 +35,8 @@ class StepCompletionTest extends TestCase
         $this->assertSame(0, $p['steps'][3]['pct'], 'step 3 not started');
         $this->assertFalse($p['can_submit']);
         $this->assertSame('ABSENTEE', $p['missing'][3][0]['code']);
-        // Modification V9: fund details are optional
-        $this->assertTrue($p['steps'][5]['complete']);
+        // 08-12-2026: Fund Details (step 5) removed from the form
+        $this->assertArrayNotHasKey(5, $p['steps']);
         $this->assertArrayNotHasKey(5, $p['missing']);
     }
 
@@ -110,17 +110,18 @@ class StepCompletionTest extends TestCase
             ->assertSee('data-step4-href', false);
     }
 
-    public function test_fund_years_can_be_added_and_removed_step_5_stays_done(): void
+    public function test_fund_endpoint_still_accepts_a_replayed_year_without_a_fund_step(): void
     {
         $i = $this->draft();
         $fy = InspectionFundPosition::financialYears()[0];
         $res = $this->postJson(route('inspections.funds.store', $i), ['financial_year' => $fy, 'asg_received' => 1.5])->assertOk();
-        $this->assertTrue($res->json('progress.steps.5.complete') ?? $this->steps($i)[5]['complete']);
-        $this->assertTrue($this->steps($i)[5]['complete']);
+        $this->assertNull($res->json('progress.steps.5')); // 08-12-2026: no step 5 in the progress
+        $this->assertSame(1, $i->fundPositions()->count()); // an offline-queued save still lands
 
         $fund = $i->fundPositions()->first();
         $this->deleteJson(route('inspections.funds.destroy', [$i, $fund]))->assertOk();
-        $this->assertTrue($this->steps($i)[5]['complete']); // V9: optional
+        $this->assertSame(0, $i->fundPositions()->count());
+        $this->assertArrayNotHasKey(5, $this->steps($i));
     }
 
     public function test_stepper_shows_not_started_on_a_new_draft(): void
@@ -128,7 +129,7 @@ class StepCompletionTest extends TestCase
         $i = $this->draft();
         $html = $this->get(route('inspections.step', [$i, 1]))->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/Absent Teachers.*?Not started/s', $html);
-        $this->assertMatchesRegularExpression('/Fund Details.*?Not started/s', $html);
+        $this->assertStringNotContainsString('Fund Details', $html); // 08-12-2026: removed from the form
         $this->get(route('inspections.step', [$i, 3]))->assertOk()->assertSee('Enter the teacher numbers on step 2 first');
     }
 }

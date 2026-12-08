@@ -1,6 +1,6 @@
 # Installed Packages and Libraries: Use Cases
 
-This report lists every package and library installed in the Assam School Monitoring Application. For each one it gives the version, the licence, what it is used for and where the code uses it. Updated 25-11-2026; the previous version was dated 19-11-2026.
+This report lists every package and library installed in the Assam School Education Application. For each one it gives the version, the licence, what it is used for and where the code uses it. Updated 25-11-2026; the previous version was dated 19-11-2026.
 
 **Sources:**
 - `composer.json` / `composer.lock` and `package.json` / `package-lock.json` (installed versions)

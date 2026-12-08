@@ -14,6 +14,12 @@ use Tests\TestCase;
 /** FLN TLM master (Documents/FLN TLM list_2026-27.docx): TLM items ticked on a classroom observation. */
 class TlmItemsTest extends TestCase
 {
+    /** 08-12-2026: the TLM item list is off by default (TLM_ITEMS); these tests cover the list itself. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['inspection.tlm_items' => true]);
+    }
     private function draft(): Inspection
     {
         $officer = $this->officer(UserLevel::Cluster);

@@ -39,6 +39,7 @@ class InspectionPdfContentTest extends TestCase
 
     public function test_every_entered_value_is_printed(): void
     {
+        config(['inspection.tlm_items' => true]); // 08-12-2026: the TLM item list is off by default; this test prints the ticked items
         Carbon::setTestNow('2026-11-26 10:00:00');
         $officer = $this->officer(UserLevel::Cluster);
         $i = $this->startInspection($officer, $this->schoolIn($officer->currentJurisdiction->cluster));
@@ -102,7 +103,6 @@ class InspectionPdfContentTest extends TestCase
             'Reason for GOVR_03', 'Remarks: Mobile signal very weak',
             'Rina Kalita', 'Contractual Teacher', 'Medical Leave (ML)', 'Hospital',
             'Class IV', 'Environmental Studies', 'B. Devi', 'Not Satisfactory', 'Group work seen', $tlm->name,
-            str_replace('FY-', 'FY ', $fy1), str_replace('FY-', 'FY ', $fy2), '2.50', '1.25', '0.75', 'Year-wise summary',
             'Repair the boundary wall', 'Start a library corner',
             'Toilet Block', 'Girls toilet', '26 Nov 2026, 09:58:15 AM', '26.110000, 91.710000',
             'Total students', '44', 'Present 41 · Absent 3', 'Trained / Untrained', '2 / 2', 'Male 2 · Female 2',
@@ -110,7 +110,8 @@ class InspectionPdfContentTest extends TestCase
         ] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
-        foreach (['TSI_14', 'Total Number of Trained Teachers', 'BAS_PERSON', 'Device location'] as $hidden) {
+        // 08-12-2026: Fund Details removed from the form: stored fund years are not printed
+        foreach (['TSI_14', 'Total Number of Trained Teachers', 'BAS_PERSON', 'Device location', 'Fund Received', 'Year-wise summary', str_replace('FY-', 'FY ', $fy1)] as $hidden) {
             $this->assertStringNotContainsString($hidden, $html, $hidden);
         }
         Carbon::setTestNow();

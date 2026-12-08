@@ -125,15 +125,15 @@
         <div class="cls-summary">
             <span class="cls-sum"><i class="bi bi-easel"></i><b>{{ $obs->count() }}</b> observed</span>
             <span class="cls-sum ok"><i class="bi bi-check2-circle"></i><b>{{ $obs->where('tlm_used', true)->count() }}</b> using TLM</span>
-            <span class="cls-sum is-fln"><i class="bi bi-book-half"></i><b>{{ $grpCount('fln') }}</b> FLN items</span>
-            <span class="cls-sum is-ecce"><i class="bi bi-balloon-heart"></i><b>{{ $grpCount('ecce') }}</b> ECCE items</span>
+            @if (\App\Models\TlmItem::asked())<span class="cls-sum is-fln"><i class="bi bi-book-half"></i><b>{{ $grpCount('fln') }}</b> FLN items</span>
+            <span class="cls-sum is-ecce"><i class="bi bi-balloon-heart"></i><b>{{ $grpCount('ecce') }}</b> ECCE items</span>@endif
             <span class="cls-sum ok"><i class="bi bi-emoji-smile"></i><b>{{ $obs->where('participation', 'satisfactory')->count() }}</b> satisfactory</span>
         </div>
         <div class="rv-table-wrap">
             <table class="rv-table rv-cls">
                 <thead><tr><th>Sl.</th><th>Class</th><th>Subject &amp; teacher</th><th>Use of TLM / ECCE</th><th>Participation</th><th>Remarks</th></tr></thead>
                 @foreach ($obs as $i => $c)
-                    @php $ca = $c->toClientArray(); $groups = $ca['tlm_groups']; @endphp
+                    @php $ca = $c->toClientArray(); $groups = \App\Models\TlmItem::asked() ? $ca['tlm_groups'] : []; /* 08-12-2026: item list off by default */ @endphp
                     <tbody class="rv-cls-rec">
                     <tr>
                         <td class="rv-sl">{{ $i + 1 }}</td>
@@ -171,8 +171,6 @@
     @else
         <div class="review-line text-danger"><i class="bi bi-exclamation-circle"></i>At least one classroom record is needed.</div>
     @endif
-@elseif ($n === 5)
-    @include('inspections.partials.fund-summary', ['funds' => $inspection->fundPositions])
 @elseif ($n === 6 && $suggestions->isNotEmpty())
     <div class="review-sub-title">Suggestions</div>
     @foreach ($suggestions as $i => $sg)

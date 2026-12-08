@@ -199,7 +199,7 @@
 </table>
 
 @foreach ($steps as $n => $st)
-    @continue($n === count($steps))
+    @continue($n === array_key_last($steps)) {{-- 08-12-2026: keys have a gap (Fund Details removed) --}}
     @php
         $sec++;
         $qs = collect($questions[$n])->reject(fn ($q) => str_starts_with($q['code'], 'BAS_') || $q['code'] === 'ABS_00')
@@ -208,7 +208,7 @@
                 ? in_array($q['code'], QD::shownBreakdownCodes($answers), true) : V::visible($q, $answers))->values();
         $count = match ($n) {
             3 => $inspection->absentTeachers->count().' absent', 4 => $inspection->classroomObservations->count().' observed',
-            5 => $inspection->fundPositions->count().' year(s)', default => '',
+            default => '',
         };
     @endphp
     @php
@@ -268,7 +268,7 @@
         @if ($inspection->classroomObservations->isNotEmpty())
             <table class="dt cls"><thead><tr><th class="sl">Sl.</th><th style="width:13%">Class</th><th style="width:29%">Subject &amp; teacher</th><th style="width:14%">Use of TLM / ECCE</th><th style="width:18%">Participation</th><th style="width:19%">Remarks</th></tr></thead>
                 @foreach ($inspection->classroomObservations as $i => $c)
-                    @php $groups = $c->tlmGroups(); $z = $i % 2 ? 'z' : ''; @endphp
+                    @php $groups = \App\Models\TlmItem::asked() ? $c->tlmGroups() : []; /* 08-12-2026 */ $z = $i % 2 ? 'z' : ''; @endphp
                     <tr class="{{ $z }} {{ $groups ? 'main' : '' }}"><td class="sl">{{ $i + 1 }}</td>
                         <td><b>{{ \App\Models\InspectionClassroomObservation::CLASSES[$c->class] ?? $c->class }}</b></td>
                         <td><b>{{ $c->subject }}</b><div class="small">{{ $c->teacher_name }}</div></td>
@@ -282,40 +282,6 @@
                 @endforeach
             </table>
         @else <div class="note">No classroom records.</div> @endif
-    @endif
-    @if ($n === 5)
-        @php
-            $FP = \App\Models\InspectionFundPosition::class;
-            $fundRows = $inspection->fundPositions->sortByDesc('financial_year')->values();
-            $rec = fn ($f) => $f->isLegacy() ? (float) $f->amount_received : $f->totalReceived();
-            $exp = fn ($f) => $f->isLegacy() ? (float) $f->amount_utilised : $f->totalExpenditure();
-        @endphp
-        @forelse ($fundRows as $fi => $f)
-            <div class="{{ $fi ? 'keep' : '' }}"><div class="fy">{{ str_replace('FY-', 'FY ', $f->financial_year) }} <span>· amounts in Rs lakh</span></div>
-            <table class="dt"><thead><tr><th style="width:43%">Fund head</th><th class="r" style="width:19%">Received</th><th class="r" style="width:19%">Expenditure</th><th class="r" style="width:19%">Balance</th></tr></thead>
-                @if ($f->isLegacy())
-                    <tr><td>{{ $f->category?->label ?? 'Fund' }}</td><td class="r">{{ $FP::lakh((float) $f->amount_received) }}</td><td class="r">{{ $FP::lakh((float) $f->amount_utilised) }}</td><td class="r"><b>{{ $FP::lakh($f->balance()) }}</b></td></tr>
-                @else
-                    @foreach ($FP::HEADS as $key => [$label, $rc, $ec])
-                        <tr><td>{{ $label }}</td><td class="r">{{ $FP::lakh((float) $f->$rc) }}</td><td class="r">{{ $FP::lakh((float) $f->$ec) }}</td><td class="r"><b>{{ $FP::lakh($f->balance($key)) }}</b></td></tr>
-                    @endforeach
-                    <tr class="tot"><td>Total</td><td class="r">{{ $FP::lakh($rec($f)) }}</td><td class="r">{{ $FP::lakh($exp($f)) }}</td><td class="r">{{ $FP::lakh($f->balance()) }}</td></tr>
-                @endif
-            </table></div>
-        @empty
-            <div class="note">No fund details entered.</div>
-        @endforelse
-        @if ($open)</div>@php $open = false; @endphp @endif
-        @if ($fundRows->count() > 1)
-            @php $gr = $fundRows->sum($rec); $ge = $fundRows->sum($exp); @endphp
-            <div class="keep"><div class="fy">Year-wise summary <span>· Rs lakh</span></div>
-            <table class="dt"><thead><tr><th style="width:43%">Financial year</th><th class="r" style="width:19%">Received</th><th class="r" style="width:19%">Expenditure</th><th class="r" style="width:19%">Balance</th></tr></thead>
-                @foreach ($fundRows as $f)
-                    <tr><td>{{ str_replace('FY-', 'FY ', $f->financial_year) }}</td><td class="r">{{ $FP::lakh($rec($f)) }}</td><td class="r">{{ $FP::lakh($exp($f)) }}</td><td class="r">{{ $FP::lakh($f->balance()) }}</td></tr>
-                @endforeach
-                <tr class="tot"><td>All years</td><td class="r">{{ $FP::lakh($gr) }}</td><td class="r">{{ $FP::lakh($ge) }}</td><td class="r">{{ $FP::lakh($gr - $ge) }}</td></tr>
-            </table></div>
-        @endif
     @endif
     @if ($n === 6)
         @php $sug = $inspection->remarks->where('type', 'suggestion')->values(); @endphp

@@ -151,8 +151,8 @@
 
 @foreach ($steps as $n => $meta)
     @php $sec++; $qs = $questions[$n] ?? []; @endphp
-    {{-- Class Room Performance always starts a page and fills it; Fund starts the next one --}}
-    <table class="h {{ in_array($n, [4, 5], true) ? 'newpage' : '' }}"><tr><td class="n">{{ $sec }}</td><td class="t">{{ $meta['title'] }}</td></tr></table>
+    {{-- Class Room Performance always starts a page and fills it; the step after it (Governance since 08-12-2026, Fund Details removed) starts the next one --}}
+    <table class="h {{ in_array($n, [4, \App\Questionnaire\QuestionnaireDefinition::nextStep(4)], true) ? 'newpage' : '' }}"><tr><td class="n">{{ $sec }}</td><td class="t">{{ $meta['title'] }}</td></tr></table>
     @if ($note($n))<div class="note">{{ $note($n) }}</div>@endif
 
     @if ($n === 3)
@@ -170,28 +170,21 @@
             @foreach (AT::REASONS as $code => $label)<b>{{ $code }}</b> {{ trim(preg_replace('/\s*\([^)]*\)\s*$/', '', $label)) }}@if (! $loop->last) · @endif @endforeach</div>
     @elseif ($n === 4)
         <table class="dt cls">
-            <thead><tr><th class="c" style="width:6%">Sl.</th><th style="width:21%">Name of the teacher</th><th class="c" style="width:8%">Class</th><th style="width:14%">Subject</th>
-                <th style="width:12%">Use of TLM / ECCE<br><small>(Class 1–5 only)</small></th><th style="width:20%">TLM items used</th><th style="width:19%">Participation</th></tr></thead>
+            <thead><tr><th class="c" style="width:6%">Sl.</th>@php $tlmCol = \App\Models\TlmItem::asked(); @endphp{{-- 08-12-2026: TLM items column only when the item list is asked --}}<th style="width:{{ $tlmCol ? 21 : 33 }}%">Name of the teacher</th><th class="c" style="width:8%">Class</th><th style="width:{{ $tlmCol ? 14 : 22 }}%">Subject</th>
+                <th style="width:12%">Use of TLM / ECCE<br><small>(Class 1–5 only)</small></th>@if ($tlmCol)<th style="width:20%">TLM items used</th>@endif<th style="width:19%">Participation</th></tr></thead>
             <tbody>
             @for ($r = 1; $r <= $classRows; $r++)
                 <tr><td class="sl" rowspan="2">{{ $r }}</td><td></td><td></td><td></td>
                     <td>@include('inspections.partials.blank-opts', ['opts' => ['Yes', 'No'], 'vertical' => true])</td>
-                    <td><div class="wl">FLN:</div><div class="wl ecce">ECCE:</div></td>
+                    @if ($tlmCol)<td><div class="wl">FLN:</div><div class="wl ecce">ECCE:</div></td>@endif
                     <td>@include('inspections.partials.blank-opts', ['opts' => CO::PARTICIPATION, 'vertical' => true])</td></tr>
-                <tr class="rm"><td colspan="6"><b>Remarks:</b></td></tr>
+                <tr class="rm"><td colspan="{{ $tlmCol ? 6 : 5 }}"><b>Remarks:</b></td></tr>
             @endfor
             </tbody>
         </table>
         {{-- 05-12-2026 (user request): the classes of the school's category --}}
-        <div class="legend"><b>Classes:</b> {{ implode(', ', array_keys(CO::classesFor($school))) }} · FLN and ECCE TLM item names are listed in the app (step 4, “Which TLM was used?”).</div>
-    @elseif ($n === 5)
-        @for ($y = 1; $y <= 2; $y++)
-            <table class="dt" style="margin-bottom:3mm">
-                <thead><tr><th style="width:34%">Financial year: ____________</th><th class="c" style="width:22%">Received (₹ L)</th><th class="c" style="width:22%">Expenditure (₹ L)</th><th class="c" style="width:22%">Balance (₹ L)</th></tr></thead>
-                <tbody>@foreach (FP::HEADS as $k => $h)<tr><td>{{ FP::SHORT[$k] }}</td><td></td><td></td><td></td></tr>@endforeach</tbody>
-            </table>
-        @endfor
-    @elseif ($n === count($steps))
+        <div class="legend"><b>Classes:</b> {{ implode(', ', array_keys(CO::classesFor($school))) }}@if ($tlmCol) · FLN and ECCE TLM item names are listed in the app (step 4, “Which TLM was used?”).@endif</div>
+    @elseif ($n === array_key_last($steps)) {{-- 08-12-2026: keys have a gap (Fund Details removed) --}}
         @include('inspections.partials.blank-opts', ['opts' => $photoLabels, 'vertical' => true])
     @endif
 

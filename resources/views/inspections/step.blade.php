@@ -1,10 +1,12 @@
 @php
     use App\Models\InspectionAbsentTeacher as AT;
     use App\Models\InspectionClassroomObservation as CO;
-    use App\Models\InspectionFundPosition as FP;
 
     $meta = $steps[$step];
-    $lastStep = count($steps);
+    // 08-12-2026: step keys have a gap (Fund Details, step 5, removed): move with prev / next, show 'no'
+    $lastStep = \App\Questionnaire\QuestionnaireDefinition::lastStep();
+    $prevStep = \App\Questionnaire\QuestionnaireDefinition::prevStep($step);
+    $nextStep = \App\Questionnaire\QuestionnaireDefinition::nextStep($step);
     $mandatory = config('inspection.mandatory_photos');
     $catLabels = $photoCategories->pluck('label', 'code');
     $warnings = $progress['warnings'][$step] ?? [];
@@ -26,10 +28,10 @@
         'answers' => (object) $answers,
         'evidence' => $inspection->evidence->map->toClientArray()->values(),
         'teachers' => $teacherRows,
-        'classrooms' => $classroomRows,
-        'funds' => $fundRows,
+        'classrooms' => $classroomRows,
         'absentLimit' => $absentLimit ?? null,
         'tlmItems' => $tlmItems ?? [],
+        'tlmPick' => $tlmPick ?? false, // 08-12-2026: the FLN / ECCE item list (TlmItem::asked())
         'tlmClasses' => \App\Models\InspectionClassroomObservation::CLASSES,
         'tlmClasses5' => \App\Models\InspectionClassroomObservation::TLM_CLASSES, // 05-12-2026: TLM / ECCE only for Class I–V
         'tlmLists' => \App\Models\TlmItem::LISTS, // Modification V10: FLN and ECCE shown as two blocks
@@ -53,7 +55,7 @@
                 <div class="wizard-head">
                     <span class="step-icon"><i class="bi {{ $meta['icon'] }}"></i></span>
                     <div class="min-w-0 flex-grow-1">
-                        <div class="wizard-kicker">Step {{ $step }} of {{ $lastStep }}</div>
+                        <div class="wizard-kicker">Step {{ $meta['no'] }} of {{ count($steps) }}</div>
                         <h2 class="wizard-title">{{ $meta['title'] }}</h2>
                         <p class="wizard-intro">{{ $intro[$step] ?? '' }}</p>
                     </div>
@@ -254,81 +256,6 @@
                         </form>
                     @endif
 
-                    {{-- ============ STEP 5: Fund received by year ============ --}}
-                    @if ($step === 5)
-                        <form id="fund-form" class="fund-form" data-url="{{ route('inspections.funds.store', $inspection) }}" novalidate>
-                            <div class="fund-step"><span class="fund-step-no">1</span><span>Choose the financial year</span></div>
-                            <div class="fy-chips" role="radiogroup" aria-label="Financial year" data-field="financial_year">
-                                @foreach ($financialYears as $fy)
-                                    <input type="radio" name="financial_year" id="fy_{{ $fy }}" value="{{ $fy }}">
-                                    <label for="fy_{{ $fy }}" data-fy="{{ $fy }}"><span>{{ str_replace('FY-', '', $fy) }}</span><i class="bi bi-check-circle-fill" title="Saved"></i></label>
-                                @endforeach
-                            </div>
-
-                            <div class="fund-step"><span class="fund-step-no">2</span><span>Enter the amounts <small>in lakh · e.g. 1.25 = ₹1,25,000 · leave blank if nil</small></span></div>
-                            <div id="fund-empty-hint" class="fund-hint"><i class="bi bi-hand-index-thumb"></i>Select a year above to enter its amounts.</div>
-                            <fieldset id="fund-amounts" class="d-none" disabled>
-                                <div class="fund-table">
-                                    <div class="fund-row fund-row-head" aria-hidden="true"><span>Fund head</span><span>Received</span><span>Expenditure</span><span>Balance</span></div>
-                                    @foreach (FP::SOURCES as $src => [$srcLabel, $srcIcon, $srcHeads])
-                                        <div class="fund-src src-{{ $src }}"><span class="fund-src-icon"><i class="bi {{ $srcIcon }}"></i></span>{{ $srcLabel }}</div>
-                                        @foreach ($srcHeads as $key)
-                                            @php [$headLabel, $rc, $ec] = FP::HEADS[$key]; @endphp
-                                            <div class="fund-row src-{{ $src }}" data-head="{{ $key }}">
-                                                <span class="fund-head">{{ FP::SHORT[$key] }}</span>
-                                                @foreach ([[$rc, 'Received'], [$ec, 'Expenditure']] as [$col, $what])
-                                                    <div class="fund-cell">
-                                                        <label class="fund-cell-lbl" for="f_{{ $col }}">{{ $what }}</label>
-                                                        <div class="fund-input"><input id="f_{{ $col }}" name="{{ $col }}" type="number" min="0" max="99999" step="0.01" inputmode="decimal" placeholder="0.00"
-                                                            class="form-control" data-label="{{ $headLabel }} {{ strtolower($what) }}"><span>L</span></div>
-                                                    </div>
-                                                @endforeach
-                                                <span class="fund-bal"><span class="fund-cell-lbl">Balance</span><span class="fund-amt">₹ <span data-bal>0.00</span> <em>L</em></span></span>
-                                            </div>
-                                        @endforeach
-                                    @endforeach
-                                    <div class="fund-row fund-row-total">
-                                        <span class="fund-head">Total (₹ lakh)</span>
-                                        <span><span class="fund-cell-lbl">Received</span><span data-total="r">0.00</span></span>
-                                        <span><span class="fund-cell-lbl">Expenditure</span><span data-total="e">0.00</span></span>
-                                        <span><span class="fund-cell-lbl">Balance</span><span data-total="b">0.00</span></span>
-                                    </div>
-                                </div>
-                                {{-- Balance summary for the selected year (display only) --}}
-                                <div class="fund-balance-card" id="fund-balance-card" aria-live="polite">
-                                    <div class="fbc-year"><i class="bi bi-calendar3"></i><span>Balance for <b data-fbc-year>FY</b></span></div>
-                                    <div class="fbc-figs">
-                                        <div><small>Received</small><span>₹ <b data-fbc="r">0.00</b> L</span></div>
-                                        <div><small>Expenditure</small><span>₹ <b data-fbc="e">0.00</b> L</span></div>
-                                        <div class="fbc-bal"><small>Balance</small><span>₹ <b data-fbc="b">0.00</b> L</span></div>
-                                    </div>
-                                </div>
-                                <div id="fund-warn" class="fund-warn d-none"><i class="bi bi-exclamation-triangle"></i><span></span></div>
-                                <div class="form-error d-none" data-form-error></div>
-                                <div class="fund-actions">
-                                    <button type="button" class="btn btn-light" data-fund-clear><i class="bi bi-eraser"></i>Clear</button>
-                                    <button class="btn btn-primary" id="fund-save"><i class="bi bi-check2"></i><span>Save year</span></button>
-                                </div>
-                            </fieldset>
-                        </form>
-
-                        <div class="rs-head mt-4">
-                            <div class="q-group"><span class="q-group-icon"><i class="bi bi-cash-coin"></i></span><span>Saved years</span></div>
-                            <span class="rs-count" data-count="funds">0</span>
-                        </div>
-                        <div id="fund-list" class="rs-list"></div>
-
-                        {{-- Year-wise summary of every saved year (tap a row to open that year) --}}
-                        <div id="fund-years" class="fund-years d-none">
-                            <div class="q-group"><span class="q-group-icon"><i class="bi bi-table"></i></span><span>Year-wise summary <span class="text-secondary fw-normal text-lowercase">(₹ lakh)</span></span></div>
-                            <div class="fy-table" role="table" aria-label="Year-wise fund summary">
-                                <div class="fy-tr fy-th" role="row"><span role="columnheader">Financial year</span><span role="columnheader">Received</span><span role="columnheader">Expenditure</span><span role="columnheader">Balance</span></div>
-                                <div data-fy-rows></div>
-                                <div class="fy-tr fy-tfoot" role="row"><span role="cell">All years</span><span role="cell" data-fy-total="r"></span><span role="cell" data-fy-total="e"></span><span role="cell" data-fy-total="b"></span></div>
-                            </div>
-                        </div>
-                    @endif
-
                     {{-- ============ STEP 6: suggestions after governance questions ============ --}}
                     @if ($step === 6)
                         <div class="q-group"><span class="q-group-icon"><i class="bi bi-lightbulb"></i></span><span>Suggestions <span class="text-secondary fw-normal text-lowercase">(optional · up to {{ config('inspection.max_suggestions') }})</span></span></div>
@@ -392,15 +319,15 @@
             </div>
 
             <div class="action-bar">
-                @if ($step > 1)
-                    <a href="{{ route('inspections.step', [$inspection, $step - 1]) }}" class="btn btn-light action-back"><i class="bi bi-arrow-left"></i><span class="d-none d-sm-inline">Back</span></a>
+                @if ($prevStep)
+                    <a href="{{ route('inspections.step', [$inspection, $prevStep]) }}" class="btn btn-light action-back"><i class="bi bi-arrow-left"></i><span class="d-none d-sm-inline">Back</span></a>
                 @endif
                 <div class="action-status">
                     @php $left = count($progress['missing'][$step] ?? []); @endphp
                     <span id="step-missing" class="{{ $left ? '' : 'is-done' }}">{{ $left ? $left.' left in this step' : 'Step complete' }}</span>
                 </div>
-                @if ($step < $lastStep)
-                    <a href="{{ route('inspections.step', [$inspection, $step + 1]) }}" class="btn btn-primary action-next" data-next
+                @if ($nextStep)
+                    <a href="{{ route('inspections.step', [$inspection, $nextStep]) }}" class="btn btn-primary action-next" data-next
                        @if ($step === 2) data-step3-href="{{ route('inspections.step', [$inspection, 3]) }}" data-step4-href="{{ route('inspections.step', [$inspection, 4]) }}" @endif>Next<i class="bi bi-arrow-right"></i></a>
                 @else
                     <a href="{{ route('inspections.review', $inspection) }}" class="btn btn-primary action-next" data-next><i class="bi bi-flag"></i>Review</a>

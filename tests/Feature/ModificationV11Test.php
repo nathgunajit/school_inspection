@@ -83,10 +83,12 @@ class ModificationV11Test extends TestCase
         $this->assertStringContainsString('rotate(-45deg)', $html);
         $absent = substr($html, strpos($html, 'Teachers Absentee'), strpos($html, 'Class Room Performance') - strpos($html, 'Teachers Absentee'));
         $this->assertSame(12, substr_count($absent, '<td class="sl">'));
-        // Class Room Performance is one page of its own: 7 observation rows, and Fund starts the next page
-        $class = substr($html, strpos($html, 'Class Room Performance'), strpos($html, 'Fund Received') - strpos($html, 'Class Room Performance'));
+        // Class Room Performance is one page of its own: 7 observation rows, and the next step starts the next page
+        // (08-12-2026: Fund Details removed, so School Governance follows)
+        $class = substr($html, strpos($html, 'Class Room Performance'), strpos($html, 'School Governance') - strpos($html, 'Class Room Performance'));
         $this->assertSame(7, substr_count($class, '<td class="sl" rowspan="2">'));
-        $this->assertMatchesRegularExpression('/<table class="h newpage"><tr><td class="n">\d+<\/td><td class="t">Fund Received/', $html);
+        $this->assertMatchesRegularExpression('/<table class="h newpage"><tr><td class="n">\d+<\/td><td class="t">School Governance/', $html);
+        $this->assertStringNotContainsString('Fund Received', $html);
     }
 
     public function test_network_issue_and_its_remark_are_optional_and_listed_for_the_area(): void
@@ -205,7 +207,7 @@ class ModificationV11Test extends TestCase
         $this->assertSame(0, $next->absentTeachers()->count());
         $this->assertSame(0, $next->classroomObservations()->count());
         $this->assertSame(0, $next->evidence()->count());
-        $this->assertSame(1, $next->fundPositions()->count());
+        $this->assertSame(0, $next->fundPositions()->count()); // 08-12-2026: fund years are no longer copied (Fund Details removed)
         $this->assertDatabaseHas('audit_logs', ['action' => 'inspection_prefilled', 'auditable_id' => $next->id]);
         $this->assertSame('pucca', $first->fresh()->answerMap()['CND_01']); // source untouched
 

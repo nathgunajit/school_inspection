@@ -12,6 +12,12 @@ use Tests\TestCase;
 /** 28-11-2026: TLM (FLN / ECCE) items belong to school categories; step 4 offers only the items of the school's category. */
 class TlmCategoryTest extends TestCase
 {
+    /** 08-12-2026: the TLM item list is off by default (TLM_ITEMS); these tests cover the list itself. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['inspection.tlm_items' => true]);
+    }
     private function cat(string $code): int
     {
         return (int) MasterValue::where('type', 'category')->where('code', $code)->value('id');

@@ -350,14 +350,15 @@ class InspectionFlowTest extends TestCase
         $other = $this->startInspection($this->officer(UserLevel::Cluster, $oc), $this->schoolIn($oc));
         $this->putJson(route('inspections.classrooms.update', [$other, $c]), ['teacher_name' => 'X Y', 'class' => 'I', 'subject' => 'Maths', 'tlm_used' => 'yes', 'participation' => 'satisfactory'])->assertNotFound();
         $this->assertSame('Science', $c->fresh()->subject);
-        $this->actingAs($officer)->get(route('inspections.step', [$i, 5]))->assertOk()->assertSee('Samagra Shiksha (SSA)')->assertSee('fund-src src-govt', false);
+        // 08-12-2026: Fund Details (step 5) removed from the form
+        $this->actingAs($officer)->get(route('inspections.step', [$i, 5]))->assertNotFound();
 
         // Review page: status, missing items with direct links, answers per step
         $this->get(route('inspections.review', $i))->assertOk()
             ->assertSee('still to complete')->assertSee('Your answers')->assertSee('B. Devi')->assertSee('Fix');
     }
 
-    public function test_review_page_shows_answer_pills_totals_funds_and_photo_gallery(): void
+    public function test_review_page_shows_answer_pills_totals_and_photo_gallery_but_no_funds(): void
     {
         $officer = $this->officer(UserLevel::Cluster);
         $i = $this->startInspection($officer, $this->schoolIn($officer->currentJurisdiction->cluster));
@@ -373,8 +374,7 @@ class InspectionFlowTest extends TestCase
             ->assertSee('ans-pill tone-good', false)                 // Yes answers as green pills
             ->assertSee('Total students')->assertSee('135')          // 120 + 15
             ->assertSee('Total teachers')->assertSee('Teachers absent today') // 23-11-2026: absent tile after the totals
-            ->assertSee('1,234.50')                                  // Indian-format lakh
-            ->assertSee('All 2 years')->assertSee('−1.00')           // grand total row, negative balance
+            ->assertDontSee('1,234.50')->assertDontSee('All 2 years') // 08-12-2026: stored fund rows are not shown
             ->assertSee('rv-photo', false)->assertSee('Required · done')
             ->assertSee(route('evidence.show', InspectionEvidence::first()), false);
     }
@@ -386,8 +386,9 @@ class InspectionFlowTest extends TestCase
         $this->get(route('inspections.step', [$i, 2]))->assertOk()
             ->assertSee('data-auto-total="students"', false)->assertSee('data-auto-total="teachers"', false)
             ->assertSee('Present + Absent')
-            // step tabs: full names for all 7 steps + review, with a status line
-            ->assertSeeInOrder(['School Condition', 'Students & Teachers', 'Absent Teachers', 'Classroom Observation', 'Fund Details', 'School Governance', 'Photographs', 'Review & Submit'])
+            // step tabs: full names for the 6 steps (08-12-2026: no Fund Details) + review, with a status line
+            ->assertSeeInOrder(['School Condition', 'Students & Teachers', 'Absent Teachers', 'Classroom Observation', 'School Governance', 'Photographs', 'Review & Submit'])
+            ->assertDontSee('Fund Details')->assertSee('Step 2 of 6')
             ->assertSee('You are here')->assertSee('Not started')->assertSee('steps done');
 
         $this->assertNull(Q::totalStudents(['TSI_01' => 10]));
@@ -395,7 +396,7 @@ class InspectionFlowTest extends TestCase
         $this->assertSame(57, Q::totalStudents(['TSI_01' => '50', 'TSI_02' => 7]));
     }
 
-    public function test_fund_years_are_kept_separately_and_shown_year_wise(): void
+    public function test_fund_endpoint_still_saves_years_for_offline_replay_but_nothing_shows_them(): void
     {
         $officer = $this->officer(UserLevel::Cluster);
         $i = $this->startInspection($officer, $this->schoolIn($officer->currentJurisdiction->cluster));
@@ -406,9 +407,9 @@ class InspectionFlowTest extends TestCase
         $this->postJson(route('inspections.funds.store', $i), ['financial_year' => $y2, 'mdm_received' => 2])->assertOk()->assertJsonCount(2, 'funds');
         $this->assertSame(5.0, (float) $i->fundPositions()->where('financial_year', $y1)->value('asg_received'));
 
-        $this->get(route('inspections.step', [$i, 5]))->assertOk()
-            ->assertSee('id="fund-balance-card"', false)->assertSee('Year-wise summary')->assertSee('data-fy-rows', false);
-        $this->get(route('inspections.show', $i))->assertOk()->assertSee('All 2 years')->assertSee('₹ 5.00');
+        // 08-12-2026: Fund Details removed: no step 5 page, no fund tile or section on the report
+        $this->get(route('inspections.step', [$i, 5]))->assertNotFound();
+        $this->get(route('inspections.show', $i))->assertOk()->assertDontSee('Fund balance')->assertDontSee('All 2 years')->assertDontSee('Fund Received');
     }
 
     public function test_subject_suggestions_from_master_and_free_text_still_allowed(): void

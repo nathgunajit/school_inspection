@@ -1,4 +1,4 @@
-# Assam School Monitoring Application: project document
+# Assam School Education Application: project document
 
 Modification of the Application V5, Step 1, updated for the New Modules (Map View, Scheduling, Rating) for **Modification V6** (security, login monitoring, district KML, my location and road route, school rating, rating report) and for **Modification V7** (registration form changes and the rating card) and **Modification V8** (map popups and colour key, rating report design, PDF without device location, daily login report), and since then V9–V14 (latest 25-11-2026, section 14). This document covers the database schema and the functional flow, for developers and for users. Phase 1. Date: 19-11-2026, updated 25-11-2026.
 

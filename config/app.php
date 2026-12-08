@@ -13,10 +13,10 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Assam School Monitoring Application'),
+    'name' => env('APP_NAME', 'Assam School Education Application'),
 
     // 08-12-2026: short form of the name for narrow places (sidebar, top bar, page loader, SMS)
-    'short_name' => env('APP_SHORT_NAME', 'Assam School Monitoring'),
+    'short_name' => env('APP_SHORT_NAME', 'Assam School Education'),
 
     /*
     |--------------------------------------------------------------------------
