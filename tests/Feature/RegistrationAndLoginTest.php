@@ -141,6 +141,7 @@ class RegistrationAndLoginTest extends TestCase
         User::factory()->status(UserStatus::Pending)->create(['name' => 'Demo Pending Officer', 'mobile' => '9000000041']);
 
         $this->get(route('login'))->assertOk()
+            ->assertSee('Welcome to Assam School Monitoring Application')
             ->assertSee('Demo accounts')->assertSee('Demo Active Officer')->assertDontSee('Demo Pending Officer');
 
         config(['inspection.demo_logins' => false]);
@@ -149,6 +150,18 @@ class RegistrationAndLoginTest extends TestCase
         config(['inspection.demo_logins' => true]);
         $this->app['env'] = 'production';
         $this->get(route('login'))->assertOk()->assertDontSee('Demo Active Officer');
+    }
+
+    public function test_login_page_lists_at_most_three_demo_accounts_per_level(): void
+    {
+        foreach (['Cluster One', 'Cluster Two', 'Cluster Three', 'Cluster Four'] as $i => $name) {
+            User::factory()->create(['name' => $name, 'mobile' => '900000003'.($i + 1), 'level' => UserLevel::Cluster, 'status' => UserStatus::Active]);
+        }
+        User::factory()->create(['name' => 'Block One', 'mobile' => '9000000021', 'level' => UserLevel::Block, 'status' => UserStatus::Active]);
+
+        $this->get(route('login'))->assertOk()
+            ->assertSee('Cluster One')->assertSee('Cluster Two')->assertSee('Cluster Three')
+            ->assertDontSee('Cluster Four')->assertSee('Block One');
     }
 
     public function test_pending_user_cannot_log_in(): void

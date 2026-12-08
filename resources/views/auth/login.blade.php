@@ -3,7 +3,7 @@
         <div class="row align-items-center g-3">
             <div class="col-lg-7">
                 <span class="reg-badge"><i class="bi bi-shield-check"></i>Inspecting Officer Login</span>
-                <h1 class="reg-hero-title">Welcome to School Inspection</h1>
+                <h1 class="reg-hero-title">Welcome to {{ config('app.name') }}</h1>
                 <p class="reg-hero-sub mb-0">Sign in to inspect schools, record findings with geo-stamped photographs and submit reports for your jurisdiction.</p>
             </div>
             <div class="col-lg-5 d-none d-lg-block">

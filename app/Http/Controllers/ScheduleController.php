@@ -10,13 +10,26 @@ use App\Models\User;
 use App\Services\DistrictBoundaryService;
 use App\Services\JurisdictionService;
 use App\Services\ScheduleService;
+use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Carbon;
 
 /** Map-based inspection scheduling (New Module 2): calendar, planner, approvals and the plan page. */
-class ScheduleController extends Controller
+class ScheduleController extends Controller implements HasMiddleware
 {
     public function __construct(private ScheduleService $schedules, private JurisdictionService $j) {}
+
+    /** 08-12-2026: while the State Admin keeps the module off (the default), every page is a 404 for everyone. */
+    public static function middleware(): array
+    {
+        return [new Middleware(function (Request $request, Closure $next) {
+            abort_unless(\App\Models\InspectionStartSetting::schedulesOn(), 404);
+
+            return $next($request);
+        })];
+    }
 
     /** Day, week or month calendar of the plans the user may see. */
     public function index(Request $request)

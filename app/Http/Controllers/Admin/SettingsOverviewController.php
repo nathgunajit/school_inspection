@@ -9,8 +9,11 @@ use App\Models\Holiday;
 use App\Models\InspectionStartSetting;
 use App\Models\RatingScheme;
 use App\Models\SchoolDisplaySetting;
+use App\Services\AuditLogger;
 use App\Services\TestDataCleaner;
 use App\Support\StartRadius;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * 03-12-2026: Admin Settings → Settings Overview (State Admin). One card per settings page: what it controls in plain
@@ -77,6 +80,21 @@ class SettingsOverviewController extends Controller
                 'text' => 'Local test server only: delete test inspections, plans and logs.', 'values' => []];
         }
 
-        return view('admin.settings-overview', ['cards' => $cards]);
+        return view('admin.settings-overview', ['cards' => $cards, 'schedulesOn' => InspectionStartSetting::schedulesOn()]);
+    }
+
+    /** 08-12-2026: the State Admin shows or hides the Inspection Schedules module for every user (off by default). */
+    public function schedules(Request $request)
+    {
+        $on = $request->boolean('schedules_enabled');
+        DB::transaction(function () use ($on, $request) {
+            $setting = InspectionStartSetting::current();
+            $setting->update(['schedules_enabled' => $on, 'updated_by' => $request->user()->id]);
+            AuditLogger::log('schedules_module_switched', $setting, ['enabled' => $on]);
+        });
+
+        return back()->with('success', $on
+            ? 'Inspection Schedules is on: officers who plan inspections see the menu item, the dashboard link and their plans.'
+            : 'Inspection Schedules is off: the menu item, dashboard link and plan pages are hidden from every user.');
     }
 }

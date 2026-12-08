@@ -23,14 +23,14 @@
         <td class="ph-sub">
             @if (! empty($subtitle))<span class="ph-chip">{{ $subtitle }}</span>@endif
             @foreach ($meta ?? [] as [$label, $value])<span class="ph-chip">{{ $label }} <b>{{ $value }}</b></span>@endforeach
-            @if (empty($subtitle) && empty($meta))<span class="ph-chip">School Inspection Management System</span>@endif
+            @if (empty($subtitle) && empty($meta))<span class="ph-chip">{{ config('app.name') }}</span>@endif
         </td>
         @if (! empty($generatedAt))<td class="ph-gen">Generated <b>{{ $generatedAt->format('d-m-Y H:i') }}</b></td>@endif
     </tr></table>
 </header>
 <footer class="pf">
     @if (! empty($footerRight))<span class="pf-right">{!! $footerRight !!}</span>@endif
-    @if (! empty($footerLeft)){!! $footerLeft !!}@else<b>School Inspection Management System</b> · Samagra Shiksha Axom @endif
+    @if (! empty($footerLeft)){!! $footerLeft !!}@else<b>{{ config('app.name') }}</b> · Samagra Shiksha Axom @endif
     @if (! empty($footerNote))<div class="pf-note">{{ $footerNote }}</div>@endif
     @if (! empty($confidential))<div class="pf-conf">CONFIDENTIAL · FOR OFFICIAL USE ONLY</div>@endif
 </footer>

@@ -49,8 +49,8 @@ class DashboardController extends Controller
 
         $pending = $user->can('approve_registrations') ? $approvers->pendingCountFor($user) : 0;
 
-        // New Module 2: the officer's published (or completed) plan for today
-        $todayPlan = \App\Models\InspectionSchedule::query()->where('officer_id', $user->id)->where('schedule_date', today()->toDateString())
+        // New Module 2: the officer's published (or completed) plan for today (none while the module is off, 08-12-2026)
+        $todayPlan = ! \App\Models\InspectionStartSetting::schedulesOn() ? null : \App\Models\InspectionSchedule::query()->where('officer_id', $user->id)->where('schedule_date', today()->toDateString())
             ->whereIn('status', [\App\Enums\ScheduleStatus::Published, \App\Enums\ScheduleStatus::Completed])->with('items.school:id,name', 'creator:id,name')->first();
 
         // V14 item 1: the latest notices addressed to the officer (unread first); the State Admin sees the latest sent ones

@@ -278,6 +278,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('/school-display', fn () => redirect()->route('admin.inspection-rules'));
                 // 03-12-2026: one page that explains every setting with its current values
                 Route::get('/settings', [Admin\SettingsOverviewController::class, 'index'])->name('settings');
+                // 08-12-2026: Inspection Schedules module on / off (off by default)
+                Route::put('/settings/schedules', [Admin\SettingsOverviewController::class, 'schedules'])->name('settings.schedules');
             });
 
             // V16 item 1 (27-11-2026): the Location and School Master lists and downloads, also for District Programmers / Block MIS (own area, read-only)

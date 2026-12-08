@@ -52,7 +52,7 @@ class ApprovalController extends Controller
             $registration->update(['status' => 'approved', 'approver_id' => $request->user()->id, 'decided_at' => now()]);
             $registration->user->update(['status' => UserStatus::Active]);
         });
-        $sms->send($registration->user->mobile, 'Your School Inspection account has been approved. You can now sign in.');
+        $sms->send($registration->user->mobile, 'Your '.config('app.short_name').' account has been approved. You can now sign in.');
         AuditLogger::log('registration_approved', $registration->user, ['request_id' => $registration->id]);
 
         return redirect()->route('admin.approvals.index')->with('success', $registration->user->name.' has been approved.');
@@ -67,7 +67,7 @@ class ApprovalController extends Controller
             $registration->update(['status' => 'rejected', 'approver_id' => $request->user()->id, 'reason' => $data['reason'], 'decided_at' => now()]);
             $registration->user->update(['status' => UserStatus::Rejected]);
         });
-        $sms->send($registration->user->mobile, 'Your School Inspection registration was not approved: '.$data['reason'].'. You may correct your details and apply again.');
+        $sms->send($registration->user->mobile, 'Your '.config('app.short_name').' registration was not approved: '.$data['reason'].'. You may correct your details and apply again.');
         AuditLogger::log('registration_rejected', $registration->user, ['request_id' => $registration->id, 'reason' => $data['reason']]);
 
         return redirect()->route('admin.approvals.index')->with('success', 'Registration rejected.');

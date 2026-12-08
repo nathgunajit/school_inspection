@@ -1,6 +1,6 @@
 # Database Architecture and Schema
 
-School Inspection Management System (Phase 1 with New Modules, Modification V1–V7). Prepared 19-11-2026 from the migrations in `database/migrations/`, the Eloquent models in `app/Models/`, and a read-only scan of the live schema (`information_schema`). No row data was read.
+Assam School Monitoring Application (Phase 1 with New Modules, Modification V1–V7). Prepared 19-11-2026 from the migrations in `database/migrations/`, the Eloquent models in `app/Models/`, and a read-only scan of the live schema (`information_schema`). No row data was read.
 
 Status labels used in this document: **Implemented**, **Partial**, **Not implemented**.
 

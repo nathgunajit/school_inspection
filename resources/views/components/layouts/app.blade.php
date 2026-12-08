@@ -40,7 +40,7 @@
         ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], $can('conduct_inspections', 'view_reports')], // Mine | In My Area
         ['Reports', $u->can('view_reports') ? 'reports.coverage' : 'reports.ratings', 'bi-bar-chart-line', ['reports.coverage', 'reports.coverage.export*', 'reports.ratings*', 'reports.network*', 'reports.ranking*'], $can('view_reports', 'state_admin')], // Coverage | Rating (State Admin) | Network Issues
         ['Notices & Orders', 'notices.index', 'bi-megaphone', 'notices.*', null], // V14 item 1 (after Reports since 01-12-2026)
-        ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', $can('view_reports')],
+        \App\Models\InspectionStartSetting::schedulesOn() ? ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', $can('view_reports')] : null, // 08-12-2026: off by default (State Admin switch)
         ['Holiday Calendar', 'holidays.index', 'bi-calendar-heart', 'holidays.*', null], // V14 (25-11-2026)
     ];
     $nav = array_values(array_filter($nav)); // 01-12-2026: an item switched off (Today's Schools) is null
@@ -85,7 +85,7 @@
 <aside class="app-sidebar" aria-label="Main navigation">
     <div class="brand">
         <a href="{{ route('dashboard') }}" class="brand-mark" title="Samagra Shiksha Axom"><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha" decoding="async"></a>
-        <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none">School Inspection<small>Samagra Shiksha Axom</small></a>
+        <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></a>
         @unless ($noSidebar)<button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>@endunless
     </div>
     {{-- 04-12-2026 (user request): "New inspection" for everyone who inspects, except the State Admin --}}
@@ -134,7 +134,7 @@
             <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="Samagra Shiksha Axom">
                 <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
                 <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async">
-                <span class="topbar-brand-text d-none d-md-flex">School Inspection<small>Samagra Shiksha Axom</small></span>
+                <span class="topbar-brand-text d-none d-md-flex">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></span>
             </a>{{-- 04-12-2026 (later, user request): logos with the project name; the page title is for screen readers only --}}
         @else
             <button class="btn btn-light btn-icon d-lg-none" data-toggle-sidebar aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>

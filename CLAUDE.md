@@ -3,11 +3,12 @@
 Guidance for Claude Code (and developers) working in this repository.
 
 ## Project
-**School Inspection Management System, Phase 1.** Inspecting officers at State, District, Block and Cluster level register themselves and are approved by a higher officer. They pick schools by UDISE code, fill a fixed six-step questionnaire, capture geo-stamped photos with the in-app camera, and submit locked reports.
+**Assam School Monitoring Application, Phase 1.** Inspecting officers at State, District, Block and Cluster level register themselves and are approved by a higher officer. They pick schools by UDISE code, fill a fixed six-step questionnaire, capture geo-stamped photos with the in-app camera, and submit locked reports.
+- **Name** (08-12-2026, was "School Inspection"): `config('app.name')` (`APP_NAME`, "Assam School Monitoring Application") and `config('app.short_name')` (`APP_SHORT_NAME`, "Assam School Monitoring": sidebar, top bar, loader, SMS). Never hard-code the name. Report / form titles ("SCHOOL INSPECTION REPORT / FORM") keep their wording.
 - Spec: `Documents/School_Inspection_PRD.docx` (v3.0). The section numbers quoted in code comments (e.g. "PRD 8.2") refer to it.
 - Paper form screenshots: `Documents/*.png`.
 - Phase 2 (review, configurable questionnaire, offline, dashboards, notifications) is **out of scope**. Don't build it, but don't block it either.
-- **New Modules** (`Documents/Modification of the Application New Module.docx`, plan in `Product Details/NEW_MODULES_PLAN.md`): 1 Map View (done), 2 map-based Inspection Scheduling (done), 3 Automatic Inspection Rating (done). These are requested now, even where they overlap Phase 2 (e.g. scoring).
+- **New Modules** (`Documents/Modification of the Application New Module.docx`, plan in `Product Details/NEW_MODULES_PLAN.md`): 1 Map View (done), 2 map-based Inspection Scheduling (done; **off by default** since 08-12-2026, State Admin switch on Settings Overview), 3 Automatic Inspection Rating (done). These are requested now, even where they overlap Phase 2 (e.g. scoring).
 
 ## Stack
 - Laravel 12, PHP 8.2 (XAMPP at `D:\xampp\php`), MySQL database **`schoolinspection`** (root, no password locally)
@@ -34,7 +35,7 @@ Demo officers (`DemoUserSeeder`, non-production only; password `Demo@1234` for a
 - `php artisan users:reset-demo --force` (refused in production) deletes **every user except the State Administrator**, with their inspections (and evidence files), schedules, jurisdictions and requests, and then seeds these accounts. It is audited `demo_users_reset`.
 - `php artisan db:seed --class=DemoUserSeeder` re-runs safely.
 - **Clean test data** (25-11-2026, State Admin, **local server only**): **Admin Settings → Clean Test Data** (`admin.test-data.index` / `.clean`, `Admin\TestDataController`) or `php artisan data:clean-test {inspections|schedules|login_logs|audit_logs|all} [--force]` (`inspections:clean-test-data` = `inspections`). `App\Services\TestDataCleaner::GROUPS`, each its own card with its tables, row counts and SQL and its own typed `DELETE`: **inspections** (`inspection_classroom_tlm`, `inspection_classroom_observations`, `inspection_absent_teachers`, `inspection_fund_positions`, `inspection_answers`, `inspection_remarks`, `inspection_ratings`, `inspection_evidence` + photo files, `daily_school_lists`, `daily_school_list_days`, `inspections`, after `UPDATE inspections SET prefilled_from_id = NULL`), **schedules** (`inspection_schedule_items`, `inspection_schedules` + order files), **login_logs** (`user_login_logs`), **audit_logs** (`audit_logs` through `HousekeepingService::purgeAudit(0, true)`: Excel archive first, every entry up to now). `Cache::flush()`; audited `test_data_cleaned` (group, per-table counts). **Availability:** `TestDataCleaner::enabled()` = not production **and** `config('inspection.test_data_cleanup')` (`TEST_DATA_CLEANUP`, default on only for APP_ENV local / testing). When off, the sidebar link is hidden, the routes answer **404** (controller `HasMiddleware`) and the commands refuse.
-- Active demo officers are listed on the login page (tap to fill) unless `APP_ENV=production` or `DEMO_LOGINS=false`.
+- Active demo officers are listed on the login page (tap to fill), **at most 3 per level** (`LoginController::DEMO_PER_LEVEL`, District Programmer / Block MIS first, then lowest mobile, 08-12-2026), unless `APP_ENV=production` or `DEMO_LOGINS=false`.
 - `DemoLocationSchoolSeeder` (North / South District) skips itself when more than two districts exist.
 
 | Mobile | Name | Level / jurisdiction | Notes |

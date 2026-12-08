@@ -4296,3 +4296,45 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - The Class select lists only the school category's classes (Primary I–V, Upper Primary VI–VIII, Higher Secondary XI–XII, …; no category = I–XII); the server refuses other classes, except the class a saved row already has.
 - Files: `InspectionClassroomObservation` (`CATEGORY_CLASSES`, `classesFor()`, `rangeLabel()`), `InspectionController` (step data, `classroomData()` rule and message), `inspections/step.blade.php`, `wizard.js` (temporary option for an older row), `inspections/blank-form.blade.php`, new `ClassroomClassByCategoryTest`, FEATURE_NOTES.
 - Verification: `npm run build` OK; `php artisan config:clear`; full `php artisan test`: 507 passed (7,573 assertions). Not checked in a browser.
+
+## 08-12-2026 — Fresh database `schoolinspection_new`
+- Old `schoolinspection` DB unreadable (MariaDB 10.11: "Table ... doesn't exist in engine" on every table; InnoDB tablespace lost). Left untouched.
+- Created `schoolinspection_new` (utf8mb4_unicode_ci), `.env` DB_DATABASE already points to it; `config:clear`, `migrate --seed --force`.
+- Result: 55 tables, 74 migrations, 0 pending; seeded roles/permissions, masters, constituencies, demo location master (2 districts / 4 blocks / 8 clusters / 24 schools), State Admin, 75 Assam holidays, 20 demo officers, 10 demo notices.
+- Real Assam School / Location Master must be re-imported via Excel upload (queue worker required).
+
+## 08-12-2026 — `schoolinspection_new` restored from SQL dump
+- User request: import the old database from their SQL dump.
+- Source: `Downloads/127_0_0_1.sql` (phpMyAdmin full-server export, 18-11-2026, MariaDB 10.4); extracted only the `schoolinspection` section (32 tables, 12 migrations), retargeted `USE` to `schoolinspection_new`. (`school_inspection` in the same dump is a different app; skipped.)
+- Dropped the freshly seeded `schoolinspection_new`, recreated it, imported, then `migrate --force` (62 later migrations, all OK, 0 pending) and the idempotent seeders RolePermission / MasterValue / Constituency / StateAdmin / AssamHoliday / DemoNotice (DemoUserSeeder skipped to keep the dump's users). `cache:clear`.
+- Result: 55 tables; 21 users (State Admin mobile 8287619163 from the dump), 2 districts, 24 schools, 3 inspections, 74 answers, 5 evidence rows, 57 audit entries, 75 holidays.
+
+## 08-12-2026 — All Assam districts imported into `schoolinspection_new`
+- User request: "import all assam districts".
+- The D: copy (`D:\xampp\mysql\data`) could not be used: its `ibdata1` is corrupted (MariaDB 10.11 refuses to start; 10.4 refuses the 10.11 redo log). Nothing written there.
+- Location Master built from the app's own all-districts cluster-wise coverage export (`Downloads/coverage-monthly-cluster-wise-2026-12-01-to-2026-12-31 (1).xlsx`, "NAME (code)" + "BLOCK (code) · DISTRICT (code)"), district HQ coordinates from `Documents/Lat Long of district headquarter.xlsx`; state 18 Assam. Imported through `MasterImportService::import('location')` (preview first): 4,790 rows, 4,783 added, 6 updated (demo districts 1801/1802 → KOKRAJHAR/DHUBRI, demo blocks → DOTMA/GOSSAIGAON/GOLAKGANJ/AGOMONI), 0 rejected.
+- School Master `Documents/SchoolMaster_UDISE 202526.xlsx` imported for all districts (preview first): 44,197 rows, 44,188 added, 9 updated, 0 rejected (81 s, 656 MB). Import batches 1 and 2, uploader = State Admin.
+- `AssamHolidaySeeder` re-run: 11 district holidays added (86 total). `cache:clear`.
+- Result: 35 districts, 147 blocks, 4,615 clusters (8 demo clusters with 15 demo schools remain), 44,212 schools (44,205 with GPS).
+
+## 08-12-2026 — Login page: at most 3 demo accounts per level
+- User request: "display only 3 user every level in login page".
+- `LoginController::demoUsers()` keeps the first 3 active demo officers (by mobile) of each level (`DEMO_PER_LEVEL = 3`). CLAUDE.md note updated.
+- Test `RegistrationAndLoginTest::test_login_page_lists_at_most_three_demo_accounts_per_level`; `php artisan test --filter=demo_accounts`: 2 passed.
+
+## 08-12-2026 — Application renamed "Assam School Monitoring Application"
+- User request: rename the project (was "School Inspection"). Decisions: product name only (report / form titles such as "SCHOOL INSPECTION REPORT / FORM" kept); narrow spots use the short name "Assam School Monitoring"; documents updated.
+- `config/app.php`: `name` fallback = "Assam School Monitoring Application", new `short_name` (`APP_SHORT_NAME`). `.env` / `.env.example` updated.
+- Views: `layouts/app` (sidebar + top bar brand), `layouts/portal`, `auth/login` (Welcome to …), `components/page-loader`, `pdf/partials/header` (chip, default footer), `inspections/pdf` (footer), `inspections/verify`. SMS texts in `Admin\ApprovalController`. `DemoNoticeSeeder` handbook / training notices (re-seeded). SCSS header comment.
+- Docs: CLAUDE.md (Name rule), FEATURE_NOTES, `Product Details/*.md`, `tools/docs/build-product-docx.cjs`; Word file rebuilt. File, folder, DB, route and class names unchanged.
+- Also: login demo list puts District Programmer / Block MIS first within the 3 per level (`ModificationV13Test` expects them listed).
+- Tests updated: MapViewLayoutTest, PageLoaderTest, DemoNoticeSeederTest, MasterExportTest, RegistrationAndLoginTest. `npm run build` OK; `php artisan config:clear`; full `php artisan test`: 508 passed (7,581 assertions). Not checked in a browser.
+
+## 08-12-2026 — Inspection Schedules: hidden by default, State Admin on / off switch
+- User request: "Inspection Schedules default hide this menu from all user. State admin enabled disabled option."
+- Migration `2026_12_08_000001_add_schedules_module_to_inspection_start_settings` (`schedules_enabled` boolean, default false; run on `schoolinspection_new`, value 0). `InspectionStartSetting::schedulesOn()`.
+- Off: sidebar item hidden (`layouts/app`), dashboard "Plan inspections" quick link and today's plan card hidden (`dashboard.blade.php`, `DashboardController`), every `schedules.*` route 404 (`ScheduleController` implements `HasMiddleware`). Existing plans kept.
+- Switch: top of Admin Settings → Settings Overview (`admin.settings.schedules`, `SettingsOverviewController::schedules()`, State Admin, transaction + audit `schedules_module_switched`).
+- Tests: new `SchedulesModuleTest` (5); `tests/TestCase.php` turns the module on for the other tests. QueryBudget +1 (the switch read, memoized per request, on every page with the sidebar): dashboard district 17→18, dashboard admin 32→33, my schools 10→11, my inspections 10→11, area inspections 13→14.
+- Verification: `php artisan config:clear`; full `php artisan test`: 513 passed (7,602 assertions). Not checked in a browser.
+- Notes: FEATURE_NOTES (Schedules), CLAUDE.md New Modules line.

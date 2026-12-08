@@ -44,7 +44,7 @@ class DemoNoticeSeederTest extends TestCase
         $this->actingAs($crcc)->get(route('notices.index'))->assertOk()->assertSee('Monthly school inspection drive');
 
         $this->actingAs($admin)->get(route('notices.index', ['tab' => 'sent']))->assertOk()
-            ->assertSee('Training on the School Inspection application')->assertSee('Inspection format for the second quarter');
+            ->assertSee('Training on the Assam School Monitoring application')->assertSee('Inspection format for the second quarter');
     }
 
     public function test_reset_demo_still_works_after_demo_officers_sent_notices(): void

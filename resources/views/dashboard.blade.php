@@ -61,7 +61,7 @@
         // 25-11-2026: quick links in the welcome banner, by permission
         $quick = array_filter([
             $user->can('own_lists') && \App\Models\DailyDisplaySetting::moduleOn() ? ["Today's schools", route('today.index'), 'bi-signpost-2', null] : null,
-            $user->can('view_reports') ? ['Plan inspections', route('schedules.index'), 'bi-calendar-week', null] : null,
+            $user->can('view_reports') && \App\Models\InspectionStartSetting::schedulesOn() ? ['Plan inspections', route('schedules.index'), 'bi-calendar-week', null] : null,
             ['Notices', route('notices.index'), 'bi-megaphone', 'notices'], // 25-11-2026: live counter (notice-badge.js)
             ['Holidays', route('holidays.index'), 'bi-calendar-heart', null],
         ]);

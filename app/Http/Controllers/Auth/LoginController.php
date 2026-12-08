@@ -20,6 +20,9 @@ use Illuminate\Validation\ValidationException;
  */
 class LoginController extends Controller
 {
+    /** Demo accounts shown on the login page for each level. */
+    public const DEMO_PER_LEVEL = 3;
+
     public function __construct(private LoginMonitorService $monitor) {}
 
     public function show(Request $request)
@@ -52,7 +55,7 @@ class LoginController extends Controller
 
     /**
      * Active demo officers from DemoUserSeeder (mobile 90000000xx), for the login page helper.
-     * Empty in production or when DEMO_LOGINS=false.
+     * Empty in production or when DEMO_LOGINS=false. At most DEMO_PER_LEVEL officers per level (08-12-2026).
      */
     private function demoUsers()
     {
@@ -65,7 +68,9 @@ class LoginController extends Controller
             ->where('status', UserStatus::Active)
             ->orderBy('mobile')
             ->get(['id', 'name', 'mobile', 'level', 'designation_id', 'designation_other'])
-            ->groupBy(fn ($u) => $u->level->label());
+            ->groupBy(fn ($u) => $u->level->label())
+            // District Programmer / Block MIS first, so the special roles stay on the short list
+            ->map(fn ($users) => $users->sortBy(fn ($u) => [$u->isUserManager() ? 0 : 1, $u->mobile])->take(self::DEMO_PER_LEVEL)->values());
     }
 
     public function login(Request $request)

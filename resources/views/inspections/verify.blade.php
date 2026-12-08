@@ -71,7 +71,7 @@
                 @endforeach
             @endunless
 
-            <p class="text-xs text-secondary text-center mt-3 mb-0"><i class="bi bi-shield-check me-1"></i>View-only copy from the School Inspection system of Samagra Shiksha Axom · shown {{ now()->format('d M Y, h:i A') }}. Photographs are not shown.</p>
+            <p class="text-xs text-secondary text-center mt-3 mb-0"><i class="bi bi-shield-check me-1"></i>View-only copy from the {{ config('app.name') }} system of Samagra Shiksha Axom · shown {{ now()->format('d M Y, h:i A') }}. Photographs are not shown.</p>
         @endif
     </div>
 </x-layouts.portal>
