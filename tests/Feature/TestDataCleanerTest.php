@@ -141,4 +141,30 @@ class TestDataCleanerTest extends TestCase
         $this->assertSame(0, DB::table('user_login_logs')->count());
         $this->artisan('inspections:clean-test-data', ['--force' => true])->assertSuccessful(); // old name
     }
+
+    /** 09-12-2026 (user request): video calls and their bell alerts only; inspections, notes and other alerts stay. */
+    public function test_video_calls_are_cleaned_on_their_own(): void
+    {
+        [$crcc, $insp] = $this->seedTestData();
+        $vsk = $this->officer(UserLevel::Vsk, Cluster::orderBy('id')->first());
+        $admin = $this->admin();
+        $call = \App\Models\VskCall::create(['vsk_user_id' => $vsk->id, 'crcc_user_id' => $crcc->id, 'inspection_id' => $insp->id,
+            'scheduled_at' => now(), 'room' => \App\Models\VskCall::newRoom(), 'platform' => 'jitsi', 'status' => 'completed', 'created_by' => $vsk->id]);
+        \App\Models\InspectionVskNote::create(['inspection_id' => $insp->id, 'user_id' => $vsk->id, 'vsk_call_id' => $call->id, 'body' => 'Kept note']);
+        $crcc->notify(new \App\Notifications\VideoCallScheduled($call->id, 'today', $vsk->name, true, 'Jitsi Meet'));
+        DB::table('notifications')->insert(['id' => (string) Str::uuid(), 'type' => 'App\Notifications\SomethingElse', 'notifiable_type' => User::class,
+            'notifiable_id' => $crcc->id, 'data' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($admin)->get(route('admin.test-data.index'))->assertOk()
+            ->assertSee('id="clean-video_calls"', false)->assertSee("DELETE FROM notifications WHERE type LIKE '%VideoCall%';");
+        $this->clean('video_calls')->assertRedirect();
+
+        $this->assertSame(0, DB::table('vsk_calls')->count());
+        $this->assertSame(0, DB::table('notifications')->where('type', 'like', '%VideoCall%')->count());
+        $this->assertSame(1, DB::table('notifications')->count()); // the other alert stays
+        $this->assertSame([1, 1], [DB::table('inspections')->count(), DB::table('inspection_vsk_notes')->count()]);
+        $this->assertNull(DB::table('inspection_vsk_notes')->value('vsk_call_id'));
+        $log = AuditLog::where('action', 'test_data_cleaned')->latest('id')->firstOrFail();
+        $this->assertSame('video_calls', $log->meta['group'] ?? null);
+    }
 }

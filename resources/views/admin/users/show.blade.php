@@ -8,7 +8,7 @@
                     <h2 class="h5 mb-0">{{ $user->name }}</h2>
                     <div class="text-secondary text-sm mb-2">{{ $user->designation_label }}</div>
                     <x-status-badge :status="$user->status" />
-                    <span class="badge-soft badge-soft-primary ms-1">{{ $user->level->label() }}</span>
+                    <x-level-badge :level="$user->level" class="ms-1" />
                 </div>
                 <div class="card-body border-top">
                     <dl class="kv mb-0">
@@ -57,7 +57,7 @@
                                 <input type="date" id="u_dob" name="date_of_birth" data-date-typing placeholder="dd-mm-yyyy" value="{{ old('date_of_birth', $user->date_of_birth?->toDateString()) }}" min="{{ now()->subYears(\App\Models\User::MAX_AGE)->toDateString() }}" max="{{ now()->subYears(\App\Models\User::MIN_AGE)->toDateString() }}" class="form-control @error('date_of_birth') is-invalid @enderror">
                                 @error('date_of_birth')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
                             <div class="col-md-6"><label class="form-label">Designation</label>
-                                <select name="designation_id" class="form-select" data-other-value="{{ $otherDesignationId }}" data-other-target="#designation-other-wrap">@foreach ($designations as $d)<option value="{{ $d->id }}" @selected(old('designation_id', $user->designation_id) == $d->id)>{{ $d->label }}</option>@endforeach</select>
+                                <select name="designation_id" class="form-select" data-other-value="{{ $otherDesignationId }}" data-other-target="#designation-other-wrap">@if ($user->level->isVsk())<option value="">None (VSK user)</option>@endif @foreach ($designations as $d)<option value="{{ $d->id }}" @selected(old('designation_id', $user->designation_id) == $d->id)>{{ $d->label }}</option>@endforeach</select>
                                 <div id="designation-other-wrap" class="mt-2 {{ old('designation_id', $user->designation_id) == $otherDesignationId ? '' : 'd-none' }}">
                                     <input name="designation_other" value="{{ old('designation_other', $user->designation_other) }}" maxlength="120" placeholder="Type the designation" aria-label="Designation (other)" class="form-control @error('designation_other') is-invalid @enderror">
                                     @error('designation_other')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -70,6 +70,28 @@
                     </div>
                 </div>
 
+                @if ($user->level->isVsk())
+                {{-- 09-12-2026: a VSK user covers one or more districts --}}
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-headset me-2 text-primary"></i>Districts (VSK)</div>
+                    <div class="card-body">
+                        <p class="text-sm text-secondary">The VSK user follows the CRCC inspections of every ticked district.</p>
+                        <form method="POST" action="{{ route('admin.users.vsk-districts', $user) }}">
+                            @csrf @method('PUT')
+                            <div class="row g-2 mb-3" role="group" aria-label="Districts">
+                                @foreach ($allDistricts as $d)
+                                    <div class="col-12 col-sm-6 col-xl-4"><div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="district_ids[]" value="{{ $d->id }}" id="vd-{{ $d->id }}" @checked(in_array($d->id, old('district_ids', $vskDistrictIds)))>
+                                        <label class="form-check-label text-sm" for="vd-{{ $d->id }}">{{ $d->label }}</label>
+                                    </div></div>
+                                @endforeach
+                            </div>
+                            @error('district_ids')<div class="text-danger text-sm mb-2">{{ $message }}</div>@enderror
+                            <button class="btn btn-primary"><i class="bi bi-check2"></i>Save districts</button>
+                        </form>
+                    </div>
+                </div>
+                @else
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-arrow-left-right me-2 text-primary"></i>Change jurisdiction (transfer)</div>
                     <div class="card-body">
@@ -97,6 +119,7 @@
                         </form>
                     </div>
                 </div>
+                @endif
 
                 @if ($grantable->isNotEmpty())
                     <div class="card mb-4">

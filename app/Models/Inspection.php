@@ -82,6 +82,15 @@ class Inspection extends Model
     public function photos() { return $this->evidence()->where('kind', 'photo'); }
     public function documents() { return $this->evidence()->where('kind', 'document'); }
     public function remarks() { return $this->hasMany(InspectionRemark::class)->orderBy('sort'); }
+
+    /** 09-12-2026: VSK follow-up notes (general: question_code null; or on a question answered No). */
+    public function vskNotes() { return $this->hasMany(InspectionVskNote::class)->orderBy('created_at')->orderBy('id'); }
+
+    /** 09-12-2026: video calls booked about this inspection. */
+    public function vskCalls() { return $this->hasMany(VskCall::class); }
+
+    /** 09-12-2026: VSK verifications of this inspection (one per VSK user). */
+    public function verifications() { return $this->hasMany(InspectionVerification::class); }
     public function rating() { return $this->hasOne(InspectionRating::class); } // New Module 3
 
     /**

@@ -24,7 +24,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Inspection form (blank) · {{ $school->udise_code }}</title>
+<title>Inspection form (blank) · {{ $school->udise_code }} · {{ config('app.name') }}</title>
 <style>
     @page { margin: 40mm 13mm 20mm 13mm; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 9.5pt; color: #111827; line-height: 1.35; }

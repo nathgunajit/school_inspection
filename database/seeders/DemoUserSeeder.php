@@ -17,7 +17,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Demo officers: 4 per level (State, District, Block, Cluster) plus one pending and one rejected account (Modification V13),
+ * Demo officers: 4 per level (State, District, Block, Cluster) plus one rejected account (the pending one was removed 09-12-2026) (Modification V13),
  * and since 27-11-2026 a District Programmer (District) and a Block MIS (Block).
  * All demo accounts use the password Demo@1234. Never run in production.
  */
@@ -70,21 +70,27 @@ class DemoUserSeeder extends Seeder
             ['9000000033', 'Rohit Nath',       'male',   UserLevel::Cluster,  'cluster_resource_coordinator', $c(2), UserStatus::Active, []],
             ['9000000034', 'Sunita Rabha',     'female', UserLevel::Cluster,  'cluster_resource_coordinator', $c(3), UserStatus::Active, []],
             // Approval queue
-            ['9000000041', 'Amit Phukan',      'male',   UserLevel::Cluster,  'cluster_resource_coordinator', $c(0), UserStatus::Pending, []],
+            null, // 09-12-2026 (user request): 9000000041 Amit Phukan (pending) removed; the slot keeps the later DEMO00nn employee IDs
             ['9000000044', 'Gita Barman',      'female', UserLevel::Cluster,  'cluster_resource_coordinator', $c(1), UserStatus::Rejected, []],
             // 27-11-2026: District Programmer (District level) and Block MIS (Block level); last, so the DEMO00nn employee IDs of the others stay
             ['9000000015', 'Pranjal Bhuyan',   'male',   UserLevel::District, 'district_programmer',          $d1,   UserStatus::Active, []],
             ['9000000025', 'Nisha Talukdar',   'female', UserLevel::Block,    'block_mis',                    $b(0), UserStatus::Active, []],
+            // 09-12-2026: VSK (Vidya Samiksha Kendra), made by the State Admin (no designation, no registration request)
+            ['9000000051', 'Bhaskar Medhi',    'male',   UserLevel::Vsk,      null,                           $d1,   UserStatus::Active, []],
         ];
         $idProof = $this->idProofFile();
         $n = 0;
 
-        foreach ($users as [$mobile, $name, $gender, $level, $designation, $loc, $status, $perms]) {
+        foreach ($users as $row) {
             $n++;
+            if ($row === null) {
+                continue; // a removed demo account
+            }
+            [$mobile, $name, $gender, $level, $designation, $loc, $status, $perms] = $row;
             $user = User::updateOrCreate(['mobile' => $mobile], [
                 'name' => $name,
                 'gender' => $gender,
-                'designation_id' => $desig($designation),
+                'designation_id' => $designation ? $desig($designation) : null,
                 'employee_id' => 'DEMO'.str_pad((string) $n, 4, '0', STR_PAD_LEFT),
                 'email' => null,
                 'password' => self::PASSWORD,
@@ -116,6 +122,10 @@ class DemoUserSeeder extends Seeder
                 Permission::whereIn('slug', $perms)->pluck('id')->mapWithKeys(fn ($id) => [$id => ['granted_at' => now()]])->all()
             );
 
+            if ($level->isVsk()) {
+                $user->vskDistricts()->sync([$d1->id, $d2->id]); // 09-12-2026: a VSK user may cover several districts
+                continue; // never registered
+            }
             $reqStatus = match ($status) {
                 UserStatus::Pending => 'pending',
                 UserStatus::Rejected => 'rejected',
@@ -128,7 +138,7 @@ class DemoUserSeeder extends Seeder
             ]);
         }
 
-        $this->command?->info('Demo users seeded: '.count($users).' accounts, password '.self::PASSWORD);
+        $this->command?->info('Demo users seeded: '.count(array_filter($users)).' accounts, password '.self::PASSWORD);
     }
 
     /** A simple placeholder ID card image on the private disk. */

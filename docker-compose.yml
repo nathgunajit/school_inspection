@@ -1,0 +1,63 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: schoolinspection_app
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - school_network
+
+  nginx:
+    image: nginx:stable-alpine
+    container_name: schoolinspection_nginx
+    ports:
+      - "8000:80"
+    volumes:
+      - ./:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    networks:
+      - school_network
+
+  db:
+    image: postgres:16-alpine
+    container_name: schoolinspection_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: schoolmonitoring
+      POSTGRES_USER: schooladmin
+      POSTGRES_PASSWORD: ChangeThisLocalPassword
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U schooladmin -d schoolmonitoring"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - school_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: schoolinspection_redis
+    restart: unless-stopped
+    networks:
+      - school_network
+
+volumes:
+  postgres_data:
+
+networks:
+  school_network:
+    driver: bridge

@@ -1,5 +1,5 @@
 // =============================================================
-//  Assam School Education Application: design system on top of Bootstrap 5
+//  Assam School Monitoring Application: design system on top of Bootstrap 5
 // =============================================================
 // Standard government-portal font stack (system fonts, no web-font download)
 
@@ -245,11 +245,26 @@ body.page-no-sidebar {
     a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
         color: #64748b; font-size: .6875rem; font-weight: 500;
         i { font-size: 1.3rem; }
-        &.active { color: $primary; } }
+        &.active { color: $primary; }
+        // 09-12-2026 (user report: a blue/grey box on tap): no browser tap box, focus box after a tap or long-press
+        // text selection; a soft press pill behind the icon instead; keyboard focus keeps a clear ring
+        -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
+        &:focus:not(:focus-visible) { outline: 0; }
+        &:focus-visible { outline: 2px solid rgba($primary, .5); outline-offset: -4px; border-radius: 12px; }
+        &:not(.fab) i { display: grid; place-items: center; width: 52px; height: 28px; border-radius: 999px; transition: background-color .15s ease, transform .15s ease; }
+        &:not(.fab):active i { background: rgba($primary, .1); transform: scale(.94); } }
     .fab { flex: 0 0 auto; width: 56px; height: 56px; margin: -22px 6px 0; border-radius: 18px; color: #fff;
-        background: var(--si-grad); box-shadow: 0 10px 22px -8px rgba($primary, .7);
-        i { font-size: 1.5rem; } }
+        background: var(--si-grad); box-shadow: 0 10px 22px -8px rgba($primary, .7); transition: transform .15s ease;
+        i { font-size: 1.5rem; }
+        &:active { transform: scale(.95); } }
 }
+// 09-12-2026: up to five items (Home, My Visits / Desk, +, Map, Profile; Area removed later the same day): one-line labels, tighter on narrow phones
+.bottom-nav a { min-width: 0; white-space: nowrap; overflow: hidden; }
+@media (max-width: 379.98px) {
+    .bottom-nav a { font-size: .625rem; &:not(.fab) i { width: 44px; } }
+    .bottom-nav .fab { margin-inline: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .bottom-nav a i, .bottom-nav .fab { transition: none; } .bottom-nav a:active i, .bottom-nav .fab:active { transform: none !important; } }
 @include media-breakpoint-up(lg) { .bottom-nav { display: none; } }
 
 .avatar { width: 38px; height: 38px; border-radius: 50%; background: rgba($primary, .1); color: $primary;
@@ -283,6 +298,17 @@ body.page-no-sidebar {
 .badge-soft { padding: .375rem .625rem; border-radius: 999px; font-weight: 500; font-size: .72rem; }
 @each $name, $c in (primary: $primary, success: $success, warning: $warning, danger: $danger, info: $info, secondary: $secondary, dark: $dark) {
     .badge-soft-#{$name} { background: rgba($c, .12); color: darken($c, 4%); }
+}
+
+// 09-12-2026: one colour per user type (UserLevel::tone(), <x-level-badge>); the row stripe in the User List
+$level-tones: (admin: #37474f, state: #1565c0, district: #7b1fa2, block: #1e9b4b, cluster: #f39223, vsk: #00838f);
+.lvl-badge { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .6rem; border-radius: 999px; font-weight: 600; font-size: .72rem;
+    white-space: nowrap; line-height: 1.2; border: 1px solid transparent; text-decoration: none; }
+a.lvl-badge:hover { filter: brightness(.95); }
+.lvl-badge.is-off { opacity: .55; }
+@each $name, $c in $level-tones {
+    .lvl-#{$name} { background: rgba($c, .12); color: darken($c, 6%); border-color: rgba($c, .25); }
+    .lvl-row-#{$name} > td:first-child, .list-item.lvl-row-#{$name} { box-shadow: inset 3px 0 0 $c; }
 }
 
 // List rows (mobile-friendly tables)
@@ -4086,3 +4112,58 @@ $dp-h: 36px;
     .area-card.is-grid.is-ranked .area-bar-row { grid-template-columns: 2rem minmax(0, 1fr) auto; }
     .area-card.is-ranked .area-sort button { height: 40px; }
 }
+
+// 09-12-2026: VSK ↔ CRCC video calls: the "open now" banner and the live / today / overdue highlights
+@keyframes call-pulse { 0% { box-shadow: 0 0 0 0 rgba($success, .55); } 70% { box-shadow: 0 0 0 8px rgba($success, 0); } 100% { box-shadow: 0 0 0 0 rgba($success, 0); } }
+.call-banner { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .6rem .9rem; margin-bottom: 1rem; border-radius: .75rem;
+    background: rgba($success, .1); border: 1px solid rgba($success, .35); color: darken($success, 12%); font-size: .875rem;
+    > .bi { font-size: 1.1rem; } }
+.call-dot { width: 10px; height: 10px; border-radius: 50%; background: $success; flex-shrink: 0; animation: call-pulse 1.6s infinite; }
+.call-badge-live { animation: call-pulse 1.6s infinite; }
+.list-card .list-item.call-live { box-shadow: inset 4px 0 0 $success; background: rgba($success, .05); }
+.list-card .list-item.call-today { box-shadow: inset 4px 0 0 $primary; }
+.list-card .list-item.call-overdue { box-shadow: inset 4px 0 0 $warning; background: rgba($warning, .06); }
+.call-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap;
+    &.is-live { background: rgba($success, .14); color: darken($success, 10%); }
+    &.is-today { background: rgba($primary, .1); color: $primary; }
+    &.is-overdue { background: rgba($warning, .16); color: darken($warning, 22%); } }
+@media (prefers-reduced-motion: reduce) { .call-dot, .call-badge-live { animation: none; } }
+// 09-12-2026: the other person on a call: type badge + name (components/call-party)
+.call-party { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
+// 09-12-2026: the incoming call pop-up (partials/vsk-call-popup)
+.call-popup { border: 0; border-radius: 1rem; }
+.call-popup-ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: $success; color: #fff; font-size: 1.6rem;
+    animation: call-pulse 1.6s infinite; }
+@media (prefers-reduced-motion: reduce) { .call-popup-ring { animation: none; } }
+// 09-12-2026: "Allow call alerts" bar (vsk-calls.js), above the phone bottom menu
+.call-alert-ask { position: fixed; z-index: 1080; left: 50%; transform: translateX(-50%); bottom: calc(var(--si-bottomnav-h, 64px) + 12px + env(safe-area-inset-bottom));
+    width: min(30rem, calc(100% - 1.5rem)); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem .8rem;
+    background: #fff; border: 1px solid $border-color; border-radius: .9rem; font-size: .8125rem;
+    > i { color: $primary; font-size: 1.1rem; }
+    > span { flex: 1 1 12rem; min-width: 0; }
+    @include media-breakpoint-up(lg) { bottom: 1rem; }
+}
+
+// 09-12-2026: VSK inspection verification form (verifications/form)
+.vf-row { padding: .6rem 0; border-top: 1px solid $border-color;
+    &:first-child { border-top: 0; }
+    &.is-incorrect { background: rgba($danger, .04); }
+    &.is-correct .vf-filed { color: $success; }
+}
+.vf-filed { font-weight: 600; word-break: break-word; }
+.vf-toggle { display: inline-flex; gap: .25rem; flex-shrink: 0;
+    .btn { min-width: 44px; min-height: 40px; padding: .25rem .55rem; font-size: .8125rem; }
+    .btn-check:checked + .vf-ok { background: $success; border-color: $success; color: #fff; }
+    .btn-check:checked + .vf-bad { background: $danger; border-color: $danger; color: #fff; }
+    .btn-check:checked + .vf-na { background: $secondary; border-color: $secondary; color: #fff; }
+}
+.vf-fix { margin-top: .5rem; }
+.vf-progress { height: .5rem; }
+.vf-bar { position: sticky; bottom: 0; z-index: 5; background: #fff; border-top: 1px solid $border-color; padding: .6rem 0;
+    @include media-breakpoint-down(lg) { bottom: calc(var(--si-bottomnav-h, 64px) + env(safe-area-inset-bottom)); }
+}
+.vf-result-verified { background: rgba($success, .12); color: darken($success, 10%); }
+.vf-result-verified_with_corrections { background: rgba($warning, .18); color: darken($warning, 30%); }
+.vf-result-not_verified { background: rgba($danger, .12); color: darken($danger, 5%); }
+.vf-result { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; font-weight: 600; font-size: .8125rem; }
+.vf-row-bad { background: rgba($danger, .05); }

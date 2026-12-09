@@ -13,6 +13,9 @@ class DashboardController extends Controller
     public function __invoke(Request $request, JurisdictionService $j, ApproverResolver $approvers)
     {
         $user = $request->user();
+        if ($user->level->isVsk()) {
+            return redirect()->route('vsk.desk'); // 09-12-2026: VSK users work from the VSK Desk
+        }
         $stats = app(\App\Services\DashboardStats::class)->for($user); // cached a minute, refreshed on any change
 
         // 03-12-2026: the State Admin does not inspect: no "Recent submissions" / "Continue where you left off", graphs instead

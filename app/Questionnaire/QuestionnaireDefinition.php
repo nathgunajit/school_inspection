@@ -93,6 +93,8 @@ class QuestionnaireDefinition
         }
 
         $yn = fn (string $code, string $label, array $extra = []) => ['code' => $code, 'label' => $label, 'type' => 'radio', 'required' => true, 'options' => self::YN] + $extra;
+        // 08-12-2026: Yes / No / Not Applicable (the labs of School Condition)
+        $yna = fn (string $code, string $label) => ['code' => $code, 'label' => $label, 'type' => 'radio', 'required' => true, 'options' => self::YN + ['na' => 'Not Applicable']];
         $su = fn (string $code, string $label) => ['code' => $code, 'label' => $label, 'type' => 'radio', 'required' => true, 'options' => self::SU];
         $num = fn (string $code, string $label) => ['code' => $code, 'label' => $label, 'type' => 'number', 'required' => true];
         // Modification V9: optional count, shown as 0 and stored as 0 at submit when left blank
@@ -108,26 +110,40 @@ class QuestionnaireDefinition
                 // Modification V11 item 2: optional; Yes opens a remarks box (reports.network). Never pre-filled.
                 // 25-11-2026: the remark is optional too (remarks_optional).
                 // 28-11-2026: asked first, when the form starts; Yes adds the Declaration section at the end of the form (NET_02, step 7).
-                ['code' => 'NET_01', 'label' => 'Internet / network problem at the school during this inspection', 'type' => 'radio', 'required' => false,
+                ['code' => 'NET_01', 'label' => "Is there any internet or network connectivity issue in the school's area?", 'type' => 'radio', 'required' => false,
                     'options' => self::YN, 'remarks_if' => ['yes'], 'remarks_optional' => true,
                     'hint' => 'Tick Yes if the school has no internet / network now. You will then make a declaration at the end of the form.'],
                 ['code' => 'CND_01', 'label' => 'Type of School Building', 'type' => 'radio', 'required' => true,
                     'options' => ['pucca' => 'Pucca', 'semi_pucca' => 'Semi Pucca', 'others' => 'Others']],
                 $yn('CND_02', 'Boundary Wall'),
+                // 08-12-2026 (Documents/School Condition.xlsx, codes CND_27–CND_40): items missing from the form, each at its place
+                ['code' => 'CND_27', 'label' => 'Type of Boundary Wall', 'type' => 'radio',
+                    'options' => ['full_covered' => 'Full covered', 'partially_covered' => 'Partially covered'],
+                    // 09-12-2026: beside the question like its neighbours ("Partially covered" is past the 16-character inline limit)
+                    'inline' => true,
+                    'show_if' => ['CND_02', ['yes']], 'required_if' => ['CND_02', ['yes']]],
                 $yn('CND_03', 'Functional Toilet for Girls'),
                 $yn('CND_04', 'Running Water Facility in Girls Toilet'),
                 $yn('CND_05', 'Functional Toilet for Boys'),
                 $yn('CND_06', 'Running Water Facility in Boys Toilet'),
+                $yn('CND_28', 'CWSN Toilet available'),
                 $yn('CND_07', 'Safe Drinking Water Facility'),
+                $yn('CND_29', 'Playground available on the school premises'),
+                $yn('CND_30', 'Kitchen Shed available'),
                 $yn('CND_08', 'Electricity'),
                 $yn('CND_09', 'External Electrification'),
                 $yn('CND_10', 'Internal Electrification'),
+                $yn('CND_31', 'Solar Power available'),
+                $num('CND_32', 'Number of existing classrooms'),
+                $num('CND_33', 'Total furniture / desk-benches available'),
                 $yn('CND_11', 'Adequate Number of Classrooms'),
                 $yn('CND_12', 'Requirement of ACR (Additional Classroom)'),
                 $yn('CND_13', 'Land Availability'),
                 $yn('CND_14', 'Classrooms having Black Board'),
                 $yn('CND_15', 'School Sign Board'),
-                $yn('CND_16', 'Does the School have Ramp with Rails'),
+                $yn('CND_34', 'Ramp available'),
+                // 08-12-2026: asked when there is a ramp (was always asked)
+                $yn('CND_16', 'Does the School have Ramp with Rails', ['enable_if' => ['CND_34', ['yes']], 'required' => false, 'required_if' => ['CND_34', ['yes']]]),
                 $yn('CND_17', 'Internet Facility'),
                 $yn('CND_18', 'Internet is Functional', ['enable_if' => ['CND_17', ['yes']], 'required' => false, 'required_if' => ['CND_17', ['yes']]]),
                 $yn('CND_19', 'ICT Lab'),
@@ -142,6 +158,13 @@ class QuestionnaireDefinition
                 ['code' => 'CND_26', 'label' => 'Tinkering Lab is Functional', 'type' => 'radio',
                     'options' => ['yes' => 'Yes', 'no' => 'No', 'na' => 'Not Applicable'],
                     'show_if' => ['CND_24', ['yes']], 'required_if' => ['CND_24', ['yes']]],
+                $yn('CND_35', 'Library Room available'),
+                $yn('CND_36', 'Library Corner available'),
+                // labs: every school answers; Not Applicable for schools without the classes (08-12-2026, user decision)
+                $yna('CND_37', 'Integrated Science Lab available'),
+                $yna('CND_38', 'Biology Lab available'),
+                $yna('CND_39', 'Chemistry Lab available'),
+                $yna('CND_40', 'Physics Lab available'),
             ],
 
             2 => [
@@ -276,6 +299,7 @@ class QuestionnaireDefinition
         'CND_01' => ['Building & basic facilities', 'bi-building'],
         'CND_08' => ['Electricity & classrooms', 'bi-lightning-charge'],
         'CND_17' => ['Digital learning & labs', 'bi-pc-display'],
+        'CND_35' => ['Library & science labs', 'bi-book'], // 08-12-2026
         'NET_01' => ['Network at the school', 'bi-wifi-off'], // V11
         'TSI_01' => ['Students', 'bi-backpack'],
         'TSI_04' => ['Teachers & tutors', 'bi-person-workspace'],

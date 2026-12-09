@@ -21,7 +21,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Inspection Report {{ $inspection->inspection_no }}</title>
+<title>Inspection Report {{ $inspection->inspection_no }} · {{ config('app.name') }}</title>
 <style>
     /* Clean official style: white page, one blue accent, soft tints. DomPDF: tables + simple CSS only. */
     @page { margin: 40mm 14mm 26mm 14mm; }
@@ -321,6 +321,64 @@
 @endif
 
 {{-- Modification V9: the automatic rating is no longer printed --}}
+
+@if (($vskNotes ?? collect())->isNotEmpty())
+    {{-- 09-12-2026: VSK follow-up notes (stored apart; the inspection is not changed) --}}
+    @php $sec++; $vq = $vskQuestions ?? []; @endphp
+    <div class="keep">
+    <table class="h"><tr><td class="n">{{ $sec }}</td><td class="t">VSK Follow-up</td><td class="c">{{ $vskNotes->count() }} note(s)</td></tr></table><div class="h-rule"></div>
+    <table class="dt"><thead><tr><th class="sl">Sl.</th><th style="width:30%">Question / remark</th><th>Note</th><th style="width:20%">By · date</th></tr></thead>
+        @foreach ($vskNotes as $i => $vn)
+            <tr><td class="sl">{{ $i + 1 }}</td>
+                <td>@if ($vn->question_code){{ $vq[$vn->question_code]['label'] ?? (QD::find($vn->question_code)['label'] ?? $vn->question_code) }}@if (isset($vq[$vn->question_code])) <span class="muted">({{ $vq[$vn->question_code]['answer'] }})</span>@endif @else General remark @endif</td>
+                <td>{{ $vn->body }}</td>
+                <td>{{ $vn->author?->name }} (VSK)<br><span class="muted">{{ $vn->created_at->format('d-m-Y H:i') }}</span></td></tr>
+        @endforeach
+    </table>
+    </div>
+@endif
+
+@php $pdfVerifs = ($verifications ?? collect())->where('status', \App\Models\InspectionVerification::SUBMITTED); @endphp
+@if ($pdfVerifs->isNotEmpty())
+    {{-- 09-12-2026: VSK Inspection Verification (stored apart; the inspection is not changed): result, items Not correct, answers --}}
+    @php
+        $sec++;
+        $vdSections = \App\Verification\VerificationDefinition::sections($inspection);
+        $vdItems = collect($vdSections)->flatMap(fn ($s) => collect($s['items']));
+        $vdTlm = \App\Verification\VerificationDefinition::tlmOptions($inspection);
+    @endphp
+    @foreach ($pdfVerifs as $pv)
+        @php $px = $pv->extraAnswers(); $pbad = $pv->items->where('status', 'incorrect')->values(); @endphp
+        <div class="keep">
+        <table class="h"><tr><td class="n">{{ $sec }}</td><td class="t">VSK Verification · {{ $pv->resultLabel() }}</td><td class="c">{{ $pv->author?->name }} (VSK) · {{ $pv->submitted_at?->format('d-m-Y') }}</td></tr></table><div class="h-rule"></div>
+        <table class="dt"><tr><td style="width:30%">Items</td><td>{{ $pv->correct_count }} correct · {{ $pv->incorrect_count }} not correct · {{ $pv->unchecked_count }} not checked</td></tr>
+            @if ($pv->overall_remark)<tr><td>Overall remark</td><td>{{ $pv->overall_remark }}</td></tr>@endif
+        </table>
+        @if ($pbad->isNotEmpty())
+            <table class="dt"><thead><tr><th class="sl">Sl.</th><th style="width:32%">Item not correct</th><th style="width:22%">Filed</th><th style="width:16%">Correct value</th><th>Remark</th></tr></thead>
+                @foreach ($pbad as $bi => $it)
+                    <tr><td class="sl">{{ $bi + 1 }}</td><td>{{ $vdItems->get($it->item_key)['label'] ?? $it->item_key }}</td><td>{{ $vdItems->get($it->item_key)['filed'] ?? '—' }}</td><td>{{ $it->value ?? '—' }}</td><td>{{ $it->remark }}</td></tr>
+                @endforeach
+            </table>
+        @endif
+        <table class="dt"><thead><tr><th style="width:55%">Verification question</th><th>Answer</th></tr></thead>
+            @foreach (\App\Verification\VerificationDefinition::extra() as $code => $q)
+                @continue(! \App\Verification\VerificationDefinition::shown($q, $px))
+                @php
+                    $val = $px[$code] ?? null;
+                    $txt = match ($q['type']) {
+                        'radio' => $q['options'][$val] ?? null,
+                        'multi' => collect((array) $val)->map(fn ($id) => $vdTlm[$id] ?? null)->filter()->implode(', '),
+                        'date' => $val ? \Illuminate\Support\Carbon::parse($val)->format('d-m-Y') : null,
+                        default => $val,
+                    };
+                @endphp
+                <tr><td>{{ $q['label'] }}</td><td>{{ filled($txt) ? $txt : '—' }}</td></tr>
+            @endforeach
+        </table>
+        </div>
+    @endforeach
+@endif
 
 @if ($declaration || $netYes)
     {{-- 28-11-2026: the no-internet Declaration, the last section (the declaration form ends with it; the report shows it when NET_01 = Yes) --}}

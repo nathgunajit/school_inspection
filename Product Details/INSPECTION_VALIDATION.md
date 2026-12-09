@@ -39,6 +39,12 @@ This document lists every entry in the inspection form and how it is checked. Ea
 | A value in the wrong form (e.g. a list sent instead of one value) | — | Refused with the 422 below (was a server error) | "This answer could not be read. Choose or type it again." |
 | Follow-up questions (`show_if` / `enable_if`) | Cleared on screen when hidden | Cleared when the parent answer changes. A save to a hidden question is stored as empty | — |
 
+### Step 1: School Condition additions (08-12-2026)
+- `CND_27` (boundary wall type) is shown and required only when `CND_02` = Yes; a hidden answer is cleared like other `show_if` questions.
+- `CND_16` (Ramp with Rails) is enabled and required only when `CND_34` (Ramp available) = Yes.
+- `CND_32` / `CND_33` are whole numbers from 0 (the general number rule: digits only, at most `NUMBER_MAX`).
+- Labs `CND_37`–`CND_40` accept Yes / No / Not applicable; the other new items Yes / No only.
+
 ### Step 2: teacher numbers (checked at submit)
 | Rule | Message |
 |---|---|

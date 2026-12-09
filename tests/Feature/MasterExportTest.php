@@ -71,7 +71,7 @@ class MasterExportTest extends TestCase
             $this->assertStringContainsString($text, $html);
         }
         // 04-12-2026: the shared header / footer of every PDF (pdf/partials/header)
-        foreach (['class="ph pdf-head"', 'GOVERNMENT OF ASSAM', 'Samagra Shiksha Axom', 'Generated <b>'.now()->format('d-m-Y'), '<footer class="pf">', 'Assam School Education Application'] as $text) {
+        foreach (['class="ph pdf-head"', 'GOVERNMENT OF ASSAM', 'Samagra Shiksha Axom', 'Generated <b>'.now()->format('d-m-Y'), '<footer class="pf">', 'Assam School Monitoring Application'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
     }

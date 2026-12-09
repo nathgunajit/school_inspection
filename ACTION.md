@@ -4353,3 +4353,159 @@ Reviewed `Documents/SchoolMaster_UDISE 202526.xlsx`: 1 sheet, 44,197 schools, 21
 - TLM: `config('inspection.tlm_items')` (`TLM_ITEMS`, default off, `.env.example`), `TlmItem::asked()`. `InspectionController` (step config `tlmPick`, no items offered; `classroomData()` needs no ticks and keeps a row's existing ones), `step.blade.php`, `wizard.js` (`renderTlm`, `tlmGroupsOf`), `partials/step-answers`, `pdf`, `blank-form` (TLM items column dropped, widths re-spread). Use of TLM / ECCE (Yes / No) and the rating unchanged; TLM Master unchanged.
 - Rename: `APP_NAME="Assam School Education Application"`, `APP_SHORT_NAME="Assam School Education"` (`.env`, `.env.example`, `config/app.php` fallbacks); DemoNoticeSeeder texts (re-seeded); tests; CLAUDE.md, FEATURE_NOTES, `Product Details/*.md`, docx builder; Word file rebuilt. The session cookie name follows APP_NAME, so users sign in again once.
 - Tests: new `TlmItemsHiddenTest` (6); `TlmItemsTest` / `TlmCategoryTest` set the list on in setUp, `InspectionPdfContentTest` / `ModificationV12Test` per test. `npm run build` OK; `php artisan config:clear`; full `php artisan test`: 523 passed (7,656 assertions). Not checked in a browser.
+
+## 08-12-2026 — Browser tab title + SEO tags
+- User request: tab title "… · Assam School Monitoring Application, SSA, Govt of Assam" and SEO tags. Decisions: "Monitoring" in the tab title only (on-screen name stays "Assam School Education Application"); meta tags on every page, all indexable.
+- `config/app.php`: `page_title` (`APP_PAGE_TITLE`), `seo` (description, keywords, author; `SEO_*`); `.env.example`.
+- New `resources/views/partials/seo.blade.php` (title, description, keywords, author, robots index-follow, application-name, canonical, Open Graph, Twitter card, SSA logo image), included in `layouts/app`, `layouts/portal`, `errors/page` in place of their `<title>`.
+- Test: new `SeoTagsTest` (3). `php artisan config:clear`; full `php artisan test`: 526 passed (7,670 assertions). Not checked in a browser.
+
+## 08-12-2026 — NET_01 question wording
+- User request: "Is there any internet or network connectivity issue in the school's area?"
+- `QuestionnaireDefinition` NET_01 label changed from "Internet / network problem at the school during this inspection" to the requested text (code NET_01 unchanged, so stored answers, the Network Issues report and the declaration flow are unaffected). Also the `ConnectivitySurvey` comment and `Product Details/INSPECTION_FORM_DOCUMENT.md`; Word file rebuilt.
+- Verification: the first run broke 198 tests (the apostrophe in "school's" ended the single-quoted PHP string; fixed with a double-quoted label). Then full `php artisan test`: 526 passed; one earlier run had a one-off failure in InspectionFlowTest "evidence checks" that passed on 3 reruns and the next full run. Not checked in a browser.
+
+## 08-12-2026 — School Condition: questions from `Documents/School Condition.xlsx`
+- User request: review the School Condition Excel against the form and add what is missing. 14 items: none fully present; Boundary Wall (CND_02) and Ramp with Rails (CND_16) partly. Decisions: Ramp first with CND_16 as its follow-up; new questions required; labs Yes / No / Not applicable for every school; not in the rating.
+- `QuestionnaireDefinition` step 1: CND_27 Type of Boundary Wall (show_if CND_02 = yes), CND_28 CWSN Toilet, CND_29 Playground, CND_30 Kitchen Shed, CND_31 Solar Power, CND_32 Number of existing classrooms (number), CND_33 Total furniture / desk-benches (number), CND_34 Ramp available (CND_16 now enable_if / required_if CND_34 = yes), CND_35 Library Room, CND_36 Library Corner, CND_37–CND_40 Integrated Science / Biology / Chemistry / Physics Lab (new `$yna` helper). GROUPS: "Library & science labs" at CND_35.
+- Everything definition-driven follows (wizard, validator, review, report, PDF, verify, blank form, pre-fill). `DemoInspections` answers the new codes.
+- Tests: new `SchoolConditionQuestionsTest` (4); full `php artisan test` before the new test: 526 passed. Docs: INSPECTION_FORM_DOCUMENT, INSPECTION_VALIDATION, FEATURE_NOTES; Word file rebuilt. Not checked in a browser.
+
+## 08-12-2026 — Infrastructure Survey in its own tables (import only)
+- User request: the 43,686-school Infrastructure Survey Excel as a separate database, all photographs in one separate table. Decisions: separate tables in `schoolinspection_new`; photo links only; import only.
+- Migration `2026_12_08_000003_create_infra_survey_tables` (`infra_surveys`, `infra_survey_photos`); models `InfraSurvey`, `InfraSurveyPhoto`, `School::infraSurvey()`; `App\Support\XlsxRows` (streaming xlsx reader of cached values); `App\Services\InfraSurveyImporter`; command `infra:import`.
+- Local run: 43,683 schools, all matched to the School Master, 842,792 photo links; unreadable counts kept as text (classrooms 305, furniture 2,044). The migration was rolled back once and re-run locally (one step, only these two tables) to add the `*_text` columns before anything was committed.
+- Tests: new `InfraSurveyImportTest` (6). Full `php artisan test`: 536 passed (7,913 assertions). Docs: CLAUDE.md (Where things are), FEATURE_NOTES, Database_Architecture_and_Schema; Word file rebuilt.
+
+## 08-12-2026 — Infrastructure Survey: district / block / cluster IDs
+- User request: update the survey table's district, block and cluster with the master IDs. Decision: add ID columns, keep the survey's names as written.
+- Migration `2026_12_08_000004_add_area_ids_to_infra_surveys` (three nullable FKs + backfill from the matched school); `InfraSurveyImporter` writes them and counts name differences (`area_differs`); `InfraSurvey` relations; command summary line.
+- Local: all 43,683 rows filled, 0 differing from their school. Survey names differing from the master: blocks 1,481 (district suffix on duplicate block names, e.g. LAKHIPUR_GOA), districts 0, clusters 0 after spacing.
+- Tests: `InfraSurveyImportTest` +1 (7). Full `php artisan test`: 537 passed (7,919 assertions). Docs: Database_Architecture, FEATURE_NOTES; Word file rebuilt.
+
+## 09-12-2026 — Inspection form: Type of Boundary Wall alignment
+- User request: fix the alignment of "Type of Boundary Wall" (CND_27). Cause: radio choices sit beside the question only when every label is ≤ 16 characters; "Partially covered" is 17, so CND_27 dropped to the block layout (chips left-aligned under the label).
+- `QuestionnaireDefinition` CND_27 `'inline' => true` (layout hint); `inspections/partials/question.blade.php` honours it. No other question changes; phones show a full-width two-button row.
+- Tests: `SchoolConditionQuestionsTest` asserts `#q-CND_27` has `q-inline`; 4 passed (91 assertions). Docs: FEATURE_NOTES (CND_27–CND_40 note).
+
+## 09-12-2026 — VSK (Vidya Samiksha Kendra) user type
+- User request: a VSK user type, not on the registration page, given a district by the State Admin; sees the district's blocks, clusters and the cluster (CRCC) inspections; calls / video-calls the CRCC, schedules calls; adds remarks on an inspection and details on specific questions. Decisions (asked): Jitsi Meet links; Cluster-officer inspections only; details on questions answered No; notes only, the inspection stays locked.
+- Level `UserLevel::Vsk` + migration `2026_12_09_000001_add_vsk_level_calls_and_notes` (users.level ENUM, `vsk` role: view_reports + export_excel, tables `vsk_calls`, `inspection_vsk_notes`, MySQL CHECK on the call status). Scope in `JurisdictionService` (district) and `InspectionVisibility` (cluster only); kept out of schedules (`ScheduleService`), the Reports and Schedules menus and the New inspection button.
+- New: `Admin\VskUserController` (+ `admin/vsk-users/create`, "Add VSK user" on the User List), `VskController` (VSK Desk, `vsk/desk`), `VskCallController` (`vsk/calls`, `VideoCallScheduled` bell alert), `VskNoteController` (+ `inspections/partials/vsk-followup`, `vsk-note`, PDF section), models `VskCall`, `InspectionVskNote`, `App\Support\VskFollowUp`, gates `vsk` / `video_calls`, policy `InspectionPolicy::vskNote`, config `inspection.vsk.jitsi_base` (`VSK_JITSI_BASE`).
+- Changed: UserLevel, JurisdictionService, InspectionVisibility, ScheduleService, AppServiceProvider, DashboardController (VSK → Desk), ReportController (report data, VSK block filter), SchoolController / MapDataService labels, Admin\UserController (VSK level filter, designation optional for VSK), users/show and index views, app layout (sidebar, bottom nav), inspections/show and pdf, RolePermissionSeeder, DemoUserSeeder (9000000051), TestDataCleaner, DemoUserReset, routes, `.env.example`. Icons rebuilt (`npm run icons`), assets built.
+- QueryBudgetTest: 'inspection report' 19 → 20 (reason: +1 query for the VSK follow-up notes, CRCC inspections only); new 'vsk desk' 13 (measured 11 + 2).
+- Local MySQL: migration ran; `users.level` lists `vsk`. `db:seed --class=DemoUserSeeder` stops on existing local data (employee ID DEMO0002 already belongs to mobile 9000000011), before reaching the VSK row: pre-existing, not changed.
+- Tests: new `VskTest` (6). Full `php artisan test`: 543 passed (8,010 assertions). Docs: CLAUDE.md (demo row, rule 16), FEATURE_NOTES (VSK section), User_Roles_and_Permissions, Database_Architecture_and_Schema, UI_Pages_and_Application_Modules; Word file rebuilt. Not checked in a browser.
+
+## 09-12-2026 — Add user for every type (State Admin); VSK users on several districts
+- User requests: "Admin can add all type of user" (and "Dashboard added VSK user"); "VSK user can be assigned multiple districts".
+- Add user: `Admin\UserCreateController` (`admin.users.create` / `.store`, before `/users/{user}`), view `admin/users/create`, `resources/js/user-create.js` (Vite input). Any type (State, District, Block, Cluster, VSK); area hierarchy check, AreaOfficerGuard, DesignationMaster; Active with a temporary password; approved registration request for officers; audited `user_created_by_admin`; one transaction. "Add user" on the User List and the State Admin dashboard. The VSK-only `Admin\VskUserController` and `admin/vsk-users/create` were removed.
+- Several districts: migration `2026_12_09_000002_create_vsk_districts` (backfills existing VSK users), `User::vskDistricts()` / `vskDistrictIds()`, `JurisdictionService` whereIn for VSK, `VskController` (district filter, block labels), `VskCallController::vskFor()`, `ReportController` (District filter for VSK), `SchoolController` label, user page "Districts (VSK)" (`UserController::vskDistricts()`, audited `vsk_districts_changed`). Demo VSK 9000000051 covers both demo districts.
+- Local MySQL: migration ran.
+- Tests: new `AdminCreateUserTest` (4); `VskTest` 7 (create with two districts, edit districts, a two-district VSK sees both); `RequiredStarTest` checks the form.
+- Full `php artisan test`: 548 passed (8,051 assertions). Docs: CLAUDE.md, FEATURE_NOTES (Add user section, VSK section), UI_Pages, User_Roles, Database_Architecture; Word file rebuilt; assets built. Not checked in a browser.
+
+## 09-12-2026 — User List: VSK districts, status alignment, Manage button; Amit Phukan removed
+- User request (User List module): show that a VSK user covers several districts; fix the "Pending Approval" status alignment; Manage as a clickable icon button; remove the user Amit Phukan.
+- `admin/users/index`: Jurisdiction column through the new partial `admin/users/partials/area` (VSK: "2 districts: A, B"); status badge and mobile no longer wrap (`text-nowrap`); Manage is an icon + text button (`bi-pencil-square`, title / aria-label with the name), phone rows get a chevron and a non-shrinking badge. `UserController::index()` eager-loads `vskDistricts` and the District filter also matches VSK users covering the district.
+- Amit Phukan (9000000041, pending demo officer, id 17, no inspections) deleted from the local MySQL with his registration request and jurisdiction row; audited `user_removed`. Removed from `DemoUserSeeder` (an empty slot keeps the later DEMO00nn employee IDs), CLAUDE.md demo table; `ModificationV13Test` now expects no pending demo user.
+- Tests: `VskTest` checks the list (both districts, Manage button, District filter). Full `php artisan test`: 548 passed (8,053 assertions). Not checked in a browser.
+
+## 09-12-2026 — User List: one colour per user type; sign-in without CAPTCHA
+- User requests: "Display different color different user list"; "Security check Login: remove only captcha".
+- Colours: `UserLevel::tone()` / `shortLabel()`, component `<x-level-badge>`, SCSS `$level-tones` (`.lvl-{tone}`, `.lvl-row-{tone}`). User List: Level badge, row stripe, "User type" legend that filters; also user page header and Pending Approvals.
+- Sign-in: `config('inspection.login.captcha')` (`LOGIN_CAPTCHA`, default off, `.env.example`) gates the Security check sum and the image CAPTCHA after failures (`LoginController::captchaOn()` / `mathOn()` / `needsCaptcha()`). Forgot password keeps its sum; registration its CAPTCHA; the 3-wrong-passwords lock and throttle stay. CLAUDE.md rule 12 rewritten.
+- Tests: new `test_sign_in_has_no_captcha_by_default_but_still_locks`; `LoginMathCaptchaTest` and the third-attempt CAPTCHA test turn the switch on; `VskTest` checks the colour classes. Full `php artisan test`: 549 passed (8,072 assertions). Docs: CLAUDE.md, FEATURE_NOTES, User_Roles_and_Permissions; Word file rebuilt; icons and assets built. Not checked in a browser.
+
+## 09-12-2026 — Sign-in CAPTCHA rollback
+- User request: "only captcha already working module rollback". The `LOGIN_CAPTCHA` switch from the entry above is removed: `LoginController`, `LoginMathCaptchaTest` and `RegistrationAndLoginTest` restored from git (`git checkout`, they held only that change); `config/inspection.php` (`login.captcha` removed, original comment), `.env.example`, CLAUDE.md rule 12, User_Roles_and_Permissions and FEATURE_NOTES put back. Sign-in again asks the math sum every time and the image CAPTCHA from the 3rd attempt. The User List colours stay.
+- Full `php artisan test`: 548 passed (8,057 assertions); the no-CAPTCHA test is gone with the change. Word file rebuilt. Not checked in a browser.
+
+## 09-12-2026 — VSK video calls: Google Meet, notifications, highlighting
+- User request: "Added also using Google Meet. Notification and highlight".
+- Migration `2026_12_09_000003_add_platform_to_vsk_calls` (`platform`, `meet_url`, `reminded_at`, MySQL CHECK). `VskCall` (PLATFORMS, MEET_URL_PATTERN, `joinUrl()` for Meet, `platformLabel()` / `platformIcon()`, `isLive()`, `isOverdue()`). `VskCallController::store()` (platform, cleaned + checked Meet link, reminded_at for "now"), `update()` alerts the other person.
+- Booking form: Platform (Jitsi / Google Meet with "Create a Google Meet link") and When (now / later); `vsk/partials/call-errors` on the Desk, Video Calls and the report page. Meet links are pasted (no Google API).
+- Notifications: `VideoCallScheduled` (platform), new `VideoCallReminder` (command `VskCallRemind` = `vsk-calls:remind`, scheduled every five minutes, once per call), new `VideoCallUpdated` (cancelled / completed).
+- Highlighting: `App\Support\VskCallsDue`, sidebar badge, `partials/vsk-call-banner` in the app layout, Live now / Today / overdue rows on Video Calls, "Call today" / "Live · Join" on the Desk; SCSS `.call-*` with a pulse (off under reduced motion).
+- QueryBudgetTest: +1 on dashboard cluster (23), find school (15), my schools (12), my inspections (12), inspection report (21), alerts (7); reason: VskCallsDue (one query for VSK / CRCC users only).
+- Local MySQL: migration ran. Tests: `VskTest` +1 (`test_google_meet_calls_reminders_alerts_and_highlight`).
+- Full `php artisan test`: 549 passed (8,082 assertions). Docs: FEATURE_NOTES, UI_Pages, Database_Architecture; Word file rebuilt; icons and assets built. Not checked in a browser.
+
+## 09-12-2026 — VSK calls: default agenda, live lists with auto refresh, incoming call pop-up, live search
+- User request: default agenda "For school inspection review" when a call is booked; live data at the top of the lists with auto refresh; Ajax search without reloading the page; a pop-up on the CRCC's screen when called.
+- `VskCall::DEFAULT_AGENDA` / `agendaFor()` (form value; report adds school + date; empty saved as default). `VskCallController::live()` (`vsk-calls.live`, throttle 12/min) + `VskCallsDue::stamp()`; live calls first (`VskCallsDue`, Video Calls index).
+- `resources/js/vsk-calls.js` (20 s poll, pop-up `partials/vsk-call-popup`, badge, quiet refresh of `[data-calls-live]` regions: `#call-banner-region` in the layout, `#calls-upcoming`, Desk `#vsk-today` "Today's video calls"); SCSS `.call-popup*`.
+- `filter-partial.js`: `data-live-search` (type to search, focus and caret kept); used on the User List and the VSK Desk.
+- QueryBudgetTest: 'vsk desk' 13 → 15 (+1 VskCallsDue, measured 13 + 2).
+- Tests: `VskTest` +1 (`test_default_agenda_live_state_popup_and_live_search`); one assertion tightened (`class="call-banner"`, the empty region holder is always on the page).
+- Full `php artisan test`: 550 passed (8,118 assertions). FEATURE_NOTES updated; Word file rebuilt; icons and assets built. Not checked in a browser (the pop-up, polling and live search are browser behaviour; the server side is tested).
+
+## 09-12-2026: Video calls: Google Meet default, caller type and name, "Asking to join", lighter load
+User request: "Video call form VSK user and name also. Optimize the load of the web application (data too if needed). Jitsi asking to join when a call is received: find any issue and fix it."
+- Cause: meet.jit.si (since Aug 2023) makes the first person sign in as moderator; the other waits ("Asking to join"). Decision (asked): Google Meet is the default; Jitsi stays as second choice with a note. Names shown (asked): pop-up, inside the meeting (Jitsi), Video Calls list.
+- `VskCall`: `joinUrl($viewer)` (Jitsi `#userInfo.displayName` + `config.prejoinConfig.enabled=false`), `roleOf()`, `booted()` bumps the call cache version.
+- `App\Support\VskCallsDue`: cached per user (120 s, version key `vsk-calls.version`), `incoming`, `bump()`.
+- `VskCallController`: `live()` prefers the incoming call and adds `role` / `tone` / `icon`; `join()` passes the user; `level` eager-loaded.
+- Views: `components/call-party` (new), `vsk/calls`, `vsk/desk` (Today's calls badge; "Video call now" opens the form), `inspections/show` (same), `vsk/partials/schedule-form` (Meet first and default, Jitsi note), `partials/vsk-call-popup` (type badge + "is calling"). SCSS `.call-party`.
+- `resources/js/vsk-calls.js`: `[data-call-now]` handler; idle back-off to 60 s after 10 minutes; stops when signed out.
+- Fixes found: an incoming call did not pop up while one of the user's own calls was open; the one-click "Video call now" form opened a stray tab when booking failed.
+- Migration `2026_12_09_000004_add_status_index_to_vsk_calls` (run on local MySQL).
+- Checked on the local file cache: the second read made 0 queries (first 3).
+- Tests: `VskTest` +1 (`test_meet_default_names_and_cached_call_state`), one assertion updated (`joinUrl($vsk)`). Query budgets unchanged.
+- Docs: FEATURE_NOTES (VSK), UI_Pages; Word file rebuilt.
+
+## 09-12-2026: Phone bottom menu: no blue/grey box on tap
+User report: tapping the phone bottom menu shows a box on the item (confirmed: a blue/grey tap box).
+- Cause: the browser's tap highlight / focus ring on the tapped link (some phone browsers ignore the inherited `-webkit-tap-highlight-color`), kept after Back (back-forward cache), and long-press text selection.
+- `resources/scss/app.scss` `.bottom-nav a`: tap highlight off on the link, no touch callout / text selection, no outline on a tap focus (`:focus:not(:focus-visible)`), a soft press pill behind the icon on `:active`, `.fab` presses in; keyboard `:focus-visible` ring kept; no motion under reduced-motion.
+- `resources/js/app.js`: on `pageshow` from the back-forward cache, the focused bottom menu item is blurred.
+- Also: full `php artisan test` after the video call changes: 551 passed (8,145 assertions).
+- Built; IconSubsetTest / VskTest pass. Not checked on a real phone.
+
+## 09-12-2026: Phone bottom menu: Map (Map View)
+User request: "Mobile Screen Map View Button Bottom" (confirmed: add Map to the phone bottom menu).
+- `components/layouts/app.blade.php`: bottom nav item **Map** → `map.index` (`@can('view_reports')`, the same gate as the map routes), before Area; `bi-geo-alt`, filled and `active` on `map.*`. Icons already in the subset.
+- `resources/scss/app.scss`: six items fit: one-line labels; below 380 px a smaller label, 44 px icon pill, tighter `+`.
+- Test: `tests/Feature/BottomNavMapTest.php` (link present; highlighted on Map View). IconSubsetTest, QueryBudgetTest pass. Built. Not checked on a real phone.
+
+## 09-12-2026: Clean all video call history
+User request: "all video call history data clean from database".
+- `app/Services/TestDataCleaner.php`: new group `video_calls` (`notifications` filtered to video-call alerts through the new `FILTERS`, then `vsk_calls`); count, delete and shown SQL use the filter. `routes/console.php`: the command's group list names `video_calls`. The Clean Test Data page picks the group up by itself.
+- Run on local MySQL: `php artisan data:clean-test video_calls --force` → 8 `vsk_calls` + 8 video-call alerts removed (16 rows); other alerts (7) and inspections untouched; audited `test_data_cleaned`. The 34 `vsk_call_*` audit entries stay (append-only; only the Audit log group removes entries).
+- Test: `TestDataCleanerTest::test_video_calls_are_cleaned_on_their_own`; TestDataCleanerTest 5 passed, VskTest passes.
+- Docs: CLAUDE.md (Clean test data), FEATURE_NOTES.
+
+## 09-12-2026: VSK Inspection Verification form; low-bandwidth, no-wait video calls; fast call alert
+User request: a proper inspection verification form against the filed inspection with remarks and extra questions (TLM used, which TLM); VSK ↔ CRCC video calls fail on low bandwidth and the wait is long: low bandwidth by default, Google Meet too, notification + join for the CRCC, quick. Decisions (asked): configurable Jitsi server defaulting to one without sign-in; verify every item section by section; ring + phone notification (no Web Push).
+- **Verification:** migration `2026_12_09_000006_create_inspection_verifications` (2 tables, MySQL CHECKs); `App\Verification\VerificationDefinition` (checklist from the filed inspection, extra questions VER_01–VER_13, submit rules); models `InspectionVerification`, `InspectionVerificationItem`; `InspectionPolicy::verify`; `VerificationController` (edit / save: draft, submit, reopen / show), routes `verifications.edit/.save/.show`; views `verifications/form`, `verifications/show`, `inspections/partials/vsk-verification` (report card), PDF section; `resources/js/verification.js` (Vite input); Desk "To verify" (`VskController::VERIFY_DAYS` 30) and Verify links on calls; `ReportController` loads the verifications (CRCC inspections only); `TestDataCleaner` inspections group and `DemoUserReset` remove them. Audited `inspection_verification_saved / _submitted / _reopened`.
+- **Calls:** migration `2026_12_09_000005_create_video_call_settings`; `VideoCallSetting`, `Admin\VideoCallSettingController`, `admin/video-call-settings` (menu + Settings Overview card); `App\Support\JitsiConfig` (link fragment: no pre-join / app page, low-bandwidth constraints); `VskCall::joinUrl()` uses both; default server `https://meet.ffmuc.net` (config.js checked: no authdomain / tokenAuthUrl; meet.jit.si, jitsi.member.fsf.org and meet.mayfirst.org have sign-in domains); config / `.env.example` default changed; `vsk/partials/call-now` (one tap for Jitsi), booking form lists the chosen platform first; Meet weak-network tips.
+- **Alert:** `VskCallController::live()` adds `ring` / `meet` / `fast` (`RING_MINUTES` 5), throttle 12 → 30/min; `vsk-calls.js` rewritten: 10 s / 30 s polling also in a background tab, Web Audio ring, vibrate, system notification (click = join), "Allow call alerts" bar; SCSS `.call-alert-ask`, `.vf-*`.
+- Migrated on local MySQL (no `on update` columns). Icons regenerated, `npm run build` OK.
+- Tests: `InspectionVerificationTest` (4, new); `VskTest` +1 (`test_low_bandwidth_jitsi_settings_and_ring`), two updated (default server; Meet-first now a setting). Not checked in a browser or on a phone; the ring needs one tap on the page first (browser rule), notifications need the permission.
+- Full `php artisan test`: first run 2 failed, 556 passed; after the fixes 558 passed (8,267 assertions). Fixed: `QueryBudgetTest` inspection report 21 → 22 (reason: +1 query loading the VSK verifications on CRCC inspections); `HolidayCalendarTest::test_sidebar_lists_notices_after_map_view` asserted no Map View link anywhere on the page, which the earlier phone bottom-menu Map item (same day) broke: it now checks the single link is the bottom-menu one. Word file rebuilt (`tools/docs`).
+- VSK Desk stays within its budget (15): the "To verify" list is one query (school joined in; cluster / CRCC from the Desk's own lists, first try used 3 eager loads and went to 18). `VideoCallSetting::current()` is cached until saved and never writes (no row yet = the defaults; the first Save stores it).
+
+## 09-12-2026: Phones: no Area in the bottom menu, no top Map view button
+User request: "Mobile Screen Menu - Area Hide. Mobile Screen - Top Map View Hide."
+- `components/layouts/app.blade.php`: the bottom menu's **Area** item removed (Inspections in My Area stays: side menu **Inspections** → **In My Area** tab).
+- `dashboard.blade.php`: the top **Map view** button is `d-none d-lg-inline-flex`: shown from the lg breakpoint (where the bottom menu disappears), hidden on phones / small tablets, which have Map in the bottom menu.
+- SCSS comment updated. Tests: `BottomNavMapTest` (no Area in the bottom menu, In My Area still reached from Inspections, button classes), `HolidayCalendarTest` (button classes). Built. Not checked on a real phone.
+
+## 09-12-2026: Slow website: review and fixes
+User request: find why the website is slow, recommend as a solution architect, fix it, add cache or other if needed.
+- **Measured** (read-only first; i5-1235U, 15.7 GB, 44,212 schools, 4,615 clusters, 354 MB database): login 700–800 ms through Apache (≈250 ms inside PHP); State Admin dashboard 1.5–1.8 s inside PHP with only 0.1 s of queries; officer pages 60–100 ms inside PHP.
+- **Causes:** (1) OPcache off: ~750 PHP files compiled on every request; (2) `DashboardCharts` never cached and the coverage roll-up slow on 4,615 clusters (`areas('cluster')` 1,023 ms, `sortRows()` 196 ms, `data()` 342 ms); (3) Apache without `mod_deflate`: no gzip (Map View 340 KB HTML, dashboard 101 KB); (4) MariaDB buffer pool 16 MB for 354 MB of data.
+- **Code:** `app/Services/CoverageReportService.php` (`data()` plain rows + `Cluster::labelFor()`, `areas()` labels once per block, `band()` sorted once, `sortRows()` one comparator); `app/Services/DashboardCharts.php` (`for()` cached 60 s per viewer under `DashboardStats::VERSION_KEY`, body in `compute()`, `level_officers` live); `app/Models/InspectionRating.php` (saved / deleted bump the dashboard version). Output checked identical before / after: 51 coverage outputs (3 users × 3 levels × 5 sorts + data + charts).
+- **After (inside PHP):** cluster rows 1,023 → ~80–120 ms; sort 196 → ~28 ms; charts cold ~250 ms, cached a few ms; State Admin dashboard warm 1,523 → 71 ms.
+- **Server (local XAMPP, outside the repo; backups `*.bak-20261209`):** `D:\xampp\php\php.ini` OPcache on (256 MB, 20,000 files, timestamps checked every 2 s), `realpath_cache_ttl=600`; `D:\xampp\apache\conf\httpd.conf` `mod_deflate`, `mod_filter`, `mod_expires` loaded (`httpd -t` Syntax OK); `D:\xampp\mysql\bin\my.ini` buffer pool 1 GB, redo log 256 MB, log buffer 32 MB, `innodb_flush_log_at_trx_commit=2` (local only). They take effect after Apache and MySQL are restarted from the XAMPP Control Panel.
+- Docs: FEATURE_NOTES (performance), CLAUDE.md (Stack), `.env.example` production checklist (filter_module, database, LOG_LEVEL, queue). Test: `DashboardPerformanceTest` (2: cache + immediate refresh after a submit + view entry; sort order, band config, cluster labels); `StateAdminDashboardChartsTest` passes (officer counts kept live).
+
+## 09-12-2026: Project name "Assam School Monitoring Application" everywhere
+- **What:** User request "Project Name – Assam School Monitoring Application: replace all PDF, Login Page, any Other Report; logo mouse-over shows the project name; page title too".
+  - `APP_NAME` is now "Assam School Monitoring Application" and `APP_SHORT_NAME` "Assam School Monitoring" (`.env`, `.env.example`, `config/app.php` defaults). Everything that prints `config('app.name')` follows: login welcome, PDF header and footer, the inspection PDF footer, the verify page, the sidebar / top bar / loader and the approval SMS. The browser tab title (`APP_PAGE_TITLE`) already used the name.
+  - Each PDF's document `<title>` now ends with the project name (`master-pdf`, `reports/ratings/pdf`, `inspections/pdf`, `inspections/blank-form`).
+  - Every logo has `title="{{ config('app.name') }}"`: sidebar brand and name, top bar brand, portal / login header logos and title, page loader, error pages, profile hero.
+  - Demo notices: `DemoNoticeSeeder` text renamed; the 3 existing local rows were updated with SQL.
+  - Docs: CLAUDE.md, FEATURE_NOTES, Product Details (*.md), the Word builder; the Word file was rebuilt. Assets were rebuilt (`npm run build`).
+- **Files:** .env, .env.example, config/app.php, layouts app / portal, page-loader, errors/page, profile, 4 PDF views, DemoNoticeSeeder, app.scss comment, tools/docs/build-product-docx.cjs, tests (MapViewLayout, MasterExport, PageLoader, RegistrationAndLogin, DemoNoticeSeeder, new ProjectNameTest).
+- **Result:** 56 affected tests passed, plus the new `ProjectNameTest` (3). The full suite that ran alongside: 560 passed.

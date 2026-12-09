@@ -73,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage_holidays', fn (User $user) => Gate::forUser($user)->allows('configure_coverage'));
         // V14 item 1: Instruction / Notification / Order letters, sent by the same people
         Gate::define('issue_notices', fn (User $user) => Gate::forUser($user)->allows('configure_coverage'));
+        // 09-12-2026: VSK (Vidya Samiksha Kendra) users: the VSK Desk, follow-up notes and video calls with the CRCCs
+        Gate::define('vsk', fn (User $user) => $user->isActive() && $user->level === \App\Enums\UserLevel::Vsk);
+        // 09-12-2026: the Video Calls page: VSK users and Cluster officers (CRCCs)
+        Gate::define('video_calls', fn (User $user) => $user->isActive() && in_array($user->level, [\App\Enums\UserLevel::Vsk, \App\Enums\UserLevel::Cluster], true));
 
         RateLimiter::for('login', fn (Request $r) => config('inspection.loadtest') && ! app()->isProduction()
             ? Limit::none() // load test from one machine (Product Details/LOAD_TEST.md); never in production

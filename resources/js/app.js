@@ -18,6 +18,7 @@ import './filter-partial';
 import './school-suggest'; // V14: school name / UDISE suggestions
 import './notice-badge'; // 25-11-2026: live Notices & Orders unread counters
 import './alert-badge'; // V15 (26-11-2026): the alerts bell
+import './vsk-calls'; // 09-12-2026: incoming video call pop-up, live call lists
 import './holiday-day';
 import './dashboard-top'; // 03-12-2026: State Admin dashboard Top 10 cards change by AJAX
 import './location-prompt'; // 04-12-2026: ask for the location once after sign-in
@@ -406,6 +407,11 @@ document.querySelectorAll('[data-enhance-selects] select.form-select').forEach(e
         idle = setTimeout(show, 700); // stopped scrolling: bring them back
     };
     window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    // 09-12-2026 (user report: a box stays on the tapped bottom menu item): back from the back-forward cache, the
+    // item tapped before is still focused; drop that focus
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted && document.activeElement?.closest?.('.bottom-nav')) document.activeElement.blur();
+    });
 })();
 
 // "Start inspection" from a plan or from Today's schools (V14): capture the location first, like the school page

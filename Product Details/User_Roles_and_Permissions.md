@@ -18,6 +18,9 @@
 | `district` | District Level | One district | Yes | Inspect; district reports; approve Block registrations and manage district users if permitted; plan for officers below |
 | `block` | Block Level | One block | Yes | Inspect; block reports; approve Cluster registrations if permitted; plan for cluster officers |
 | `cluster` | Cluster Level | One cluster | Yes | Inspect the schools of the cluster; cluster reports; own plans |
+| `vsk` | VSK (Vidya Samiksha Kendra), 09-12-2026 | One or more districts (`vsk_districts`) | No (added by the State Admin, Users → Add user) | Does not inspect. Sees the district's blocks, clusters and the CRCCs' (Cluster officers') inspections only; phones and video-calls the CRCCs (Jitsi Meet), books calls; writes follow-up notes on CRCC inspections (general and on questions answered No) and **verifies** them item by item (Inspection Verification, 09-12-2026) without changing them. Role `vsk`: `view_reports`, `export_excel`; gates `vsk`, `video_calls` (VSK and Cluster officers) |
+
+Since 09-12-2026 the State Admin can also add a user of any level directly (Users → Add user, `Admin\UserCreateController`): Active at once with a temporary password, same area rules as registration.
 
 The brief's "District Administrator" and "Inspection Officer" are not separate roles in the code. A District officer with the `manage_users` grant acts as a district user administrator, and every officer level is an inspection officer.
 

@@ -8,7 +8,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} · {{ config('app.name') }}</title>
+    @include('partials.seo', ['pageTitle' => $title])
     <style>
         *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.25rem;font:400 15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1e293b;background:linear-gradient(160deg,#eef4fc 0%,#f8fafc 55%,#eefaf2 100%)}
         .box{width:100%;max-width:460px;background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 24px 48px -28px rgba(15,23,42,.35);padding:2rem 1.75rem;text-align:center}
@@ -23,8 +23,8 @@
 <body>
     <main class="box" role="main">
         <div class="logos">
-            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="">
-            <img src="{{ asset('logo/SSA LOGO.png') }}" alt="">
+            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" title="{{ config('app.name') }}">
+            <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" title="{{ config('app.name') }}">
         </div>
         <span class="code">{{ $code }}</span>
         <h1>{{ $title }}</h1>

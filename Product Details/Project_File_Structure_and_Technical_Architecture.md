@@ -1,6 +1,6 @@
 # Project File Structure and Technical Architecture
 
-Assam School Education Application, 19-11-2026. This document is based on the files in the repository (357 tracked files) and on `php artisan route:list` (102 routes).
+Assam School Monitoring Application, 19-11-2026. This document is based on the files in the repository (357 tracked files) and on `php artisan route:list` (102 routes).
 
 ---
 

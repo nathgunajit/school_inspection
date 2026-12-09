@@ -19,6 +19,10 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\TodaySchoolsController;
+use App\Http\Controllers\VerificationController;
+use App\Http\Controllers\VskCallController;
+use App\Http\Controllers\VskController;
+use App\Http\Controllers\VskNoteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'));
@@ -117,6 +121,26 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('/evidence/{evidence}', [EvidenceController::class, 'destroy'])->name('evidence.destroy');
 
         Route::get('/inspections', [ReportController::class, 'area'])->middleware('can:view_reports')->name('inspections.area');
+        // 09-12-2026: VSK (Vidya Samiksha Kendra): the Desk (blocks, clusters, CRCCs) and follow-up notes on CRCC inspections
+        Route::middleware('can:vsk')->group(function () {
+            Route::get('/vsk', [VskController::class, 'index'])->name('vsk.desk');
+            Route::post('/inspections/{inspection}/vsk-notes', [VskNoteController::class, 'store'])->middleware('throttle:60,1')->name('vsk-notes.store');
+            Route::put('/vsk-notes/{note}', [VskNoteController::class, 'update'])->middleware('throttle:60,1')->name('vsk-notes.update');
+            Route::delete('/vsk-notes/{note}', [VskNoteController::class, 'destroy'])->name('vsk-notes.destroy');
+            // 09-12-2026: Inspection Verification of a CRCC inspection (form, save draft / submit / reopen)
+            Route::get('/inspections/{inspection}/verify', [VerificationController::class, 'edit'])->name('verifications.edit');
+            Route::put('/inspections/{inspection}/verify', [VerificationController::class, 'save'])->middleware('throttle:60,1')->name('verifications.save');
+        });
+        // 09-12-2026: a submitted verification, read only (everyone who can see the inspection)
+        Route::get('/verifications/{verification}', [VerificationController::class, 'show'])->name('verifications.show');
+        // 09-12-2026: video calls between VSK users and CRCCs (Jitsi Meet rooms), now or scheduled
+        Route::middleware('can:video_calls')->prefix('video-calls')->name('vsk-calls.')->group(function () {
+            Route::get('/', [VskCallController::class, 'index'])->name('index');
+            Route::get('/live', [VskCallController::class, 'live'])->middleware('throttle:30,1')->name('live'); // 09-12-2026: pop-up / ring / auto refresh (every 10 s, several tabs)
+            Route::post('/', [VskCallController::class, 'store'])->middleware('throttle:20,1')->name('store');
+            Route::get('/{call}/join', [VskCallController::class, 'join'])->name('join');
+            Route::patch('/{call}', [VskCallController::class, 'update'])->name('update');
+        });
         // Inspection Coverage Report (District / Block / Cluster wise) and its configurable coverage period
         Route::prefix('reports/coverage')->name('reports.coverage')->group(function () {
             Route::get('/', [CoverageReportController::class, 'index'])->middleware('can:view_reports')->name('');
@@ -244,6 +268,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
             Route::middleware('can:manage_users')->group(function () {
                 Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
+                // 09-12-2026: the State Admin adds a user of any type (before /users/{user}, so "create" is not read as a user key)
+                Route::middleware('can:state_admin')->group(function () {
+                    Route::get('/users/create', [Admin\UserCreateController::class, 'create'])->name('users.create');
+                    Route::post('/users', [Admin\UserCreateController::class, 'store'])->name('users.store');
+                    Route::put('/users/{user}/vsk-districts', [Admin\UserController::class, 'vskDistricts'])->name('users.vsk-districts');
+                });
                 Route::get('/users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
                 Route::put('/users/{user}', [Admin\UserController::class, 'update'])->name('users.update');
                 Route::patch('/users/{user}/status', [Admin\UserController::class, 'toggleStatus'])->name('users.status');
@@ -274,6 +304,9 @@ Route::middleware(['auth', 'active'])->group(function () {
                 // 26-11-2026: inspection start rules (repeat block window, different levels on the same day)
                 Route::get('/inspection-rules', [Admin\InspectionRuleController::class, 'edit'])->name('inspection-rules');
                 Route::put('/inspection-rules', [Admin\InspectionRuleController::class, 'update'])->name('inspection-rules.update');
+                // 09-12-2026: VSK ↔ CRCC video calls: Jitsi server (no host sign-in), platform chosen first, low bandwidth
+                Route::get('/video-call-settings', [Admin\VideoCallSettingController::class, 'edit'])->name('video-call-settings');
+                Route::put('/video-call-settings', [Admin\VideoCallSettingController::class, 'update'])->name('video-call-settings.update');
                 // 03-12-2026: the old School Display Settings address (merged into Inspection Rules)
                 Route::get('/school-display', fn () => redirect()->route('admin.inspection-rules'));
                 // 03-12-2026: one page that explains every setting with its current values

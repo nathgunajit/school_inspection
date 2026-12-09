@@ -17,7 +17,8 @@
     $opts = $q['options'] ?? [];
     // Short choice lists (Yes/No, Satisfactory/Unsatisfactory, ...) sit on one line beside the question on wider screens
     // and become an equal-width segmented control on phones.
-    $inline = $q['type'] === 'radio' && count($opts) <= 3 && collect($opts)->every(fn ($l) => mb_strlen($l) <= 16);
+    // 09-12-2026: 'inline' => true in the definition forces it (CND_27 "Partially covered" is 17 characters).
+    $inline = $q['type'] === 'radio' && (! empty($q['inline']) || (count($opts) <= 3 && collect($opts)->every(fn ($l) => mb_strlen($l) <= 16)));
     // Phones: only very short pairs (Yes/No) stay beside the question; longer ones (Satisfactory/Unsatisfactory) go full width below it
     $compact = $inline && count($opts) === 2 && collect($opts)->every(fn ($l) => mb_strlen($l) <= 4);
 @endphp

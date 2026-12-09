@@ -232,4 +232,10 @@ return [
     ],
     // 03-12-2026: "open / start only near the school" (On / Off and the radius) is set on Admin Settings → Inspection
     // Rules (SchoolDisplaySetting); the START_RADIUS_CHECK env switch was removed so nothing overrides it.
+    // 09-12-2026: VSK (Vidya Samiksha Kendra) video calls with the CRCCs run in Jitsi Meet rooms. The server is set on
+    // Admin Settings → Video Call Settings (VideoCallSetting); this is only the first value of that setting. meet.jit.si
+    // asks the first person in a room to sign in (the other waits), so the default is a public server without sign-in.
+    'vsk' => [
+        'jitsi_base' => env('VSK_JITSI_BASE', 'https://meet.ffmuc.net'),
+    ],
 ];

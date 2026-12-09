@@ -32,6 +32,8 @@ class RolePermissionSeeder extends Seeder
             UserLevel::District->value => $base,
             UserLevel::Block->value => $base,
             UserLevel::Cluster->value => $base,
+            // 09-12-2026: VSK monitors (reports of their district's CRCCs), never inspects
+            UserLevel::Vsk->value => [Permission::VIEW_REPORTS, Permission::EXPORT_EXCEL],
         ];
 
         foreach (UserLevel::cases() as $level) {

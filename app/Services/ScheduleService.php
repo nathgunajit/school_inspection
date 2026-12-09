@@ -48,6 +48,7 @@ class ScheduleService
     {
         return $actor->id !== $officer->id
             && $actor->isActive()
+            && ! $actor->level->isVsk() && ! $officer->level->isVsk() // 09-12-2026: VSK neither plans nor is planned
             && $actor->level->rank() < $officer->level->rank()
             && $this->j->contains($actor, $this->j->current($officer));
     }
@@ -68,7 +69,7 @@ class ScheduleService
         $below = $this->j->users($actor)
             ->where('status', UserStatus::Active)
             ->where('id', '!=', $actor->id)
-            ->whereIn('level', collect(UserLevel::cases())->filter(fn ($l) => $l->rank() > $actor->level->rank() && $l !== UserLevel::StateAdmin)->map->value->all())
+            ->whereIn('level', collect(UserLevel::officerLevels())->filter(fn ($l) => ! $actor->level->isVsk() && $l->rank() > $actor->level->rank())->map->value->all())
             ->with('currentJurisdiction.state', 'currentJurisdiction.cluster', 'currentJurisdiction.block', 'currentJurisdiction.district', 'designation')
             ->orderBy('level')->orderBy('name')->get();
 

@@ -479,6 +479,8 @@ class SchoolController extends Controller
 
         return match ($user->level->value) {
             'district' => 'District · '.($j?->district?->label ?? '—'),
+            // 09-12-2026: a VSK user's districts (one or several)
+            'vsk' => 'VSK · '.(\App\Models\District::whereIn('id', $user->vskDistrictIds())->orderBy('name')->get(['id', 'name', 'code'])->map->label->implode(', ') ?: '—'),
             'block' => 'Block · '.($j?->block?->label ?? '—'),
             'cluster' => 'Cluster · '.($j?->cluster?->label ?? '—'),
             default => $user->level->label(),

@@ -11,7 +11,7 @@
     <meta name="session-lifetime" content="{{ (int) config('session.lifetime') }}">
     <meta name="session-ping" content="{{ route('session.ping') }}">
     <meta name="session-expired-url" content="{{ route('login', ['expired' => 1]) }}">
-    <title>{{ $title ?? 'Dashboard' }} · {{ config('app.name') }}</title>
+    @include('partials.seo', ['pageTitle' => $title ?? 'Dashboard'])
     <link rel="icon" type="image/png" href="{{ asset('logo/SSA LOGO.png') }}">
     {{-- 04-12-2026 (Map View): no sidebar; Home + Menu (overlay) in the top bar --}}
     @php
@@ -26,21 +26,23 @@
     @stack('head')
 </head>
 {{-- 25-11-2026: notice-badge.js keeps the unread counters live (not for the State Admin, who has none) --}}
-<body @class(['page-no-sidebar' => $noSidebar]) @if (auth()->user() && ! auth()->user()->isStateAdmin()) data-notice-count-url="{{ route('notices.unread-count') }}" @endif>
+<body @class(['page-no-sidebar' => $noSidebar]) @if (auth()->user() && ! auth()->user()->isStateAdmin()) data-notice-count-url="{{ route('notices.unread-count') }}" @endif @if (auth()->user()?->can('video_calls')) data-vsk-calls-url="{{ route('vsk-calls.live') }}" @endif>
 <x-page-loader />
 @php
     $u = auth()->user();
     // 25-11-2026: sibling pages merged into one item each (tabs on the pages: <x-page-tabs>); the gate is a closure
     $can = fn (...$p) => fn ($u) => collect($p)->contains(fn ($x) => $u->can($x));
     $nav = [
-        ['Dashboard', 'dashboard', 'bi-grid-1x2', 'dashboard', null],
+        ['Dashboard', 'dashboard', 'bi-grid-1x2', 'dashboard', fn ($u) => ! $u->level->isVsk()], // 09-12-2026: VSK opens on the VSK Desk
+        ['VSK Desk', 'vsk.desk', 'bi-headset', 'vsk.desk', $can('vsk')], // 09-12-2026
         \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('own_lists')] : null, // V14 item 5; 01-12-2026: hidden when the module is off; 04-12-2026: not for the State Admin (no list of their own)
         ['Schools', 'schools.index', 'bi-buildings', ['schools.index', 'schools.show', 'schools.blank-form', 'schools.mine*'], $can('conduct_inspections')], // Find School | My Schools
         // 04-12-2026 (user request): Map View is no longer in the sidebar; it opens from the dashboard "Map view" button
         ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], $can('conduct_inspections', 'view_reports')], // Mine | In My Area
-        ['Reports', $u->can('view_reports') ? 'reports.coverage' : 'reports.ratings', 'bi-bar-chart-line', ['reports.coverage', 'reports.coverage.export*', 'reports.ratings*', 'reports.network*', 'reports.ranking*'], $can('view_reports', 'state_admin')], // Coverage | Rating (State Admin) | Network Issues
+        ['Reports', $u->can('view_reports') ? 'reports.coverage' : 'reports.ratings', 'bi-bar-chart-line', ['reports.coverage', 'reports.coverage.export*', 'reports.ratings*', 'reports.network*', 'reports.ranking*'], fn ($u) => ! $u->level->isVsk() && ($u->can('view_reports') || $u->can('state_admin'))], // Coverage | Rating (State Admin) | Network Issues
+        ['Video Calls', 'vsk-calls.index', 'bi-camera-video', 'vsk-calls.*', $can('video_calls')], // 09-12-2026: VSK and CRCC (Jitsi)
         ['Notices & Orders', 'notices.index', 'bi-megaphone', 'notices.*', null], // V14 item 1 (after Reports since 01-12-2026)
-        \App\Models\InspectionStartSetting::schedulesOn() ? ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', $can('view_reports')] : null, // 08-12-2026: off by default (State Admin switch)
+        \App\Models\InspectionStartSetting::schedulesOn() ? ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', fn ($u) => ! $u->level->isVsk() && $u->can('view_reports')] : null, // 08-12-2026: off by default (State Admin switch)
         ['Holiday Calendar', 'holidays.index', 'bi-calendar-heart', 'holidays.*', null], // V14 (25-11-2026)
     ];
     $nav = array_values(array_filter($nav)); // 01-12-2026: an item switched off (Today's Schools) is null
@@ -67,6 +69,7 @@
     $settingsNav = array_values(array_filter([
         $u->can('state_admin') ? ['admin.settings', 'admin.settings', 'bi-grid', 'Settings Overview', null] : null,
         $u->can('state_admin') ? ['admin.inspection-rules', 'admin.inspection-rules*', 'bi-shield-lock', 'Inspection Rules', null] : null, // 26-11-2026
+        $u->can('state_admin') ? ['admin.video-call-settings', 'admin.video-call-settings*', 'bi-camera-video', 'Video Call Settings', null] : null, // 09-12-2026
         $u->can('manage_holidays') ? ['today.settings', 'today.settings*', 'bi-signpost-split', 'Today\'s Schools Settings', null] : null,
         $u->can('manage_masters') ? ['admin.rating.index', 'admin.rating.*', 'bi-star-half', 'Rating Settings', null] : null,
         $u->can('state_admin') ? ['admin.login-report.index', 'admin.login-report.*', 'bi-person-lock', 'Login Monitoring', null] : null,
@@ -80,12 +83,17 @@
     $mobileCount = \App\Support\MobileRequestCount::for($u);                 // 04-12-2026: pending mobile number changes (user managers)
     // 25-11-2026: always rendered (hidden at 0) so notice-badge.js can update it live
     $navBadge = ['notices.index' => '<span class="badge rounded-pill text-bg-warning" data-notice-count'.($noticeCount ? '' : ' hidden').'>'.$noticeCount.'</span>'];
+    // 09-12-2026: today's open video calls (VSK / CRCC): the Video Calls badge and the "call open now" banner
+    $callsDue = $u->can('video_calls') ? \App\Support\VskCallsDue::for($u) : null;
+    if ($callsDue && $callsDue['today']) {
+        $navBadge['vsk-calls.index'] = '<span class="badge rounded-pill '.($callsDue['live'] ? 'text-bg-success call-badge-live' : 'text-bg-primary').'" title="Video calls today">'.$callsDue['today'].'</span>';
+    }
 @endphp
 
 <aside class="app-sidebar" aria-label="Main navigation">
     <div class="brand">
-        <a href="{{ route('dashboard') }}" class="brand-mark" title="Samagra Shiksha Axom"><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha" decoding="async"></a>
-        <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></a>
+        <a href="{{ route('dashboard') }}" class="brand-mark" title="{{ config('app.name') }}"><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async"></a>
+        <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none" title="{{ config('app.name') }}">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></a>
         @unless ($noSidebar)<button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>@endunless
     </div>
     {{-- 04-12-2026 (user request): "New inspection" for everyone who inspects, except the State Admin --}}
@@ -131,7 +139,7 @@
             <button type="button" class="btn btn-light topbar-nav-btn" data-toggle-sidebar aria-label="Open menu" title="Open the menu"><i class="bi bi-list fs-5"></i><span class="d-none d-lg-inline">Menu</span></button>
             <a href="{{ route('dashboard') }}" class="btn btn-light topbar-nav-btn" data-home-link aria-label="Home" title="Go to the home page (dashboard)"><i class="bi bi-house"></i><span class="d-none d-lg-inline">Home</span></a>
             {{-- 04-12-2026 (user request): the logos in the top bar of a page without the sidebar --}}
-            <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="Samagra Shiksha Axom">
+            <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="{{ config('app.name') }}">
                 <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
                 <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async">
                 <span class="topbar-brand-text d-none d-md-flex">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></span>
@@ -229,6 +237,10 @@
 
     <main class="app-content">
         @include('partials.flash')
+        @if ($callsDue !== null && ! request()->routeIs('vsk-calls.index'))
+            {{-- 09-12-2026: always present for VSK / CRCC users, so vsk-calls.js can refresh it when a call opens --}}
+            <div id="call-banner-region" data-calls-live>@if ($callsDue['live'])@include('partials.vsk-call-banner', ['call' => $callsDue['live']])@endif</div>
+        @endif
         {{ $slot }}
     </main>
 </div>
@@ -240,15 +252,21 @@
     @can('own_lists'){{-- 03-12-2026: not for the State Admin --}}
     <a href="{{ route('inspections.mine') }}" class="{{ request()->routeIs('inspections.mine') ? 'active' : '' }}"><i class="bi bi-clipboard-check"></i>My Visits</a>
     @endcan
-    @unless ($u->isStateAdmin()){{-- 04-12-2026: as the sidebar button (hidden for the State Admin only) --}}
+    @if (! $u->isStateAdmin() && $u->can('conduct_inspections')){{-- 04-12-2026: as the sidebar button; 09-12-2026: not for VSK --}}
     <a href="{{ route('schools.index') }}" class="fab" aria-label="New inspection"><i class="bi bi-plus-lg"></i></a>
-    @endunless
+    @endif
+    @can('vsk')
+    <a href="{{ route('vsk.desk') }}" class="{{ request()->routeIs('vsk.desk') ? 'active' : '' }}"><i class="bi bi-headset"></i>Desk</a>
+    @endcan
     @can('view_reports')
-        <a href="{{ route('inspections.area') }}" class="{{ request()->routeIs('inspections.area') ? 'active' : '' }}"><i class="bi bi-map"></i>Area</a>
+        {{-- 09-12-2026 (user request): Map View one tap away on phones. Area removed from the bottom menu (later the same
+             day, user request "Mobile Screen Menu - Area Hide"); Inspections in My Area stays in the side menu. --}}
+        <a href="{{ route('map.index') }}" class="{{ request()->routeIs('map.*') ? 'active' : '' }}" data-bottom-map><i class="bi bi-geo-alt{{ request()->routeIs('map.*') ? '-fill' : '' }}"></i>Map</a>
     @endcan
     <a href="{{ route('profile') }}" class="{{ request()->routeIs('profile') ? 'active' : '' }}"><i class="bi bi-person{{ request()->routeIs('profile') ? '-fill' : '' }}"></i>Profile</a>
 </nav>
 
+@if ($callsDue !== null)@include('partials.vsk-call-popup')@endif{{-- 09-12-2026: incoming video call pop-up (vsk-calls.js) --}}
 @stack('scripts')
 </body>
 </html>

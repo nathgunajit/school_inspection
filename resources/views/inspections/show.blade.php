@@ -101,11 +101,35 @@
                     </div>
                 </section>
             @endforeach
+
+            @include('inspections.partials.vsk-verification'){{-- 09-12-2026 --}}
+            @include('inspections.partials.vsk-followup'){{-- 09-12-2026 --}}
         </div>
 
         {{-- ============ Summary aside ============ --}}
         <div class="col-xl-4">
             <aside class="rp-aside">
+                @can('vskNote', $inspection){{-- 09-12-2026: the VSK user reaches the CRCC from the report --}}
+                    @include('vsk.partials.call-errors')
+                    <section class="card rp-card mb-4">
+                        <div class="rp-card-head"><span class="rp-card-icon tone-orange"><i class="bi bi-headset"></i></span><h3>Talk to the CRCC</h3></div>
+                        <div class="rp-card-body">
+                            <div class="d-flex align-items-center gap-2 mb-2"><x-user-avatar :user="$inspection->officer" />
+                                <div class="min-w-0"><div class="fw-semibold text-sm">{{ $inspection->officer->name }}</div><div class="text-xs text-secondary">{{ $inspection->officer->mobile }}</div></div></div>
+                            @if ($inspection->officer->isActive())
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <a href="tel:+91{{ $inspection->officer->mobile }}" class="btn btn-sm btn-soft-success" data-no-loader><i class="bi bi-telephone"></i>Call</a>
+                                    @include('vsk.partials.call-now', ['with' => $inspection->officer, 'target' => '#rp-vsk-sched', 'inspection' => $inspection])
+                                    <button type="button" class="btn btn-sm btn-soft-primary" data-bs-toggle="collapse" data-bs-target="#rp-vsk-sched" aria-expanded="false" aria-controls="rp-vsk-sched"><i class="bi bi-calendar-plus"></i>Schedule</button>
+                                </div>
+                                <div class="collapse" id="rp-vsk-sched">@include('vsk.partials.schedule-form', ['with' => $inspection->officer, 'fid' => 'rp-vsk', 'inspection' => $inspection])</div>
+                            @else
+                                <div class="text-sm text-secondary">This officer's account is not active.</div>
+                            @endif
+                            <a href="#rp-vsk" class="btn btn-sm btn-link px-0"><i class="bi bi-journal-text"></i>Follow-up notes</a>
+                        </div>
+                    </section>
+                @endcan
                 @if (config('inspection.rating.display') && ($inspection->status === \App\Enums\InspectionStatus::Submitted || $rating)) {{-- V9: rating hidden unless RATING_DISPLAY=true --}}
                     @include('inspections.partials.rating')
                 @endif

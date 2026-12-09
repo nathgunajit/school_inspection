@@ -311,10 +311,13 @@ class HolidayCalendarTest extends TestCase
     public function test_sidebar_lists_notices_after_map_view(): void
     {
         $u = $this->officer(UserLevel::District, Cluster::orderBy('id')->first());
-        $this->actingAs($u)->get(route('dashboard'))->assertOk()
+        $html = $this->actingAs($u)->get(route('dashboard'))->assertOk()
             ->assertSeeInOrder(['Schools', 'Inspections', 'Reports', 'Notices &amp; Orders', 'Inspection Schedules'], false)
-            ->assertDontSee('href="'.route('map.index').'"', false)->assertSee('data-map-view', false)
-            ->assertDontSee('Upcoming holidays')->assertSee('Notices &amp; orders', false)->assertSee('dash-hero-pill', false);
+            ->assertSee('data-map-view', false)
+            ->assertDontSee('Upcoming holidays')->assertSee('Notices &amp; orders', false)->assertSee('dash-hero-pill', false)->getContent();
+        // the sidebar has no Map View link (data-map-view); 09-12-2026: the phone bottom menu has one (data-bottom-map)
+        $this->assertSame(1, substr_count($html, 'href="'.route('map.index').'"'));
+        $this->assertMatchesRegularExpression('~href="'.preg_quote(route('map.index'), '~').'"[^>]*data-bottom-map~', $html);
 
         // 25-11-2026: merged items switch through tabs; Users / Masters & Admin fold away
         $admin = $this->admin();
@@ -486,7 +489,7 @@ class HolidayCalendarTest extends TestCase
     {
         $block = $this->officer(UserLevel::Block, Cluster::orderBy('id')->first());
         $this->actingAs($block)->get(route('dashboard'))->assertOk()
-            ->assertSee('href="'.route('map.index').'#mapCard" class="btn btn-primary" data-map-view', false)->assertSee('Map view')
+            ->assertSee('href="'.route('map.index').'#mapCard" class="btn btn-primary d-none d-lg-inline-flex" data-map-view', false)->assertSee('Map view')
             ->assertDontSee('Upcoming holidays');
         $this->get(route('map.index'))->assertOk()->assertSee('id="mapCard"', false);
 

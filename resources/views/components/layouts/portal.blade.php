@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#1565c0">
     @include('partials.password-key')
     @include('partials.page-user')
-    <title>{{ $title }} · {{ config('app.name') }}</title>
+    @include('partials.seo', ['pageTitle' => $title])
     <link rel="icon" type="image/png" href="{{ asset('logo/SSA LOGO.png') }}">
     {{-- 25-11-2026, faster loading: the icon font starts downloading with the page --}}
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ \Illuminate\Support\Facades\Vite::asset('node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2') }}">
@@ -20,11 +20,11 @@
     {{-- Official header strip --}}
     <header class="reg-topbar">
         <div class="container-xl d-flex align-items-center gap-3">
-            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" class="reg-logo-govt" decoding="async">
+            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" title="{{ config('app.name') }}" class="reg-logo-govt" decoding="async">
             <div class="reg-topbar-title">
                 <div class="t0 d-none d-sm-block">Government of Assam · Samagra Shiksha Axom</div>
-                <div class="t1"><i class="bi bi-clipboard2-check"></i>{{ config('app.short_name') }} <span class="d-none d-sm-inline">Application</span></div>            </div>
-            <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha" class="reg-logo-ss ms-auto" decoding="async">
+                <div class="t1" title="{{ config('app.name') }}"><i class="bi bi-clipboard2-check"></i>{{ config('app.short_name') }} <span class="d-none d-sm-inline">Application</span></div>            </div>
+            <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" title="{{ config('app.name') }}" class="reg-logo-ss ms-auto" decoding="async">
         </div>
     </header>
 

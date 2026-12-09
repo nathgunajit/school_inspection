@@ -90,7 +90,7 @@ class RequiredStarTest extends TestCase
         $pages = [
             route('admin.tlm.index'), route('admin.schools.create'), route('admin.locations.index'), route('admin.constituencies.index'),
             route('admin.notice-types.index'), route('holidays.index'), route('notices.create'), route('admin.inspection-rules'),
-            route('today.settings'), route('profile'),
+            route('today.settings'), route('profile'), route('admin.users.create'), // 09-12-2026: Add user
         ];
         foreach ($pages as $url) {
             $this->assertSame([], $this->unlabelled($this->get($url)->assertOk()->getContent()), $url);

@@ -47,10 +47,21 @@ async function load(url, { push = true, text } = {}) {
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
         const mine = regions();
         if (!mine.length || mine.some((r) => !doc.getElementById(r.id))) throw new Error('fallback');
+        // 09-12-2026: typing in a live search box: keep the focus, the caret and what was typed meanwhile
+        const active = document.activeElement?.matches?.('input[data-live-search][id]') ? document.activeElement : null;
+        const typed = active ? { id: active.id, value: active.value, pos: active.selectionStart } : null;
         mine.forEach((r) => {
             const fresh = document.importNode(doc.getElementById(r.id), true);
             r.replaceWith(fresh);
         });
+        if (typed) {
+            const box = document.getElementById(typed.id);
+            if (box) {
+                box.value = typed.value;
+                box.focus({ preventScroll: true });
+                try { box.setSelectionRange(typed.pos, typed.pos); } catch { /* type=search in old browsers */ }
+            }
+        }
         if (doc.title) document.title = doc.title;
         if (push) history.pushState({ siFilter: true }, '', res.url);
         regions().forEach((r) => init(r));
@@ -96,6 +107,24 @@ if (document.querySelector('form[data-filter]')) {
         const btn = e.submitter || f.querySelector('.btn-filter');
         if (btn && !btn.matches('[data-no-busy]')) setBusy(btn);
         load(url.toString(), { text: f.dataset.loaderText });
+    });
+
+    // 09-12-2026 (user request "search Ajax based, without refreshing the page"): <input data-live-search> searches as you
+    // type (after a short pause, 2+ characters or empty), through the same partial load as Apply
+    let typing = null;
+    document.addEventListener('input', (e) => {
+        const box = e.target.closest?.('form[data-filter] input[data-live-search]');
+        if (!box) return;
+        clearTimeout(typing);
+        const v = box.value.trim();
+        if (v.length === 1) return;
+        typing = setTimeout(() => {
+            const url = new URL(box.form.action || location.href, location.href);
+            const params = new URLSearchParams(new FormData(box.form));
+            params.delete('page');
+            url.search = params.toString();
+            load(url.toString(), { text: box.form.dataset.loaderText });
+        }, 450);
     });
 
     document.addEventListener('click', (e) => {

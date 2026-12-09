@@ -206,7 +206,7 @@ function convert(md, label, fileName) {
 const children = [];
 // title page
 children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 1200 }, children: fs.existsSync(path.join(ROOT, 'public/logo/SSA LOGO.png')) ? [new ImageRun({ type: 'png', data: fs.readFileSync(path.join(ROOT, 'public/logo/SSA LOGO.png')), transformation: (() => { const b = fs.readFileSync(path.join(ROOT, 'public/logo/SSA LOGO.png')); const { w, h } = pngSize(b); const s = 140 / h; return { width: Math.round(w * s), height: 140 }; })() })] : [] }));
-children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 400, after: 120 }, children: [new TextRun({ text: 'Assam School Education Application', bold: true, size: 48, color: BLUE, font: FONT })] }));
+children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 400, after: 120 }, children: [new TextRun({ text: 'Assam School Monitoring Application', bold: true, size: 48, color: BLUE, font: FONT })] }));
 children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [new TextRun({ text: DOC_TITLE, size: 30, color: GREEN, font: FONT })] }));
 children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: ONLY ? 'Samagra Shiksha Axom · ' + new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Samagra Shiksha Axom · Phase 1 with New Modules (Modification V1–V7)', size: 22, color: GREY, font: FONT })] }));
 if (!ONLY) children.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Technical documentation · Project documents · Gaps and roadmap · Requirements index', size: 20, font: FONT })] }));
@@ -241,7 +241,7 @@ children.push(buildTable({ header: ['Sl', 'File', 'Description', 'Size'].map(cel
 
 const heading = (size, color, before, after) => ({ run: { font: FONT, size, bold: true, color }, paragraph: { spacing: { before, after }, keepNext: true, keepLines: true } });
 const doc = new Document({
-  creator: 'Assam School Education Application project', title: 'Assam School Education Application: ' + DOC_TITLE,
+  creator: 'Assam School Monitoring Application project', title: 'Assam School Monitoring Application: ' + DOC_TITLE,
   styles: {
     default: { document: { run: { font: FONT, size: 20 } } },
     paragraphStyles: [
@@ -261,7 +261,7 @@ const doc = new Document({
   features: { updateFields: true },
   sections: [{
     properties: { page: { size: { width: PAGE_W, height: 16838 }, margin: { top: 1000, bottom: 1000, left: MARGIN, right: MARGIN } } },
-    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Assam School Education Application · ' + DOC_TITLE, size: 16, color: GREY, font: FONT })] })] }) },
+    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Assam School Monitoring Application · ' + DOC_TITLE, size: 16, color: GREY, font: FONT })] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES], size: 16, color: GREY, font: FONT })] })] }) },
     children,
   }],

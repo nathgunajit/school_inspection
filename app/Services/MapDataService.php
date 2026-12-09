@@ -76,7 +76,7 @@ class MapDataService
         }
 
         return match ($user->level->value) {
-            'district' => ['level' => 'block', 'parent' => $jur->district_id],
+            'district', 'vsk' => ['level' => 'block', 'parent' => $jur->district_id],
             'block' => ['level' => 'cluster', 'parent' => $jur->block_id],
             default => ['level' => 'school', 'parent' => $jur->cluster_id],
         };

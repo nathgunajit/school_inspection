@@ -36,3 +36,7 @@ yarn-error.log
 
 # Word builder for Product Details (tools/docs)
 /tools/docs/node_modules
+
+# Local data kept out of git (09-12-2026)
+/database/backup/
+/Documents/43686 Nos Schools Data from District of Infrastructure Survey.xlsx

@@ -21,7 +21,7 @@
 @media (prefers-reduced-motion:reduce){.si-ld-ring,.si-ld-dots span{animation:none}}
 </style>
 <div id="si-loader" role="status" aria-live="polite" aria-label="Loading {{ config('app.short_name') }}">
-    <div class="si-ld-logo"><span class="si-ld-ring"></span><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha"></div>
+    <div class="si-ld-logo"><span class="si-ld-ring"></span><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" title="{{ config('app.name') }}"></div>
     <p class="si-ld-title">{{ config('app.short_name') }}</p>
     <p class="si-ld-sub">Samagra Shiksha Axom</p>
     <p class="si-ld-msg" data-loader-msg></p>

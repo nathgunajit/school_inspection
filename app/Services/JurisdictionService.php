@@ -41,6 +41,7 @@ class JurisdictionService
 
         return match ($user->level) {
             UserLevel::District => $query->where("$table.district_id", $j->district_id),
+            UserLevel::Vsk => $query->whereIn("$table.district_id", $user->vskDistrictIds()), // 09-12-2026: VSK = its districts (several)
             // 05-12-2026: the State Admin's Cluster view: a never-saved Block MIS stand-in narrowed to one cluster
             // (DashboardCharts::areaViewer(); a real user never has the areaViewCluster relation)
             UserLevel::Block => $query->where("$table.block_id", $j->block_id)
@@ -64,6 +65,7 @@ class JurisdictionService
         return match (true) {
             ! $j => 'none',
             $user->level === UserLevel::District => 'd:'.$j->district_id,
+            $user->level === UserLevel::Vsk => 'vd:'.implode(',', collect($user->vskDistrictIds())->sort()->all()),
             $user->level === UserLevel::Block => $user->relationLoaded('areaViewCluster') ? 'bc:'.$j->block_id.':'.$j->cluster_id : 'b:'.$j->block_id,
             $user->level === UserLevel::Cluster => 'c:'.$j->cluster_id,
             default => 'none',
@@ -108,13 +110,14 @@ class JurisdictionService
         }
         $col = match ($user->level) {
             UserLevel::District => ['district_id', $j->district_id],
+            UserLevel::Vsk => ['district_id', $user->vskDistrictIds()], // several districts (whereIn below)
             UserLevel::Block => ['block_id', $j->block_id],
             UserLevel::Cluster => ['cluster_id', $j->cluster_id],
             default => null,
         };
 
         // 05-12-2026 (later): the State Admin's Cluster view (a Block MIS stand-in, see scope()) counts that cluster's officers
-        return $q->whereHas('currentJurisdiction', fn ($w) => $w->where($col[0], $col[1])
+        return $q->whereHas('currentJurisdiction', fn ($w) => (is_array($col[1]) ? $w->whereIn($col[0], $col[1]) : $w->where($col[0], $col[1]))
             ->when($user->relationLoaded('areaViewCluster'), fn ($x) => $x->where('cluster_id', $j->cluster_id)));
     }
 
@@ -134,6 +137,7 @@ class JurisdictionService
 
         return match ($outer->level) {
             UserLevel::District => $inner->district_id === $o->district_id,
+            UserLevel::Vsk => in_array((int) $inner->district_id, $outer->vskDistrictIds(), true),
             UserLevel::Block => $inner->block_id === $o->block_id,
             UserLevel::Cluster => $inner->cluster_id === $o->cluster_id,
             default => false,

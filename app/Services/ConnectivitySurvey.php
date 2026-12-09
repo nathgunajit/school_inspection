@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * 28-11-2026: internet connectivity recorded against each school (school survey), built from the inspections:
- * NET_01 "Internet / network problem at the school during this inspection". For each school the LATEST non-cancelled
+ * NET_01 "Is there any internet or network connectivity issue in the school's area?". For each school the LATEST non-cancelled
  * inspection that answered NET_01 decides its state: 'no' (Yes, no internet) or 'ok' (No problem); a school no
  * inspection asked about is "not surveyed" (null). Also: times reported without internet, the last such date and
  * remark, and the no-internet declaration of that inspection (NET_02 tick, signed PDF).

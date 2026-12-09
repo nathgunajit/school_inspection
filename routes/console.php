@@ -61,6 +61,9 @@ Schedule::command('exports:purge')->hourly();
 /* V15 (26-11-2026): Today's Schools next-day notice and pending reminder, at the State Administrator's times. */
 Schedule::command('today:notify')->everyFiveMinutes()->withoutOverlapping(30);
 
+/* 09-12-2026: VSK ↔ CRCC video calls: a bell reminder to both people 15 minutes before (VskCallRemind). */
+Schedule::command('vsk-calls:remind')->everyFiveMinutes()->withoutOverlapping(10);
+
 /* 26-11-2026 performance: small thumbnails for photos stored before thumbnails existed. Safe to re-run. */
 Artisan::command('evidence:thumbs {--force : Rebuild thumbnails that already exist}', function () {
     $disk = \Illuminate\Support\Facades\Storage::disk(\App\Services\EvidenceStorage::DISK);
@@ -157,7 +160,7 @@ $cleanTestData = function (string $group, bool $force, $cmd): int {
     return 0;
 };
 
-Artisan::command('data:clean-test {group : inspections, schedules, login_logs, audit_logs or all} {--force : Do not ask for confirmation}', function () use ($cleanTestData) {
+Artisan::command('data:clean-test {group : inspections, schedules, video_calls, login_logs, audit_logs or all} {--force : Do not ask for confirmation}', function () use ($cleanTestData) {
     return $cleanTestData((string) $this->argument('group'), (bool) $this->option('force'), $this);
 })->purpose('Clean test data by group (local server only; never in production)');
 

@@ -20,7 +20,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>{{ $title }}</title>
+<title>{{ $title }} · {{ config('app.name') }}</title>
 <style>
     @page { margin: 40mm 11mm 20mm 11mm; }
     body { font-family: DejaVu Sans, sans-serif; font-size: 8pt; color: #1f2937; }

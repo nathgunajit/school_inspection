@@ -1,10 +1,13 @@
 <x-layouts.app title="User List">
+    @can('state_admin'){{-- 09-12-2026: the State Admin adds a user of any type (VSK users only this way) --}}
+        <x-slot:actions><a href="{{ route('admin.users.create') }}" class="btn btn-primary"><i class="bi bi-person-plus"></i>Add user</a></x-slot:actions>
+    @endcan
     <form method="GET" id="us-form" class="filter-bar mb-3" data-filter data-filter-region data-loader-text="Loading officers…">
         <div class="row g-2">
             <div class="col-12 col-md">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input name="q" value="{{ $filters['q'] ?? '' }}" class="form-control" placeholder="Name, mobile or employee ID">
+                    <input name="q" id="us-q" value="{{ $filters['q'] ?? '' }}" class="form-control" placeholder="Name, mobile or employee ID" data-live-search autocomplete="off" aria-label="Search users">
                 </div>
             </div>
             <div class="col-6 col-md-2">
@@ -40,19 +43,28 @@
     </form>
 
     <div id="us-results" data-filter-region data-filter-results>
+    {{-- 09-12-2026: one colour per user type; each badge filters the list by that type --}}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" aria-label="User types">
+        <span class="text-xs text-secondary">User type:</span>
+        @foreach ($levels as $l)
+            <x-level-badge :level="$l" :href="request()->fullUrlWithQuery(['level' => ($filters['level'] ?? '') === $l->value ? null : $l->value, 'page' => null])"
+                :off="($filters['level'] ?? '') !== '' && ($filters['level'] ?? '') !== $l->value" />
+        @endforeach
+    </div>
     <div class="card">
         <div class="table-responsive d-none d-md-block">
             <table class="table align-middle mb-0">
-                <thead><tr><th>Officer</th><th>Level</th><th>Jurisdiction</th><th>Mobile</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th>Officer</th><th>Level</th><th>Jurisdiction</th><th>Mobile</th><th>Status</th><th class="text-end">Manage</th></tr></thead>
                 <tbody>
                 @forelse ($users as $u)
-                    <tr>
+                    <tr class="lvl-row-{{ $u->level->tone() }}">
                         <td><div class="d-flex align-items-center gap-2"><x-user-avatar :user="$u" /><div><div class="fw-semibold">{{ $u->name }}</div><div class="text-xs text-secondary">{{ $u->designation_label }}@if ($u->employee_id) · {{ $u->employee_id }}@endif</div></div></div></td>
-                        <td class="text-sm">{{ $u->level->label() }}</td>
-                        <td class="text-sm">{{ $u->currentJurisdiction?->label() }}</td>
-                        <td class="text-sm">{{ $u->mobile }}</td>
-                        <td><x-status-badge :status="$u->status" /></td>
-                        <td class="text-end"><a href="{{ route('admin.users.show', $u) }}" class="btn btn-sm btn-soft-primary">Manage</a></td>
+                        <td><x-level-badge :level="$u->level" /></td>
+                        <td class="text-sm">@include('admin.users.partials.area', ['u' => $u])</td>
+                        <td class="text-sm text-nowrap">{{ $u->mobile }}</td>
+                        <td class="text-nowrap"><x-status-badge :status="$u->status" class="text-nowrap d-inline-block" /></td>
+                        {{-- 09-12-2026: an icon button (the whole button is the link) --}}
+                        <td class="text-end"><a href="{{ route('admin.users.show', $u) }}" class="btn btn-sm btn-soft-primary" title="Manage {{ $u->name }}" aria-label="Manage {{ $u->name }}"><i class="bi bi-pencil-square"></i><span>Manage</span></a></td>
                     </tr>
                 @empty
                     <tr><td colspan="6"><x-empty-state icon="bi-people" title="No users found" /></td></tr>
@@ -62,13 +74,14 @@
         </div>
         <div class="list-card d-md-none">
             @forelse ($users as $u)
-                <a href="{{ route('admin.users.show', $u) }}" class="list-item text-decoration-none">
+                <a href="{{ route('admin.users.show', $u) }}" class="list-item text-decoration-none lvl-row-{{ $u->level->tone() }}">
                     <x-user-avatar :user="$u" />
                     <div class="flex-grow-1 min-w-0">
                         <div class="fw-semibold text-truncate">{{ $u->name }}</div>
-                        <div class="text-xs text-secondary text-truncate">{{ $u->level->label() }} · {{ $u->currentJurisdiction?->label() }}</div>
+                        <div class="text-xs text-secondary text-truncate"><x-level-badge :level="$u->level" class="me-1" />@include('admin.users.partials.area', ['u' => $u])</div>
                     </div>
-                    <x-status-badge :status="$u->status" />
+                    <x-status-badge :status="$u->status" class="text-nowrap flex-shrink-0" />
+                    <i class="bi bi-chevron-right text-secondary flex-shrink-0" aria-hidden="true"></i>
                 </a>
             @empty
                 <x-empty-state icon="bi-people" title="No users found" />

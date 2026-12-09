@@ -269,10 +269,26 @@ class DemoInspections
             $a['NET_02'] = ['agree'];   // the signed PDF itself is not attached (no fake files)
         }
         $a['CND_01'] = ['pucca', 'pucca', 'pucca', 'semi_pucca', 'others'][mt_rand(0, 4)];
-        foreach (['CND_02', 'CND_03', 'CND_04', 'CND_05', 'CND_06', 'CND_07', 'CND_08', 'CND_09', 'CND_10', 'CND_11', 'CND_13', 'CND_14', 'CND_15', 'CND_16'] as $c) {
+        foreach (['CND_02', 'CND_03', 'CND_04', 'CND_05', 'CND_06', 'CND_07', 'CND_08', 'CND_09', 'CND_10', 'CND_11', 'CND_13', 'CND_14', 'CND_15'] as $c) {
             $a[$c] = $yes(5);
         }
         $a['CND_12'] = $a['CND_11'] === 'yes' ? 'no' : 'yes';
+        // 08-12-2026: the School Condition items added from Documents/School Condition.xlsx
+        if ($a['CND_02'] === 'yes') {
+            $a['CND_27'] = mt_rand(1, 100) <= $good ? 'full_covered' : 'partially_covered';
+        }
+        foreach (['CND_28' => -20, 'CND_29' => 0, 'CND_30' => 10, 'CND_31' => -40, 'CND_35' => -30, 'CND_36' => 0] as $c => $p) {
+            $a[$c] = $yes($p);
+        }
+        $a['CND_32'] = mt_rand(3, 12);
+        $a['CND_33'] = $a['CND_32'] * mt_rand(6, 15);
+        $a['CND_34'] = $yes(-10);
+        if ($a['CND_34'] === 'yes') {
+            $a['CND_16'] = $yes(); // Ramp with Rails is asked only when there is a ramp
+        }
+        foreach (['CND_37', 'CND_38', 'CND_39', 'CND_40'] as $c) { // most demo schools are primary: labs not applicable
+            $a[$c] = mt_rand(1, 100) <= 70 ? 'na' : $yes(-20);
+        }
         foreach (['CND_17' => 'CND_18', 'CND_19' => 'CND_20'] as $has => $works) {
             $a[$has] = $yes(-30);
             if ($a[$has] === 'yes') {

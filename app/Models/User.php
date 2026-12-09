@@ -163,6 +163,36 @@ class User extends Authenticatable
         return $this->isStateAdmin() || $this->isDistrictProgrammer() || $this->isBlockMis();
     }
 
+    /* ---------- 09-12-2026: VSK users may cover several districts ---------- */
+
+    public function vskDistricts()
+    {
+        return $this->belongsToMany(District::class, 'vsk_districts')->withPivot('assigned_by')->withTimestamps();
+    }
+
+    /**
+     * The districts a VSK user covers: the vsk_districts list plus the district of the current jurisdiction row
+     * (memoized per request; an empty list for other levels).
+     *
+     * @return list<int>
+     */
+    public function vskDistrictIds(): array
+    {
+        if ($this->level !== UserLevel::Vsk) {
+            return [];
+        }
+
+        return \App\Support\RequestMemo::remember('vsk-districts.'.$this->getKey(), function () {
+            $ids = \Illuminate\Support\Facades\DB::table('vsk_districts')->where('user_id', $this->getKey())->pluck('district_id')->map(fn ($v) => (int) $v)->all();
+            $current = app(\App\Services\JurisdictionService::class)->current($this)?->district_id;
+            if ($current) {
+                $ids[] = (int) $current;
+            }
+
+            return array_values(array_unique($ids));
+        });
+    }
+
     public function hasPermission(string $slug): bool
     {
         return app(\App\Services\PermissionService::class)->has($this, $slug);

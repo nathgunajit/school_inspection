@@ -18,7 +18,7 @@ class MapViewLayoutTest extends TestCase
             ->assertDontSee('data-sidebar-mini', false)
             ->assertDontSee("classList.add('sidebar-mini')", false)
             ->assertSee('data-topbar-brand', false)->assertSee('logo/ASSAM GOVT LOGO.png', false) // 04-12-2026 (later): logos in the top bar
-            ->assertSee('<span class="topbar-brand-text d-none d-md-flex">Assam School Education<small>Samagra Shiksha Axom</small></span>', false) // 04-12-2026 (later): logos with the project name; the title is for screen readers only
+            ->assertSee('<span class="topbar-brand-text d-none d-md-flex">Assam School Monitoring<small>Samagra Shiksha Axom</small></span>', false) // 04-12-2026 (later): logos with the project name; the title is for screen readers only
             ->assertSee('<span class="visually-hidden">Map View</span>', false)
             ->assertSeeInOrder(['id="mapFilters"', 'map-panel', 'id="mfCount"', 'id="fReset"', 'id="fGroup"', 'id="fDistrict"', 'id="fAc"', 'id="fBlock"', 'id="fCluster"', 'id="fSchool"',
                 'id="fYear"', 'id="fMonth"', 'id="mfDates"', 'id="fFrom"', 'id="fTo"', 'id="fOfficer"', 'id="fStatus"', 'name="mfStatus"', 'id="fNoNet"',

@@ -34,11 +34,13 @@ class UserController extends Controller
 
         // V16: a District Programmer lists the Block / Cluster officers of their district, a Block MIS the Cluster officers of their block
         $users = $this->j->managedUsers($request->user())
-            ->with(['designation', 'currentJurisdiction.district', 'currentJurisdiction.block', 'currentJurisdiction.cluster', 'currentJurisdiction.state'])
+            ->with(['designation', 'currentJurisdiction.district', 'currentJurisdiction.block', 'currentJurisdiction.cluster', 'currentJurisdiction.state',
+                'vskDistricts:districts.id,districts.name,districts.code']) // 09-12-2026: a VSK user's districts (one or more)
             ->when($f['q'] ?? null, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('mobile', 'like', "%$s%")->orWhere('employee_id', 'like', "%$s%")))
             ->when($f['level'] ?? null, fn ($q, $v) => $q->where('level', $v))
             ->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
-            ->when($f['district_id'] ?? null, fn ($q, $v) => $q->whereHas('currentJurisdiction', fn ($w) => $w->where('district_id', $v)))
+            ->when($f['district_id'] ?? null, fn ($q, $v) => $q->where(fn ($x) => $x->whereHas('currentJurisdiction', fn ($w) => $w->where('district_id', $v))
+                ->orWhereHas('vskDistricts', fn ($w) => $w->where('districts.id', $v)))) // 09-12-2026: also VSK users covering it
             ->when($f['block_id'] ?? null, fn ($q, $v) => $q->whereHas('currentJurisdiction', fn ($w) => $w->where('block_id', $v)))
             ->orderBy('name')
             ->paginate(config('inspection.per_page'))->withQueryString();
@@ -51,7 +53,7 @@ class UserController extends Controller
             'blocks' => ($districtId = ($f['district_id'] ?? null) ?: $this->j->current($request->user())?->district_id)
                 ? Block::where('district_id', $districtId)->orderBy('name')->get()
                 : collect(),
-            'levels' => UserLevel::registrable(),
+            'levels' => [...UserLevel::registrable(), UserLevel::Vsk], // 09-12-2026: VSK users are created by the State Admin
             'statuses' => UserStatus::cases(),
         ]);
     }
@@ -68,6 +70,9 @@ class UserController extends Controller
             'states' => State::orderBy('name')->get(),
             'grantable' => Permission::whereIn('slug', PermissionService::grantableFor($user->level))->get(),
             'inspectionCount' => $user->inspections()->count(),
+            // 09-12-2026: a VSK user's districts (edited on this page instead of Transfer)
+            'allDistricts' => $user->level === UserLevel::Vsk ? District::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect(),
+            'vskDistrictIds' => $user->vskDistrictIds(),
         ]);
     }
 
@@ -82,7 +87,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'min:3', 'max:120', "regex:/^[\pL][\pL\pM .'\-]*$/u"],
             'gender' => ['nullable', Rule::in(array_keys(User::GENDERS))], // Modification V13
             'date_of_birth' => User::dobRules(false), // 27-11-2026
-            'designation_id' => ['required', Rule::exists('master_values', 'id')->where('type', 'designation')],
+            'designation_id' => [$user->level->isVsk() ? 'nullable' : 'required', Rule::exists('master_values', 'id')->where('type', 'designation')], // 09-12-2026: VSK may have none
             'designation_other' => [Rule::requiredIf(fn () => (int) $request->input('designation_id') === MasterValue::idFor('designation', User::OTHER_DESIGNATION)), 'nullable', 'string', 'max:120', "regex:/^[\pL][\pL\pM .,()\/&'\-]*$/u",
                 fn ($a, $v, $fail) => DesignationMaster::isJustOther($v) ? $fail('Please type the actual designation.') : null],
             'employee_id' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9\/\-_.]+$/', Rule::unique('users', 'employee_id')->ignore($user->id)],
@@ -168,6 +173,36 @@ class UserController extends Controller
         });
 
         return back()->with('success', 'Jurisdiction changed. Past inspections remain with the old jurisdiction.');
+    }
+
+    /**
+     * 09-12-2026: the districts a VSK user covers (one or more). The current jurisdiction row keeps one of them; when
+     * that district is dropped, the row is ended and a new one starts today on the first district of the list (rule 2).
+     */
+    public function vskDistricts(Request $request, User $user)
+    {
+        $this->authorizeAdmin($request->user(), $user);
+        abort_unless($user->level === UserLevel::Vsk, 404);
+        $data = $request->validate([
+            'district_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'district_ids.*' => ['integer', 'distinct', Rule::exists('districts', 'id')],
+        ], ['district_ids.required' => 'Tick at least one district.']);
+        $ids = array_values(array_map('intval', $data['district_ids']));
+        $before = $user->vskDistrictIds();
+
+        DB::transaction(function () use ($request, $user, $ids, $before) {
+            $user->vskDistricts()->sync(collect($ids)->mapWithKeys(fn ($id) => [$id => ['assigned_by' => $request->user()->id]])->all());
+            $current = $user->currentJurisdiction()->first();
+            if (! $current || ! in_array((int) $current->district_id, $ids, true)) {
+                $current?->update(['end_date' => today()->subDay()->max($current->start_date)]);
+                UserJurisdiction::create(['user_id' => $user->id, 'state_id' => District::find($ids[0])->state_id, 'district_id' => $ids[0],
+                    'start_date' => today()->toDateString(), 'assigned_by' => $request->user()->id]);
+            }
+            AuditLogger::log('vsk_districts_changed', $user, ['before' => $before, 'after' => $ids]);
+        });
+        \App\Support\RequestMemo::forget('vsk-districts.');
+
+        return back()->with('success', 'Districts of '.$user->name.' updated.');
     }
 
     /** Reset: temporary password, forced change at next login. V16: also a District Programmer, and since 03-12-2026 a Block MIS, for the officers they list. */

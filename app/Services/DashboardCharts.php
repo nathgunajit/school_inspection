@@ -261,14 +261,40 @@ class DashboardCharts
      *                                    design and report for the District Programmer and Block MIS, by their level"): every
      *                                    graph user has it and the State Admin's layout (state-charts), scoped to their area
      */
+    /** 09-12-2026 performance: the charts of one viewer / period / view are kept this long (any inspection or school change refreshes them at once). */
+    public const CACHE_SECONDS = 60;
+
+    /**
+     * 09-12-2026 performance: the dashboard charts, cached per viewer for CACHE_SECONDS under the DashboardStats version
+     * (bumped by every inspection / school change, so a submit shows at once). The State Admin's dashboard took ~1.5 s
+     * to build (4,615 clusters); a cached one takes a few milliseconds. The key holds everything the figures and links
+     * depend on: the viewer (level, designation, posting, a viewed cluster), the drill, the period, the view, the site
+     * root (links) and the day.
+     */
     public function for(User $user, array $drill = [], ?array $adminPeriod = null): array
     {
-        $admin = $user->isStateAdmin();
         $p = $adminPeriod ?? self::adminPeriod();
+        $this->periodQuery = $p['query'] + $this->viewQuery; // also read by topList() / drill() / areaCard() links
+        $jur = $this->j->current($user);
+        $key = 'dashboard:charts:'.\Illuminate\Support\Facades\Cache::get(DashboardStats::VERSION_KEY, 0).':'.md5(json_encode([
+            $user->id, $user->level?->value, $user->designation_id, $jur?->district_id, $jur?->block_id, $jur?->cluster_id,
+            $user->relationLoaded('areaViewCluster') ? $user->getRelation('areaViewCluster')?->id : null,
+            $drill, $p['key'] ?? null, $p['from']->toDateString(), $p['to']->toDateString(), $p['query'], $this->viewQuery,
+            url('/'), today()->toDateString(), (bool) config('inspection.rating.display'),
+        ]));
+
+        $charts = \Illuminate\Support\Facades\Cache::remember($key, self::CACHE_SECONDS, fn () => $this->compute($user, $drill, $p));
+        // officers registered per level count users (not inspections, so not covered by the version): always live (~10 ms)
+        $charts['level_officers'] = $this->officerLevels($user, $p['from']->copy(), $p['to']->copy(), $charts['levels']);
+
+        return $charts;
+    }
+
+    private function compute(User $user, array $drill, array $p): array
+    {
+        $admin = $user->isStateAdmin();
         // 04-12-2026 (later): every figure counts in the chosen month / year
         [$from, $to] = [$p['from']->copy(), $p['to']->copy()];
-        $this->periodQuery = $p['query'];
-        $this->periodQuery += $this->viewQuery; // 05-12-2026: the State Admin's District / Block view stays on the drill links
         // 05-12-2026: that view's links (tiles, Coverage / Network report) open filtered to the area
         $jur = $this->viewQuery ? $this->j->current($user) : null;
         $areaArgs = array_filter(['district_id' => $jur?->district_id, 'block_id' => $jur?->block_id, 'cluster_id' => $jur?->cluster_id]);
@@ -337,7 +363,7 @@ class DashboardCharts
             // 04-12-2026 (later, user request): Top officers removed; the Block MIS gets "Schools inspected this month" instead of the status card
             'status' => $this->status($user, $from, $to, $coverageTotal),
             'levels' => $levels,
-            'level_officers' => $this->officerLevels($user, $from, $to, $levels), // 05-12-2026 (user request)
+            // 'level_officers' (05-12-2026, user request): added by for(), outside the cache
             'bands' => config('inspection.rating.display') ? $this->bands($user, $from, $to) : null,
         ];
     }

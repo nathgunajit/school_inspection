@@ -29,6 +29,7 @@ class SettingsOverviewController extends Controller
         $levels = ['cluster' => 'Cluster', 'block' => 'Block', 'district' => 'District', 'state' => 'State'];
         $scheme = RatingScheme::where('is_active', true)->latest('id')->first();
         $year = today()->year;
+        $vc = \App\Models\VideoCallSetting::current();
 
         $cards = [
             [
@@ -57,6 +58,16 @@ class SettingsOverviewController extends Controller
                 'values' => [
                     'Weekly off days' => CalendarSetting::current()->label(),
                     'State holidays in '.$year => (string) Holiday::whereNull('district_id')->whereBetween('date', ["$year-01-01", "$year-12-31"])->count(),
+                ],
+            ],
+            [
+                // 09-12-2026
+                'title' => 'Video Call Settings', 'icon' => 'bi-camera-video', 'route' => 'admin.video-call-settings',
+                'text' => 'VSK ↔ CRCC video calls: the Jitsi server (one without host sign-in, so nobody waits), the platform chosen first and the low-bandwidth settings.',
+                'values' => [
+                    'Jitsi server' => preg_replace('#^https://#', '', $vc->jitsiBase()),
+                    'Platform chosen first' => \App\Models\VskCall::PLATFORMS[$vc->default_platform] ?? $vc->default_platform,
+                    'Low bandwidth' => $vc->low_bandwidth ? 'On · '.$vc->max_height.'p' : 'Off',
                 ],
             ],
             [

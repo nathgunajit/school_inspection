@@ -13,10 +13,21 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Assam School Education Application'),
+    'name' => env('APP_NAME', 'Assam School Monitoring Application'),
 
     // 08-12-2026: short form of the name for narrow places (sidebar, top bar, page loader, SMS)
-    'short_name' => env('APP_SHORT_NAME', 'Assam School Education'),
+    'short_name' => env('APP_SHORT_NAME', 'Assam School Monitoring'),
+
+    // 08-12-2026 (user request): the browser tab title ends with this ("Inspection · Classroom · …"); partials/seo
+    'page_title' => env('APP_PAGE_TITLE', 'Assam School Monitoring Application, SSA, Govt of Assam'),
+
+    // 08-12-2026 (user request "added SEO tag"): meta description / keywords / author and the Open Graph / Twitter
+    // card text of every page (partials/seo). Pages are indexable (robots "index, follow").
+    'seo' => [
+        'description' => env('SEO_DESCRIPTION', 'Assam School Monitoring Application of Samagra Shiksha Axom (SSA), Government of Assam: school inspection, monitoring and reports by State, District, Block and Cluster officers.'),
+        'keywords' => env('SEO_KEYWORDS', 'Assam school monitoring, school inspection, Samagra Shiksha Axom, SSA Assam, Government of Assam, UDISE, education department Assam'),
+        'author' => env('SEO_AUTHOR', 'Samagra Shiksha Axom (SSA), Government of Assam'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

@@ -32,7 +32,7 @@ This document goes deeper into the form than `PROJECT_DOCUMENT.md` (section 4.4)
 
 | Step | Title in the app | What the officer records | Stored in | Required to submit |
 |---|---|---|---|---|
-| 1 | Condition of the School | Person met at the school, and 26 building and facility questions (Yes/No and choices) | `inspection_answers` (`BAS_PERSON_*`, `CND_01`–`CND_26`) | Yes. Every visible, enabled question |
+| 1 | Condition of the School | Person met at the school (hidden since V9), and 40 building and facility questions (14 added 08-12-2026) (Yes/No and choices) | `inspection_answers` (`BAS_PERSON_*`, `CND_01`–`CND_26`) | Yes. Every visible, enabled question |
 | 2 | Teacher's & Student's Information | 13 numbers: students present and absent, benches, teachers by type, teachers present, trained and untrained | `inspection_answers` (`TSI_01`–`TSI_13`) | Yes. All 13 |
 | 3 | Teachers Absentee Form | One row per absent teacher: name, type, reason for leave | `inspection_absent_teachers` | No. Leave it empty if all were present; a warning shows if the numbers don't match |
 | 4 | Class Room Performance | One row per class observed: teacher, class, subject, TLM used, participation, remarks | `inspection_classroom_observations` | Yes. At least 1 row |
@@ -107,10 +107,17 @@ Every step page has the same frame:
 - **Building and basic facilities:** `CND_01` building type (Pucca / Semi Pucca / Others) and `CND_02`–`CND_08` Yes/No.
 - **Electricity and classrooms:** `CND_09`–`CND_16`.
 - **Digital learning and labs:** `CND_17`–`CND_26`.
+- **Added 08-12-2026 from `Documents/School Condition.xlsx`** (codes `CND_27`–`CND_40`, each at its place in the list, all required):
+  - `CND_27` Type of Boundary Wall (Full covered / Partially covered), only when `CND_02` Boundary Wall = Yes;
+  - `CND_28` CWSN Toilet, `CND_29` Playground on the school premises, `CND_30` Kitchen Shed, `CND_31` Solar Power (Yes / No);
+  - `CND_32` Number of existing classrooms and `CND_33` Total furniture / desk-benches (whole numbers, 0 or more);
+  - `CND_34` Ramp available: `CND_16` Ramp with Rails is now asked (enabled) only when there is a ramp;
+  - group **Library & science labs**: `CND_35` Library Room, `CND_36` Library Corner (Yes / No), `CND_37` Integrated Science, `CND_38` Biology, `CND_39` Chemistry, `CND_40` Physics Lab (Yes / No / Not applicable, asked of every school).
+  - Not in the rating scheme (user decision); when Ramp = No the CND_16 criterion is Not Applicable.
 - **Dependent questions:**
   - **Greyed out** (`enable_if`): `CND_18` "Internet is Functional" is enabled only when `CND_17` = Yes, and `CND_20` only when `CND_19` = Yes. They stay on screen but greyed. When the parent changes to No, the saved child answer is **cleared on the server**.
   - **Hidden** (`show_if`): `CND_25` (agency) and `CND_26` (Tinkering lab functional) appear only when `CND_24` = Yes.
-- **Network at the school (Modification V11):** `NET_01` "Internet / network problem at the school during this inspection" (Yes / No, optional). **Yes** opens a remarks box to describe the problem; since 25-11-2026 the remark is optional. The inspections that report it are listed under **Reports → Network Issues** (`/reports/network-issues`, jurisdiction-scoped, drafts included), so the administration can arrange connectivity and raise the issue.
+- **Network at the school (Modification V11):** `NET_01` "Is there any internet or network connectivity issue in the school's area?" (Yes / No, optional). **Yes** opens a remarks box to describe the problem; since 25-11-2026 the remark is optional. The inspections that report it are listed under **Reports → Network Issues** (`/reports/network-issues`, jurisdiction-scoped, drafts included), so the administration can arrange connectivity and raise the issue.
 - A tick next to a question means it is saved. A red star means it is required.
 
 ### Step 2: Teacher's & Student's Information

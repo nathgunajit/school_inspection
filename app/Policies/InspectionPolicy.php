@@ -40,6 +40,24 @@ class InspectionPolicy
         return $user->isActive() && $inspection->officer_id === $user->id && $inspection->status === InspectionStatus::Draft;
     }
 
+    /**
+     * 09-12-2026: VSK follow-up notes: a VSK user, on a submitted (or unlocked) inspection by a CRCC (Cluster officer)
+     * inside their district. The notes are stored apart; the inspection itself stays locked.
+     */
+    public function vskNote(User $user, Inspection $inspection): bool
+    {
+        return $user->isActive() && $user->level->isVsk()
+            && in_array($inspection->status, [InspectionStatus::Submitted, InspectionStatus::Unlocked], true)
+            && $inspection->officer_level === \App\Enums\UserLevel::Cluster->value
+            && $this->j->coversInspection($user, $inspection);
+    }
+
+    /** 09-12-2026: verify a CRCC inspection (VSK Inspection Verification): the same people and inspections as vskNote. */
+    public function verify(User $user, Inspection $inspection): bool
+    {
+        return $this->vskNote($user, $inspection);
+    }
+
     /** Only the State Administrator may unlock a submitted inspection (PRD 8.2). */
     public function unlock(User $user, Inspection $inspection): bool
     {

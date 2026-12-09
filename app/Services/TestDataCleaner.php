@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * 25-11-2026: the State Administrator empties test data in separate groups: inspections (with Today's Schools),
- * Inspection Schedules, the login log and the audit log. Every table is shown first with its row count and SQL.
+ * Inspection Schedules, video calls (09-12-2026), the login log and the audit log. Every table is shown first with its row count and SQL.
  *
  * Available on the local server only: never in production, and only while TEST_DATA_CLEANUP is on
  * (config inspection.test_data_cleanup, default on for APP_ENV local / testing). When off, the page answers 404.
@@ -28,6 +28,10 @@ class TestDataCleaner
                 'inspection_fund_positions' => 'Fund rows by financial year (step 5)',
                 'inspection_answers' => 'Every questionnaire answer',
                 'inspection_remarks' => 'Remarks and suggestions',
+                'inspection_vsk_notes' => 'VSK follow-up notes (09-12-2026)',
+                'inspection_verification_items' => 'VSK verification item checks and answers (09-12-2026)',
+                'inspection_verifications' => 'VSK inspection verifications (09-12-2026)',
+                'vsk_calls' => 'VSK video calls with the CRCCs (09-12-2026)',
                 'inspection_ratings' => 'Calculated inspection ratings',
                 'inspection_evidence' => 'Photographs (rows; the image files are deleted too)',
                 'daily_school_lists' => 'Today\'s Schools rows',
@@ -44,6 +48,16 @@ class TestDataCleaner
                 'inspection_schedules' => 'Inspection plans (their order files are deleted too)',
             ],
         ],
+        // 09-12-2026 (user request "all video call history data clean from database"): calls only, inspections stay
+        'video_calls' => [
+            'title' => 'Video calls (VSK ↔ CRCC)', 'icon' => 'bi-camera-video',
+            'text' => 'Every video call (booked, completed, cancelled) and its bell alerts. Follow-up notes and inspections stay. Audit entries stay (Audit log group).',
+            'pre_sql' => null,
+            'tables' => [
+                'notifications' => 'Video call bell alerts (booked, reminder, cancelled, completed)',
+                'vsk_calls' => 'Video calls and their history',
+            ],
+        ],
         'login_logs' => [
             'title' => 'Login log', 'icon' => 'bi-person-lock',
             'text' => 'Every sign-in, sign-out and time-out record. Login Monitoring and its Daily report start empty.',
@@ -58,6 +72,21 @@ class TestDataCleaner
         ],
     ];
 
+    /** Tables a group empties only in part: [column, operator, value]. Every other table is emptied whole. */
+    private const FILTERS = [
+        'video_calls' => ['notifications' => ['type', 'like', '%VideoCall%']],
+    ];
+
+    private function table(string $group, string $table): \Illuminate\Database\Query\Builder
+    {
+        $q = DB::table($table);
+        if ($f = self::FILTERS[$group][$table] ?? null) {
+            $q->where(...$f);
+        }
+
+        return $q;
+    }
+
     /** Only on the local server: never in production, and only with TEST_DATA_CLEANUP on. */
     public static function enabled(): bool
     {
@@ -71,7 +100,7 @@ class TestDataCleaner
         foreach (self::GROUPS as $key => $g) {
             $rows = [];
             foreach ($g['tables'] as $table => $label) {
-                $rows[] = ['table' => $table, 'label' => $label, 'rows' => DB::table($table)->count(), 'sql' => $this->sql($key, $table)];
+                $rows[] = ['table' => $table, 'label' => $label, 'rows' => $this->table($key, $table)->count(), 'sql' => $this->sql($key, $table)];
             }
             $out[$key] = ['key' => $key] + array_diff_key($g, ['tables' => 1])
                 + ['rows' => $rows, 'total' => array_sum(array_column($rows, 'rows')), 'files' => count($this->files($key))];
@@ -100,12 +129,12 @@ class TestDataCleaner
             $removed['audit_logs'] = $r['count'];
             $archive = $r['file'];
         } else {
-            DB::transaction(function () use ($g, &$removed) {
+            DB::transaction(function () use ($g, $group, &$removed) {
                 if ($g['pre_sql']) {
                     DB::table('inspections')->whereNotNull('prefilled_from_id')->update(['prefilled_from_id' => null]);
                 }
                 foreach (array_keys($g['tables']) as $table) {
-                    $removed[$table] = DB::table($table)->delete();
+                    $removed[$table] = $this->table($group, $table)->delete();
                 }
             });
         }
@@ -130,6 +159,10 @@ class TestDataCleaner
     {
         if ($group === 'audit_logs') {
             return 'DELETE FROM audit_logs WHERE id <= '.((int) DB::table('audit_logs')->max('id')).';';
+        }
+
+        if ($f = self::FILTERS[$group][$table] ?? null) {
+            return "DELETE FROM {$table} WHERE {$f[0]} ".strtoupper($f[1])." '".str_replace("'", "''", $f[2])."';";
         }
 
         return "DELETE FROM {$table};";

@@ -23,21 +23,22 @@ class QueryBudgetTest extends TestCase
 {
     private const BUDGETS = [
         // measured 26-11-2026 (after the map chain and Today's Schools setting memos) + 2
-        'dashboard cluster' => 22, // 03-12-2026: +1 weekly off days (CalendarSetting, Holiday Calendar setting; was config)
+        'dashboard cluster' => 23, // 09-12-2026: +1 VskCallsDue (Video Calls badge / call banner, VSK and CRCC only). 03-12-2026: +1 weekly off days (CalendarSetting, Holiday Calendar setting; was config)
         'dashboard district' => 18, // 08-12-2026: +1 Inspection Schedules module switch (InspectionStartSetting::current(), memoized)
         'dashboard district programmer' => 36, // 05-12-2026 (later): the State Admin's layout (+ officers by level 1, the Top 10), measured 34 + 2; 04-12-2026: the graph dashboard over their district (measured 31 + 2; Pending approvals and the officer's own memos on top of the admin's)
         'dashboard block mis' => 33,           // 05-12-2026 (later): the State Admin's layout (+ officers by level, status donut, Top 10), measured 31 + 2; before: 04-12-2026: the same over their block (measured 28 + 2)
         'dashboard admin' => 33, // 08-12-2026: +1 Inspection Schedules module switch. 05-12-2026 (later): +1 the District / Block picker's district list (area-view-bar), measured 32; 05-12-2026: +2 officers by level (registered, started an inspection; DashboardCharts::officerLevels()), measured 31; // 04-12-2026: +1 the Monitoring status donut (in-progress schools; area bars, cluster coverage and the level donut reuse the Coverage rows), measured 27; // 03-12-2026 (later): one drill-down Top 10 (districts on page load) instead of three lists, measured 26; before: +3 Top 10 blocks (blocks with their district) and districts (measured 28); before: measured 25 after coverage by district, officers by level and the band chart were removed; before: 03-12-2026: graphs (+5: coverage by district 4, inspections by level / day 1; rating bands +2 when shown), -2 recent / drafts lists; later +6: 6-month trend 1, officers by level 2, top officers 2, no-internet by district 1; +2 clusters (cluster rows' block / district labels)
-        'find school' => 14, // 05-12-2026: +1 the deferred-join page (ids sorted alone, then the 25 rows with badges: 1.5 s → about 0.3 s state-wide); 04-12-2026: +1 the officer's district for the KML boundary (DistrictBoundaryService::urlForId); 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map), +1 Today's Schools module switch (menu)
-        'my schools' => 11, // 08-12-2026: +1 Inspection Schedules module switch (sidebar). 05-12-2026: the three tile counts are one query, the page a deferred join (was 12)
-        'my inspections' => 11, // 08-12-2026: +1 Inspection Schedules module switch (sidebar)
+        'find school' => 15, // 09-12-2026: +1 VskCallsDue (Video Calls badge / call banner, VSK and CRCC only). 05-12-2026: +1 the deferred-join page (ids sorted alone, then the 25 rows with badges: 1.5 s → about 0.3 s state-wide); 04-12-2026: +1 the officer's district for the KML boundary (DistrictBoundaryService::urlForId); 01-12-2026: +2 for the start radius (Today's Schools ids, Coverage radius map), +1 Today's Schools module switch (menu)
+        'my schools' => 12, // 09-12-2026: +1 VskCallsDue (Video Calls badge / call banner, VSK and CRCC only). 08-12-2026: +1 Inspection Schedules module switch (sidebar). 05-12-2026: the three tile counts are one query, the page a deferred join (was 12)
+        'my inspections' => 12, // 09-12-2026: +1 VskCallsDue (Video Calls badge / call banner, VSK and CRCC only). 08-12-2026: +1 Inspection Schedules module switch (sidebar)
         'area inspections' => 14, // 08-12-2026: +1 Inspection Schedules module switch (sidebar). 03-12-2026: +1 Today / week / month cards, -1 "Schools inspected" tile removed
-        'inspection report' => 19,
+        'inspection report' => 22, // 09-12-2026: +1 VskCallsDue (Video Calls badge / call banner, VSK and CRCC only). 09-12-2026: +1 VSK follow-up notes (CRCC inspections only). 09-12-2026: +1 VSK verifications (CRCC inspections only; their items only when there is one)
         'map schools json' => 23,
         'map view' => 18,       // 05-12-2026 (user request "Map View load time"): the State Admin's page, measured 16 + 2
         'map areas json' => 17, // 05-12-2026: districts state-wide, measured 15 + 2
         'coverage report' => 12, // V15 (26-11-2026): +1, the alerts bell unread count (cached 60 s; the test cache is per request)
-        'alerts' => 6,           // V15: the Alerts page (measured 4 + 2)
+        'alerts' => 7, // 09-12-2026: +1 VskCallsDue (Video Calls badge / call banner, VSK and CRCC only). V15: the Alerts page (measured 4 + 2)
+        'vsk desk' => 15,        // 09-12-2026: the VSK Desk (blocks, clusters, CRCCs, stats, calls); later +1 VskCallsDue (Today's video calls, badge), measured 13 + 2; the "To verify" list (one query) fits
     ];
 
     private Cluster $cluster;
@@ -114,5 +115,6 @@ class QueryBudgetTest extends TestCase
         $this->assertBudget('map areas json', $this->queries($admin, route('map.areas', 'district'), true));
         $this->assertBudget('coverage report', $this->queries($district, route('reports.coverage')));
         $this->assertBudget('alerts', $this->queries($crcc, route('alerts.index')));
+        $this->assertBudget('vsk desk', $this->queries($this->officer(UserLevel::Vsk, $this->cluster), route('vsk.desk')));
     }
 }

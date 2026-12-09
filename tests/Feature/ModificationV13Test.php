@@ -54,7 +54,7 @@ class ModificationV13Test extends TestCase
         foreach (['Pranjal Bhuyan', 'District Programmer', '9000000015', 'Nisha Talukdar', 'Block MIS', '9000000025'] as $text) {
             $login->assertSee($text);
         }
-        $this->assertSame(1, User::where('status', UserStatus::Pending)->count());
+        $this->assertSame(0, User::where('status', UserStatus::Pending)->count()); // 09-12-2026: the pending demo officer (Amit Phukan) was removed
         $this->assertSame(1, User::where('status', UserStatus::Rejected)->count());
         // demo officers sit on real locations: one cluster officer per cluster, genders set
         $clusterIds = User::where('level', UserLevel::Cluster)->where('status', UserStatus::Active)->with('currentJurisdiction')->get()->pluck('currentJurisdiction.cluster_id');

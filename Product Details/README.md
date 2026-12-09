@@ -1,4 +1,4 @@
-# Product Details: Assam School Education Application
+# Product Details: Assam School Monitoring Application
 
 This folder holds every product and technical document of the project. The whole set is also combined in **one Word file: `School_Inspection_Product_Details.docx`**.
 

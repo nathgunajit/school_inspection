@@ -19,9 +19,12 @@ class InspectionVisibility
         if ($viewer->level->isStateWide()) {
             return null;
         }
+        if ($viewer->level->isVsk()) {
+            return [UserLevel::Cluster->value]; // 09-12-2026: VSK follows the CRCCs (Cluster officers) of its district only
+        }
         $rank = $viewer->level->rank();
 
-        return array_values(array_map(fn (UserLevel $l) => $l->value, array_filter(UserLevel::cases(), fn (UserLevel $l) => $l->rank() > $rank)));
+        return array_values(array_map(fn (UserLevel $l) => $l->value, array_filter(UserLevel::officerLevels(), fn (UserLevel $l) => $l->rank() > $rank)));
     }
 
     /** Limit an Eloquent / query builder to the inspections the viewer may see. No viewer (console, seeders) = no limit. */

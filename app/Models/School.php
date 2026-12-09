@@ -122,6 +122,9 @@ class School extends Model
     public function pc() { return $this->belongsTo(ParliamentaryConstituency::class, 'pc_id'); }
     public function inspections() { return $this->hasMany(Inspection::class); }
 
+    /** 08-12-2026: the school's row in the districts' Infrastructure Survey (infra:import), if any. */
+    public function infraSurvey() { return $this->hasOne(InfraSurvey::class); }
+
     /**
      * V6 Module 9: the latest submitted inspection that has a rating (eager-load with `latestRatedInspection.rating`).
      * Unlocked inspections are left out while they are being corrected; they count again once resubmitted.

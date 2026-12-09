@@ -282,6 +282,14 @@ class ReportController extends Controller
             'photoCategories' => \App\Models\MasterValue::ofType('photo_category')->get(),
             'rating' => $rating = $inspection->rating()->with('scheme:id,version,bands')->first(), // New Module 3
             'previousRating' => $rating?->isRated() ? $inspection->previousRating() : null, // Modification V7
+            // 09-12-2026: VSK follow-up notes and the questions answered No they can be written on
+            'vskNotes' => $inspection->officer_level === \App\Enums\UserLevel::Cluster->value
+                ? $inspection->vskNotes()->with('author:id,name')->get() : collect(), // only CRCC inspections take notes
+            'vskQuestions' => \App\Support\VskFollowUp::questions($inspection->answerMap()),
+            // 09-12-2026: VSK Inspection Verifications (submitted ones, and the viewer's own draft); CRCC inspections only
+            'verifications' => $inspection->officer_level === \App\Enums\UserLevel::Cluster->value
+                ? $inspection->verifications()->where(fn ($q) => $q->where('status', \App\Models\InspectionVerification::SUBMITTED)->orWhere('user_id', auth()->id()))
+                    ->with(['items', 'author:id,name,level'])->latest('submitted_at')->get() : collect(),
         ];
     }
 
@@ -370,8 +378,9 @@ class ReportController extends Controller
         $blockId = $request->block_id ?: $jur?->block_id;
 
         return [
-            'districts' => $user->level->isStateWide() ? District::orderBy('name')->get() : collect(),
-            'blocks' => $districtId && in_array($user->level->value, ['state_admin', 'state', 'district'], true) ? Block::where('district_id', $districtId)->orderBy('name')->get() : collect(),
+            'districts' => $user->level->isStateWide() ? District::orderBy('name')->get()
+                : ($user->level->isVsk() && count($user->vskDistrictIds()) > 1 ? District::whereIn('id', $user->vskDistrictIds())->orderBy('name')->get() : collect()), // 09-12-2026: a VSK user's districts
+            'blocks' => $districtId && in_array($user->level->value, ['state_admin', 'state', 'district', 'vsk'], true) ? Block::where('district_id', $districtId)->orderBy('name')->get() : collect(),
             'clusters' => $blockId && $user->level->value !== 'cluster' ? Cluster::where('block_id', $blockId)->orderBy('name')->get() : collect(),
             'officers' => $user->level->value !== 'cluster'
                 ? $this->j->users($user)->whereIn('id', $this->j->inspections($user)->select('officer_id'))->orderBy('name')->get(['id', 'name'])

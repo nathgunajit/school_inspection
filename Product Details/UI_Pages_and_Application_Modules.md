@@ -50,9 +50,16 @@
 | Notice page (V14) | `/notices/{key}` (+ `acknowledge`, `attachment`, `home`, `withdraw`) | `NoticeController@show` | `notices/show` | audience or sender | Opening marks it read; Acknowledge; attachment; read report, Show on / Remove from homepage and Withdraw for the sender |
 | Network Issues (V11) | `/reports/network-issues` (+ `/export-pdf`) | `NetworkIssueController@index` / `@exportPdf` | `reports/network/index` | `view_reports` | Schools that reported a network problem (NET_01), filtered list and PDF |
 
+| VSK Desk (09-12-2026) | `/vsk` | `VskController@index` | `vsk/desk` | `vsk` | The VSK user's district: blocks → clusters → CRCC with Call (tel:), Video call now, Schedule; CRCC inspections this month and a link to them |
+| Inspection Verification (09-12-2026) | `/inspections/{inspection}/verify` (GET form, PUT save / submit / reopen), `/verifications/{verification}` | `VerificationController` | `verifications/form`, `verifications/show` | `vsk` + policy `verify` (form); report viewers (read only) | The CRCC's filed inspection section by section, each item Correct / Not correct / Not checked (correct value + remark), "All correct" per section; verification questions (VER_01–13: CRCC at school, TLM used → which TLM, MDM, registers, photos, action agreed); result and overall remark. Shown on the report (VSK Verification card), the PDF and the Desk's To verify list |
+| Video Call Settings (09-12-2026) | `/admin/video-call-settings` | `Admin\VideoCallSettingController` | `admin/video-call-settings` | `state_admin` | Jitsi server (no host sign-in, default meet.ffmuc.net), platform chosen first, low bandwidth on / off, video height, camera off at start; Google Meet weak-network tips |
+| Video Calls (09-12-2026) | `/video-calls` (+ `/{call}/join`, PATCH `/{call}`) | `VskCallController` | `vsk/calls` | `video_calls` (VSK, Cluster) | Upcoming calls with Join (Jitsi Meet by default since the Video Call Settings: no sign-in, low bandwidth, name filled in; or Google Meet; from 10 minutes before); an incoming call rings and shows a phone notification, the other person's type badge (VSK / CRCC) and name, highlighted Live now / Today / overdue; complete with outcome / cancel, past calls; a CRCC books a call with the district's VSK. Bell alerts: booked, 15-minute reminder (`vsk-calls:remind`), cancelled, completed; a green banner on every page while a call is open |
+| VSK follow-up (09-12-2026) | on the inspection report; POST `/inspections/{inspection}/vsk-notes`, PUT / DELETE `/vsk-notes/{note}` | `VskNoteController` | `inspections/partials/vsk-followup` | policy `vskNote` | General remark and details on questions answered No; also in the PDF |
+
 ### 1.3 Administration pages
 | Page | Route | Controller@method | Blade view | Role | Main functionality |
 |---|---|---|---|---|---|
+| Add user (09-12-2026) | `/admin/users/create` (POST `/admin/users`) | `Admin\UserCreateController@create` / `store` | `admin/users/create` | `state_admin` | Any user type (State, District, Block, Cluster, VSK); officer areas chained, VSK one or more districts; Active at once with a temporary password changed at the first sign-in; same area rules as registration |
 | Pending Approvals | `/admin/approvals` | `Admin\ApprovalController@index` | `admin/approvals/index` | `approve_registrations` | Registrations this approver may decide |
 | Approval detail | `/admin/approvals/{key}` | `@show` (+ `approve`, `reject`) | `admin/approvals/show` | same | Applicant details, photo, ID proof; approve or reject with a reason |
 | User List | `/admin/users` | `Admin\UserController@index` | `admin/users/index` | `manage_users` | Filters by name, level, status, district, block |
@@ -104,7 +111,7 @@
 ## 3. Layout, header, footer and navigation
 
 - **Sidebar** (`aside.app-sidebar`):
-  - SSA logo and "Assam School Education · Samagra Shiksha Axom" (`config('app.short_name')`).
+  - SSA logo and "Assam School Monitoring · Samagra Shiksha Axom" (`config('app.short_name')`).
   - A green "New inspection" button.
   - Since 25-11-2026 a **smaller menu** of 9 items: Dashboard, Today's Schools, Schools (tabs Find School | My Schools), Inspections (tabs My Inspections | In My Area), Reports (tabs Coverage | Rating | Network Issues), Map View, Notices & Orders (unread count), Inspection Schedules, Holiday Calendar. The tabs are the component `<x-page-tabs>` at the top of those pages.
   - Under *Administration*, the folding groups **Users**, **Masters** and **Admin Settings** (Bootstrap collapse, open while one of their pages is open). Everything is filtered by permission.

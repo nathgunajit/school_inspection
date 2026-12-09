@@ -141,7 +141,7 @@ class RegistrationAndLoginTest extends TestCase
         User::factory()->status(UserStatus::Pending)->create(['name' => 'Demo Pending Officer', 'mobile' => '9000000041']);
 
         $this->get(route('login'))->assertOk()
-            ->assertSee('Welcome to Assam School Education Application')
+            ->assertSee('Welcome to Assam School Monitoring Application')
             ->assertSee('Demo accounts')->assertSee('Demo Active Officer')->assertDontSee('Demo Pending Officer');
 
         config(['inspection.demo_logins' => false]);

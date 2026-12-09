@@ -1,6 +1,6 @@
 # Database Architecture and Schema
 
-Assam School Education Application (Phase 1 with New Modules, Modification V1–V7). Prepared 19-11-2026 from the migrations in `database/migrations/`, the Eloquent models in `app/Models/`, and a read-only scan of the live schema (`information_schema`). No row data was read.
+Assam School Monitoring Application (Phase 1 with New Modules, Modification V1–V7). Prepared 19-11-2026 from the migrations in `database/migrations/`, the Eloquent models in `app/Models/`, and a read-only scan of the live schema (`information_schema`). No row data was read.
 
 Status labels used in this document: **Implemented**, **Partial**, **Not implemented**.
 
@@ -1098,7 +1098,7 @@ Indexes: **unique** `states_code_unique` (code).
 | `mobile` | char(10) | 10 |  |  | No |  |
 | `email` | varchar(150) | 150 |  |  | Yes |  |
 | `password` | varchar(255) | 255 |  |  | No |  |
-| `level` | enum('state_admin','state','district','block','cluster') | 11 |  |  | No |  |
+| `level` | enum('state_admin','state','district','block','cluster','vsk') | 11 |  |  | No |  |
 | `status` | enum('pending','active','rejected','inactive','locked') | 8 |  |  | No | pending |
 | `id_proof_path` | varchar(255) | 255 |  |  | Yes |  |
 | `id_proof_original_name` | varchar(255) | 255 |  |  | Yes |  |
@@ -1166,3 +1166,116 @@ Indexes: `user_login_logs_login_at_index` (login_at); `user_login_logs_status_lo
 | `granted_at` | timestamp |  |  |  | No | current_timestamp() |
 
 Indexes: `user_permissions_granted_by_foreign` (granted_by); `user_permissions_permission_id_foreign` (permission_id).
+
+### `infra_surveys` (08-12-2026): districts' Infrastructure Survey, one row per school
+
+Imported from `Documents/43686 Nos Schools Data from District of Infrastructure Survey.xlsx` by `php artisan infra:import` (`App\Services\InfraSurveyImporter`). Separate from the inspections; 43,683 schools on the first import, all matched to the School Master.
+
+| Column | Type | Notes |
+|---|---|---|
+| `udise_code` | varchar(20) | **unique**; the import key |
+| `school_id` | bigint, nullable | schools.id (set null); matched by UDISE |
+| `district_id`, `block_id`, `cluster_id` | bigint, nullable | districts / blocks / clusters (set null), 08-12-2026: taken from the matched school (the School Master decides), not from the survey names; all 43,683 filled |
+| `district`, `block`, `cluster`, `school_name`, `school_type`, `class_up_to` | varchar | as written in the survey |
+| `existing_classrooms` / `existing_classrooms_text` | smallint null / varchar(120) | number read from the cell / the cell as written ("5 nos") |
+| `furniture_count` / `furniture_text` | int null / varchar(120) | number of pairs / sets read from the cell ("N seater" ignored) / the cell as written |
+| `girls_toilet`, `boys_toilet`, `cwsn_toilet`, `solar`, `electricity`, `library_room`, `library_corner`, `integrated_science_lab`, `biology_lab`, `chemistry_lab`, `physics_lab`, `drinking_water`, `boundary_wall`, `ramp`, `kitchen_shed` | boolean null | YES / NO; null when blank or not understood |
+| `boundary_wall_type`, `boundary_wall_length_with_playground`, `boundary_wall_length_without_playground` | varchar(60) | as written ("Partially Covered", "74m") |
+| `infra_remarks`, `remarks` | text | "Remarks (issues regarding infrastructure)" and the last "Remarks" column |
+| `source_row`, `imported_at`, timestamps | | Excel row and import time |
+
+Indexes: unique `udise_code`; `district`; FK `school_id`.
+
+### `infra_survey_photos` (08-12-2026): one row per survey photograph link
+
+| Column | Type | Notes |
+|---|---|---|
+| `infra_survey_id` | bigint | infra_surveys.id (cascade) |
+| `category` | varchar(40) | classrooms, girls_toilet, boys_toilet, cwsn_toilet, solar, electricity, library_room, library_corner, integrated_science_lab, biology_lab, chemistry_lab, physics_lab, drinking_water, boundary_wall, ramp, furniture, campus, kitchen_shed (`InfraSurvey::PHOTO_CATEGORIES`) |
+| `url` | varchar(500) | Google Drive link as given (not downloaded) |
+| `sort` | tinyint | order within the category |
+
+Indexes: unique (`infra_survey_id`, `category`, `url`); `category`. 842,792 links on the first import.
+
+### `vsk_calls` (09-12-2026): video calls between a VSK user and a CRCC
+
+| Column | Type | Notes |
+|---|---|---|
+| `vsk_user_id` | bigint | users.id (restrict), the VSK user |
+| `crcc_user_id` | bigint | users.id (restrict), the Cluster officer |
+| `inspection_id` | bigint, nullable | inspections.id (set null): the inspection the call is about |
+| `scheduled_at` | datetime | call time (now for "Video call now") |
+| `room` | varchar(64), unique | random Jitsi room name (`ssa-` + 32 characters); the URL is `VSK_JITSI_BASE/room` |
+| `platform` | varchar(10) | `jitsi` (default) or `meet` (CHECK `chk_vsk_calls_platform` on MySQL), 09-12-2026 |
+| `meet_url` | varchar(200), nullable | the Google Meet link (`https://meet.google.com/abc-defg-hij`) when `platform = meet` |
+| `status` | varchar(20) | scheduled, completed, cancelled (CHECK `chk_vsk_calls_status` on MySQL) |
+| `agenda` | varchar(500), nullable | |
+| `outcome` | text, nullable | what was agreed (written by the VSK user on completion) |
+| `created_by` | bigint | users.id (restrict): who booked it (either side) |
+| `completed_at`, `cancelled_at`, `reminded_at`, timestamps | datetime | `reminded_at`: the 15-minute reminder was sent (`vsk-calls:remind`) |
+
+Indexes: unique `room`; (`vsk_user_id`, `scheduled_at`); (`crcc_user_id`, `scheduled_at`).
+
+### `inspection_vsk_notes` (09-12-2026): VSK follow-up notes on a CRCC inspection
+
+| Column | Type | Notes |
+|---|---|---|
+| `inspection_id` | bigint | inspections.id (cascade) |
+| `user_id` | bigint | users.id (restrict), the VSK author |
+| `vsk_call_id` | bigint, nullable | vsk_calls.id (set null) |
+| `question_code` | varchar(30), nullable | null = general remark; else a question answered No (`App\Support\VskFollowUp`) |
+| `body` | text | at most 2,000 characters |
+| timestamps | | |
+
+Index: (`inspection_id`, `question_code`). The inspection's own answers and remarks are never changed.
+
+`users.level` gained `vsk` (migration `2026_12_09_000001`); `roles` has the `vsk` row (`view_reports`, `export_excel`).
+
+### `inspection_verifications` (09-12-2026): a VSK user's verification of a CRCC inspection
+
+| Column | Type | Notes |
+|---|---|---|
+| `inspection_id` | bigint | inspections.id (cascade) |
+| `user_id` | bigint | users.id, the VSK user; unique with `inspection_id` |
+| `vsk_call_id` | bigint, nullable | vsk_calls.id (set null), the call it was made on |
+| `status` | varchar(10) | draft, submitted (CHECK `chk_iv_status`) |
+| `result` | varchar(30), nullable | verified, verified_with_corrections, not_verified (CHECK `chk_iv_result`) |
+| `overall_remark` | text, nullable | required unless Verified |
+| `correct_count`, `incorrect_count`, `unchecked_count` | smallint | item counts at the last save |
+| `submitted_at` | datetime, nullable | |
+| timestamps | | |
+
+Index (`user_id`, `status`). The inspection itself is never changed.
+
+### `inspection_verification_items` (09-12-2026)
+
+| Column | Type | Notes |
+|---|---|---|
+| `verification_id` | bigint | inspection_verifications.id (cascade); unique with `item_key` |
+| `item_key` | varchar(80) | a question code, `total:*`, `absent:{row_uid}`, `class:{row_uid}`, `photo:{evidence_uid}`, or an extra question `VER_xx` |
+| `status` | varchar(12), nullable | correct, incorrect, not_checked (CHECK `chk_ivi_status`); null for an extra question's answer |
+| `value` | text, nullable | the correct value (Not correct) or the answer (JSON list for VER_04, TLM item ids) |
+| `remark` | text, nullable | what is not correct |
+
+### `video_call_settings` (09-12-2026): one row, Admin Settings → Video Call Settings
+
+| Column | Type | Notes |
+|---|---|---|
+| `jitsi_base` | varchar(200) | Jitsi server without host sign-in (default https://meet.ffmuc.net) |
+| `default_platform` | varchar(10) | jitsi (default) or meet (CHECK `chk_vcs_platform`) |
+| `low_bandwidth` | boolean | default true |
+| `max_height` | smallint | 180, 240 (default), 360 (CHECK `chk_vcs_height`) |
+| `start_audio_only` | boolean | camera off at start, default false |
+| `updated_by` | bigint, nullable | users.id (set null) |
+| timestamps | | |
+
+### `vsk_districts` (09-12-2026): the districts a VSK user covers
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | bigint | users.id (cascade) |
+| `district_id` | bigint | districts.id (restrict) |
+| `assigned_by` | bigint, nullable | users.id (set null), the State Admin |
+| timestamps | | |
+
+Indexes: unique (`user_id`, `district_id`); `district_id`. The VSK user's current `user_jurisdictions` row keeps one of these districts.
