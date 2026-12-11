@@ -53,7 +53,7 @@ async function refresh() {
     if (!url || busy || !navigator.onLine) return;
     busy = true;
     try {
-        const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Background': '1' } });
         if (res.ok && (res.headers.get('content-type') || '').includes('json')) {
             const data = await res.json();
             if (typeof data.count === 'number') setCount(data.count);

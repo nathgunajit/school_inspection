@@ -40,7 +40,8 @@
                         @if ($school->streams_label)<dt>HS streams</dt><dd>{{ $school->streams_label }}</dd>@endif
                         @if ($school->ac)<dt>Assembly (AC)</dt><dd>{{ $school->ac->label }}</dd>@endif
                         <dt>Address</dt><dd>{{ $school->address ?: '—' }}@if ($school->pincode) <span class="text-secondary">· PIN {{ $school->pincode }}</span>@endif</dd>
-                        <dt>Coordinates</dt><dd>{{ $school->hasCoordinates() ? number_format($school->latitude, 5).', '.number_format($school->longitude, 5) : 'Not available' }}</dd>
+                        <dt>Coordinates</dt><dd>{{ $school->hasCoordinates() ? number_format($school->latitude, 5).', '.number_format($school->longitude, 5) : 'Not available' }}
+                            @if ($school->location_source === 'captured')<span class="badge-soft badge-soft-info ms-1" title="Saved from the CRCC's GPS when the inspection started">Captured by CRCC · {{ $school->location_captured_at?->format('d-m-Y') }}</span>@endif</dd>
                         {{-- 28-11-2026: internet connectivity recorded against the school (latest NET_01 answer, ConnectivitySurvey) --}}
                         <dt>Internet</dt><dd>
                             @if (($net['state'] ?? null) === 'no')
@@ -182,6 +183,22 @@
             const lock = (cls, html) => { btn.disabled = true; btn.classList.add('is-gated'); box.className = `start-gate ${cls}`; box.innerHTML = html; };
             const open = (html) => { btn.disabled = false; btn.classList.remove('is-gated'); box.className = 'start-gate is-ok'; box.innerHTML = html; };
             const retry = ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-gate-retry>Try again</button>';
+            // 10-12-2026 (round 6): a CRCC at a school without a map location: their GPS becomes its location (server: SchoolLocationCapture)
+            if ((g.lat === null || g.lng === null) && g.capture) {
+                const cap = () => {
+                    lock('is-wait', '<span class="spinner-border spinner-border-sm"></span> Getting your location for this school…');
+                    if (!window.isSecureContext || !navigator.geolocation) { lock('is-locked', '<i class="bi bi-lock"></i> Location works only over HTTPS (or on localhost).'); return; }
+                    navigator.geolocation.getCurrentPosition((p) => {
+                        const acc = Math.round(p.coords.accuracy);
+                        if (acc <= g.maxAcc) open(`<i class="bi bi-geo-alt"></i> This school has no location yet: your position (± ${acc} m) will be saved as its location.`);
+                        else lock('is-locked', `<i class="bi bi-lock"></i> GPS accuracy is ± ${acc} m; it must be within ${g.maxAcc} m to save the school's location. Move to open sky.${retry}`);
+                    }, () => lock('is-locked', `<i class="bi bi-lock"></i> Your location is needed to save this school's location. Allow location and turn on GPS.${retry}`),
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
+                };
+                box.addEventListener('click', (e) => { if (e.target.closest('[data-gate-retry]')) cap(); });
+                cap();
+                return;
+            }
             if (g.lat === null || g.lng === null) {
                 lock('is-locked', '<i class="bi bi-lock"></i> This school has no map location in the School Master, so an inspection cannot be started here. Ask the State Administrator to add its location.');
                 return;

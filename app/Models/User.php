@@ -23,6 +23,14 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token', 'id_proof_path', 'photo_path'];
 
+    /** 09-12-2026: a saved / deleted user refreshes the cached demo list on the login page. */
+    protected static function booted(): void
+    {
+        $forget = fn () => \Illuminate\Support\Facades\Cache::forget(\App\Http\Controllers\Auth\LoginController::DEMO_CACHE_KEY);
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
     protected function casts(): array
     {
         return [

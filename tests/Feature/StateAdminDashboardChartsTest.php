@@ -81,7 +81,7 @@ class StateAdminDashboardChartsTest extends TestCase
         }
         // 04-12-2026 (later, user request): "Schools inspected this month" was a duplicate of the status donut; no summary
         // strip under District-wise inspection (the tiles give the same figures)
-        $res->assertDontSee('class="area-sum"', false)->assertSee('<span class="kpi-label">Inspected today', false);
+        $res->assertDontSee('class="area-sum"', false)->assertSee('<span class="kpi-label">Today', false); // 10-12-2026 (round 6): short labels
         foreach (['dash-coverage', 'dash-schools', 'dash-officers', 'dash-cluster-bands', 'dash-top', 'dash-lowest'] as $gone) {
             $res->assertDontSee('data-chart="'.$gone.'"', false);
         }
@@ -117,14 +117,14 @@ class StateAdminDashboardChartsTest extends TestCase
         // 03-12-2026 (later): state-wide KPI tiles (the officer tiles count the viewer's own inspections, 0 for the admin)
         $k = $ch['kpis'];
         $this->assertSame([1, 4, 3], [$k['today'], $k['month'], $k['inspected']]);
-        $res->assertSeeInOrder(['Schools in the state', 'Schools inspected', 'Inspected today', 'Inspections this month']); // 04-12-2026: one row of four tiles
+        $res->assertSeeInOrder(['kpi-label">Schools<', 'in the state', 'kpi-label">Inspected<', 'kpi-label">Today<', 'kpi-label">Inspections<'], false); // 10-12-2026 (round 6): short labels // 04-12-2026: one row of four tiles
 
         // coverage, last 12 months (05-12-2026, later): Dec … Nov; October has one school, November three
         $this->assertSame(['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], array_column($ch['trend'], 'label'));
         $schools = $ch['coverage_total']['schools'];
         $this->assertSame(round(100 / $schools, 1), $ch['trend'][10]['value']);
         $this->assertSame(round(300 / $schools, 1), $ch['trend'][11]['value']);
-        $res->assertSee('Coverage, last 12 months')->assertSee('December 2025 – November 2026');
+        $res->assertSee('Coverage, last 12 months')->assertDontSee('chart-sub', false); // 10-12-2026: headings only, no hint lines
 
         $this->assertArrayNotHasKey('officers', $ch);
 
@@ -298,7 +298,7 @@ class StateAdminDashboardChartsTest extends TestCase
             ->assertSeeInOrder(['data-section="overview"', 'data-section="districts"'], false)
             ->assertSee('District-wise inspection')->assertDontSee('data-chart="dash-lowest"', false)
             ->assertSee('area-card is-grid', false)->assertSee('class="area-key"', false) // 05-12-2026: the clean grid
-            ->assertSee('<span class="dash-section-badge"><i class="bi bi-speedometer2"></i><b>01</b></span>', false); // 05-12-2026: badge titles
+            ->assertSee('<span class="dash-section-ic"><i class="bi bi-speedometer2"></i></span><h2>Overview</h2>', false)->assertDontSee('dash-section-hint', false); // 10-12-2026: title only
         foreach (['dash-areas', 'dash-status', 'dash-cluster-cov', 'dash-network'] as $chart) {
             $res->assertSee('data-chart="'.$chart.'"', false);
         }
@@ -326,7 +326,7 @@ class StateAdminDashboardChartsTest extends TestCase
         $dp = $this->districtProgrammer($cluster);
         $res = $this->actingAs($dp)->get(route('dashboard'))->assertOk()
             ->assertSee('data-admin-charts', false)->assertSee('dash-state', false)->assertSee('data-period-year', false)->assertDontSee('class="dash-hero"', false)
-            ->assertSee('Schools in your district')->assertSee('Block-wise inspection')->assertSee('area-card is-grid', false)
+            ->assertSee('in your district')->assertSee('Block-wise inspection')->assertSee('area-card is-grid', false)
             ->assertSeeInOrder(['data-section="overview"', 'data-section="schools"', 'data-section="districts"', 'data-section="top"', 'data-section="calendar"'], false)
             ->assertSee('<h2>Blocks</h2>', false)->assertDontSee('data-chart="dash-lowest"', false);
         foreach (['dash-status', 'dash-levels', 'dash-days', 'dash-network', 'dash-cluster-cov'] as $chart) {
@@ -409,7 +409,7 @@ class StateAdminDashboardChartsTest extends TestCase
 
         // October: its two inspections everywhere (tiles, levels, status, graph), the Top 10 links carry the period
         $res = $this->get(route('dashboard', ['year' => 2026, 'month' => 10]))->assertOk()
-            ->assertSee('<span class="kpi-label">Inspections in October 2026', false)->assertSee('<span class="kpi-label">Clusters inspected', false)
+            ->assertSee('<span class="kpi-label">Inspections</span><span class="kpi-hint">in October 2026', false)->assertSee('<span class="kpi-label">Clusters inspected', false)
             ->assertDontSee('<span class="kpi-label">Inspected today', false);
         $ch = $res->viewData('charts');
         $this->assertSame(['state' => 0, 'district' => 0, 'block' => 1, 'cluster' => 1], $ch['levels']);

@@ -4,7 +4,7 @@
 <section class="card chart-card h-100" data-chart="dash-network">
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-wifi-off"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">No internet at the school</h3><p class="chart-sub">inspections reporting it, by {{ $ch['child'] }}</p></div>
+        <div class="min-w-0"><h3 class="chart-title">No internet at the school</h3></div>
         <div class="dash-chart-total"><b>{{ number_format(collect($ch['network'])->sum('count')) }}</b><span>{{ $ch['period']['when'] }}</span></div>
     </header>
     @if ($ch['network'])

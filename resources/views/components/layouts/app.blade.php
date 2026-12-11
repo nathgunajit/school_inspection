@@ -7,9 +7,12 @@
     <meta name="theme-color" content="#1565c0">
     @include('partials.password-key')
     @include('partials.page-user')
-    {{-- Idle sign-out warning (Modification V3): minutes of inactivity before the session ends --}}
-    <meta name="session-lifetime" content="{{ (int) config('session.lifetime') }}">
+    {{-- Idle sign-out warning (Modification V3): minutes of inactivity before the session ends; 10-12-2026: the idle
+         sign-out minutes of Session & Office Hours (IdleLogout) when it is on --}}
+    <meta name="session-lifetime" content="{{ (int) (config('session.idle_minutes') ?? config('session.lifetime')) }}">
     <meta name="session-ping" content="{{ route('session.ping') }}">
+    <meta name="logout-url" content="{{ route('logout') }}">
+    @if (\App\Http\Controllers\PositionController::shares(auth()->user()))@php $oh = \App\Models\SessionSetting::current(); @endphp<meta name="share-position" content="{{ route('me.position') }}" @if ($oh->office_hours) data-office-start="{{ $oh->office_start }}" data-office-end="{{ $oh->office_end }}" @endif>@endif
     <meta name="session-expired-url" content="{{ route('login', ['expired' => 1]) }}">
     @include('partials.seo', ['pageTitle' => $title ?? 'Dashboard'])
     <link rel="icon" type="image/png" href="{{ asset('logo/SSA LOGO.png') }}">
@@ -30,17 +33,23 @@
 <x-page-loader />
 @php
     $u = auth()->user();
+    $pageIcon = $icon ?? null; // 11-12-2026: the page title icon (the nav loops below reuse $icon)
     // 25-11-2026: sibling pages merged into one item each (tabs on the pages: <x-page-tabs>); the gate is a closure
     $can = fn (...$p) => fn ($u) => collect($p)->contains(fn ($x) => $u->can($x));
     $nav = [
         ['Dashboard', 'dashboard', 'bi-grid-1x2', 'dashboard', fn ($u) => ! $u->level->isVsk()], // 09-12-2026: VSK opens on the VSK Desk
         ['VSK Desk', 'vsk.desk', 'bi-headset', 'vsk.desk', $can('vsk')], // 09-12-2026
+        ['Clusters & CRCCs', 'vsk.clusters', 'bi-diagram-3', 'vsk.clusters', $can('vsk')], // 09-12-2026 (later): the directory, off the Desk
+        ['Near Map', 'vsk.map', 'bi-pin-map', 'vsk.map', $can('vsk')], // 10-12-2026 (round 6): schools + CRCCs within the radius
         \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('own_lists')] : null, // V14 item 5; 01-12-2026: hidden when the module is off; 04-12-2026: not for the State Admin (no list of their own)
         ['Schools', 'schools.index', 'bi-buildings', ['schools.index', 'schools.show', 'schools.blank-form', 'schools.mine*'], $can('conduct_inspections')], // Find School | My Schools
         // 04-12-2026 (user request): Map View is no longer in the sidebar; it opens from the dashboard "Map view" button
         ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], $can('conduct_inspections', 'view_reports')], // Mine | In My Area
         ['Reports', $u->can('view_reports') ? 'reports.coverage' : 'reports.ratings', 'bi-bar-chart-line', ['reports.coverage', 'reports.coverage.export*', 'reports.ratings*', 'reports.network*', 'reports.ranking*'], fn ($u) => ! $u->level->isVsk() && ($u->can('view_reports') || $u->can('state_admin'))], // Coverage | Rating (State Admin) | Network Issues
         ['Video Calls', 'vsk-calls.index', 'bi-camera-video', 'vsk-calls.*', $can('video_calls')], // 09-12-2026: VSK and CRCC (Jitsi)
+        // 10-12-2026: Video Call Verification report (VSK users, State Admin and State officers)
+        // 11-12-2026 (user request "proper icon"): bi-clipboard2-data (a report, not the Video Calls camera)
+        ['Call Report', 'reports.vsk-calls', 'bi-clipboard2-data', 'reports.vsk-calls*', fn ($u) => $u->can('view_reports') && ($u->level->isVsk() || $u->level->isStateWide())],
         ['Notices & Orders', 'notices.index', 'bi-megaphone', 'notices.*', null], // V14 item 1 (after Reports since 01-12-2026)
         \App\Models\InspectionStartSetting::schedulesOn() ? ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', fn ($u) => ! $u->level->isVsk() && $u->can('view_reports')] : null, // 08-12-2026: off by default (State Admin switch)
         ['Holiday Calendar', 'holidays.index', 'bi-calendar-heart', 'holidays.*', null], // V14 (25-11-2026)
@@ -70,6 +79,7 @@
         $u->can('state_admin') ? ['admin.settings', 'admin.settings', 'bi-grid', 'Settings Overview', null] : null,
         $u->can('state_admin') ? ['admin.inspection-rules', 'admin.inspection-rules*', 'bi-shield-lock', 'Inspection Rules', null] : null, // 26-11-2026
         $u->can('state_admin') ? ['admin.video-call-settings', 'admin.video-call-settings*', 'bi-camera-video', 'Video Call Settings', null] : null, // 09-12-2026
+        $u->can('state_admin') ? ['admin.session-settings', 'admin.session-settings*', 'bi-hourglass-split', 'Session & Office Hours', null] : null, // 10-12-2026
         $u->can('manage_holidays') ? ['today.settings', 'today.settings*', 'bi-signpost-split', 'Today\'s Schools Settings', null] : null,
         $u->can('manage_masters') ? ['admin.rating.index', 'admin.rating.*', 'bi-star-half', 'Rating Settings', null] : null,
         $u->can('state_admin') ? ['admin.login-report.index', 'admin.login-report.*', 'bi-person-lock', 'Login Monitoring', null] : null,
@@ -150,7 +160,8 @@
         @isset($back)
             <a href="{{ $back }}" class="btn btn-light btn-icon" aria-label="Back"><i class="bi bi-arrow-left"></i></a>
         @endisset
-        <h1 class="page-title flex-grow-1">@if ($noSidebar)<span class="visually-hidden">{{ $title ?? 'Dashboard' }}</span>@else{{ $title ?? 'Dashboard' }}@endif</h1>
+        {{-- 11-12-2026 (user request "proper icons"): an optional :icon (bi-…) before the page title --}}
+        <h1 class="page-title flex-grow-1">@if ($noSidebar)<span class="visually-hidden">{{ $title ?? 'Dashboard' }}</span>@else{!! $pageIcon ? '<i class="bi '.e($pageIcon).' page-title-ic" aria-hidden="true"></i>' : '' !!}{{ $title ?? 'Dashboard' }}@endif</h1>
         {{ $actions ?? '' }}
         <div class="topbar-right">
             {{-- 04-12-2026 (user request): one notification bell for everything: unread notices, pending approvals and the
@@ -237,8 +248,10 @@
 
     <main class="app-content">
         @include('partials.flash')
-        @if ($callsDue !== null && ! request()->routeIs('vsk-calls.index'))
-            {{-- 09-12-2026: always present for VSK / CRCC users, so vsk-calls.js can refresh it when a call opens --}}
+        @if ($callsDue !== null && ! request()->routeIs('vsk-calls.index') && ! $u->level->isVsk())
+            {{-- 09-12-2026: always present for CRCC users, so vsk-calls.js can refresh it when a call opens. 09-12-2026 (later,
+                 user request "VSK Desk top: 'Video call with … is open now' remove"): not for the VSK user, who books the calls
+                 and has them on the Desk (Today's video call schedule, Join & verify) and on Video Calls --}}
             <div id="call-banner-region" data-calls-live>@if ($callsDue['live'])@include('partials.vsk-call-banner', ['call' => $callsDue['live']])@endif</div>
         @endif
         {{ $slot }}
@@ -261,7 +274,11 @@
     @can('view_reports')
         {{-- 09-12-2026 (user request): Map View one tap away on phones. Area removed from the bottom menu (later the same
              day, user request "Mobile Screen Menu - Area Hide"); Inspections in My Area stays in the side menu. --}}
+        @if ($u->level->isVsk()){{-- 10-12-2026 (round 6): the VSK's map is the Near map --}}
+        <a href="{{ route('vsk.map') }}" class="{{ request()->routeIs('vsk.map') ? 'active' : '' }}"><i class="bi bi-pin-map{{ request()->routeIs('vsk.map') ? '-fill' : '' }}"></i>Map</a>
+        @else
         <a href="{{ route('map.index') }}" class="{{ request()->routeIs('map.*') ? 'active' : '' }}" data-bottom-map><i class="bi bi-geo-alt{{ request()->routeIs('map.*') ? '-fill' : '' }}"></i>Map</a>
+        @endif
     @endcan
     <a href="{{ route('profile') }}" class="{{ request()->routeIs('profile') ? 'active' : '' }}"><i class="bi bi-person{{ request()->routeIs('profile') ? '-fill' : '' }}"></i>Profile</a>
 </nav>

@@ -11,7 +11,7 @@
 <section class="card chart-card h-100" data-chart="dash-schools">
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-patch-check"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">Schools inspected {{ $ch['period']['when'] }}</h3><p class="chart-sub">a submitted inspection {{ $ch['period']['since'] }}</p></div>
+        <div class="min-w-0"><h3 class="chart-title">Schools inspected {{ $ch['period']['when'] }}</h3></div>
     </header>
     @if ($sc['total'])
         <div class="chart-gauge flex-grow-1 align-content-center">

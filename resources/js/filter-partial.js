@@ -95,7 +95,9 @@ export function loadPartial(url) {
 
 const sameList = (a) =>a.origin === location.origin && a.pathname === location.pathname;
 
-if (document.querySelector('form[data-filter]')) {
+// 10-12-2026 (round 8, user request "Desk Today's Schools tabs by Ajax without refreshing the page"): a page without a
+// filter form opts in with [data-filter-links] (tabs and pagers inside its regions load in place)
+if (document.querySelector('form[data-filter], [data-filter-links]')) {
     history.replaceState({ siFilter: true }, '', location.href);
 
     document.addEventListener('submit', (e) => {

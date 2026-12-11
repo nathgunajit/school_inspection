@@ -2,10 +2,10 @@
 
 namespace App\Notifications;
 
-/** 09-12-2026: a VSK user and a CRCC: the other side booked a video call with you (bell alert with the Video Calls link). */
+/** 09-12-2026: a VSK user and a CRCC: the other side booked a video call with you (bell alert with the Video Calls link and the call link). */
 class VideoCallScheduled extends InAppAlert
 {
-    public function __construct(public int $callId, public string $when, public string $by, public bool $now = false, public string $platform = 'Jitsi Meet') {}
+    public function __construct(public int $callId, public string $when, public string $by, public bool $now = false, public string $platform = 'Jitsi Meet', public ?string $link = null) {}
 
     protected function kind(): string { return 'video_call_scheduled'; }
 
@@ -15,8 +15,9 @@ class VideoCallScheduled extends InAppAlert
 
     protected function body(): string
     {
-        return $this->now ? $this->by.' is calling you now on '.$this->platform.'. Open Video Calls and press Join.'
-            : 'With '.$this->by.' on '.$this->platform.'. Open Video Calls to join at that time.';
+        return ($this->now ? $this->by.' is calling you now on '.$this->platform.'. Open Video Calls and press Join.'
+            : 'With '.$this->by.' on '.$this->platform.'. Open Video Calls to join at that time.')
+            .($this->link ? ' Link: '.$this->link : '');
     }
 
     protected function url(): string { return route('vsk-calls.index', [], false); }

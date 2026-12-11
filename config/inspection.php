@@ -5,6 +5,9 @@
 */
 return [
     'draft_expiry_days' => (int) env('INSPECTION_DRAFT_EXPIRY_DAYS', 7),
+    // 10-12-2026 (round 6, user request "verify inspection: only the question section; the video call verifies the school"):
+    // the VSK Verify form asks only the VER_xx questions and the result (VerificationDefinition::questionsOnly())
+    'verify_questions_only' => (bool) env('VERIFY_QUESTIONS_ONLY', true),
 
     'login' => [
         // Modification V3: lock after 3 wrong attempts for 20 minutes; CAPTCHA from the 3rd attempt
@@ -64,6 +67,11 @@ return [
     // testing, off otherwise; never available in production, whatever this says. When off the page is a 404.
     'test_data_cleanup' => (bool) env('TEST_DATA_CLEANUP', in_array(env('APP_ENV'), ['local', 'testing'], true)),
 
+    // 11-12-2026 (user request "localhost: allow the location for testing"): on the local server the near-school check
+    // (StartRadius) and the CRCC "Allow your location" page at sign-in are skipped. On by default only for APP_ENV
+    // local; never applies in production, whatever this says (StartRadius::bypassed()).
+    'location_bypass' => (bool) env('LOCATION_BYPASS', env('APP_ENV') === 'local'),
+
     // Load testing only (V5 Step 2, Product Details/LOAD_TEST.md): lifts the per-IP login rate limit. Always off in production.
     'loadtest' => (bool) env('LOADTEST_MODE', false) && env('APP_ENV') !== 'production',
 
@@ -79,10 +87,15 @@ return [
         // user). These are Google's public tile servers without an API key: MAP_GOOGLE_LAYERS=false leaves them out.
         'google_layers' => (bool) env('MAP_GOOGLE_LAYERS', true),
         // 05-12-2026 (user request): the Map View opens on Terrain (OpenTopoMap 'terrain'; Google Terrain removed, later the same day)
-        'default_layer' => env('MAP_DEFAULT_LAYER', 'terrain'),
+        // 11-12-2026 (user request "Default Map View: clean Google Map simple view"): every map opens on Google Simple
+        'default_layer' => env('MAP_DEFAULT_LAYER', 'gsimple'),
         // 05-12-2026 (later, user request): Find School and the school page open on Google Streets (Terrain when the Google layers are off)
-        'school_layer' => env('MAP_SCHOOL_LAYER', 'google'),
+        // 11-12-2026: Find School, the school page and the VSK Near Map open on Google Simple too
+        'school_layer' => env('MAP_SCHOOL_LAYER', 'gsimple'),
         'google' => [
+            // 11-12-2026: Google Streets without shops, businesses, other place markers (s.t:2 = POI) and transit (s.t:4)
+            'gsimple' => ['label' => 'Google Simple', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en&apistyle=s.t%3A2%7Cp.v%3Aoff%2Cs.t%3A4%7Cp.v%3Aoff',
+                'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
             'google' => ['label' => 'Google Streets', 'url' => 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en',
                 'attribution' => 'Map data &copy; Google', 'maxZoom' => 20, 'subdomains' => ['0', '1', '2', '3']],
             // 04-12-2026 (later): Hybrid = satellite with roads and names; Satellite = imagery only
@@ -236,6 +249,6 @@ return [
     // Admin Settings → Video Call Settings (VideoCallSetting); this is only the first value of that setting. meet.jit.si
     // asks the first person in a room to sign in (the other waits), so the default is a public server without sign-in.
     'vsk' => [
-        'jitsi_base' => env('VSK_JITSI_BASE', 'https://meet.ffmuc.net'),
+        'jitsi_base' => env('VSK_JITSI_BASE', 'https://meet.element.io'),
     ],
 ];

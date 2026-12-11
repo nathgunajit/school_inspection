@@ -102,7 +102,7 @@
                             @endforeach
                         </div>
                         @error('weekly_off')<div class="text-danger text-sm mb-2">{{ $message }}</div>@enderror
-                        <div class="form-text mb-3">For the whole state. Offices are closed: no Today's Schools list, no plan and no alert on these days, and the calendars show them as off.</div>
+                        <div class="form-text mb-3">For the whole state: no list, plan or alert on these days.</div>
                         <button class="btn btn-primary w-100"><i class="bi bi-check2"></i>Save weekly off days</button>
                     </form>
                 </div>

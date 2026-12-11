@@ -401,6 +401,7 @@ CHECK `weekly_off`: `json_valid(`weekly_off`)`
 | `id` | bigint(20) unsigned |  | Yes |  | No | auto increment |
 | `officer_id` | bigint(20) unsigned |  |  | users.id (cascade) | No |  |
 | `list_date` | date |  |  |  | No |  |
+| `setting_stamp` | varchar | 64 (was 40 until 10-12-2026: MySQL cut the `:pre` mark of lists made ahead) |  |  | Yes |  |
 | `created_at` | timestamp |  |  |  | Yes |  |
 | `updated_at` | timestamp |  |  |  | Yes |  |
 
@@ -1204,6 +1205,7 @@ Indexes: unique (`infra_survey_id`, `category`, `url`); `category`. 842,792 link
 | `vsk_user_id` | bigint | users.id (restrict), the VSK user |
 | `crcc_user_id` | bigint | users.id (restrict), the Cluster officer |
 | `inspection_id` | bigint, nullable | inspections.id (set null): the inspection the call is about |
+| `school_id` | bigint, nullable | 10-12-2026: schools.id (set null): the school the call is about (the inspection's, a school of the CRCC's Today's Schools, or null for a general call) |
 | `scheduled_at` | datetime | call time (now for "Video call now") |
 | `room` | varchar(64), unique | random Jitsi room name (`ssa-` + 32 characters); the URL is `VSK_JITSI_BASE/room` |
 | `platform` | varchar(10) | `jitsi` (default) or `meet` (CHECK `chk_vsk_calls_platform` on MySQL), 09-12-2026 |
@@ -1252,21 +1254,39 @@ Index (`user_id`, `status`). The inspection itself is never changed.
 | Column | Type | Notes |
 |---|---|---|
 | `verification_id` | bigint | inspection_verifications.id (cascade); unique with `item_key` |
-| `item_key` | varchar(80) | a question code, `total:*`, `absent:{row_uid}`, `class:{row_uid}`, `photo:{evidence_uid}`, or an extra question `VER_xx` |
+| `item_key` | varchar(80) | a question code, `total:*`, `absent:{row_uid}`, `class:{row_uid}`, `photo:{evidence_uid}`, or an extra question `VER_xx` (VER_25–VER_36 since 11-12-2026) or a Call room checklist answer `CQ_xx` (11-12-2026) |
 | `status` | varchar(12), nullable | correct, incorrect, not_checked (CHECK `chk_ivi_status`); null for an extra question's answer |
 | `value` | text, nullable | the correct value (Not correct) or the answer (JSON list for VER_04, TLM item ids) |
 | `remark` | text, nullable | what is not correct |
+
+### `user_positions` (10-12-2026): a CRCC's last shared position (VSK near-school call highlight)
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | bigint, primary | users.id (cascade); one row per user, overwritten every 2 minutes while signed in, deleted at sign-out |
+| `lat`, `lng` | decimal(10,7) | the phone's position |
+| `accuracy` | smallint, nullable | metres |
+| `located_at` | datetime, nullable | when it was shared (older than 10 minutes: not used) |
 
 ### `video_call_settings` (09-12-2026): one row, Admin Settings → Video Call Settings
 
 | Column | Type | Notes |
 |---|---|---|
-| `jitsi_base` | varchar(200) | Jitsi server without host sign-in (default https://meet.ffmuc.net) |
+| `jitsi_base` | varchar(200) | Jitsi server without host sign-in (default https://meet.element.io since 11-12-2026, which allows the call inside the page; was https://meet.ffmuc.net, moved by migration `2026_12_11_000001`) |
+| `jitsi_embeddable` | boolean, nullable | 09-12-2026: the server lets the call show inside the verify form (`App\Support\FrameCheck`, on Save / Check again); null = not checked or unreachable |
+| `jitsi_checked_at` | timestamp, nullable | when it was checked |
 | `default_platform` | varchar(10) | jitsi (default) or meet (CHECK `chk_vcs_platform`) |
 | `low_bandwidth` | boolean | default true |
 | `max_height` | smallint | 180, 240 (default), 360 (CHECK `chk_vcs_height`) |
 | `start_audio_only` | boolean | camera off at start, default false |
+| `near_highlight` | boolean | 10-12-2026: highlight the call when the CRCC is online and near the school, default true |
+| `near_radius_m` | smallint | 10-12-2026: that distance in metres (20–1000), default 100 |
 | `updated_by` | bigint, nullable | users.id (set null) |
+| `google_client_id` | varchar(200), nullable | 09-12-2026: Google Cloud OAuth client (Web application) |
+| `google_client_secret` | text, nullable | encrypted (APP_KEY) |
+| `google_refresh_token` | text, nullable | encrypted; the connected Google account that makes Meet links (`GoogleMeetService`) |
+| `google_account` | varchar(200), nullable | the connected account's email |
+| `google_connected_at` | timestamp, nullable | |
 | timestamps | | |
 
 ### `vsk_districts` (09-12-2026): the districts a VSK user covers

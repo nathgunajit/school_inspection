@@ -92,8 +92,9 @@ class VskTest extends TestCase
         \App\Support\RequestMemo::forget();
         $this->get(route('inspections.show', $here))->assertOk();
         $this->get(route('inspections.show', $there))->assertOk();
-        $this->get(route('vsk.desk'))->assertOk()->assertSee('Here CRCC')->assertSee('There CRCC')->assertSee('All my districts');
-        $this->get(route('vsk.desk', ['district' => $other->block->district_id]))->assertOk()->assertSee('There CRCC')->assertDontSee('Here CRCC');
+        $this->get(route('vsk.desk'))->assertOk()->assertSee('Here CRCC')->assertSee('There CRCC');
+        $this->get(route('vsk.clusters'))->assertOk()->assertSee('Here CRCC')->assertSee('There CRCC')->assertSee('All my districts');
+        $this->get(route('vsk.clusters', ['district' => $other->block->district_id]))->assertOk()->assertSee('There CRCC')->assertDontSee('Here CRCC');
     }
 
     public function test_vsk_sees_only_cluster_inspections_of_its_district_and_cannot_inspect(): void
@@ -126,10 +127,16 @@ class VskTest extends TestCase
         $crcc = $this->officer(UserLevel::Cluster, $cluster, ['name' => 'Arjun Saikia', 'mobile' => '9000000031']);
         $far = $this->officer(UserLevel::Cluster, $this->otherCluster($cluster), ['name' => 'Far Away CRCC']);
         $this->submit($this->startInspection($crcc, $this->schoolIn($cluster)));
+        // 10-12-2026 (round 7): the Desk lists only the Active CRCCs (online or inspecting today)
+        \App\Models\UserLoginLog::create(['user_id' => $crcc->id, 'mobile' => $crcc->mobile, 'status' => 'success', 'session_id' => 't-'.$crcc->id, 'login_at' => now()->subHour(), 'last_seen_at' => now()]);
 
         $this->actingAs($this->vsk($cluster))->get(route('vsk.desk'))->assertOk()
-            ->assertSee($cluster->label)->assertSee('Arjun Saikia')->assertSee('tel:+919000000031', false)
-            ->assertSee('Video call now')->assertDontSee('Far Away CRCC');
+            ->assertSee($cluster->label)->assertSee('Arjun Saikia')->assertSee('tel:+919000000031', false)->assertDontSee('Far Away CRCC');
+        // 09-12-2026 (later, user request "Call hidden; not for mobile users"): no phone call on Clusters & CRCCs; Inspections opens a popup
+        $this->get(route('vsk.clusters'))->assertOk()
+            ->assertSee($cluster->label)->assertSee('Arjun Saikia')->assertSee('9000000031')->assertDontSee('tel:', false)
+            ->assertSee('Video call now')->assertSee('data-vsk-insp-pop', false)->assertSee('id="vsk-insp-modal"', false)->assertDontSee('Far Away CRCC');
+        $this->actingAs($crcc)->get(route('vsk.clusters'))->assertForbidden();
 
         $this->actingAs($crcc)->get(route('vsk.desk'))->assertForbidden();
     }
@@ -181,7 +188,7 @@ class VskTest extends TestCase
             'scheduled_at' => now()->addDay()->format('Y-m-d\TH:i'), 'agenda' => 'Toilets'])->assertRedirect()->assertSessionHas('success');
         $call = VskCall::firstOrFail();
         $this->assertSame([$vsk->id, $crcc->id, VskCall::SCHEDULED], [$call->vsk_user_id, $call->crcc_user_id, $call->status]);
-        $this->assertStringStartsWith('https://meet.ffmuc.net/ssa-', $call->joinUrl()); // 09-12-2026: a server without host sign-in
+        $this->assertStringStartsWith('https://meet.element.io/ssa-', $call->joinUrl()); // 09-12-2026: a server without host sign-in (meet.element.io since 11-12-2026)
         Notification::assertSentTo($crcc, VideoCallScheduled::class);
         $this->post(route('vsk-calls.store'), ['with' => $farCrcc->getRouteKey(), 'when' => 'now'])->assertSessionHasErrors('with');
 
@@ -220,7 +227,8 @@ class VskTest extends TestCase
         // the agenda is filled in: "For school inspection review" (with the school on a report); left empty it is still set
         $this->actingAs($vsk)->get(route('inspections.show', $i))->assertOk()
             ->assertSee('value="For school inspection review: '.e($i->school->name), false);
-        $this->get(route('vsk.desk'))->assertOk()->assertSee('value="For school inspection review"', false)->assertSee('data-live-search', false);
+        $this->get(route('vsk.desk'))->assertOk()->assertSee('value="For school inspection review"', false);
+        $this->get(route('vsk.clusters'))->assertOk()->assertSee('data-live-search', false);
         $this->post(route('vsk-calls.store'), ['with' => $crcc->getRouteKey(), 'when' => 'now', 'agenda' => ''])->assertRedirect();
         $call = VskCall::latest('id')->firstOrFail();
         $this->assertSame(VskCall::DEFAULT_AGENDA, $call->agenda);
@@ -238,7 +246,9 @@ class VskTest extends TestCase
         $this->actingAs($this->officer(UserLevel::District, $cluster))->get(route('dashboard'))->assertOk()->assertDontSee('id="vskCallPopup"', false);
 
         // the Desk lists today's calls at the top; the stamp changes when a call changes (the lists then refresh)
-        $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee("Today's video calls", false)->assertSee('Live now');
+        $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee("Today's calls", false)->assertSee('call-time-block is-live', false)
+            // 09-12-2026 (later, user request): no "Video call with … is open now" banner for the VSK user
+            ->assertDontSee('id="call-banner-region"', false)->assertDontSee('is open now');
         $this->patch(route('vsk-calls.update', $call), ['action' => 'cancel'])->assertRedirect();
         \App\Support\RequestMemo::forget();
         $this->actingAs($crcc)->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('live', null);
@@ -294,11 +304,13 @@ class VskTest extends TestCase
         $cluster = Cluster::orderBy('id')->first();
         $crcc = $this->officer(UserLevel::Cluster, $cluster, ['name' => 'Arjun Saikia']);
         $vsk = $this->officer(UserLevel::Vsk, $cluster, ['name' => 'Bhaskar Medhi']);
+        // 10-12-2026 (round 6): Video call now only for a CRCC online
+        \App\Models\UserLoginLog::create(['user_id' => $crcc->id, 'mobile' => $crcc->mobile, 'status' => 'success', 'session_id' => 't-'.$crcc->id, 'login_at' => now()->subHour(), 'last_seen_at' => now()]);
 
         // 09-12-2026 (later): with Google Meet chosen first (Video Call Settings) the booking form has Meet selected and
         // "Video call now" opens it; with Jitsi first (the default) it is one tap (test_low_bandwidth_jitsi_settings_and_ring)
         \App\Models\VideoCallSetting::current()->fill(['default_platform' => 'meet'])->save();
-        $html = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('data-call-now', false)->getContent();
+        $html = $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->assertSee('data-call-now', false)->getContent();
         $this->assertMatchesRegularExpression('/name="platform" value="meet"[^>]*checked/', $html);
         $this->assertDoesNotMatchRegularExpression('/name="platform" value="jitsi"[^>]*checked/', $html);
 
@@ -315,16 +327,20 @@ class VskTest extends TestCase
         $this->assertStringContainsString('config.prejoinConfig.enabled=false', $to);
         $this->assertStringContainsString(rawurlencode('"Arjun Saikia (CRCC)"'), $jitsi->joinUrl($crcc));
 
-        // a call of the CRCC's own is open too: the pop-up still gets the VSK user's incoming call, with the type
-        $this->actingAs($crcc)->post(route('vsk-calls.store'), ['with' => $vsk->getRouteKey(), 'when' => 'later', 'platform' => 'meet',
+        // 09-12-2026 (user request "VSK books, not the CRCC"): a CRCC cannot book; a second VSK call is open too: the pop-up
+        // gets the VSK user's incoming call, with the type
+        $this->actingAs($crcc)->post(route('vsk-calls.store'), ['with' => $vsk->getRouteKey(), 'when' => 'now', 'platform' => 'jitsi'])->assertForbidden();
+        $this->assertSame(1, VskCall::count());
+        $this->actingAs($vsk)->post(route('vsk-calls.store'), ['with' => $crcc->getRouteKey(), 'when' => 'later', 'platform' => 'meet',
             'meet_url' => 'https://meet.google.com/abc-defg-hij', 'scheduled_at' => now()->format('Y-m-d\TH:i')])->assertRedirect();
         \App\Support\RequestMemo::forget();
-        $this->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('today', 2)
+        $this->actingAs($crcc)->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('today', 2)
             ->assertJsonPath('live.incoming', true)->assertJsonPath('live.with', 'Bhaskar Medhi')
             ->assertJsonPath('live.role', 'VSK')->assertJsonPath('live.tone', 'vsk');
 
         // the Video Calls list shows the other person's type badge and name
-        $this->get(route('vsk-calls.index'))->assertOk()->assertSee('lvl-badge lvl-vsk', false)->assertSee('Bhaskar Medhi');
+        $this->get(route('vsk-calls.index'))->assertOk()->assertSee('lvl-badge lvl-vsk', false)->assertSee('Bhaskar Medhi')
+            ->assertSee('id="calls-crcc-info"', false)->assertDontSee('Book a video call with VSK')->assertDontSee('vsk-schedule', false);
         $this->actingAs($vsk)->get(route('vsk-calls.index'))->assertOk()->assertSee('lvl-badge lvl-cluster', false)->assertSee('CRCC');
         $this->get(route('vsk.desk'))->assertOk()->assertSee('call-party', false);
     }
@@ -337,17 +353,17 @@ class VskTest extends TestCase
 
         // defaults: Jitsi first, a server without host sign-in, low bandwidth 240p
         $s = \App\Models\VideoCallSetting::current();
-        $this->assertSame(['jitsi', 'https://meet.ffmuc.net', true, 240], [$s->default_platform, $s->jitsiBase(), $s->low_bandwidth, $s->max_height]);
+        $this->assertSame(['jitsi', 'https://meet.element.io', true, 240], [$s->default_platform, $s->jitsiBase(), $s->low_bandwidth, $s->max_height]);
 
         // the Desk: one-tap Jitsi "Video call now" (a POST in a new tab), the booking form has Jitsi selected
-        $html = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertDontSee('data-call-now', false)->getContent();
+        $html = $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->assertDontSee('data-call-now', false)->getContent();
         $this->assertMatchesRegularExpression('/name="platform" value="jitsi"[^>]*checked/', $html);
         $this->assertStringContainsString('target="_blank"', $html);
 
         $this->post(route('vsk-calls.store'), ['with' => $crcc->getRouteKey(), 'when' => 'now', 'platform' => 'jitsi'])->assertRedirect();
         $call = VskCall::latest('id')->firstOrFail();
         $to = $this->get(route('vsk-calls.join', $call))->assertRedirect()->headers->get('Location');
-        $this->assertStringStartsWith('https://meet.ffmuc.net/'.$call->room.'#', $to);
+        $this->assertStringStartsWith('https://meet.element.io/'.$call->room.'#', $to);
         foreach (['config.disableDeepLinking=true', 'config.prejoinConfig.enabled=false', 'config.resolution=240',
             'config.constraints.video.height.max=240', 'config.p2p.enabled=true', 'config.channelLastN=1',
             'config.disableThirdPartyRequests=true', 'config.startWithVideoMuted=false'] as $part) {
@@ -365,8 +381,10 @@ class VskTest extends TestCase
         $this->actingAs($admin)->get(route('admin.video-call-settings'))->assertOk()->assertSee('Low-bandwidth mode');
         $this->put(route('admin.video-call-settings.update'), ['jitsi_base' => 'ftp://x', 'default_platform' => 'jitsi', 'max_height' => 240])
             ->assertSessionHasErrors('jitsi_base');
+        \Illuminate\Support\Facades\Http::fake(['jitsi.ssa.example.org*' => \Illuminate\Support\Facades\Http::response('ok')]); // 09-12-2026: the embed check
         $this->put(route('admin.video-call-settings.update'), ['jitsi_base' => 'https://jitsi.ssa.example.org/', 'default_platform' => 'jitsi',
             'max_height' => 180, 'low_bandwidth' => '1', 'start_audio_only' => '1'])->assertRedirect()->assertSessionHas('success');
+        $this->assertTrue(\App\Models\VideoCallSetting::query()->first()->jitsi_embeddable);
         \App\Support\RequestMemo::forget();
         $url = $call->fresh()->joinUrl($vsk);
         $this->assertStringStartsWith('https://jitsi.ssa.example.org/'.$call->room.'#', $url);

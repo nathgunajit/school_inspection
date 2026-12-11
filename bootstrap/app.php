@@ -17,10 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'throttle' => \App\Http\Middleware\ThrottlePerRoute::class, // 04-12-2026: throttle:N,M counts per route, not per user
         ]);
         // 26-11-2026: download buttons stay busy until the file arrives (cookie read by resources/js/download-busy.js)
-        $middleware->web(prepend: [\App\Http\Middleware\MarkDownloadDone::class]);
+        $middleware->web(prepend: [\App\Http\Middleware\MarkDownloadDone::class,
+            \App\Http\Middleware\SessionLifetimeFromSettings::class]); // 10-12-2026: the session outlives the idle sign-out limit
         $middleware->encryptCookies(except: [\App\Http\Middleware\MarkDownloadDone::COOKIE]);
         // V6 Module 5: password fields arrive RSA-encrypted from the browser
-        $middleware->web(append: [\App\Http\Middleware\DecryptPasswordFields::class, \App\Http\Middleware\TouchLastSeen::class,
+        $middleware->web(append: [\App\Http\Middleware\DecryptPasswordFields::class,
+            \App\Http\Middleware\IdleLogout::class, // 10-12-2026: sign-out after N minutes without activity (Session & Office Hours)
+            \App\Http\Middleware\TouchLastSeen::class,
             \App\Http\Middleware\EnsurePageUser::class, \App\Http\Middleware\CompactHtml::class, // 25-11-2026: one user per browser; smaller HTML
             \App\Http\Middleware\AllowLongDownloads::class, // 01-12-2026: heavy downloads made in the request get no time limit
             \App\Http\Middleware\RunDueAlerts::class]); // V16: Today's Schools alerts from page views when the scheduler is not running

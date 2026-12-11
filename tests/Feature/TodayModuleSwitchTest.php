@@ -28,7 +28,7 @@ class TodayModuleSwitchTest extends TestCase
     public function test_only_the_state_admin_switches_it_and_it_is_audited(): void
     {
         $this->actingAs($this->admin())->get(route('today.settings'))->assertOk()
-            ->assertSee("Today's Schools module", false)->assertSee('name="module_enabled"', false);
+            ->assertSee("Today's Schools module")->assertSee('name="module_enabled"', false);
 
         $this->switchTo(false)->assertRedirect()->assertSessionHas('success');
         $this->assertFalse(DailyDisplaySetting::state()->module_enabled);

@@ -101,7 +101,16 @@ class DashboardController extends Controller
             ['path' => route('dashboard'), 'pageName' => 'ts_page', 'fragment' => 'today-schools'],
         );
 
-        return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts', 'tsAll', 'tsPage') + [
+        // 10-12-2026 (user request "Cluster user: today's scheduled call list on the dashboard"): the CRCC's video calls of
+        // today with a VSK user (not cancelled), by time; Join when the call is open
+        $todayCalls = $user->level === \App\Enums\UserLevel::Cluster
+            ? \App\Models\VskCall::query()->where('crcc_user_id', $user->id)->where('status', '!=', \App\Models\VskCall::CANCELLED)
+                ->whereBetween('scheduled_at', [today()->startOfDay(), today()->endOfDay()])
+                ->with(['vsk:id,name,level,mobile,gender,photo_path', 'school:id,name,udise_code', 'inspection:id,school_id', 'inspection.school:id,name,udise_code'])
+                ->orderBy('scheduled_at')->get()
+            : null;
+
+        return view('dashboard', compact('user', 'stats', 'drafts', 'recent', 'pending', 'todayPlan', 'notices', 'noticesSent', 'noticeUnread', 'ticker', 'todaySchools', 'todayDrafts', 'calendar', 'charts', 'tsAll', 'tsPage', 'todayCalls') + [
             'jurisdiction' => $j->current($user)?->loadMissing('district', 'block', 'cluster'), // 04-12-2026: no state name shown (areaLabel)
             // 05-12-2026: the District / Block picker (State Admin): districts, and the blocks of the district in view
             'areaView' => $areaView ? ['query' => $areaView[1], 'label' => $areaView[2], 'kind' => $areaView[3]] : null,

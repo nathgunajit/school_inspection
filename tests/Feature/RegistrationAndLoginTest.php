@@ -164,6 +164,16 @@ class RegistrationAndLoginTest extends TestCase
             ->assertDontSee('Cluster Four')->assertSee('Block One');
     }
 
+    public function test_login_page_lists_one_vsk_demo_account(): void
+    {
+        User::factory()->create(['name' => 'Vsk First', 'mobile' => '9000000051', 'level' => UserLevel::Vsk, 'designation_id' => null, 'status' => UserStatus::Active]);
+        User::factory()->create(['name' => 'Vsk Second', 'mobile' => '9000000052', 'level' => UserLevel::Vsk, 'designation_id' => null, 'status' => UserStatus::Active]);
+
+        $this->get(route('login'))->assertOk()
+            ->assertSee('VSK (Vidya Samiksha Kendra)')->assertSee('Vsk First')->assertSee('data-demo-mobile="9000000051"', false)
+            ->assertDontSee('Vsk Second');
+    }
+
     public function test_pending_user_cannot_log_in(): void
     {
         $user = User::factory()->status(UserStatus::Pending)->create();

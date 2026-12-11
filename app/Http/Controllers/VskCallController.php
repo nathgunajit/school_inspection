@@ -4,13 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserLevel;
 use App\Models\Inspection;
+use App\Models\InspectionVerification;
 use App\Models\User;
 use App\Models\VskCall;
 use App\Notifications\VideoCallScheduled;
+use App\Notifications\VideoCallUpdated;
 use App\Services\AuditLogger;
+use App\Services\GoogleMeetService;
 use App\Services\JurisdictionService;
+use App\Services\Otp\OtpSender;
 use App\Support\UrlId;
+use App\Support\UserPresence;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -31,17 +37,33 @@ class VskCallController extends Controller
     {
         $user = $request->user();
         $mine = VskCall::query()->where(fn ($q) => $q->where('vsk_user_id', $user->id)->orWhere('crcc_user_id', $user->id));
-        $with = ['vsk:id,name,level,gender,photo_path', 'crcc:id,name,level,mobile,gender,photo_path', 'crcc.currentJurisdiction.cluster:id,name,code',
-            'inspection:id,school_id,inspection_date', 'inspection.school:id,name,udise_code'];
+        $with = ['vsk:id,name,level,mobile,gender,photo_path', 'crcc:id,name,level,mobile,gender,photo_path', 'crcc.currentJurisdiction.cluster:id,name,code',
+            'inspection:id,school_id,inspection_date', 'inspection.school:id,name,udise_code', 'school:id,name,udise_code'];
+
+        $upcoming = $mine->clone()->where('status', VskCall::SCHEDULED)->with($with)->orderBy('scheduled_at')->get();
+        // 10-12-2026 (user request "online and within 100 m: highlight the call"): the VSK user sees which CRCCs are at the call's school
+        $near = $user->level === UserLevel::Vsk ? \App\Support\CallNearness::for($upcoming->pluck('crcc_user_id'),
+            $upcoming->filter(fn (VskCall $c) => $c->school_id && $c->scheduled_at->isToday())->unique('crcc_user_id')
+                ->mapWithKeys(fn (VskCall $c) => [$c->crcc_user_id => $c->school_id])->all()) : [];
+        // 09-12-2026 (user request "completed inspections and signed-in users first"): who is online now, and which linked
+        // (completed) inspections the call's VSK user has not verified yet
+        $online = UserPresence::onlineIds($upcoming->map(fn (VskCall $c) => $c->vsk_user_id === $user->id ? $c->crcc_user_id : $c->vsk_user_id));
+        $verified = $upcoming->whereNotNull('inspection_id')->isEmpty() ? collect() : InspectionVerification::query()
+            ->whereIn('inspection_id', $upcoming->pluck('inspection_id')->filter()->unique())
+            ->where('status', InspectionVerification::SUBMITTED)->get(['inspection_id', 'user_id'])
+            ->map(fn ($v) => $v->inspection_id.':'.$v->user_id)->flip();
+        $toVerify = fn (VskCall $c) => $c->inspection_id && ! $verified->has($c->inspection_id.':'.$c->vsk_user_id);
+        $otherId = fn (VskCall $c) => $c->vsk_user_id === $user->id ? $c->crcc_user_id : $c->vsk_user_id;
 
         return view('vsk.calls', [
-            // 09-12-2026: calls open now at the top, then by time
-            'upcoming' => $mine->clone()->where('status', VskCall::SCHEDULED)->with($with)->orderBy('scheduled_at')->get()
-                ->sortBy(fn (VskCall $c) => [$c->isLive() ? 0 : 1, $c->scheduled_at->timestamp])->values(),
+            // live calls, then the other person online, then a completed inspection still to verify, then by time
+            'upcoming' => $upcoming->sortBy(fn (VskCall $c) => [$c->isLive() ? 0 : 1, isset($online[$otherId($c)]) ? 0 : 1,
+                $toVerify($c) ? 0 : 1, $c->scheduled_at->timestamp])->values(),
+            'online' => $online,
+            'near' => $near,
+            'toVerify' => $upcoming->filter($toVerify)->pluck('id')->flip(),
             'past' => $mine->clone()->where('status', '!=', VskCall::SCHEDULED)->with($with)->latest('scheduled_at')
                 ->paginate(config('inspection.per_page'))->withQueryString(),
-            // a CRCC books with a VSK user of their district
-            'vskUsers' => $user->level === UserLevel::Cluster ? $this->vskFor($user) : collect(),
         ]);
     }
 
@@ -59,7 +81,8 @@ class VskCallController extends Controller
 
         return response()->json([
             'today' => $due['today'],
-            'stamp' => \App\Support\VskCallsDue::stamp($due),
+            // 10-12-2026: a VSK user's Desk also reloads when their CRCCs come online / move / start or submit an inspection
+            'stamp' => \App\Support\VskCallsDue::stamp($due).($user->level === UserLevel::Vsk ? '-'.\App\Support\VskMonitor::stamp($user) : ''),
             'live' => $live ? [
                 'key' => $live->getRouteKey(),
                 'with' => (string) $other?->name,
@@ -78,12 +101,29 @@ class VskCallController extends Controller
             ] : null,
             // 09-12-2026: vsk-calls.js checks every 10 s while the user has an open call today, else every 30 s
             'fast' => $due['today'] > 0,
+            // 10-12-2026 (user request "CRCC: if the video call is scheduled or rescheduled, notify the user"): the newest
+            // unread video call alert of the last 10 minutes, shown once as a pop-up on any page (vsk-calls.js)
+            'alert' => $this->recentAlert($user),
         ])->header('Cache-Control', 'no-store');
     }
 
-    public function store(Request $request)
+    private function recentAlert(User $user): ?array
+    {
+        $n = $user->unreadNotifications()->whereIn('type', [\App\Notifications\VideoCallScheduled::class, VideoCallUpdated::class])
+            ->where('created_at', '>=', now()->subMinutes(10))->latest()->first(['id', 'data', 'created_at']);
+        if (! $n || ! in_array($n->data['kind'] ?? '', ['video_call_scheduled', 'video_call_now', 'video_call_rescheduled', 'video_call_cancelled'], true)) {
+            return null;
+        }
+
+        return ['id' => $n->id, 'kind' => $n->data['kind'], 'title' => (string) ($n->data['title'] ?? ''), 'body' => (string) ($n->data['body'] ?? ''),
+            'url' => route('alerts.open', $n->id)]; // marks it read, then opens Video Calls
+    }
+
+    public function store(Request $request, GoogleMeetService $google, OtpSender $sms)
     {
         $user = $request->user();
+        // 09-12-2026 (user request "VSK user books a call, not the CRCC"): only a VSK user books; the CRCC joins / cancels
+        abort_unless($user->level === UserLevel::Vsk, 403, 'Video calls are booked by the VSK.');
         if (is_string($link = $request->input('meet_url')) && trim($link) !== '') {
             // a pasted Meet link may carry ?authuser=0 / ?pli=1 or capitals
             $request->merge(['meet_url' => strtolower(rtrim(explode('?', trim($link))[0], '/'))]);
@@ -94,20 +134,23 @@ class VskCallController extends Controller
             'scheduled_at' => ['required_if:when,later', 'nullable', 'date', 'after_or_equal:'.now()->subMinutes(5)->format('Y-m-d H:i'), 'before:'.now()->addDays(60)->toDateString()],
             'agenda' => ['nullable', 'string', 'max:500'],
             'inspection' => ['nullable', 'string', 'max:200'],
-            // 09-12-2026: Jitsi (a room made here) or Google Meet (a link the booker pastes)
+            'school' => ['nullable', 'string', 'max:200'], // 10-12-2026: a school of the CRCC's Today's Schools (no inspection)
+            'stage' => ['nullable', Rule::in(array_keys(VskCall::STAGES))], // 09-12-2026: during / after the inspection
+            // 09-12-2026: Jitsi (a room made here) or Google Meet (made automatically when a Google account is connected on
+            // Video Call Settings, else a link the booker pastes)
             'platform' => ['nullable', Rule::in(array_keys(VskCall::PLATFORMS))],
-            'meet_url' => ['nullable', 'required_if:platform,meet', 'string', 'max:200', 'regex:'.VskCall::MEET_URL_PATTERN],
+            'meet_url' => ['nullable', Rule::requiredIf(fn () => $request->input('platform') === 'meet' && ! $google->connected()), 'string', 'max:200', 'regex:'.VskCall::MEET_URL_PATTERN],
         ], ['scheduled_at.after_or_equal' => 'Choose a time from now on.', 'scheduled_at.before' => 'Book a call within the next 60 days.',
             'scheduled_at.required_if' => 'Choose the date and time of the call.',
-            'meet_url.required_if' => 'Paste the Google Meet link (use "Create a Google Meet link" to make one).',
+            'meet_url.required' => 'Paste the Google Meet link (use "Create a Google Meet link" to make one).',
             'meet_url.regex' => 'This is not a Google Meet link. It looks like https://meet.google.com/abc-defg-hij.']);
         $platform = $data['platform'] ?? 'jitsi';
         $data['agenda'] = filled($data['agenda'] ?? null) ? trim($data['agenda']) : VskCall::DEFAULT_AGENDA; // 09-12-2026
 
         $other = ($id = UrlId::decode(User::class, $data['with'])) ? User::with('currentJurisdiction')->find($id) : null;
-        [$vsk, $crcc] = $user->level === UserLevel::Vsk ? [$user, $other] : [$other, $user];
+        [$vsk, $crcc] = [$user, $other];
         if (! $other || ! $this->pairAllowed($vsk, $crcc)) {
-            throw ValidationException::withMessages(['with' => 'You can call only the CRCCs of your district (or, as a CRCC, the VSK of your district).']);
+            throw ValidationException::withMessages(['with' => 'You can call only the CRCCs of your district.']);
         }
 
         $inspection = null;
@@ -115,26 +158,100 @@ class VskCallController extends Controller
             $inspection = ($iid = UrlId::decode(Inspection::class, $data['inspection'])) ? Inspection::find($iid) : null;
             abort_unless($inspection && $inspection->officer_id === $crcc->id && $this->j->coversInspection($vsk, $inspection), 404);
         }
+        // 09-12-2026 (user request "inspection-wise: during inspection or after inspection"): during = the CRCC's open draft,
+        // after = the submitted inspection; not given = taken from the inspection
+        $stage = null;
+        if ($inspection) {
+            $allowed = VskCall::stageFor($inspection);
+            $stage = $data['stage'] ?? $allowed;
+            if (! $allowed || $stage !== $allowed) {
+                throw ValidationException::withMessages(['inspection' => match (true) {
+                    ! $allowed => 'This inspection was cancelled. Choose another inspection.',
+                    $stage === 'during' => 'This inspection is already submitted: choose "After inspection".',
+                    default => 'This inspection is not submitted yet: choose "During inspection".',
+                }]);
+            }
+        }
+
+        // 10-12-2026 (user request "the school inspection not mandatory; display the CRCC's Today's Schools"): the call is
+        // about the inspection's school, or a school of the CRCC's area (picked from their Today's Schools), or none. Both are
+        // optional and shown side by side; when both are sent the inspection wins (the school is used only without one)
+        $schoolId = $inspection?->school_id;
+        if (! $inspection && ! empty($data['school'])) {
+            $sid = UrlId::decode(\App\Models\School::class, $data['school']);
+            $schoolId = $sid && $this->j->schools($crcc)->where('schools.id', $sid)->exists() ? $sid : null;
+            if (! $schoolId) {
+                throw ValidationException::withMessages(['school' => 'Choose a school of the CRCC\'s area.']);
+            }
+        }
+        $when = $data['when'] === 'now' ? now() : Carbon::parse($data['scheduled_at']);
+        // 10-12-2026 (user request "real-time video call during the time slot, like 10-1"): only in the office hours
+        $this->officeHours($when, $data['when'] === 'now' ? 'with' : 'scheduled_at');
+        // 10-12-2026 (user request "already scheduled: no schedule, only reschedule"): one open call of this VSK user with the
+        // CRCC per inspection, and per school of their Today's Schools (general calls are not limited)
+        $open = ! $inspection && ! $schoolId ? null : VskCall::query()->where('vsk_user_id', $vsk->id)->where('crcc_user_id', $crcc->id)
+            ->where('status', VskCall::SCHEDULED)->where('scheduled_at', '>=', now()->subMinutes(VskCall::OVERDUE_MINUTES))
+            ->when($inspection, fn ($q) => $q->where('inspection_id', $inspection->id), fn ($q) => $q->whereNull('inspection_id')->where('school_id', $schoolId))
+            ->orderBy('scheduled_at')->first();
+        if ($open && $data['when'] === 'now') {
+            // "Video call now" about something already scheduled: that call is moved to now and opened (no second call)
+            $from = $open->scheduled_at->copy();
+            DB::transaction(function () use ($open, $from, $user, $crcc) {
+                $open->update(['scheduled_at' => now(), 'reminded_at' => now()]);
+                AuditLogger::log('vsk_call_rescheduled', $open, ['from' => $from->toDateTimeString(), 'to' => now()->toDateTimeString(), 'reason' => 'Video call now']);
+                $crcc->notify(new VideoCallUpdated('rescheduled', $from->format('d M, H:i'), $user->name, null, now()->format('d M, H:i')));
+            });
+            // 10-12-2026 (user request "CRCC: notify on schedule / reschedule"): the SMS too, with the link
+            $this->sms($sms, $crcc, 'Video call with '.$user->name.' moved to now (was '.$from->format('d M, H:i').'). Join: '.$open->shareLink().' '.config('app.short_name'));
+
+            return redirect()->route('vsk-calls.join', $open);
+        }
+        if ($open) {
+            throw ValidationException::withMessages(['with' => 'A video call with '.$crcc->name.' is already scheduled for '
+                .\App\Support\CallTime::label($open->scheduled_at).'. Use Reschedule to change it.']);
+        }
+
+        // 09-12-2026 (user request "Google Meet link created automatically"): no link pasted and a Google account connected:
+        // Google makes the Meet now (before the transaction, so no database lock waits on Google)
+        $meet = ['url' => $platform === 'meet' ? ($data['meet_url'] ?? null) : null, 'space' => null];
+        if ($platform === 'meet' && ! $meet['url']) {
+            try {
+                $meet = $google->createSpace();
+            } catch (\RuntimeException $e) {
+                report($e);
+                throw ValidationException::withMessages(['meet_url' => 'The Google Meet link could not be made automatically ('.$e->getMessage().'). Paste a Meet link, or choose Jitsi Meet.']);
+            }
+        }
 
         $now = $data['when'] === 'now';
-        $call = DB::transaction(function () use ($user, $vsk, $crcc, $inspection, $data, $now, $platform) {
+        $target = $user->id === $vsk->id ? $crcc : $vsk;
+        $call = DB::transaction(function () use ($user, $vsk, $crcc, $target, $inspection, $stage, $data, $now, $platform, $meet, $schoolId, $when) {
             $call = VskCall::create([
-                'vsk_user_id' => $vsk->id, 'crcc_user_id' => $crcc->id, 'inspection_id' => $inspection?->id,
-                'scheduled_at' => $now ? now() : \Illuminate\Support\Carbon::parse($data['scheduled_at']),
-                'room' => VskCall::newRoom(), 'platform' => $platform, 'meet_url' => $platform === 'meet' ? $data['meet_url'] : null,
+                'vsk_user_id' => $vsk->id, 'crcc_user_id' => $crcc->id, 'inspection_id' => $inspection?->id, 'school_id' => $schoolId, 'stage' => $stage,
+                'scheduled_at' => $when,
+                'room' => VskCall::newRoom(), 'platform' => $platform, 'meet_url' => $meet['url'], 'google_space' => $meet['space'],
                 'status' => VskCall::SCHEDULED, 'agenda' => $data['agenda'] ?? null, 'created_by' => $user->id,
                 'reminded_at' => $now ? now() : null, // a call made now needs no reminder
             ]);
-            AuditLogger::log('vsk_call_scheduled', $call, ['vsk_user_id' => $vsk->id, 'crcc_user_id' => $crcc->id, 'inspection_id' => $inspection?->id,
-                'scheduled_at' => $call->scheduled_at->toDateTimeString(), 'now' => $now, 'platform' => $platform]);
-            $target = $user->id === $vsk->id ? $crcc : $vsk;
-            $target->notify(new VideoCallScheduled($call->id, $call->scheduled_at->format('d M, H:i'), $user->name, $now, $call->platformLabel()));
+            AuditLogger::log('vsk_call_scheduled', $call, ['vsk_user_id' => $vsk->id, 'crcc_user_id' => $crcc->id, 'inspection_id' => $inspection?->id, 'school_id' => $schoolId, 'stage' => $stage,
+                'scheduled_at' => $call->scheduled_at->toDateTimeString(), 'now' => $now, 'platform' => $platform, 'meet_auto' => (bool) $meet['space']]);
+            // the bell alert carries the link (09-12-2026)
+            $target->notify(new VideoCallScheduled($call->id, $call->scheduled_at->format('d M, H:i'), $user->name, $now, $call->platformLabel(), $call->shareLink()));
 
             return $call;
         });
 
+        // 09-12-2026 (user request "send the link"): SMS to the other person (App\Services\Otp\OtpSender: the log driver until
+        // an SMS gateway is bound). A failed SMS never stops the call.
+        try {
+            $sms->send($target->mobile, $call->shareText($user));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+
         return $now ? redirect()->route('vsk-calls.join', $call)
-            : back()->with('success', 'Video call booked for '.$call->scheduled_at->format('d-m-Y H:i').'. '.($user->id === $vsk->id ? $crcc->name : $vsk->name).' has been alerted.');
+            : back()->with('success', 'Video call scheduled for '.\App\Support\CallTime::label($call->scheduled_at).'. '.($user->id === $vsk->id ? $crcc->name : $vsk->name).' has been alerted.');
     }
 
     /** Open the call (Jitsi room or Google Meet; the two people on the call only, from JOIN_EARLY_MINUTES before the time). */
@@ -148,15 +265,93 @@ class VskCallController extends Controller
                 : 'This call is '.strtolower(VskCall::STATUSES[$call->status] ?? $call->status).'.');
         }
         AuditLogger::log('vsk_call_joined', $call);
+        $call->markJoined($user); // 10-12-2026: time on the call
 
         return redirect()->away($call->joinUrl($user)); // Jitsi: the name and type filled in, no name screen
     }
 
-    /** Complete (VSK user, with the outcome) or cancel (either side) a booked call. */
-    public function update(Request $request, VskCall $call)
+    /**
+     * 10-12-2026 (user request "VSK: video frame on one side, the inspection / verification form on the other"): the Call
+     * room of the VSK user who owns an open call. A submitted inspection: the verify form with the call beside it
+     * (verifications.edit ?call=). Otherwise one page with the call on one side and, on the other, the CRCC's inspection
+     * being filled now (read only, refreshed every 30 s; it switches to the verify form once submitted) or, without an
+     * inspection, the school and the CRCC's Today's Schools.
+     */
+    public function room(Request $request, VskCall $call)
+    {
+        $user = $request->user();
+        abort_unless($user->id === $call->vsk_user_id, 403);
+        if (! $call->isOpen()) {
+            return redirect()->route('vsk-calls.index')->with('info', 'This call is '.strtolower(VskCall::STATUSES[$call->status] ?? $call->status).'.');
+        }
+        $call->load(['crcc:id,name,level,mobile,gender,photo_path', 'crcc.currentJurisdiction.cluster:id,name,code', 'school:id,name,udise_code', 'inspection']);
+        $inspection = $call->inspection;
+        if ($inspection && ! $this->j->coversInspection($user, $inspection)) {
+            abort(404);
+        }
+        if ($inspection && in_array($inspection->status, [\App\Enums\InspectionStatus::Submitted, \App\Enums\InspectionStatus::Unlocked], true)) {
+            return redirect()->route('verifications.edit', ['inspection' => $inspection, 'call' => $call->getRouteKey()]);
+        }
+        $report = $inspection && $inspection->status === \App\Enums\InspectionStatus::Draft
+            ? app(ReportController::class)->reportData($inspection) : null;
+        $today = \App\Support\CrccTodaySchools::for([$call->crcc_user_id])->get($call->crcc_user_id, collect());
+        $call->markJoined($user); // 10-12-2026: the Call room holds the call (time on the call)
+
+        return response()->view('vsk.room', [
+            'call' => $call,
+            'report' => $report,
+            'today' => $today,
+            'online' => UserPresence::isOnline($call->crcc_user_id),
+            'near' => \App\Support\CallNearness::for([$call->crcc_user_id], $call->school_id ? [$call->crcc_user_id => $call->school_id] : [], collect([$call->crcc_user_id => $today]))[$call->crcc_user_id] ?? null,
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * 10-12-2026 (user request "video call on one side, a query form on the other during the inspection"): save the call
+     * checklist (App\Verification\CallChecklist). The VSK user of the call only, not on a cancelled call. The whole
+     * checklist is sent each time, so a repeated save is harmless; only the first save is audited (autosave).
+     */
+    public function checklist(Request $request, VskCall $call)
+    {
+        $user = $request->user();
+        abort_unless($user->id === $call->vsk_user_id, 403);
+        abort_if($call->status === VskCall::CANCELLED, 422, 'This call is cancelled.');
+        $first = $call->checklist_at === null;
+        $call->forceFill(['checklist' => \App\Verification\CallChecklist::clean($request->input('cl')), 'checklist_at' => now()]);
+        DB::transaction(function () use ($call, $first) {
+            $call->save();
+            if ($first) {
+                AuditLogger::log('vsk_call_checklist_saved', $call, ['answered' => \App\Verification\CallChecklist::summary($call->checklist)]);
+            }
+        });
+
+        return $request->expectsJson()
+            ? response()->json(['saved_at' => $call->checklist_at->format('h:i A'), 'summary' => \App\Verification\CallChecklist::summary($call->checklist)])
+            : back()->with('success', 'Checklist saved.');
+    }
+
+    /** Complete (VSK user, with the outcome), cancel or reschedule (either side) a booked call. */
+    public function update(Request $request, VskCall $call, OtpSender $sms)
     {
         $user = $request->user();
         abort_unless($call->involves($user), 403);
+        if ($request->input('action') === 'reschedule') {
+            return $this->reschedule($request, $call, $sms);
+        }
+        // 10-12-2026 (user request "how much time spent on the call"): End call stops the clock; the call stays open for the
+        // outcome / verification
+        if ($request->input('action') === 'end') {
+            abort_unless($call->isOpen(), 422, 'This call is already closed.');
+            $call->stopClock();
+            if ($call->isDirty()) {
+                DB::transaction(function () use ($call) {
+                    $call->save();
+                    AuditLogger::log('vsk_call_ended', $call, ['duration_seconds' => $call->duration_seconds]);
+                });
+            }
+
+            return back()->with('success', $call->duration_seconds !== null ? 'Call ended · '.\App\Support\CallTime::duration($call->duration_seconds).' on the call.' : 'Call ended.');
+        }
         $data = $request->validate([
             'action' => ['required', Rule::in(['complete', 'cancel'])],
             'outcome' => ['nullable', 'string', 'max:2000', Rule::requiredIf(fn () => $request->input('action') === 'complete')],
@@ -166,16 +361,84 @@ class VskCallController extends Controller
 
         DB::transaction(function () use ($call, $data, $user) {
             $done = $data['action'] === 'complete';
+            $call->stopClock(); // 10-12-2026: time on the call (if someone joined)
             $done
                 ? $call->update(['status' => VskCall::COMPLETED, 'completed_at' => now(), 'outcome' => $data['outcome']])
                 : $call->update(['status' => VskCall::CANCELLED, 'cancelled_at' => now(), 'outcome' => $data['outcome'] ?? $call->outcome]);
-            AuditLogger::log($done ? 'vsk_call_completed' : 'vsk_call_cancelled', $call);
+            AuditLogger::log($done ? 'vsk_call_completed' : 'vsk_call_cancelled', $call, ['duration_seconds' => $call->duration_seconds]);
             // 09-12-2026: the other person is told (completed: the CRCC, with the outcome)
             $call->otherParty($user)?->notify(new \App\Notifications\VideoCallUpdated($done ? 'completed' : 'cancelled',
                 $call->scheduled_at->format('d M, H:i'), $user->name, filled($data['outcome'] ?? null) ? mb_substr($data['outcome'], 0, 300) : null));
         });
 
+        if ($data['action'] === 'cancel') { // 10-12-2026: the other person gets an SMS too
+            $this->sms($sms, $call->otherParty($user), 'Video call with '.$user->name.' on '.$call->scheduled_at->format('d M, H:i').' is cancelled. '.config('app.short_name'));
+        }
+
         return back()->with('success', $data['action'] === 'complete' ? 'Call marked as completed.' : 'Call cancelled.');
+    }
+
+    /**
+     * 09-12-2026 (user request "schedule should reschedule also, by the CRCC and the VSK"): either person on an open call
+     * moves it to another date and time (from now, within 60 days). A call held during the inspection stays on the
+     * inspection day (the draft is that day's). The reminder is sent again; the other person is alerted (bell, SMS).
+     */
+    private function reschedule(Request $request, VskCall $call, OtpSender $sms)
+    {
+        $user = $request->user();
+        abort_unless($call->isOpen(), 422, 'This call is already closed.');
+        $data = $request->validate([
+            'scheduled_at' => ['required', 'date', 'after_or_equal:'.now()->subMinutes(5)->format('Y-m-d H:i'), 'before:'.now()->addDays(60)->toDateString()],
+            'reason' => ['nullable', 'string', 'max:300'],
+        ], ['scheduled_at.required' => 'Choose the new date and time.', 'scheduled_at.after_or_equal' => 'Choose a time from now on.',
+            'scheduled_at.before' => 'Book a call within the next 60 days.']);
+        $to = Carbon::parse($data['scheduled_at']);
+        $this->officeHours($to, 'scheduled_at'); // 10-12-2026
+        $from = $call->scheduled_at->copy();
+        if ($to->equalTo($from)) {
+            throw ValidationException::withMessages(['scheduled_at' => 'Choose a different time.']);
+        }
+        if ($call->stage === 'during' && $call->inspection_id) {
+            $day = Inspection::whereKey($call->inspection_id)->value('inspection_date');
+            if ($day && ! $to->isSameDay(Carbon::parse($day))) {
+                throw ValidationException::withMessages(['scheduled_at' => 'A call during the inspection stays on the inspection day ('.Carbon::parse($day)->format('d-m-Y').'). Book a new call "After inspection" for another day.']);
+            }
+        }
+        $reason = filled($data['reason'] ?? null) ? trim($data['reason']) : null;
+        $other = $call->otherParty($user);
+
+        DB::transaction(function () use ($call, $to, $from, $reason, $user, $other) {
+            $call->update(['scheduled_at' => $to, 'reminded_at' => null]);
+            AuditLogger::log('vsk_call_rescheduled', $call, ['from' => $from->toDateTimeString(), 'to' => $to->toDateTimeString(), 'reason' => $reason]);
+            $other?->notify(new VideoCallUpdated('rescheduled', $from->format('d M, H:i'), $user->name, $reason, $to->format('d M, H:i')));
+        });
+        // 10-12-2026: with the join link
+        $this->sms($sms, $other, 'Video call with '.$user->name.' moved from '.$from->format('d M, H:i').' to '.$to->format('d M, H:i').'. Join: '.$call->shareLink().' '.config('app.short_name'));
+
+        return back()->with('success', 'Call moved to '.$to->format('d-m-Y H:i').'. '.($other?->name ?? 'The other person').' has been alerted.');
+    }
+
+    /**
+     * 10-12-2026 (user request "video calls during the time slot, like 10-1"): with the office hours on (Session & Office
+     * Hours), a call is scheduled / moved / made now only inside them.
+     */
+    private function officeHours(Carbon $at, string $field): void
+    {
+        if (! \App\Models\SessionSetting::inOfficeHours($at)) {
+            throw ValidationException::withMessages([$field => 'Video calls are made in office hours, '.\App\Models\SessionSetting::officeLabel().'. Choose a time in them.']);
+        }
+    }
+
+    /** An SMS to the other person; a failed SMS never stops anything. */
+    private function sms(OtpSender $sms, ?User $to, string $text): void
+    {
+        try {
+            if ($to?->mobile) {
+                $sms->send($to->mobile, $text);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** A VSK user (active, VSK level) and a CRCC (active Cluster officer) posted inside the VSK user's district. */
@@ -185,16 +448,5 @@ class VskCallController extends Controller
             && $vsk->level === UserLevel::Vsk && $vsk->isActive()
             && $crcc->level === UserLevel::Cluster && $crcc->isActive()
             && $this->j->contains($vsk, $this->j->current($crcc));
-    }
-
-    /** The active VSK users whose districts hold the CRCC's cluster. */
-    private function vskFor(User $crcc)
-    {
-        $districtId = $this->j->current($crcc)?->district_id;
-
-        return $districtId ? User::query()->where('level', UserLevel::Vsk->value)->where('status', 'active')
-            ->where(fn ($w) => $w->whereHas('currentJurisdiction', fn ($q) => $q->where('district_id', $districtId))
-                ->orWhereHas('vskDistricts', fn ($q) => $q->where('districts.id', $districtId))) // 09-12-2026: several districts
-            ->orderBy('name')->get(['id', 'name', 'level', 'mobile', 'gender', 'photo_path']) : collect();
     }
 }

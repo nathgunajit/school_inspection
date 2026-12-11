@@ -17,10 +17,26 @@ class School extends Model
         'school_type', 'area_type', 'medium', 'ac_id', 'pc_id', 'streams', 'pincode',
     ];
 
-    protected $casts = ['latitude' => 'float', 'longitude' => 'float', 'streams' => 'array'];
+    // 10-12-2026 (round 6): location_source master | captured (a CRCC's GPS, App\Support\SchoolLocationCapture), not fillable
+    protected $casts = ['latitude' => 'float', 'longitude' => 'float', 'streams' => 'array', 'location_captured_at' => 'datetime'];
+
+    /** 10-12-2026: the CRCC whose GPS became this school's location (location_source = captured). */
+    public function locationCapturedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'location_captured_by');
+    }
 
     protected static function booted(): void
     {
+        // 10-12-2026 (round 6): a location set or changed other than by SchoolLocationCapture (admin form, import) is the
+        // School Master's
+        static::saving(function (self $s) {
+            if ($s->isDirty(['latitude', 'longitude']) && ! $s->isDirty('location_source')) {
+                $s->location_source = $s->latitude !== null && $s->longitude !== null ? 'master' : null;
+                $s->location_captured_by = null;
+                $s->location_captured_at = null;
+            }
+        });
         // 26-11-2026: the dashboard's "schools in my area" figure is cached; a school added, closed or moved refreshes it
         static::saved(function (self $s) {
             if ($s->wasRecentlyCreated || $s->wasChanged(['status', 'district_id', 'block_id', 'cluster_id', 'deleted_at'])) {

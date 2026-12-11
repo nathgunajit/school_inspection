@@ -4,7 +4,7 @@
 <section class="card chart-card h-100" data-chart="dash-cluster-cov">
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-diagram-3"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">Cluster coverage</h3><p class="chart-sub">{{ number_format($cc['total']) }} clusters by the share of their schools inspected {{ $ch['period']['when'] }}</p></div>
+        <div class="min-w-0"><h3 class="chart-title">Cluster coverage</h3></div>
     </header>
     @if ($cc['total'])
         <x-chart.columns :points="$cc['buckets']" unit="clusters" :every="1" height="10rem" :values="true" />

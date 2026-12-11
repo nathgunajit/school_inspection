@@ -19,7 +19,7 @@
             <span class="rs-hero-icon"><i class="bi bi-award"></i></span>
             <div class="min-w-0">
                 <h2 class="rs-hero-title">Rating scheme <span class="rs-version">Active · v{{ $scheme->version }}</span></h2>
-                <p class="rs-hero-sub">Set how much each item counts and how many points each answer earns. Saving creates <b>version {{ $scheme->version + 1 }}</b>; ratings already calculated keep their version until they are recalculated.</p>
+                <p class="rs-hero-sub">Saving creates <b>version {{ $scheme->version + 1 }}</b>; earlier ratings keep theirs.</p>
             </div>
         </div>
         <div class="rs-stats">
@@ -108,10 +108,7 @@
                             </div>
                         @endforeach
                         <div class="rs-save">
-                            <div class="form-check form-switch">
-                                <input type="checkbox" class="form-check-input" role="switch" name="recalculate" value="1" id="recalc">
-                                <label class="form-check-label text-sm" for="recalc">Also re-rate all submitted inspections with the new version</label>
-                            </div>
+                            <x-setting-switch class="border-0 py-0" name="recalculate" id="recalc" :zero="false" label="Re-rate all submitted inspections" />
                             <button class="btn btn-primary rs-save-btn"><i class="bi bi-save"></i>Save as version {{ $scheme->version + 1 }}<span class="rs-dirty" title="Unsaved changes"></span></button>
                         </div>
                     </div>

@@ -142,7 +142,8 @@ if (f) {
         if (!box.checked) { window.toast('Please tick the confirmation first.', 'warning'); return; }
         window.SI_BUSY.setBusy(btn, 'Getting location…');
         const go = () => { f.dataset.go = 1; btn.querySelector('.btn-busy-text').textContent = 'Submitting inspection…'; window.SI_LOADER?.show('Submitting inspection…'); f.submit(); };
-        if (!navigator.geolocation) { go(); return; }
+        // 10-12-2026 (round 6): a No Internet school (NET_01 = Yes) needs no location: submit at once
+        if (!navigator.geolocation || f.hasAttribute('data-no-net')) { go(); return; }
         navigator.geolocation.getCurrentPosition((p) => {
             f.lat.value = p.coords.latitude;
             f.lng.value = p.coords.longitude;

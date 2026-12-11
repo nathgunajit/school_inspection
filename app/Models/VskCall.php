@@ -38,20 +38,107 @@ class VskCall extends Model
     /** 09-12-2026 (user request): the agenda filled in when booking (editable). */
     public const DEFAULT_AGENDA = 'For school inspection review';
 
-    /** The default agenda for a call about one inspection: "For school inspection review: SCHOOL (date)". */
-    public static function agendaFor(?Inspection $inspection): string
+    /**
+     * 09-12-2026 (user request "inspection-wise verification, during inspection or after inspection"): when a call about an
+     * inspection is held. During = the CRCC's open draft (the VSK watches the visit), after = the submitted inspection.
+     */
+    public const STAGES = ['during' => 'During inspection', 'after' => 'After inspection'];
+
+    /** The stage an inspection allows: an open draft = during, submitted / unlocked = after, anything else none. */
+    public static function stageFor(?Inspection $inspection): ?string
     {
-        return $inspection?->school
-            ? mb_substr(self::DEFAULT_AGENDA.': '.$inspection->school->name.' ('.$inspection->inspection_date?->format('d-m-Y').')', 0, 500)
-            : self::DEFAULT_AGENDA;
+        return match ($inspection?->status) {
+            \App\Enums\InspectionStatus::Draft => 'during',
+            \App\Enums\InspectionStatus::Submitted, \App\Enums\InspectionStatus::Unlocked => 'after',
+            default => null,
+        };
     }
 
-    protected $fillable = ['vsk_user_id', 'crcc_user_id', 'inspection_id', 'scheduled_at', 'room', 'platform', 'meet_url', 'status', 'agenda', 'outcome',
-        'created_by', 'completed_at', 'cancelled_at', 'reminded_at'];
+    /** The default agenda for a call about one inspection: "For school inspection review: SCHOOL (date)" / "During inspection: …". */
+    public static function agendaFor(?Inspection $inspection, ?string $stage = null): string
+    {
+        $stage ??= self::stageFor($inspection);
+
+        return $inspection?->school ? self::agendaText($inspection->school->name, $inspection->inspection_date, $stage) : self::DEFAULT_AGENDA;
+    }
+
+    /** The agenda text for a school's inspection on a date, during or after it. */
+    public static function agendaText(string $school, $date, ?string $stage): string
+    {
+        return mb_substr(($stage === 'during' ? 'During inspection' : self::DEFAULT_AGENDA).': '.$school.' ('.$date?->format('d-m-Y').')', 0, 500);
+    }
+
+    /** 10-12-2026: the agenda of a call about a school of the CRCC's Today's Schools (no inspection). */
+    public static function agendaForSchool(string $school): string
+    {
+        return mb_substr('School visit: '.$school, 0, 500);
+    }
+
+    /**
+     * 10-12-2026 (user request "Video Call: remove the line 'For school inspection review' / 'School visit'; the school above,
+     * more attractive"): the agenda only when someone typed their own; the filled-in ones (DEFAULT_AGENDA…, "During
+     * inspection: …", "School visit: …") repeat the school and the stage already shown, so they are not printed.
+     */
+    public function customAgenda(): ?string
+    {
+        $a = trim((string) $this->agenda);
+        foreach ([self::DEFAULT_AGENDA, 'During inspection', 'School visit'] as $auto) {
+            if ($a === '' || str_starts_with($a, $auto)) {
+                return null;
+            }
+        }
+
+        return $a;
+    }
+
+    public function stageLabel(): ?string
+    {
+        return self::STAGES[$this->stage] ?? null;
+    }
+
+    protected $fillable = ['vsk_user_id', 'crcc_user_id', 'inspection_id', 'school_id', 'stage', 'scheduled_at', 'room', 'platform', 'meet_url', 'google_space', 'status', 'agenda', 'outcome',
+        'created_by', 'completed_at', 'cancelled_at', 'reminded_at', 'vsk_joined_at', 'crcc_joined_at', 'started_at', 'ended_at', 'duration_seconds',
+        'checklist', 'checklist_at', 'answers', 'answers_at'];
+
+    /** 10-12-2026: a call longer than this is counted as this (a window left open). */
+    public const MAX_DURATION_SECONDS = 4 * 3600;
 
     protected function casts(): array
     {
-        return ['scheduled_at' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reminded_at' => 'datetime'];
+        return ['scheduled_at' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reminded_at' => 'datetime',
+            'vsk_joined_at' => 'datetime', 'crcc_joined_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'duration_seconds' => 'integer',
+            'checklist' => 'array', 'checklist_at' => 'datetime', 'answers' => 'array', 'answers_at' => 'datetime'];
+    }
+
+    /**
+     * 10-12-2026 (user request "how much time spent on the call"): the first join of each side; the call starts when both
+     * have joined. Saved quietly (no audit of its own: join is audited by the caller).
+     */
+    public function markJoined(User $user): void
+    {
+        $col = $user->id === $this->vsk_user_id ? 'vsk_joined_at' : ($user->id === $this->crcc_user_id ? 'crcc_joined_at' : null);
+        if (! $col || $this->ended_at || $this->{$col}) {
+            return;
+        }
+        $this->{$col} = now();
+        if (! $this->started_at && $this->vsk_joined_at && $this->crcc_joined_at) {
+            $this->started_at = now();
+        }
+        $this->save();
+    }
+
+    /**
+     * End the call's clock (End call, Finish / complete, cancel after joining): once; from the start (both joined), else
+     * from the first join; capped at MAX_DURATION_SECONDS. Nothing when nobody joined. Does not save.
+     */
+    public function stopClock(): void
+    {
+        $from = $this->started_at ?? collect([$this->vsk_joined_at, $this->crcc_joined_at])->filter()->min();
+        if ($this->ended_at || ! $from) {
+            return;
+        }
+        $this->ended_at = now();
+        $this->duration_seconds = min(self::MAX_DURATION_SECONDS, max(0, (int) $from->diffInSeconds($this->ended_at, true)));
     }
 
     public static function newRoom(): string
@@ -64,6 +151,15 @@ class VskCall extends Model
     public function crcc() { return $this->belongsTo(User::class, 'crcc_user_id'); }
 
     public function inspection() { return $this->belongsTo(Inspection::class); }
+
+    /** 10-12-2026: the school the call is about (the inspection's, one of the CRCC's Today's Schools, or none). */
+    public function school() { return $this->belongsTo(School::class); }
+
+    /** 10-12-2026: what the call is about, in words: the stage, or "General call" when it has no inspection. */
+    public function subjectLabel(): string
+    {
+        return $this->stageLabel() ?? 'General call';
+    }
 
     public function creator() { return $this->belongsTo(User::class, 'created_by'); }
 
@@ -89,6 +185,29 @@ class VskCall extends Model
         return VideoCallSetting::current()->jitsiBase().'/'.$this->room.\App\Support\JitsiConfig::fragment($viewer);
     }
 
+    /**
+     * 09-12-2026 (user request "create and send the link"): the link sent to the other person. Google Meet: the Meet link
+     * itself; Jitsi: the app's Join page (sign-in, then straight into the room with the name filled in).
+     */
+    public function shareLink(): string
+    {
+        return $this->platform === 'meet' && $this->meet_url ? $this->meet_url : route('vsk-calls.join', $this);
+    }
+
+    /** The message sent with the link (SMS / WhatsApp): who, when, platform, agenda, link. No school data beyond the agenda. */
+    public function shareText(?User $from = null): string
+    {
+        return 'Video call ('.$this->platformLabel().')'.($from ? ' with '.$from->name.' ('.self::roleOf($from).')' : '')
+            .' on '.$this->scheduled_at->format('d-m-Y').' at '.$this->scheduled_at->format('H:i')
+            .($this->agenda ? '. Agenda: '.$this->agenda : '').'. Join: '.$this->shareLink();
+    }
+
+    /** "Send on WhatsApp" to $to (Indian mobile), the message filled in. */
+    public function whatsappUrl(?User $to, ?User $from = null): string
+    {
+        return 'https://wa.me/'.($to?->mobile ? '91'.$to->mobile : '').'?text='.rawurlencode($this->shareText($from));
+    }
+
     /** "VSK" or "CRCC": how the two people on a call are named. */
     public static function roleOf(?User $user): string
     {
@@ -103,6 +222,12 @@ class VskCall extends Model
     public function platformIcon(): string
     {
         return $this->platform === 'meet' ? 'bi-google' : 'bi-camera-video';
+    }
+
+    /** 09-12-2026: a Jitsi call on a server that allows framing shows inside the verify form (VideoCallSetting::embeddable()). */
+    public function canEmbed(): bool
+    {
+        return $this->platform !== 'meet' && VideoCallSetting::current()->embeddable();
     }
 
     /** Joinable now (open, from JOIN_EARLY_MINUTES before until OVERDUE_MINUTES after the time). */

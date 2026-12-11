@@ -75,7 +75,7 @@
                         <span class="rv-sub">@if ($i->declaration_last_at)Form downloaded {{ $i->declaration_last_at->format('d M Y, h:i A') }} ({{ (int) $i->declaration_downloads }}×)@if ($i->ref_code) · {{ $i->ref_code }}@endif @else Form not downloaded @endif</span>
                     </td>
                     <td class="text-end nw-action">
-                        @if ($i->status->value !== 'draft')<a href="{{ route('inspections.show', $i) }}" class="btn btn-sm btn-soft-primary">View</a>@endif
+                        @if ($i->status->value !== 'draft')<a href="{{ route('inspections.show', $i) }}" class="btn btn-sm btn-soft-primary"><i class="bi bi-file-earmark-text"></i>View</a>@endif
                     </td>
                 </tr>
             @empty

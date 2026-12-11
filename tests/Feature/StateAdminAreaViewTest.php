@@ -55,7 +55,7 @@ class StateAdminAreaViewTest extends TestCase
             // 05-12-2026 (later): the District Programmer's dashboard is the State Admin's layout over the district
             ->assertSee('data-admin-charts', false)->assertSee('dash-state', false)->assertSee('dash-period-year', false)
             ->assertSee(e(route('dashboard', ['year' => 2026, 'month' => 10, 'view_district' => $district->id])), false)
-            ->assertSee('Block-wise inspection')->assertSee('Schools in '.$district->label)
+            ->assertSee('Block-wise inspection')->assertSee('in '.$district->label)
             ->assertSee('as the District Programmer sees it')->assertSee('Back to state')
             ->assertSee('Whole district') // the block select of the district
             ->assertSee(e(route('reports.coverage', ['district_id' => $district->id])), false);

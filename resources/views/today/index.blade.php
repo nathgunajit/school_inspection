@@ -58,6 +58,13 @@
         <div class="alert alert-light border py-2 text-sm today-lock"><i class="bi bi-unlock"></i><span>Changes allowed by the State Administrator at {{ \Carbon\Carbon::parse($marker->unlocked_at)->format('h:i A') }}: {{ $marker->unlock_reason }}</span></div>
     @endif
 
+    {{-- 10-12-2026 (user request "CRCC: if every school is inspected, then repeat the school display"): the done schools stay
+         listed and the next ones are added (DailySchoolListService::topUp(), reason repeat) --}}
+    @if ($isToday && $rows->contains('reason', 'repeat'))
+        <div class="today-alldone mb-3"><i class="bi bi-trophy"></i><span><b>All of today's schools are inspected.</b> Well done. The next schools were added below.</span></div>
+    @elseif ($isToday && $rows->isNotEmpty() && ! $rows->contains('status', 'pending') && $rows->contains('status', 'visited'))
+        <div class="today-alldone mb-3"><i class="bi bi-trophy"></i><span><b>All of today's schools are inspected.</b> Well done.</span></div>
+    @endif
     @if ($rows->isNotEmpty())
         <div class="dash-panel">
             <div class="dash-panel-head">

@@ -100,7 +100,8 @@ class StartRadiusTest extends TestCase
         // 01-12-2026 (user decision): no map location = its distance cannot be checked = locked (unless on Today's Schools)
         $other = School::where('cluster_id', $school->cluster_id)->where('id', '!=', $school->id)->first();
         $other->update(['latitude' => null, 'longitude' => null]);
-        $this->start($officer, $other, self::LAT, self::LNG)->assertSessionHas('warning', fn ($m) => str_contains($m, 'no map location'));
+        // 10-12-2026 (round 6): a CRCC with a position would save it as the school's location (VskRoundSixTest); without one: locked
+        $this->start($officer, $other, null, null)->assertSessionHas('warning', fn ($m) => str_contains($m, 'no map location'));
         $this->assertSame(0, Inspection::where('school_id', $other->id)->count());
         DailySchoolList::create(['officer_id' => $officer->id, 'list_date' => today()->toDateString(), 'school_id' => $other->id,
             'position' => 2, 'reason' => 'manual', 'source' => 'manual', 'status' => 'pending']);

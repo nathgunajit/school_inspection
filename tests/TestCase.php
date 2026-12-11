@@ -43,8 +43,12 @@ abstract class TestCase extends BaseTestCase
         // 03-12-2026: the near-the-school rule (Inspection Rules) starts off in tests, so start tests keep their fixed
         // test position; tests of the rule turn it on (StartRadiusTest). Was the START_RADIUS_CHECK env switch.
         \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => false]);
+        config(['inspection.location_bypass' => false]); // 11-12-2026: the local-testing bypass is off (LocationBypassTest)
         // 08-12-2026: Inspection Schedules is off by default; tests start with it on (SchedulesModuleTest checks the off state)
         \App\Models\InspectionStartSetting::current()->update(['schedules_enabled' => true]);
+        // 10-12-2026: idle sign-out, office hours and the sign-in location request start off in tests (tests that travel in
+        // time or book calls at any hour); SessionSettingTest turns them on
+        \App\Models\SessionSetting::current()->update(['idle_logout' => false, 'office_hours' => false, 'location_prompt' => false]);
     }
 
     /**

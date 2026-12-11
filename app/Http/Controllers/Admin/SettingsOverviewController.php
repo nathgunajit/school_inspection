@@ -11,6 +11,7 @@ use App\Models\RatingScheme;
 use App\Models\SchoolDisplaySetting;
 use App\Services\AuditLogger;
 use App\Services\TestDataCleaner;
+use App\Support\SettingState;
 use App\Support\StartRadius;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,19 +35,18 @@ class SettingsOverviewController extends Controller
         $cards = [
             [
                 'title' => 'Inspection Rules', 'icon' => 'bi-shield-lock', 'route' => 'admin.inspection-rules',
-                'text' => 'When a school can be inspected again, whether different levels may inspect it the same day, and how close an officer must be to open and start an inspection.',
+                'text' => 'Repeat inspections, different levels, distance from the school.',
                 'values' => [
                     'Block after a submission' => InspectionStartSetting::WINDOWS[$rules->repeat_window] ?? $rules->repeat_window,
-                    'Different levels, same day' => $rules->cross_level ? 'Allowed' : 'Not allowed',
-                    'Only near the school' => $near->radius_check ? 'On' : 'Off',
-                    'Radius' => StartRadius::fmt($near->radius_m),
+                    'Different levels, same day' => SettingState::pill((bool) $rules->cross_level),
+                    'Only near the school' => SettingState::pill((bool) $near->radius_check, 'onoff', StartRadius::bypassed() ? 'off for local testing' : StartRadius::fmt($near->radius_m)),
                 ],
             ],
             [
                 'title' => 'Today\'s Schools Settings', 'icon' => 'bi-signpost-split', 'route' => 'today.settings',
-                'text' => 'The daily list of schools each officer is asked to visit: who gets it, how many a day, how schools are picked, Skip and the alerts. A district can have its own list settings.',
+                'text' => 'The daily list of schools for each officer.',
                 'values' => [
-                    'Module' => DailyDisplaySetting::moduleOn() ? 'On' : 'Off',
+                    'Module' => SettingState::pill(DailyDisplaySetting::moduleOn(), 'enable'),
                     'Schools a day' => (string) $today->daily_limit,
                     'Officers' => collect($today->levels ?? [])->map(fn ($l) => $levels[$l] ?? $l)->implode(', ') ?: 'None',
                     'Districts with their own setting' => (string) DailyDisplaySetting::whereNotNull('district_id')->count(),
@@ -54,7 +54,7 @@ class SettingsOverviewController extends Controller
             ],
             [
                 'title' => 'Holiday Calendar', 'icon' => 'bi-calendar-heart', 'route' => 'holidays.index',
-                'text' => 'State and district holidays and the weekly off days. No Today\'s Schools list, plan or alert is made on these days.',
+                'text' => 'Holidays and weekly off days.',
                 'values' => [
                     'Weekly off days' => CalendarSetting::current()->label(),
                     'State holidays in '.$year => (string) Holiday::whereNull('district_id')->whereBetween('date', ["$year-01-01", "$year-12-31"])->count(),
@@ -63,32 +63,43 @@ class SettingsOverviewController extends Controller
             [
                 // 09-12-2026
                 'title' => 'Video Call Settings', 'icon' => 'bi-camera-video', 'route' => 'admin.video-call-settings',
-                'text' => 'VSK ↔ CRCC video calls: the Jitsi server (one without host sign-in, so nobody waits), the platform chosen first and the low-bandwidth settings.',
+                'text' => 'VSK ↔ CRCC video calls.',
                 'values' => [
                     'Jitsi server' => preg_replace('#^https://#', '', $vc->jitsiBase()),
                     'Platform chosen first' => \App\Models\VskCall::PLATFORMS[$vc->default_platform] ?? $vc->default_platform,
-                    'Low bandwidth' => $vc->low_bandwidth ? 'On · '.$vc->max_height.'p' : 'Off',
+                    'Low bandwidth' => SettingState::pill((bool) $vc->low_bandwidth, 'onoff', $vc->max_height.'p'),
+                    'Call highlight near the school' => SettingState::pill($vc->nearRadius() !== null, 'onoff', ($vc->near_radius_m ?? \App\Models\VideoCallSetting::NEAR_DEFAULT).' m'),
+                ],
+            ],
+            [
+                // 10-12-2026
+                'title' => 'Session & Office Hours', 'icon' => 'bi-hourglass-split', 'route' => 'admin.session-settings',
+                'text' => 'Sign-out when idle; office hours for calls and location.',
+                'values' => [
+                    'Sign-out when idle' => SettingState::pill((bool) ($ss = \App\Models\SessionSetting::current())->idle_logout, 'onoff', $ss->idle_minutes.' min'),
+                    'Office hours' => SettingState::pill((bool) $ss->office_hours, 'onoff', \App\Models\SessionSetting::officeLabel()),
+                    'Location asked at sign-in' => SettingState::pill((bool) $ss->location_prompt, 'onoff'),
                 ],
             ],
             [
                 'title' => 'Rating Settings', 'icon' => 'bi-star-half', 'route' => 'admin.rating.index',
-                'text' => 'How a submitted inspection is scored and which band (Good, Average…) it gets. Saving makes a new version; older ratings keep theirs.',
+                'text' => 'How inspections are scored and banded.',
                 'values' => ['Scheme in use' => $scheme ? 'Version '.$scheme->version.($scheme->name ? ' · '.$scheme->name : '') : 'Not set'],
             ],
             [
                 'title' => 'Login Monitoring', 'icon' => 'bi-person-lock', 'route' => 'admin.login-report.index',
-                'text' => 'Who signed in and when, failed sign-ins and locked accounts. Read only.',
+                'text' => 'Sign-ins, failed sign-ins, locked accounts.',
                 'values' => [],
             ],
             [
                 'title' => 'Audit Log', 'icon' => 'bi-shield-check', 'route' => 'admin.audit.index',
-                'text' => 'Every important action (settings changes, approvals, unlocks, downloads). Read only; older entries are moved to an Excel archive.',
+                'text' => 'Every important action, with Excel archive.',
                 'values' => ['Kept online' => (int) config('inspection.audit_retention_days', 30).' days'],
             ],
         ];
         if (TestDataCleaner::enabled()) {
             $cards[] = ['title' => 'Clean Test Data', 'icon' => 'bi-trash3', 'route' => 'admin.test-data.index',
-                'text' => 'Local test server only: delete test inspections, plans and logs.', 'values' => []];
+                'text' => 'Local test server only.', 'values' => []];
         }
 
         return view('admin.settings-overview', ['cards' => $cards, 'schedulesOn' => InspectionStartSetting::schedulesOn()]);
@@ -104,8 +115,6 @@ class SettingsOverviewController extends Controller
             AuditLogger::log('schedules_module_switched', $setting, ['enabled' => $on]);
         });
 
-        return back()->with('success', $on
-            ? 'Inspection Schedules is on: officers who plan inspections see the menu item, the dashboard link and their plans.'
-            : 'Inspection Schedules is off: the menu item, dashboard link and plan pages are hidden from every user.');
+        return back()->with('success', 'Inspection Schedules module '.($on ? 'enabled.' : 'disabled.'));
     }
 }

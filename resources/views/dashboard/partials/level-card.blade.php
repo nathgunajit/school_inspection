@@ -23,7 +23,7 @@
 <section class="card chart-card h-100 level-card" data-chart="dash-levels">
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-person-badge"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">Inspections by officer level</h3><p class="chart-sub">{{ $p['when'] }} · officers and inspections by level</p></div>
+        <div class="min-w-0"><h3 class="chart-title">Inspections by officer level</h3></div>
     </header>
     @if ($officers)
         @php $reg = $sum('registered'); $started = $sum('started'); @endphp

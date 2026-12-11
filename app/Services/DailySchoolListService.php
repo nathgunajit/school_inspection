@@ -39,6 +39,9 @@ class DailySchoolListService
 {
     public const CARRY_DAYS = 30; // pending schools older than this are not carried forward any more
 
+    /** 10-12-2026: size of daily_school_list_days.setting_stamp; a stamp (incl. ':pre') must fit, or INSERT IGNORE cuts it on MySQL. */
+    public const STAMP_MAX = 64;
+
     public function __construct(private JurisdictionService $j, private HolidayCalendar $calendar, private ScheduleService $schedules) {}
 
     public function settingFor(User $officer): DailyDisplaySetting
@@ -77,8 +80,13 @@ class DailySchoolListService
             return ['state' => $this->dayMarker($officer, $date->toDateString()) ? 'upcoming' : 'future', 'reason' => null, 'rows' => $rows()];
         }
         $refreshed = $date->isToday() && $this->generate($officer, $date, $setting);
+        if ($date->isToday()) {
+            $this->topUp($officer, $date, $setting);
+        }
+        $list = $rows();
 
-        return ['state' => 'list', 'reason' => null, 'rows' => $rows(), 'refreshed' => $refreshed];
+        // 10-12-2026: 'repeated' = every school of the day was inspected and the next ones were added (reason repeat)
+        return ['state' => 'list', 'reason' => null, 'rows' => $list, 'refreshed' => $refreshed, 'repeated' => $list->contains('reason', 'repeat')];
     }
 
     /**
@@ -89,6 +97,7 @@ class DailySchoolListService
     public function generate(User $officer, Carbon $date, DailyDisplaySetting $setting, bool $ahead = false): bool
     {
         $day = $date->toDateString();
+        // 10-12-2026: must fit STAMP_MAX (the column was 40 and MySQL cut ':pre', so lists made ahead were never refreshed)
         $stamp = $setting->listStamp().($ahead ? ':pre' : '');
         $marker = fn () => DB::table('daily_school_list_days')->where('officer_id', $officer->id)->where('list_date', $day);
 
@@ -321,6 +330,64 @@ class DailySchoolListService
         })->sortByDesc('score')->take($limit);
 
         return $scored->map(fn ($s) => [$s['id'], $s['reason']])->values()->all();
+    }
+
+    /**
+     * 10-12-2026 (user request "CRCC: today's login, if every school is inspected, then repeat the school display"): when
+     * every school on today's list is done (none pending, at least one visited), the next schools are added (source auto,
+     * reason "repeat"), up to the daily limit: the usual picks first, else (all inspected recently) the officer's schools
+     * inspected longest ago. Never a school already on today's list (so never one the officer inspected today: one
+     * inspection per officer, school and day), nor one on another officer's list or plan today. Worked out once per state
+     * of the list (cached), so page views stay cheap. Returns true when schools were added.
+     */
+    public function topUp(User $officer, Carbon $date, DailyDisplaySetting $setting): bool
+    {
+        $day = $date->toDateString();
+        $counts = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)
+            ->selectRaw("count(*) as n, sum(case when status = 'pending' then 1 else 0 end) as p, sum(case when status = 'visited' then 1 else 0 end) as v")->first();
+        if (! $counts || (int) $counts->n === 0 || (int) $counts->p > 0 || (int) $counts->v === 0 || $setting->daily_limit < 1) {
+            return false;
+        }
+
+        return \Illuminate\Support\Facades\Cache::remember('today-topup:'.$officer->id.':'.$day.':'.$counts->n.':'.$counts->v, 600, function () use ($officer, $date, $day, $setting) {
+            return DB::transaction(function () use ($officer, $date, $day, $setting) {
+                $taken = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)->lockForUpdate()->pluck('school_id')->all();
+                $taken = array_values(array_unique(array_merge($taken, Inspection::where('officer_id', $officer->id)->where('inspection_date', $day)->pluck('school_id')->all())));
+                $picks = $this->pick($officer, $date, $setting, $taken, $setting->daily_limit);
+                if (! $picks) {
+                    $picks = $this->repeatPick($officer, $date, $setting, $taken, $setting->daily_limit);
+                }
+                $position = count($taken);
+                $added = 0;
+                foreach ($picks as [$schoolId]) {
+                    $added += $this->claim($officer, $day, (int) $schoolId, ++$position, 'repeat', 'auto') ? 1 : 0;
+                }
+                if ($added) {
+                    AuditLogger::log('daily_list_repeated', null, ['officer_id' => $officer->id, 'date' => $day, 'schools' => $added], $officer);
+                }
+
+                return $added > 0;
+            });
+        });
+    }
+
+    /** 10-12-2026: the officer's schools inspected longest ago (never first), free today; [[school_id, 'repeat'], ...]. */
+    private function repeatPick(User $officer, Carbon $date, DailyDisplaySetting $setting, array $exclude, int $limit): array
+    {
+        $ids = $this->j->schools($officer)->where('schools.status', 'active')->whereNotIn('schools.id', $exclude ?: [0])->pluck('schools.id');
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $day = $date->toDateString();
+        $busy = DailySchoolList::whereIn('school_id', $ids)->where('list_date', $day)->where('officer_id', '!=', $officer->id)->pluck('school_id')
+            ->merge(InspectionScheduleItem::whereIn('school_id', $ids)->where('schedule_date', $day)
+                ->whereHas('schedule', fn ($s) => $s->where('officer_id', '!=', $officer->id))->pluck('school_id'))->flip();
+        $blocked = $setting->skip_blocked ? $this->schedules->blockedSchools($officer, $date, $ids) : [];
+        $visits = $this->visits($ids, $officer);
+
+        return $ids->reject(fn ($id) => isset($busy[$id]) || isset($blocked[$id]))
+            ->sortBy(fn ($id) => $visits[$id]['last'] ?? '0000-00-00')->take($limit)
+            ->map(fn ($id) => [(int) $id, 'repeat'])->values()->all();
     }
 
     /** 25-11-2026: the officer's own open drafts for these schools, keyed by school_id (the row shows "Draft in progress" + Continue). */

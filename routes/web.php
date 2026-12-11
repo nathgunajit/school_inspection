@@ -57,6 +57,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
     // "Stay signed in" from the idle warning: any authenticated request refreshes the 20-minute session
     Route::get('/session/ping', fn () => response()->noContent())->middleware('throttle:30,1')->name('session.ping');
+    // 10-12-2026: a CRCC's phone shares its last position (VSK "near the school" call highlight)
+    Route::post('/me/position', [\App\Http\Controllers\PositionController::class, 'store'])->middleware('throttle:6,1')->name('me.position');
+    // 10-12-2026: a CRCC signing in during office hours allows the location first (LocationPromptController)
+    Route::get('/location', [\App\Http\Controllers\LocationPromptController::class, 'show'])->name('location.prompt');
+    Route::get('/location/continue', [\App\Http\Controllers\LocationPromptController::class, 'continue'])->name('location.continue');
+    Route::post('/location/skip', [\App\Http\Controllers\LocationPromptController::class, 'skip'])->name('location.skip');
     Route::get('/password/change', [PasswordController::class, 'edit'])->name('password.change');
     Route::put('/password/change', [PasswordController::class, 'update'])->name('password.change.update');
     Route::post('/password/skip', [PasswordController::class, 'skip'])->name('password.skip'); // 27-11-2026: first-sign-in popup
@@ -124,6 +130,12 @@ Route::middleware(['auth', 'active'])->group(function () {
         // 09-12-2026: VSK (Vidya Samiksha Kendra): the Desk (blocks, clusters, CRCCs) and follow-up notes on CRCC inspections
         Route::middleware('can:vsk')->group(function () {
             Route::get('/vsk', [VskController::class, 'index'])->name('vsk.desk');
+            Route::get('/vsk/clusters', [VskController::class, 'clusters'])->name('vsk.clusters'); // 09-12-2026: the directory, off the Desk
+            Route::get('/vsk/inspections-popup', [VskController::class, 'inspectionsPopup'])->name('vsk.inspections-popup'); // 09-12-2026: Clusters & CRCCs popup
+            Route::get('/vsk/crcc/{user}/schools', [VskController::class, 'crccSchools'])->middleware('throttle:60,1')->name('vsk.crcc-schools'); // 10-12-2026: schedule popup
+            // 10-12-2026 (round 6): the Near map (schools of the CRCCs' day, a CRCC within the radius on the school's pin)
+            Route::get('/vsk/map', [VskController::class, 'map'])->name('vsk.map');
+            Route::get('/vsk/map/data', [VskController::class, 'mapData'])->middleware('throttle:30,1')->name('vsk.map-data');
             Route::post('/inspections/{inspection}/vsk-notes', [VskNoteController::class, 'store'])->middleware('throttle:60,1')->name('vsk-notes.store');
             Route::put('/vsk-notes/{note}', [VskNoteController::class, 'update'])->middleware('throttle:60,1')->name('vsk-notes.update');
             Route::delete('/vsk-notes/{note}', [VskNoteController::class, 'destroy'])->name('vsk-notes.destroy');
@@ -139,7 +151,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/live', [VskCallController::class, 'live'])->middleware('throttle:30,1')->name('live'); // 09-12-2026: pop-up / ring / auto refresh (every 10 s, several tabs)
             Route::post('/', [VskCallController::class, 'store'])->middleware('throttle:20,1')->name('store');
             Route::get('/{call}/join', [VskCallController::class, 'join'])->name('join');
+            Route::get('/{call}/room', [VskCallController::class, 'room'])->name('room'); // 10-12-2026: call + inspection / verification side by side
             Route::patch('/{call}', [VskCallController::class, 'update'])->name('update');
+            // 10-12-2026: the call checklist beside the call (autosaved while the VSK user types)
+            Route::patch('/{call}/checklist', [VskCallController::class, 'checklist'])->middleware('throttle:60,1')->name('checklist');
         });
         // Inspection Coverage Report (District / Block / Cluster wise) and its configurable coverage period
         Route::prefix('reports/coverage')->name('reports.coverage')->group(function () {
@@ -153,6 +168,12 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/reports/network-issues', [NetworkIssueController::class, 'index'])->middleware('can:view_reports')->name('reports.network');
         Route::get('/reports/network-issues/export-pdf', [NetworkIssueController::class, 'exportPdf'])
             ->middleware(['can:view_reports', 'can:export_excel', 'throttle:6,1'])->name('reports.network.export-pdf'); // 25-11-2026
+        // 10-12-2026: Video Call Verification report (VSK own calls; State all; others their area's CRCCs)
+        Route::get('/reports/video-calls', [\App\Http\Controllers\VskCallReportController::class, 'index'])->middleware('can:view_reports')->name('reports.vsk-calls');
+        Route::get('/reports/video-calls/export', [\App\Http\Controllers\VskCallReportController::class, 'export'])
+            ->middleware(['can:view_reports', 'can:export_excel', 'throttle:6,1'])->name('reports.vsk-calls.export');
+        Route::get('/reports/video-calls/export-pdf', [\App\Http\Controllers\VskCallReportController::class, 'exportPdf'])
+            ->middleware(['can:view_reports', 'can:export_excel', 'throttle:6,1'])->name('reports.vsk-calls.export-pdf');
         // 27-11-2026: District Ranking (Coverage % and Rating % ranked separately), State-wide viewers
         Route::middleware(['can:view_reports', 'can:view_district_ranking'])->prefix('reports/district-ranking')->name('reports.ranking')->group(function () {
             Route::get('/', [\App\Http\Controllers\DistrictRankingController::class, 'index'])->name('');
@@ -307,6 +328,15 @@ Route::middleware(['auth', 'active'])->group(function () {
                 // 09-12-2026: VSK ↔ CRCC video calls: Jitsi server (no host sign-in), platform chosen first, low bandwidth
                 Route::get('/video-call-settings', [Admin\VideoCallSettingController::class, 'edit'])->name('video-call-settings');
                 Route::put('/video-call-settings', [Admin\VideoCallSettingController::class, 'update'])->name('video-call-settings.update');
+                // 10-12-2026: sign-out when idle (every user) and the office hours (video calls, the CRCC's location)
+                Route::get('/session-settings', [Admin\SessionSettingController::class, 'edit'])->name('session-settings');
+                Route::put('/session-settings', [Admin\SessionSettingController::class, 'update'])->name('session-settings.update');
+                // 09-12-2026: Google Meet links made automatically: the OAuth client, connect / disconnect one Google account
+                Route::put('/video-call-settings/google', [Admin\VideoCallSettingController::class, 'googleClient'])->name('video-call-settings.google.client');
+                Route::post('/video-call-settings/google/connect', [Admin\VideoCallSettingController::class, 'googleConnect'])->name('video-call-settings.google');
+                Route::get('/video-call-settings/google/callback', [Admin\VideoCallSettingController::class, 'googleCallback'])->name('video-call-settings.google.callback');
+                Route::delete('/video-call-settings/google', [Admin\VideoCallSettingController::class, 'googleDisconnect'])->name('video-call-settings.google.disconnect');
+
                 // 03-12-2026: the old School Display Settings address (merged into Inspection Rules)
                 Route::get('/school-display', fn () => redirect()->route('admin.inspection-rules'));
                 // 03-12-2026: one page that explains every setting with its current values

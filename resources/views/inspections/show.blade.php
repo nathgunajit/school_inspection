@@ -117,12 +117,25 @@
                             <div class="d-flex align-items-center gap-2 mb-2"><x-user-avatar :user="$inspection->officer" />
                                 <div class="min-w-0"><div class="fw-semibold text-sm">{{ $inspection->officer->name }}</div><div class="text-xs text-secondary">{{ $inspection->officer->mobile }}</div></div></div>
                             @if ($inspection->officer->isActive())
+                                {{-- 10-12-2026 (user request "already scheduled: only reschedule"): my open call about this inspection --}}
+                                @php $rpCall = \App\Models\VskCall::query()->where('vsk_user_id', auth()->id())->where('inspection_id', $inspection->id)
+                                    ->where('status', \App\Models\VskCall::SCHEDULED)->where('scheduled_at', '>=', now()->subMinutes(\App\Models\VskCall::OVERDUE_MINUTES))->orderBy('scheduled_at')->first(); @endphp
                                 <div class="d-flex flex-wrap gap-2 mb-2">
-                                    <a href="tel:+91{{ $inspection->officer->mobile }}" class="btn btn-sm btn-soft-success" data-no-loader><i class="bi bi-telephone"></i>Call</a>
-                                    @include('vsk.partials.call-now', ['with' => $inspection->officer, 'target' => '#rp-vsk-sched', 'inspection' => $inspection])
-                                    <button type="button" class="btn btn-sm btn-soft-primary" data-bs-toggle="collapse" data-bs-target="#rp-vsk-sched" aria-expanded="false" aria-controls="rp-vsk-sched"><i class="bi bi-calendar-plus"></i>Schedule</button>
+                                    <a href="tel:+91{{ $inspection->officer->mobile }}" class="btn btn-sm btn-soft-success" data-no-loader><i class="bi bi-telephone"></i>Phone</a>
+                                    @if ($rpCall)
+                                        @if ($rpCall->canJoinNow())<a href="{{ route('vsk-calls.room', $rpCall) }}" @unless ($rpCall->canEmbed()) data-call-side="{{ route('vsk-calls.join', $rpCall) }}" @endunless class="btn btn-sm btn-success"><i class="bi bi-layout-split"></i>Join &amp; verify</a>@endif
+                                        @include('vsk.partials.resched-button', ['call' => $rpCall, 'other' => $inspection->officer])
+                                    @else
+                                        @include('vsk.partials.call-now', ['with' => $inspection->officer, 'target' => '#rp-vsk-sched', 'inspection' => $inspection])
+                                        <button type="button" class="btn btn-sm btn-soft-primary" data-bs-toggle="collapse" data-bs-target="#rp-vsk-sched" aria-expanded="false" aria-controls="rp-vsk-sched"><i class="bi bi-calendar-plus"></i>Video call</button>
+                                    @endif
                                 </div>
-                                <div class="collapse" id="rp-vsk-sched">@include('vsk.partials.schedule-form', ['with' => $inspection->officer, 'fid' => 'rp-vsk', 'inspection' => $inspection])</div>
+                                @if ($rpCall)
+                                    <div class="mb-2"><x-call-time :at="$rpCall->scheduled_at" /></div>
+                                    @include('vsk.partials.reschedule-modal')
+                                @else
+                                    <div class="collapse" id="rp-vsk-sched">@include('vsk.partials.schedule-form', ['with' => $inspection->officer, 'fid' => 'rp-vsk', 'inspection' => $inspection])</div>
+                                @endif
                             @else
                                 <div class="text-sm text-secondary">This officer's account is not active.</div>
                             @endif

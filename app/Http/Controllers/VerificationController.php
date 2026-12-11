@@ -29,17 +29,47 @@ class VerificationController extends Controller
             return redirect()->route('verifications.show', $v);
         }
         $this->loadFiled($inspection);
+        $calls = $this->calls($user->id, $inspection);
+        $callKey = is_string($request->query('call')) ? $request->query('call') : null;
+        // 09-12-2026 (user request "verify during the call, the form on one side"): opened from "Join & verify", the call
+        // still open: the call bar (Rejoin, Phone, WhatsApp, Finish call) and autosave
+        $active = $callKey ? $calls->first(fn (VskCall $c) => $c->getRouteKey() === $callKey && $c->isOpen()) : null;
+        $auto = $this->autoCall($calls, $inspection, $v, $callKey);
+        // 11-12-2026 (round 13, user request "Verify: the previous questions also"): the Call room checklist (CQ_xx) given
+        // on the linked call (else this school's latest call with a checklist) starts the unanswered CQ questions
+        $cqCall = $auto?->checklist ? $auto : $calls->first(fn (VskCall $c) => $c->checklist && ($c->inspection_id === $inspection->id || (int) $c->school_id === (int) $inspection->school_id));
+        $cqPrefill = collect(\App\Verification\CallChecklist::clean($cqCall?->checklist))->map(fn ($r) => $r['a'])->filter()->all();
+        // 11-12-2026 (round 14, user request "follow up after the inspection and other school visits, same design"): the
+        // answers given in the Call room (vsk_calls.answers) start the unanswered questions and, with none saved, the classes
+        $ansCall = $auto?->answers ? $auto : $calls->first(fn (VskCall $c) => $c->answers && ($c->inspection_id === $inspection->id || (int) $c->school_id === (int) $inspection->school_id));
+        $asked = VD::asked();
+        $cqPrefill += array_filter(array_intersect_key((array) ($ansCall?->answers['extra'] ?? []), $asked), fn ($x) => $x !== null && $x !== [] && $x !== '');
+        $obs = $v->exists ? $v->obsRows() : [];
+        if (! $obs && ! ($v->exists && $v->extraAnswers())) {
+            $obs = VD::cleanObs($ansCall?->answers['obs'] ?? []);
+        }
 
         return view('verifications.form', [
+            'cqPrefill' => $cqPrefill,
+            'obs' => $obs,
+            'groups' => VD::groupedExtra($asked),
+            'lastAgreed' => VD::lastAgreed($inspection->school_id, (int) $inspection->officer_id, null, $v->id),
             'inspection' => $inspection,
             'v' => $v,
-            'sections' => VD::sections($inspection),
+            // 10-12-2026 (round 6): questions + result only (VD::questionsOnly())
+            'sections' => VD::questionsOnly() ? [] : VD::sections($inspection),
+            'classes' => VD::questionsOnly() ? [] : VD::classrooms($inspection),
             'tlm' => VD::tlmOptions($inspection),
-            // the calls with this CRCC (last 30 days and today), to link the verification to the call it was made on
-            'calls' => VskCall::query()->where('vsk_user_id', $user->id)->where('crcc_user_id', $inspection->officer_id)
-                ->where('status', '!=', VskCall::CANCELLED)->where('scheduled_at', '>=', now()->subDays(30))
-                ->where('scheduled_at', '<=', now()->endOfDay())->latest('scheduled_at')->limit(20)->get(),
-            'callKey' => $request->query('call'),
+            // 09-12-2026 (user request "verified on the video call selected automatically, not manually")
+            'autoCall' => $auto,
+            'activeCall' => $active?->setRelation('crcc', $inspection->officer)->setRelation('vsk', $user),
+            'online' => \App\Support\UserPresence::isOnline((int) $inspection->officer_id),
+            // 10-12-2026 (round 10, user request "Verify: Schedule a call if not scheduled, else Reschedule; Call / Video call"):
+            // this VSK user's next open call with the CRCC about this inspection or its school (any day)
+            'openCall' => VskCall::query()->where('vsk_user_id', $user->id)->where('crcc_user_id', $inspection->officer_id)
+                ->where('status', VskCall::SCHEDULED)->where('scheduled_at', '>=', now()->subMinutes(VskCall::OVERDUE_MINUTES))
+                ->where(fn ($q) => $q->where('inspection_id', $inspection->id)->orWhere('school_id', $inspection->school_id))
+                ->orderBy('scheduled_at')->first(),
         ]);
     }
 
@@ -64,12 +94,21 @@ class VerificationController extends Controller
         abort_if($v->exists && $v->isSubmitted(), 422, 'This verification is submitted. Reopen it first.');
 
         $this->loadFiled($inspection);
-        $sections = VD::sections($inspection);
+        $sections = VD::questionsOnly() ? [] : VD::sections($inspection);
+        $classes = VD::questionsOnly() ? [] : VD::classrooms($inspection);
         [$items, $extra] = $this->readInput($request, $inspection, $sections);
+        // 11-12-2026 (round 14): the classes observed (obs:{uid}), asked when a class was shown (VER_15 = yes)
+        $obs = ($extra['VER_15'] ?? null) === 'yes' ? VD::cleanObs($request->input('obs')) : [];
+        $classAnswers = $this->readClasses($request, $classes);
+        if (VD::questionsOnly()) { // 10-12-2026: no item checks or class ratings are read any more
+            $items = [];
+            $classAnswers = [];
+        }
         $result = $request->input('result');
         $result = isset(VD::RESULTS[$result]) ? $result : null;
         $overall = mb_substr(trim((string) $request->input('overall_remark', '')), 0, 2000) ?: null;
-        $callId = $this->callId($request, $inspection);
+        $callKey = $request->input('call');
+        $callId = $this->autoCall($this->calls($user->id, $inspection), $inspection, $v, is_string($callKey) ? $callKey : null)?->id;
 
         $statuses = collect($items)->pluck('status');
         $counts = ['correct_count' => $statuses->filter(fn ($s) => $s === 'correct')->count(),
@@ -77,10 +116,14 @@ class VerificationController extends Controller
         $counts['unchecked_count'] = count(VD::itemKeys($sections)) - $counts['correct_count'] - $counts['incorrect_count'];
 
         // the draft is always saved first, so nothing typed is lost when Submit finds something missing
-        DB::transaction(function () use ($v, $inspection, $user, $items, $extra, $result, $overall, $callId, $counts) {
+        DB::transaction(function () use ($v, $inspection, $user, $items, $extra, $obs, $classAnswers, $result, $overall, $callId, $counts) {
             $new = ! $v->exists;
-            $v->fill(['vsk_call_id' => $callId, 'status' => InspectionVerification::DRAFT, 'result' => $result, 'overall_remark' => $overall] + $counts)->save();
-            $v->items()->delete();
+            $v->fill(['vsk_call_id' => $callId, 'status' => InspectionVerification::DRAFT, 'result' => $result, 'overall_remark' => $overall]
+                + (VD::questionsOnly() && ! $new ? [] : $counts))->save();
+            // 10-12-2026: questions only: the VER_xx rows are replaced, older item / class rows of a draft are kept
+            // 11-12-2026 (round 14): retired questions answered before are kept; the class rows are replaced
+            $v->items()->when(VD::questionsOnly(), fn ($q) => $q->where(fn ($w) => $w->whereIn('item_key', array_keys(VD::asked()))
+                ->orWhere('item_key', 'like', VD::OBS_PREFIX.'%')))->delete();
             $rows = [];
             foreach ($items as $k => $it) {
                 if ($it['status'] || $it['value'] !== null || $it['remark'] !== null) {
@@ -93,6 +136,19 @@ class VerificationController extends Controller
                         'value' => is_array($val) ? json_encode(array_values($val)) : $val, 'remark' => null];
                 }
             }
+            foreach ($obs as $uid => $row) {
+                unset($row['uid']);
+                $rows[] = ['verification_id' => $v->id, 'item_key' => VD::OBS_PREFIX.$uid, 'status' => null, 'value' => json_encode($row), 'remark' => null];
+            }
+            // 09-12-2026: classroom monitoring (mon:{uid} rating + remark, tlm:{uid} the TLM seen)
+            foreach ($classAnswers as $uid => $a) {
+                if ($a['rating'] !== null || $a['remark'] !== null) {
+                    $rows[] = ['verification_id' => $v->id, 'item_key' => 'mon:'.$uid, 'status' => null, 'value' => $a['rating'], 'remark' => $a['remark']];
+                }
+                if ($a['tlm'] !== null) {
+                    $rows[] = ['verification_id' => $v->id, 'item_key' => 'tlm:'.$uid, 'status' => null, 'value' => json_encode($a['tlm']), 'remark' => null];
+                }
+            }
             foreach (array_chunk($rows, 200) as $chunk) {
                 \App\Models\InspectionVerificationItem::insert($chunk);
             }
@@ -100,12 +156,18 @@ class VerificationController extends Controller
         });
 
         if ($action === 'save') {
-            return redirect()->route('verifications.edit', $inspection)->with('success', 'Draft saved. Submit when every item is checked.');
+            // 09-12-2026: autosave during the call (verification.js): a small JSON answer, the page stays as it is
+            if ($request->wantsJson()) {
+                return response()->json(['saved_at' => now()->format('H:i:s'), 'checked' => $counts['correct_count'] + $counts['incorrect_count'] + collect($items)->where('status', 'not_checked')->count()]);
+            }
+
+            return redirect()->route('verifications.edit', array_filter(['inspection' => $inspection, 'call' => $request->input('call')]))->with('success', 'Draft saved. Submit when the questions are answered.');
         }
 
-        $errors = VD::submitErrors($sections, $items, $extra, $result, $overall);
+        $errors = VD::submitErrors($sections, $items, $extra, $result, $overall, $classes, $classAnswers);
         if ($errors) {
-            return redirect()->route('verifications.edit', $inspection)->withErrors($errors)
+            return redirect()->route('verifications.edit', array_filter(['inspection' => $inspection, 'call' => $request->input('call')]))->withErrors($errors)
+
                 ->with('error', 'The draft is saved, but it cannot be submitted yet: see the items marked in red.');
         }
 
@@ -129,7 +191,11 @@ class VerificationController extends Controller
         return view('verifications.show', [
             'inspection' => $inspection,
             'v' => $verification,
-            'sections' => VD::sections($inspection),
+            // 10-12-2026: class-monitoring rows saved before the rollback that day (read only); the checks / class ratings
+            // are shown when the verification has them
+            'rows' => $verification->monitorRows(),
+            'sections' => $verification->hasLegacyChecks() || ! $verification->monitorRows() ? VD::sections($inspection) : [],
+            'classes' => $verification->classAnswers() || ! $verification->monitorRows() ? VD::classrooms($inspection) : [],
             'tlm' => VD::tlmOptions($inspection),
             'canEdit' => $verification->user_id === $request->user()->id && $request->user()->can('verify', $inspection),
         ]);
@@ -162,37 +228,54 @@ class VerificationController extends Controller
                 'remark' => $clean($r['remark'] ?? null, VD::REMARK_MAX)];
         }
 
-        $raw = (array) $request->input('extra', []);
-        $extra = [];
-        $tlm = VD::tlmOptions($inspection);
-        foreach (VD::extra() as $code => $q) {
-            $val = $raw[$code] ?? null;
-            $extra[$code] = match ($q['type']) {
-                'radio' => is_string($val) && isset($q['options'][$val]) ? $val : null,
-                'multi' => array_values(array_intersect(array_map('strval', (array) $val), array_keys($tlm))),
-                'date' => is_string($val) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $val) && strtotime($val) ? $val : null,
-                'textarea' => $clean(is_string($val) ? $val : null, VD::REMARK_MAX),
-                default => $clean(is_string($val) ? $val : null, VD::VALUE_MAX),
-            };
-        }
-        foreach (VD::extra() as $code => $q) {
-            if (! VD::shown($q, $extra)) {
-                $extra[$code] = null; // a hidden question keeps no answer
-            }
-        }
+        // 11-12-2026 (round 14): shared with the Call room (VD::readExtra()); retired questions are not read
+        $extra = VD::readExtra($request->input('extra', []), VD::tlmOptions($inspection), VD::asked());
 
         return [$items, $extra];
     }
 
-    /** The call this verification was made on: one of this VSK user's calls with the CRCC, or none. */
-    private function callId(Request $request, Inspection $inspection): ?int
+    /**
+     * 09-12-2026: the posted classroom monitoring: class[{uid}][rating|remark|tlm][] for the inspection's classes only;
+     * ratings from CLASS_RATINGS, TLM ids only those offered on the card (tlm null when the class has no TLM lists).
+     *
+     * @return array<string, array{rating:?string, remark:?string, tlm:?array<int,int>}>
+     */
+    private function readClasses(Request $request, array $classes): array
     {
-        $key = $request->input('call');
-        if (! is_string($key) || $key === '') {
-            return null;
+        $in = (array) $request->input('class', []);
+        $out = [];
+        foreach ($classes as $uid => $c) {
+            $r = is_array($in[$uid] ?? null) ? $in[$uid] : [];
+            $rating = is_string($r['rating'] ?? null) && isset(VD::CLASS_RATINGS[$r['rating']]) ? $r['rating'] : null;
+            $remark = is_string($r['remark'] ?? null) && trim($r['remark']) !== '' ? mb_substr(trim($r['remark']), 0, VD::REMARK_MAX) : null;
+            $tlm = $c['lists'] ? array_values(array_intersect(VD::classTlmIds($c), array_map('intval', (array) ($r['tlm'] ?? [])))) : null;
+            $out[$uid] = ['rating' => $rating, 'remark' => $remark, 'tlm' => $tlm];
         }
-        $id = UrlId::decode(VskCall::class, $key);
 
-        return $id && VskCall::whereKey($id)->where('vsk_user_id', $request->user()->id)->where('crcc_user_id', $inspection->officer_id)->exists() ? $id : null;
+        return $out;
+    }
+
+    /** This VSK user's calls with the CRCC (last 30 days and today, not cancelled): where the verification may be linked. */
+    private function calls(int $vskId, Inspection $inspection)
+    {
+        return VskCall::query()->where('vsk_user_id', $vskId)->where('crcc_user_id', $inspection->officer_id)
+            ->where('status', '!=', VskCall::CANCELLED)->where('scheduled_at', '>=', now()->subDays(30))
+            ->where('scheduled_at', '<=', now()->endOfDay())->latest('scheduled_at')->limit(20)->get();
+    }
+
+    /**
+     * 09-12-2026 (user request "verified on the video call automatically selected, not manually"): the call this
+     * verification was made on, picked by the server: the call it was opened from (Join & verify), else a call about this
+     * inspection open now, else the call already saved on the draft, else the latest call about this inspection, else none.
+     */
+    private function autoCall($calls, Inspection $inspection, InspectionVerification $v, ?string $key): ?VskCall
+    {
+        $about = $calls->where('inspection_id', $inspection->id);
+
+        return ($key ? $calls->first(fn (VskCall $c) => $c->getRouteKey() === $key) : null)
+            ?? $about->first(fn (VskCall $c) => $c->isLive())
+            ?? ($v->vsk_call_id ? $calls->firstWhere('id', $v->vsk_call_id) : null)
+            ?? $about->first();
     }
 }
+

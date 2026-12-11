@@ -199,6 +199,35 @@ class TodaySchoolsV15Test extends TestCase
         $this->assertGreaterThanOrEqual(3, $rows->count(), 'the visited one is replaced by a new pick');
     }
 
+    /** 10-12-2026: the ':pre' stamp of a list made ahead must fit the column, or MySQL cuts it and the list is never refreshed. */
+    public function test_a_list_made_ahead_keeps_its_full_stamp_and_is_refreshed_on_the_day(): void
+    {
+        $crcc = $this->crcc();
+        $list = app(DailySchoolListService::class);
+        $tomorrow = today()->addDay();
+        $list->prepare($crcc, $tomorrow);
+        $stamp = $list->dayMarker($crcc, $tomorrow->toDateString())->setting_stamp;
+        $this->assertStringEndsWith(':pre', $stamp);
+        $this->assertLessThanOrEqual(DailySchoolListService::STAMP_MAX, strlen($stamp));
+        $this->assertSame('varchar', strtolower(collect(\Illuminate\Support\Facades\Schema::getColumns('daily_school_list_days'))->firstWhere('name', 'setting_stamp')['type_name']));
+
+        // the first view on the day brings it up to date (stamp without ':pre')
+        $this->travelTo($tomorrow->copy()->setTime(9, 0));
+        $this->actingAs($crcc)->get(route('today.index'))->assertOk();
+        $this->assertSame($list->settingFor($crcc)->listStamp(), $list->dayMarker($crcc, today()->toDateString())->setting_stamp);
+    }
+
+    /** 10-12-2026 (user rule): a restricted holiday is a working day for every school, so the list is made as usual. */
+    public function test_a_restricted_holiday_is_a_working_day_for_the_list(): void
+    {
+        $crcc = $this->crcc();
+        Holiday::create(['date' => $this->today(), 'name' => "Martyr's Day", 'type' => 'restricted']);
+
+        $this->assertSame('list', app(DailySchoolListService::class)->forOfficer($crcc)['state']);
+        $this->assertCount(2, $this->rows($crcc, $this->today()));
+        $this->actingAs($crcc)->get(route('today.index'))->assertOk()->assertDontSee('Holiday: Martyr');
+    }
+
     public function test_reminder_only_for_officers_with_pending_schools(): void
     {
         $crcc = $this->crcc();

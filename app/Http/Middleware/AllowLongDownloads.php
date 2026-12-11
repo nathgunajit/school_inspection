@@ -21,6 +21,7 @@ class AllowLongDownloads
         'inspections.export-pdf', 'reports.network.export-pdf',
         'map.net-schools.export', 'map.net-schools.export-pdf',
         'reports.ranking.export', 'reports.ranking.export-pdf',
+        'reports.vsk-calls.export', 'reports.vsk-calls.export-pdf', // 10-12-2026
     ];
 
     public function handle(Request $request, Closure $next): Response

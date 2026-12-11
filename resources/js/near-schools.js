@@ -402,6 +402,8 @@ if (el) {
         if (!cfg.gate || !results) return;
         const p = directions.position;
         results.querySelectorAll('[data-school-card]').forEach((a) => {
+            // 10-12-2026 (round 6): a CRCC opens it; their GPS becomes its location when they start (SchoolLocationCapture)
+            if (!a.dataset.lat && cfg.capture) { gateCard(a, 'ok', '<i class="bi bi-geo-alt"></i> No location yet · saved when you start'); return; }
             if (!a.dataset.lat) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> Lat/Long Not Available'); return; } // locked too (user decision)
             if (!p) { gateCard(a, 'locked', '<i class="bi bi-lock"></i> Turn on location to open'); return; }
             const d = haversineKm(p, [Number(a.dataset.lat), Number(a.dataset.lng)]);

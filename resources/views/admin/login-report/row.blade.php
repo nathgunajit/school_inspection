@@ -22,7 +22,7 @@
     <td>
         @if ($l->status === 'success')
             <span class="badge-soft badge-soft-{{ $stTone }} text-nowrap">{{ $stLabel }}</span>
-            <div class="text-xs text-secondary mt-1">{{ $l->logout_at ? 'out '.$l->logout_at->format('h:i A') : ($l->last_seen_at ? 'seen '.$l->last_seen_at->format('h:i A') : '') }}</div>
+            <div class="text-xs text-secondary mt-1">{{ $l->logout_at ? 'out '.$l->logout_at->format('h:i A') : ($l->last_seen_at ? 'seen '.$l->last_seen_at->format('h:i A') : '') }}@if ($l->logout_reason === 'idle') <span class="badge-soft badge-soft-warning" title="Signed out automatically after the idle minutes (Session & Office Hours)">no activity</span>@endif</div>
         @else
             —
         @endif

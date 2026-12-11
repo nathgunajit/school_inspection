@@ -36,7 +36,7 @@ class DashboardSchoolCountTest extends TestCase
         $this->assertGreaterThan($c['schools'], $a['schools']);
 
         $this->actingAs($this->officer(UserLevel::Cluster, $cluster))->get(route('dashboard'))
-            ->assertSee('Total schools in your cluster');
+            ->assertSee('<span class="kpi-label">Schools</span>', false); // 10-12-2026 (round 6): short tile labels
     }
 
     public function test_inspected_this_month_counts_submitted_schools_only(): void

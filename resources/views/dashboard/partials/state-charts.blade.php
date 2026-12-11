@@ -24,7 +24,9 @@
     $share = fn ($v, $all) => $all ? round($v * 100 / $all).'%' : '0%';
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     // 05-12-2026 (user request "section titles clean, elegant and attractive"): a badge (icon + number), the title in sentence case, the hint under it
-    $section = fn ($n, $icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-badge"><i class="bi '.$icon.'"></i><b>'.sprintf('%02d', $n).'</b></span><div class="dash-section-text"><h2>'.e($title).'</h2><p class="dash-section-hint">'.e($hint).'</p></div></header>';
+    // 10-12-2026 (user request "dashboard headings more clear, only text, remove unnecessary text"): the title with a small
+    // icon; the 01 / 02 number and the hint line are gone ($n / $hint kept so the calls stay unchanged)
+    $section = fn ($n, $icon, $title, $hint) => '<header class="dash-section-title"><span class="dash-section-ic"><i class="bi '.$icon.'"></i></span><h2>'.e($title).'</h2></header>';
 @endphp
 <div class="dash-admin dash-state" data-admin-charts>
 
@@ -36,7 +38,7 @@
                 <section class="card chart-card h-100" data-chart="dash-status">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-pie-chart"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">School inspection status</h3><p class="chart-sub">{{ number_format($st['schools']) }} schools · {{ $p['when'] }}</p></div>
+                        <div class="min-w-0"><h3 class="chart-title">School inspection status</h3></div>
                     </header>
                     @if ($st['schools'])
                         @php $stParts = [['label' => 'Inspected', 'value' => $st['inspected'], 'class' => 'cv-done', 'key' => 'inspected'], ['label' => 'In progress', 'value' => $st['in_progress'], 'class' => 'cv-progress', 'key' => 'in_progress'], ['label' => 'Not inspected', 'value' => $st['not_inspected'], 'class' => 'cv-left', 'key' => 'not_inspected']]; @endphp
@@ -70,7 +72,7 @@
                         <section class="card chart-card" data-chart="dash-bands">
                             <header class="chart-head">
                                 <span class="chart-head-icon"><i class="bi bi-award"></i></span>
-                                <div class="min-w-0"><h3 class="chart-title">Rating bands</h3><p class="chart-sub">{{ number_format($ch['bands']['rated']) }} rated inspection(s) · {{ $p['when'] }}</p></div>
+                                <div class="min-w-0"><h3 class="chart-title">Rating bands</h3></div>
                             </header>
                             @if ($ch['bands']['rated'])
                                 <div class="chart-pie-stack">
@@ -95,7 +97,7 @@
                 <section class="card chart-card h-100" data-chart="dash-days">
                     <header class="chart-head">
                         <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
-                        <div class="min-w-0"><h3 class="chart-title">{{ $act['title'] }}</h3><p class="chart-sub">{{ $act['hint'] }} · tap a column for the figure</p></div>
+                        <div class="min-w-0"><h3 class="chart-title">{{ $act['title'] }}</h3></div>
                         <div class="dash-chart-total"><b>{{ number_format($act['total']) }}</b><span>{{ $p['when'] }}</span></div>
                     </header>
                     @if ($act['total'])

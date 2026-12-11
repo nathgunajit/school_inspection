@@ -192,7 +192,7 @@
                             <td><span class="rating-pill rating-{{ $r['color'] }}">{{ $fmt($r['score']) }}% · {{ $r['band'] }}</span></td>
                             <td class="text-sm">@if ($r['previous'])<span class="rating-pill rating-{{ $r['previous']['color'] }}">{{ $fmt($r['previous']['score']) }}%</span><div class="text-xs text-secondary">{{ \Illuminate\Support\Carbon::parse($r['previous']['date'])->format('d M Y') }}</div>@else<span class="text-secondary text-xs">First rating</span>@endif</td>
                             <td class="text-end text-nowrap">@if ($r['change'] !== null)<span class="{{ $r['change'] > 0 ? 'text-success' : ($r['change'] < 0 ? 'text-danger' : 'text-secondary') }} fw-semibold"><i class="bi {{ $r['change'] > 0 ? 'bi-arrow-up' : ($r['change'] < 0 ? 'bi-arrow-down' : 'bi-dash') }}"></i>{{ $fmt(abs($r['change'])) }} pts</span>@else — @endif</td>
-                            <td class="text-end"><a href="{{ route('inspections.show', $r['inspection']) }}" class="btn btn-sm btn-soft-primary">Report</a></td>
+                            <td class="text-end"><a href="{{ route('inspections.show', $r['inspection']) }}" class="btn btn-sm btn-soft-primary"><i class="bi bi-file-earmark-text"></i>Report</a></td>
                         </tr>
                     @endforeach
                     </tbody>

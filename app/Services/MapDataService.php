@@ -46,11 +46,12 @@ class MapDataService
         if (! $wide && ! $jur) {
             return ['districts' => [], 'blocks' => [], 'clusters' => []];
         }
-        $d = $wide ? null : $jur->district_id;
-        $b = $wide || $user->level->value === 'district' ? null : $jur->block_id;
-        $c = $wide || in_array($user->level->value, ['district', 'block'], true) ? null : $jur->cluster_id;
+        // 10-12-2026 (round 6): a VSK user covers one or more districts (vsk_districts)
+        $d = $wide ? null : ($user->level->isVsk() ? $user->vskDistrictIds() : [$jur->district_id]);
+        $b = $wide || in_array($user->level->value, ['district', 'vsk'], true) ? null : $jur->block_id;
+        $c = $wide || in_array($user->level->value, ['district', 'block', 'vsk'], true) ? null : $jur->cluster_id;
 
-        $districts = District::query()->where('is_active', true)->when($d, fn ($q) => $q->whereKey($d))
+        $districts = District::query()->where('is_active', true)->when($d !== null, fn ($q) => $q->whereKey($d))
             ->orderBy('name')->get(['id', 'code', 'name', 'boundary_name']);
         $blocks = Block::query()->where('is_active', true)->whereIn('district_id', $districts->pluck('id'))
             ->when($b, fn ($q) => $q->whereKey($b))->orderBy('name')->get(['id', 'code', 'name', 'district_id']);
@@ -98,6 +99,9 @@ class MapDataService
         $chain = $this->chain($type, $id);
         if (! $chain) {
             return false;
+        }
+        if ($user->level->isVsk()) { // 10-12-2026 (round 6): any of the VSK user's districts
+            return $chain['district_id'] !== null && in_array((int) $chain['district_id'], array_map('intval', $user->vskDistrictIds()), true);
         }
         foreach (['district_id', 'block_id', 'cluster_id'] as $col) {
             if ($chain[$col] !== null && $jur->$col !== null && (int) $chain[$col] !== (int) $jur->$col) {

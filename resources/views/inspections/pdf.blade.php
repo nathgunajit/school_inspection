@@ -343,7 +343,7 @@
     {{-- 09-12-2026: VSK Inspection Verification (stored apart; the inspection is not changed): result, items Not correct, answers --}}
     @php
         $sec++;
-        $vdSections = \App\Verification\VerificationDefinition::sections($inspection);
+        $vdSections = $pdfVerifs->contains(fn ($pv) => $pv->hasLegacyChecks()) ? \App\Verification\VerificationDefinition::sections($inspection) : [];
         $vdItems = collect($vdSections)->flatMap(fn ($s) => collect($s['items']));
         $vdTlm = \App\Verification\VerificationDefinition::tlmOptions($inspection);
     @endphp
@@ -351,9 +351,21 @@
         @php $px = $pv->extraAnswers(); $pbad = $pv->items->where('status', 'incorrect')->values(); @endphp
         <div class="keep">
         <table class="h"><tr><td class="n">{{ $sec }}</td><td class="t">VSK Verification · {{ $pv->resultLabel() }}</td><td class="c">{{ $pv->author?->name }} (VSK) · {{ $pv->submitted_at?->format('d-m-Y') }}</td></tr></table><div class="h-rule"></div>
-        <table class="dt"><tr><td style="width:30%">Items</td><td>{{ $pv->correct_count }} correct · {{ $pv->incorrect_count }} not correct · {{ $pv->unchecked_count }} not checked</td></tr>
-            @if ($pv->overall_remark)<tr><td>Overall remark</td><td>{{ $pv->overall_remark }}</td></tr>@endif
+        @php $pRows = $pv->monitorRows(); @endphp
+        <table class="dt">
+            @if ($pRows)<tr><td style="width:30%">Classes monitored</td><td>{{ count($pRows) }}</td></tr>@endif
+            @if ($pv->hasLegacyChecks())<tr><td style="width:30%">Items</td><td>{{ $pv->correct_count }} correct · {{ $pv->incorrect_count }} not correct · {{ $pv->unchecked_count }} not checked</td></tr>@endif
+            @if ($pv->overall_remark)<tr><td style="width:30%">Overall remark</td><td>{{ $pv->overall_remark }}</td></tr>@endif
         </table>
+        @if ($pRows)
+            {{-- 10-12-2026: class monitoring (the VSK's rows) --}}
+            <table class="dt"><thead><tr><th class="sl">Sl.</th><th style="width:20%">Class · Subject</th><th style="width:22%">Lesson</th><th style="width:12%">Academic Calendar</th><th style="width:20%">TLM</th><th>Recommendation</th></tr></thead>
+                @foreach (array_values($pRows) as $ri => $r)
+                    <tr><td class="sl">{{ $ri + 1 }}</td><td>{{ \App\Verification\VerificationDefinition::rowTitle($r) }}</td><td>{{ $r['lesson'] ?: '—' }}</td>
+                        <td>{{ \App\Verification\VerificationDefinition::CALENDAR[$r['calendar'] ?? ''] ?? '—' }}</td><td>{{ \App\Verification\VerificationDefinition::rowTlm($r, $vdTlm) }}</td><td>{{ $r['recommend'] }}</td></tr>
+                @endforeach
+            </table>
+        @endif
         @if ($pbad->isNotEmpty())
             <table class="dt"><thead><tr><th class="sl">Sl.</th><th style="width:32%">Item not correct</th><th style="width:22%">Filed</th><th style="width:16%">Correct value</th><th>Remark</th></tr></thead>
                 @foreach ($pbad as $bi => $it)
@@ -361,6 +373,19 @@
                 @endforeach
             </table>
         @endif
+        @php $pca = $pv->classAnswers(); $pcl = \App\Verification\VerificationDefinition::classrooms($inspection); @endphp
+        @if ($pcl && $pca)
+            {{-- 09-12-2026: classroom monitoring --}}
+            <table class="dt"><thead><tr><th class="sl">Sl.</th><th style="width:28%">Class</th><th style="width:16%">VSK rating</th><th style="width:28%">TLM seen</th><th>Remark / recommendation</th></tr></thead>
+                @foreach ($pcl as $uid => $cl)
+                    @php $a = $pca[$uid] ?? ['rating' => null, 'remark' => null, 'tlm' => null];
+                        $seenNames = collect($cl['lists'])->flatMap(fn ($l) => collect($l['items'])->only($a['tlm'] ?? [])->map(fn ($n) => $l['short'].': '.$n))->implode(', '); @endphp
+                    <tr><td class="sl">{{ $loop->iteration }}</td><td>{{ $cl['label'] }}@if ($cl['teacher']) · {{ $cl['teacher'] }}@endif</td>
+                        <td>{{ \App\Verification\VerificationDefinition::CLASS_RATINGS[$a['rating']] ?? '—' }}</td><td>{{ $seenNames ?: '—' }}</td><td>{{ $a['remark'] }}</td></tr>
+                @endforeach
+            </table>
+        @endif
+        @if ($px)
         <table class="dt"><thead><tr><th style="width:55%">Verification question</th><th>Answer</th></tr></thead>
             @foreach (\App\Verification\VerificationDefinition::extra() as $code => $q)
                 @continue(! \App\Verification\VerificationDefinition::shown($q, $px))
@@ -368,14 +393,18 @@
                     $val = $px[$code] ?? null;
                     $txt = match ($q['type']) {
                         'radio' => $q['options'][$val] ?? null,
-                        'multi' => collect((array) $val)->map(fn ($id) => $vdTlm[$id] ?? null)->filter()->implode(', '),
+                        // 11-12-2026 (round 13): a multi with its own options (VER_16 / VER_17 / VER_35), else the TLM Master
+                        'multi' => collect((array) $val)->map(fn ($id) => ($q['options'] ?? $vdTlm)[$id] ?? null)->filter()->implode(', '),
                         'date' => $val ? \Illuminate\Support\Carbon::parse($val)->format('d-m-Y') : null,
                         default => $val,
                     };
                 @endphp
+                {{-- 11-12-2026 (round 13): optional questions left empty are not printed --}}
+                @continue(blank($txt) && empty($q['required']))
                 <tr><td>{{ $q['label'] }}</td><td>{{ filled($txt) ? $txt : '—' }}</td></tr>
             @endforeach
         </table>
+        @endif
         </div>
     @endforeach
 @endif

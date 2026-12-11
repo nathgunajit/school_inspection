@@ -8,7 +8,7 @@
 <section class="card chart-card h-100" data-chart="dash-school-counts">
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-bar-chart"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">How often schools were inspected</h3><p class="chart-sub">among the {{ number_format($sc['inspected']) }} schools inspected {{ $ch['period']['when'] }}</p></div>
+        <div class="min-w-0"><h3 class="chart-title">How often schools were inspected</h3></div>
     </header>
     @if ($sc['inspected'])
         <x-chart.columns :points="collect($sc['by_count'])->map(fn ($n, $k) => ['label' => $countLabels[$k], 'value' => $n,

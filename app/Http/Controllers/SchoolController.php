@@ -57,6 +57,7 @@ class SchoolController extends Controller
             'center' => config('inspection.map.center'), 'zoom' => config('inspection.map.zoom'),
             'nearby' => route('schools.nearby'),
             'gate' => \App\Support\StartRadius::enabled(), // 01-12-2026: Open only inside the verification radius
+            'capture' => $request->user()->level === \App\Enums\UserLevel::Cluster, // 10-12-2026 (round 6): a CRCC may open a school without a location (captured at start)
             'routing' => config('inspection.map.routing'),
             'areaPins' => route('schools.area-pins'), // 04-12-2026: every school of the area + counts
             'pin' => route('schools.pin'),
@@ -514,8 +515,11 @@ class SchoolController extends Controller
         $net = app(\App\Services\ConnectivitySurvey::class)->forSchools($request->user(), [$school->id])[$school->id] ?? null;
 
         // 01-12-2026: Start inspection is greyed out outside the verification radius (the server checks again, StartRadius)
+        // 10-12-2026 (round 6): a No Internet school needs no location; a CRCC at a school without one saves their GPS as it
         $startGate = \App\Support\StartRadius::enabled() && ! in_array($school->id, \App\Support\StartRadius::todaySchoolIds($request->user()), true)
-            ? ['lat' => $school->latitude !== null ? (float) $school->latitude : null, 'lng' => $school->longitude !== null ? (float) $school->longitude : null,
+            && ! \App\Support\StartRadius::noInternet($school)
+            ? ['capture' => ! $school->hasCoordinates() && $request->user()->level === \App\Enums\UserLevel::Cluster, 'maxAcc' => \App\Support\StartRadius::CAPTURE_MAX_ACCURACY,
+                'lat' => $school->latitude !== null ? (float) $school->latitude : null, 'lng' => $school->longitude !== null ? (float) $school->longitude : null,
                 'radius' => \App\Support\StartRadius::radiusFor($school->district_id)]
             : null;
 

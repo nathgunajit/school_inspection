@@ -13,6 +13,7 @@ class DailySchoolList extends Model
     public const REASONS = [
         'not_inspected' => 'Not inspected yet', 'low_rating' => 'Low rating', 'issue' => 'Open issues', 'less_visited' => 'Not visited for long',
         'random' => 'Random pick', 'carried' => 'Pending from earlier', 'carried_skipped' => 'Skipped earlier', 'manual' => 'Assigned',
+        'repeat' => 'Next round', // 10-12-2026: added when every school of the day was inspected
     ];
 
     protected $fillable = ['officer_id', 'list_date', 'school_id', 'position', 'reason', 'source', 'status', 'carried_from', 'carried_to', 'skip_reason', 'inspection_id', 'assigned_by'];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\UserLevel;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -22,6 +23,14 @@ class LoginController extends Controller
 {
     /** Demo accounts shown on the login page for each level. */
     public const DEMO_PER_LEVEL = 3;
+
+    /** 10-12-2026 (user request): one VSK demo account on the login page. */
+    public const DEMO_PER_LEVEL_VSK = 1;
+
+    /** 09-12-2026: the demo list is cached (forgotten whenever a user is saved or deleted). */
+    public const DEMO_CACHE_KEY = 'login:demo-users';
+
+    public const DEMO_CACHE_SECONDS = 300;
 
     public function __construct(private LoginMonitorService $monitor) {}
 
@@ -63,14 +72,21 @@ class LoginController extends Controller
             return collect();
         }
 
-        return User::with('designation')
+        // 09-12-2026 (slow login): plain rows cached for DEMO_CACHE_SECONDS; any user save / delete forgets them (User::booted)
+        $rows = \Illuminate\Support\Facades\Cache::remember(self::DEMO_CACHE_KEY, self::DEMO_CACHE_SECONDS, fn () => User::with('designation')
             ->where('mobile', 'like', '90000000%')
             ->where('status', UserStatus::Active)
             ->orderBy('mobile')
             ->get(['id', 'name', 'mobile', 'level', 'designation_id', 'designation_other'])
             ->groupBy(fn ($u) => $u->level->label())
             // District Programmer / Block MIS first, so the special roles stay on the short list
-            ->map(fn ($users) => $users->sortBy(fn ($u) => [$u->isUserManager() ? 0 : 1, $u->mobile])->take(self::DEMO_PER_LEVEL)->values());
+            ->map(fn ($users) => $users->sortBy(fn ($u) => [$u->isUserManager() ? 0 : 1, $u->mobile])
+                ->take($users->first()->level === UserLevel::Vsk ? self::DEMO_PER_LEVEL_VSK : self::DEMO_PER_LEVEL)
+                // VSK users have no designation: show the type ("VSK") instead
+                ->map(fn ($u) => ['name' => $u->name, 'mobile' => $u->mobile, 'designation_label' => $u->designation_label ?? $u->level->shortLabel()])->values()->all())
+            ->all());
+
+        return collect($rows)->map(fn ($users) => collect($users)->map(fn ($u) => (object) $u));
     }
 
     public function login(Request $request)
@@ -143,6 +159,14 @@ class LoginController extends Controller
         AuditLogger::log('login', $user, [], $user);
         $this->monitor->success($request, $user);
 
+        // 10-12-2026 (user request "at login allow the location, then open the application"): a CRCC in office hours
+        if (\App\Http\Controllers\LocationPromptController::wanted($user)) {
+            $request->session()->forget('ask_location');
+            $request->session()->put(\App\Http\Controllers\LocationPromptController::SESSION_KEY, $this->safeIntended($request));
+
+            return redirect()->route('location.prompt');
+        }
+
         return redirect()->to($this->safeIntended($request));
     }
 
@@ -184,7 +208,15 @@ class LoginController extends Controller
 
     public function logout(Request $request)
     {
-        $this->monitor->logout($request);
+        // 10-12-2026: the page signs out by itself after the idle minutes (app.js): recorded as "idle"
+        $idle = $request->boolean('idle');
+        if ($idle && $request->user()) {
+            AuditLogger::log('logout_idle', $request->user(), ['minutes' => \App\Models\SessionSetting::idleMinutes(), 'by' => 'page'], $request->user());
+        }
+        $this->monitor->logout($request, $idle ? 'idle' : 'manual');
+        if ($id = $request->user()?->id) {
+            \App\Models\UserPosition::query()->where('user_id', $id)->delete(); // 10-12-2026: the shared position goes at sign-out
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

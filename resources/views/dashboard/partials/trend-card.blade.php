@@ -12,7 +12,7 @@
 <section class="card chart-card h-100" data-chart="dash-trend">
     <header class="chart-head">
         <span class="chart-head-icon"><i class="bi bi-calendar-month"></i></span>
-        <div class="min-w-0"><h3 class="chart-title">{{ $title }}</h3><p class="chart-sub">@if ($range){{ $range }} · @endif schools inspected each month ÷ schools</p></div>
+        <div class="min-w-0"><h3 class="chart-title">{{ $title }}</h3></div>
         @if ($ch['period']['key'] === 'month' || ! empty($ch['admin_periods']))<div class="dash-chart-total"><b>{{ $pct($ch['coverage_total']['pct']) }}</b><span>{{ $ch['period']['when'] }}</span></div>@endif
     </header>
     <x-chart.columns class="is-green" :points="$ch['trend']" unit="coverage" :max="100" suffix="%" :every="1" height="10rem" :values="true" />

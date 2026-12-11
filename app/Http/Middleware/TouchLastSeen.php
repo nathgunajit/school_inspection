@@ -15,7 +15,10 @@ class TouchLastSeen
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        $this->monitor->touch($request);
+        // 10-12-2026: polls and position sharing are not activity (a tab left open no longer keeps the user online)
+        if (! IdleLogout::isBackground($request)) {
+            $this->monitor->touch($request);
+        }
 
         return $response;
     }

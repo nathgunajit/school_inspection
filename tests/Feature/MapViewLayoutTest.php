@@ -26,7 +26,7 @@ class MapViewLayoutTest extends TestCase
                 'id="mapLayersBtn"', 'data-map-layer="google"', 'data-map-layer="ghybrid"', 'data-map-layer="gsat"', 'data-map-layer="voyager"', 'id="fHeat"', 'id="fAssam"', 'id="fGRoads"'], false)
             ->assertSee('<select id="fBlock" class="form-select" data-level="block">', false) // 04-12-2026 (later): filled from config.areas, not disabled
             ->assertSee('"areas":{"districts":', false)
-            ->assertSee('"defaultLayer":"terrain"', false)->assertDontSee('data-map-layer="gterrain"', false)->assertDontSee('lyrs=p', false) // 05-12-2026 (user request): Terrain (OpenTopoMap) by default, no Google Terrain
+            ->assertSee('"defaultLayer":"gsimple"', false)->assertSee('data-map-layer="gsimple"', false) /* 11-12-2026: Google Simple by default */->assertDontSee('data-map-layer="gterrain"', false)->assertDontSee('lyrs=p', false) // 05-12-2026 (user request): Terrain (OpenTopoMap) by default, no Google Terrain
             ->assertSee('Hide filters')->assertSee('No internet schools only')->assertSee('LAC-wise')->assertSee('Heat map of schools');
     }
 

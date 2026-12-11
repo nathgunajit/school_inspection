@@ -24,13 +24,14 @@
             'cluster' => 'cluster', 'block' => 'block', 'district' => 'district', default => 'state',
         };
         $cards = [
-            ['Total schools in your '.$area, $stats['schools'], 'bi-building', 'primary',
+            ['Schools', // 10-12-2026 (round 6, user request "figures more clear, short text"): one-word tile labels
+                 $stats['schools'], 'bi-building', 'primary',
                 $user->can('conduct_inspections') ? route('schools.index') : null, $stats['schools_inspected_month'].' inspected this month'],
-            ['Inspected today', $stats['today'], 'bi-calendar-check', 'primary', $mineUrl()],
+            ['Today', $stats['today'], 'bi-calendar-check', 'primary', $mineUrl()],
             ['This month', $stats['month'], 'bi-bar-chart-line', 'success', $mineUrl()],
-            ['Drafts in progress', $stats['my_drafts'], 'bi-pencil-square', 'warning', $mineUrl(['status' => 'draft'])],
+            ['Drafts', $stats['my_drafts'], 'bi-pencil-square', 'warning', $mineUrl(['status' => 'draft'])],
             // 04-12-2026 (user request): no "Pending approvals" tile (it is in the notification bell)
-            ['Total submitted', $stats['total'], 'bi-clipboard2-check', 'info', $mineUrl()],
+            ['Submitted', $stats['total'], 'bi-clipboard2-check', 'info', $mineUrl()],
         ];
         // 03-12-2026 (later): the State Admin's tiles are state-wide (DashboardCharts); the officer tiles above count the
         // viewer's own inspections, which is always 0 for the State Admin. No "Drafts in progress" (the admin does not inspect).
@@ -47,19 +48,19 @@
             if ($pp) {
                 $range = ['from' => $pp['from']->toDateString(), 'to' => $pp['to']->toDateString()];
                 $cards = [
-                    ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $charts['coverage_args'])],
-                    ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $charts['coverage_args']), $fmtPct($k['pct']).' coverage '.$pp['when']],
+                    ['Schools', number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $charts['coverage_args']), 'in '.$where],
+                    ['Inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $charts['coverage_args']), $fmtPct($k['pct']).' coverage '.$pp['when']],
                     $pp['has_today']
-                        ? ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()] + $aa)]
+                        ? ['Today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()] + $aa)]
                         : ['Clusters inspected', number_format($k['clusters_inspected']), 'bi-diagram-3', 'info', route('reports.coverage', $charts['coverage_args'] + ['level' => 'cluster']), 'of '.number_format($k['clusters']).' clusters'],
-                    ['Inspections '.$pp['when'], number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $range + $aa)],
+                    ['Inspections', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $range + $aa), $pp['when']],
                 ];
             } else
             $cards = [
-                ['Schools in '.$where, number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $aa)],
-                ['Schools inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $aa), $fmtPct($k['pct']).' coverage this month'],
-                ['Inspected today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()] + $aa)],
-                ['Inspections this month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $aa)],
+                ['Schools', number_format($k['schools']), 'bi-building', 'primary', route('reports.coverage', $aa), 'in '.$where],
+                ['Inspected', number_format($k['inspected']), 'bi-patch-check', $k['band']['tone'] === 'secondary' ? 'info' : $k['band']['tone'], route('reports.coverage', $aa), $fmtPct($k['pct']).' coverage this month'],
+                ['Today', number_format($k['today']), 'bi-calendar-check', 'info', route('inspections.area', ['from' => today()->toDateString(), 'to' => today()->toDateString()] + $aa)],
+                ['This month', number_format($k['month']), 'bi-bar-chart-line', 'success', route('inspections.area', $aa)],
             ];
         }
         // 25-11-2026: quick links in the welcome banner, by permission
@@ -151,9 +152,14 @@
                     @php $tsRows = $tsAll; @endphp
                     <div class="dash-panel dash-panel-flex tone-success" id="today-schools">
                         <div class="dash-panel-head">
-                            <h3><i class="bi bi-signpost-2"></i>Today's schools @if ($todaySchools['state'] === 'list')· {{ $tsRows->where('status', 'visited')->count() }} of {{ $tsRows->count() }} visited @endif</h3>
+                            <h3><i class="bi bi-signpost-2"></i>Today's schools</h3>
+                            @if ($todaySchools['state'] === 'list')<span class="dash-count">{{ $tsRows->where('status', 'visited')->count() }} of {{ $tsRows->count() }} visited</span>@endif
                             <a href="{{ route('today.index') }}">Open <i class="bi bi-arrow-right"></i></a>
                         </div>
+                        {{-- 10-12-2026 (user request "CRCC: if every school is inspected, show schools again") --}}
+                        @if (! empty($todaySchools['repeated']))
+                            <div class="today-alldone mx-3 mt-2"><i class="bi bi-trophy"></i><span><b>All of today's schools are inspected.</b> The next schools were added.</span></div>
+                        @endif
                         @if (! empty($todaySchools['refreshed']))
                             <div class="text-xs text-secondary px-3 pt-2"><i class="bi bi-info-circle me-1"></i>List updated after a settings change.</div>
                         @endif
@@ -180,11 +186,47 @@
                     </div>
                 @endif
 
+                {{-- 10-12-2026 (user request "Cluster user: today's scheduled call list on the dashboard"): the CRCC's video
+                     calls of today with a VSK user, by time; Join while the call is open --}}
+                @if ($todayCalls !== null)
+                    <div class="dash-panel" id="today-calls">
+                        <div class="dash-panel-head">
+                            <h3><i class="bi bi-camera-video"></i>Today's video calls</h3>
+                            <span class="dash-count">{{ $todayCalls->count() }}</span>
+                            @can('video_calls')<a href="{{ route('vsk-calls.index') }}">Open <i class="bi bi-arrow-right"></i></a>@endcan
+                        </div>
+                        @forelse ($todayCalls as $c)
+                            @php
+                                $cSchool = $c->school ?? $c->inspection?->school;
+                                $cDone = $c->status === \App\Models\VskCall::COMPLETED;
+                                $cLive = ! $cDone && $c->isLive();
+                            @endphp
+                            <div class="dash-row dash-call {{ $cLive ? 'is-live' : '' }} {{ $cDone ? 'is-done' : '' }}">
+                                <span class="dash-row-icon {{ $cDone ? 'bg-success-subtle text-success' : ($cLive ? 'bg-danger-subtle text-danger' : 'bg-primary-subtle text-primary') }}"><i class="bi {{ $cDone ? 'bi-check2' : 'bi-camera-video' }}"></i></span>
+                                <span class="flex-grow-1 min-w-0">
+                                    <span class="d-block fw-semibold text-sm text-truncate text-body">{{ $cSchool?->name ?? 'General call' }}</span>
+                                    <span class="d-block text-xs text-secondary text-truncate">With {{ $c->vsk?->name }} (VSK) · <x-call-time :at="$c->scheduled_at" :open="! $cDone" /></span>
+                                </span>
+                                @if ($cDone)
+                                    <span class="badge-soft badge-soft-success text-nowrap">Completed</span>
+                                @elseif ($c->canJoinNow())
+                                    <a href="{{ route('vsk-calls.join', $c) }}" target="_blank" rel="noopener" class="btn btn-sm btn-success text-nowrap" data-no-loader><i class="bi bi-camera-video"></i>Join</a>
+                                @else
+                                    <span class="badge-soft badge-soft-primary text-nowrap">Scheduled</span>
+                                @endif
+                            </div>
+                        @empty
+                            <div class="dash-empty"><i class="bi bi-camera-video-off"></i>No video calls scheduled for today.</div>
+                        @endforelse
+                    </div>
+                @endif
+
                 {{-- Today's published plan (New Module 2) --}}
                 @if ($todayPlan)
                     <div class="dash-panel">
                         <div class="dash-panel-head">
-                            <h3><i class="bi bi-signpost-split"></i>Today's plan · {{ $todayPlan->items->where('status', 'inspected')->count() }} of {{ $todayPlan->items->count() }} done</h3>
+                            <h3><i class="bi bi-signpost-split"></i>Today's plan</h3>
+                            <span class="dash-count">{{ $todayPlan->items->where('status', 'inspected')->count() }} of {{ $todayPlan->items->count() }} done</span>
                             <a href="{{ route('schedules.show', $todayPlan) }}">Open plan <i class="bi bi-arrow-right"></i></a>
                         </div>
                         @include('schedules.partials.order', ['s' => $todayPlan, 'class' => 'text-xs px-3 pb-2 text-secondary'])

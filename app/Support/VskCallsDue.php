@@ -27,11 +27,13 @@ class VskCallsDue
         return RequestMemo::remember('vsk-calls-due.'.$user->id, function () use ($user) {
             $version = (int) Cache::get(self::VERSION_KEY, 0);
             // a few minutes extra, so a call that leaves the window while cached is dropped by the filter below
-            $cached = Cache::remember('vsk-calls-due.'.$user->id.'.v'.$version, self::CACHE_SECONDS, fn () => VskCall::query()
+            // 10-12-2026: key "s2" (the call's own school is loaded too: a call without an inspection)
+            $cached = Cache::remember('vsk-calls-due.'.$user->id.'.s2.v'.$version, self::CACHE_SECONDS, fn () => VskCall::query()
                 ->where('status', VskCall::SCHEDULED)
                 ->where(fn ($q) => $q->where('vsk_user_id', $user->id)->orWhere('crcc_user_id', $user->id))
                 ->whereBetween('scheduled_at', [now()->subMinutes(VskCall::OVERDUE_MINUTES + 5), now()->endOfDay()])
-                ->with(['vsk:id,name,level', 'crcc:id,name,level'])->orderBy('scheduled_at')->get()->all());
+                ->with(['vsk:id,name,level,mobile', 'crcc:id,name,level,mobile', // 09-12-2026: the school on the Desk's call rows
+                    'inspection:id,school_id,inspection_date', 'inspection.school:id,name,udise_code', 'school:id,name,udise_code'])->orderBy('scheduled_at')->get()->all());
 
             $from = now()->subMinutes(VskCall::OVERDUE_MINUTES);
             $calls = collect($cached)->filter(fn (VskCall $c) => $c->scheduled_at->gte($from) && $c->scheduled_at->isToday())

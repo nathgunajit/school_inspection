@@ -65,11 +65,15 @@ class InspectionController extends Controller
 
             // 01-12-2026: a new start only inside the school's verification radius (Today's Schools exempt); reopening
             // an own draft (above) is never limited
-            if ($far = \App\Support\StartRadius::check($user, $school, isset($loc['lat']) ? (float) $loc['lat'] : null, isset($loc['lng']) ? (float) $loc['lng'] : null)) {
+            $gps = [isset($loc['lat']) ? (float) $loc['lat'] : null, isset($loc['lng']) ? (float) $loc['lng'] : null, isset($loc['accuracy']) ? (float) $loc['accuracy'] : null];
+            if ($far = \App\Support\StartRadius::check($user, $school, ...$gps)) {
                 AuditLogger::log('inspection_start_blocked', $school, ['reason' => 'outside_radius', 'distance_m' => $far['distance_m'], 'radius_m' => $far['radius_m']]);
 
                 return redirect()->route('schools.show', $school)->with('warning', $far['message']);
             }
+
+            // 10-12-2026 (round 6): a CRCC at a school without a map location gives it one (their GPS, marked captured)
+            \App\Support\SchoolLocationCapture::capture($school, $user, ...$gps);
 
             // One inspection per officer, per school, per day (PRD 8.2): a cancelled draft of today is reopened
             $existing = Inspection::where('officer_id', $user->id)->where('school_id', $school->id)

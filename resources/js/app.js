@@ -20,8 +20,11 @@ import './notice-badge'; // 25-11-2026: live Notices & Orders unread counters
 import './alert-badge'; // V15 (26-11-2026): the alerts bell
 import './vsk-calls'; // 09-12-2026: incoming video call pop-up, live call lists
 import './holiday-day';
+import './setting-switch'; // 10-12-2026: settings switch state pills
+import './position-share'; // 10-12-2026: a CRCC's last position, for the VSK "near the school" call highlight
 import './dashboard-top'; // 03-12-2026: State Admin dashboard Top 10 cards change by AJAX
 import './location-prompt'; // 04-12-2026: ask for the location once after sign-in
+import './location-gate'; // 10-12-2026: CRCC sign-in in office hours: allow the location, then the app
 import './session-guard'; // 25-11-2026: one user per browser // 25-11-2026: calendar day popup (see / add / remove holidays)
 
 const bootstrap = { Alert, Button, Collapse, Dropdown, Modal, Offcanvas, Tab, Toast, Tooltip };
@@ -341,7 +344,11 @@ document.querySelectorAll('[data-enhance-selects] select.form-select').forEach(e
 
 /* ---------- Idle sign-out warning (Modification V3: session ends after 20 minutes) ----------
  * The server session is refreshed by every request (page load, auto-save, AJAX). The last activity
- * time is shared between tabs through localStorage, so working in one tab keeps the others alive. */
+ * time is shared between tabs through localStorage, so working in one tab keeps the others alive.
+ * 10-12-2026 (user request "no activity: auto logout, the database updated, all users"): the minutes come from Session &
+ * Office Hours; activity is also typing, tapping, clicking and scrolling (the server is told at most once a minute through
+ * the ping, so IdleLogout agrees); background polls do not count; at the end the page signs out for real (POST logout,
+ * idle=1: the sign-in record is closed as "idle") and opens the sign-in page. */
 (() => {
     const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content;
     const lifetimeMin = parseInt(meta('session-lifetime'), 10);
@@ -376,12 +383,32 @@ document.querySelectorAll('[data-enhance-selects] select.form-select').forEach(e
     };
 
     touch(); // this page load refreshed the session
-    axios.interceptors.response.use((r) => { touch(); return r; }, (e) => { if (e?.response && e.response.status < 500) touch(); return Promise.reject(e); });
+    let pinged = now();
+    axios.interceptors.response.use((r) => { touch(); pinged = now(); return r; }, (e) => { if (e?.response && e.response.status < 500) touch(); return Promise.reject(e); });
+    // real activity: keep this tab (and the others) alive; tell the server at most once a minute
+    let lastAct = 0;
+    const act = () => {
+        if (now() - lastAct < 5000) return;
+        lastAct = now();
+        touch();
+        if (now() - pinged > 60000) { pinged = now(); axios.get(pingUrl).catch(() => {}); }
+    };
+    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => window.addEventListener(ev, act, { passive: true, capture: true }));
+    window.addEventListener('scroll', act, { passive: true });
+    const signOut = () => {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const out = document.querySelector('meta[name="logout-url"]')?.content;
+        const go = () => { window.location.href = expiredUrl; };
+        if (!out) { go(); return; }
+        fetch(out, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': token, 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' }, body: 'idle=1' })
+            .catch(() => {}).finally(go);
+    };
+    let leaving = false;
     window.addEventListener('storage', (e) => { if (e.key === KEY) hide(); });
 
     setInterval(() => {
         const left = last() + LIFE - now();
-        if (left <= 0) { window.location.href = expiredUrl; return; }
+        if (left <= 0) { if (!leaving) { leaving = true; signOut(); } return; }
         if (left <= WARN_BEFORE) show(left); else hide();
     }, 1000);
 })();

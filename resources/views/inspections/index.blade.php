@@ -1,5 +1,5 @@
 @php $area = $mode === 'area'; $u = auth()->user(); @endphp
-<x-layouts.app :title="$area ? 'Inspections in My Area' : 'My Inspections'">
+<x-layouts.app :title="$area ? 'Inspections in My Area' : 'My Inspections'" icon="bi-clipboard-check">
     <x-slot:actions>
         @can('export_excel')
             <span id="flt-actions" class="d-contents" data-filter-region>
@@ -23,7 +23,7 @@
                 return $a->isSameDay($b) ? $a->format('d M Y') : $a->format('d M').' – '.$b->format('d M Y');
             };
         @endphp
-        <div id="flt-stats" class="stats-line mb-3" data-filter-region>
+        <div id="flt-stats" class="stats-line mb-3 {{ $u->level->isVsk() ? 'cols-5' : '' }}" data-filter-region>{{-- 10-12-2026 (round 6): no This week card for VSK --}}
             <div class="recent-card is-static tone-slate" data-stat="schools">
                 <span class="recent-icon"><i class="bi bi-building"></i></span>
                 <span class="recent-body"><span class="recent-label">Schools</span><b class="recent-count">{{ number_format($counts['schools']) }}</b><span class="recent-dates">in your area</span></span>
@@ -53,8 +53,8 @@
     <form method="GET" class="filter-bar filter-sm mb-3" id="flt-form" data-filter data-filter-region data-loader-text="Loading inspections…">
         @if ($area && $recent['all']['active'])<input type="hidden" name="all" value="1">@endif {{-- 03-12-2026: other filters keep All; a typed date wins --}}
         <div class="row g-2">
-            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">From</label><input type="date" name="from" value="{{ request('from', $area ? ($period[0] ?? '') : '') }}" class="form-control form-control-sm"></div>
-            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">To</label><input type="date" name="to" value="{{ request('to', $area ? ($period[1] ?? '') : '') }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">{{ $area ? 'Date from' : 'From' }}</label><input type="date" name="from" value="{{ request('from', $area ? ($period[0] ?? '') : '') }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">{{ $area ? 'Date to' : 'To' }}</label><input type="date" name="to" value="{{ request('to', $area ? ($period[1] ?? '') : '') }}" class="form-control form-control-sm"></div>
             @if ($districts->isNotEmpty())
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">District</label><select name="district_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>@foreach ($districts as $d)<option value="{{ $d->id }}" @selected(request('district_id') == $d->id)>{{ $d->label }}</option>@endforeach</select></div>
             @endif
@@ -100,7 +100,7 @@
                             @if (! $area && $i->isEditable())
                                 <a href="{{ route('inspections.step', [$i, 1]) }}" class="btn btn-sm btn-primary">Continue</a>
                             @elseif ($i->status->value !== 'cancelled')
-                                <a href="{{ route('inspections.show', $i) }}" class="btn btn-sm btn-soft-primary">View</a>
+                                <a href="{{ route('inspections.show', $i) }}" class="btn btn-sm btn-soft-primary"><i class="bi bi-file-earmark-text"></i>View</a>
                                 <a href="{{ route('inspections.pdf', $i) }}" download data-no-loader class="btn btn-sm btn-light btn-icon" aria-label="PDF"><i class="bi bi-file-earmark-pdf"></i></a>
                             @endif
                         </td>
