@@ -10,7 +10,7 @@
         <div class="col-12 col-md-4"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="UDISE code or school name" aria-label="Search" maxlength="100" data-school-suggest="{{ route('schools.suggest', ['all' => 1]) }}"></div>
         {{-- 15-12-2026 (round 42, user request "All filter should after apply button click"): nothing applies on change; the
              Block / Cluster lists refill on the page (data-cascade-child, app.js); Category is a multi-select (category_id[]),
-             plus the Map location and Inspected filters --}}
+             plus the Inspected filter (15-12-2026, round 43: Map location filter removed) --}}
         <div class="col-6 col-md-2">
             <select name="district_id" id="sm-d" class="form-select" aria-label="District" data-cascade-child="#sm-b" data-cascade-url="{{ route('locations', 'blocks') }}">@unless ($locked)<option value="">All districts</option>@endunless
                 @foreach ($districts as $d)<option value="{{ $d->id }}" @selected(request('district_id') == $d->id)>{{ $d->label }}</option>@endforeach</select>
@@ -33,10 +33,6 @@
         </div>
         <div class="col-6 col-md-2">
             <x-multi-select name="category_id" id="sm-cat" size="" :options="$categories" :selected="$categoryIds" all="Any category" many="categories" aria-label="Category" />
-        </div>
-        <div class="col-6 col-md-2">
-            <select name="location" class="form-select" aria-label="Map location"><option value="">Any map location</option>
-                @foreach (\App\Http\Controllers\Admin\SchoolMasterController::LOCATION as $v => $l)<option value="{{ $v }}" @selected(request('location') === $v)>{{ $l }}</option>@endforeach</select>
         </div>
         <div class="col-6 col-md-2">
             <select name="inspected" class="form-select" aria-label="Inspected"><option value="">Any inspection</option>

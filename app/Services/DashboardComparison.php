@@ -103,7 +103,12 @@ class DashboardComparison
         }
         unset($b);
 
-        $schools = $this->j->schools($viewer)->where('schools.status', 'active')->count();
+        // 15-12-2026 (round 43, user request "Dashboard: Total Cluster, Block and District on the right side"): the schools and
+        // the districts / blocks / clusters they sit in, of the viewer's area (active schools only), in one query
+        $tot = $this->j->schools($viewer)->where('schools.status', 'active')->toBase()
+            ->selectRaw('count(*) as schools, count(distinct schools.district_id) as districts, count(distinct schools.block_id) as blocks, count(distinct schools.cluster_id) as clusters')
+            ->first();
+        $schools = (int) ($tot->schools ?? 0);
         $current = end($buckets);
         $previous = count($buckets) > 1 ? $buckets[count($buckets) - 2] : null;
         $area = array_filter(['district_id' => $this->j->current($viewer)?->district_id, 'block_id' => $this->j->current($viewer)?->block_id,
@@ -116,6 +121,7 @@ class DashboardComparison
             'current' => $current,
             'previous' => $previous,
             'schools' => $schools,
+            'areas' => ['districts' => (int) ($tot->districts ?? 0), 'blocks' => (int) ($tot->blocks ?? 0), 'clusters' => (int) ($tot->clusters ?? 0)],
             'pct' => $schools ? round($current['inspected'] * 100 / $schools, 1) : null,
             'per100' => $current['inspected'] ? (int) round($current['calls'] * 100 / $current['inspected']) : null,
             'top10' => $this->top10($viewer, $current),

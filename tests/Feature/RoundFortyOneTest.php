@@ -16,7 +16,7 @@ class RoundFortyOneTest extends TestCase
     public function test_video_call_pdf_has_the_requested_columns_with_school_and_area(): void
     {
         $this->assertSame(['Sl', 'Date & time', 'CRCC', 'School name', 'Cluster', 'District', 'Block', 'Call status', 'Started', 'Ended',
-            'Duration (min)', 'Correct', 'Not correct', 'Satisfactory', 'Not checked'], VskCallReportController::PDF_HEADS);
+            'Duration (min)'], VskCallReportController::PDF_HEADS); // round 43: no Correct / Satisfactory columns
         $this->assertCount(count(VskCallReportController::PDF_HEADS), VskCallReportController::PDF_WIDTHS);
 
         $cluster = Cluster::with('block.district')->orderBy('id')->firstOrFail();

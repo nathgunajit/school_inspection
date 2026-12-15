@@ -295,7 +295,7 @@ class ReportController extends Controller
             [$from, $to] = $this->period($request);
             $period = 'Period: '.\Illuminate\Support\Carbon::parse($from)->format('d-m-Y').' to '.\Illuminate\Support\Carbon::parse($to)->format('d-m-Y');
         }
-        $status = $request->status ? (InspectionStatus::tryFrom((string) $request->status)?->label() ?? ucfirst((string) $request->status)) : null;
+        $status = $own && $request->status ? (InspectionStatus::tryFrom((string) $request->status)?->label() ?? ucfirst((string) $request->status)) : null;
 
         return array_values(array_filter([
             // 04-12-2026 (later): the officer is on the card at the top of the PDF (OfficerCard), so no "Downloaded by" chip
@@ -387,7 +387,7 @@ class ReportController extends Controller
             'week' => [$today->copy()->startOfWeek(), 'This week', $today->copy()->startOfWeek()->format('d M').' – '.$today->format('d M'), 'bi-calendar-week', 'accent'],
             'month' => [$today->copy()->startOfMonth(), 'This month', $today->format('F Y'), 'bi-calendar-month', 'success'],
         ];
-        $row = $this->filtered($base->clone(), $request, dates: false)->toBase()->reorder()
+        $row = $this->filtered($base->clone(), $request, own: $route !== 'inspections.area', dates: false)->toBase()->reorder()
             ->where('inspection_date', '<=', $today->toDateString())
             ->select([])->selectRaw('sum(case when inspection_date >= ? then 1 else 0 end) as today, sum(case when inspection_date >= ? then 1 else 0 end) as week, sum(case when inspection_date >= ? then 1 else 0 end) as month, count(*) as total',
                 [$ranges['today'][0]->toDateString(), $ranges['week'][0]->toDateString(), $ranges['month'][0]->toDateString()])
@@ -427,7 +427,8 @@ class ReportController extends Controller
             ->when($request->block_id, fn ($w, $v) => $w->where('inspections.block_id', $v))
             ->when($request->cluster_id, fn ($w, $v) => $w->where('inspections.cluster_id', $v))
             ->when($request->officer_id, fn ($w, $v) => $w->where('officer_id', $v))
-            ->when($request->status, fn ($w, $v) => $v === 'draft' ? $w->whereIn('status', ['draft', 'unlocked']) : $w->where('status', $v))
+            // 15-12-2026 (round 43, user request): no Status filter on Inspections in My Area: only My Inspections reads it
+            ->when($own ? $request->status : null, fn ($w, $v) => $v === 'draft' ? $w->whereIn('status', ['draft', 'unlocked']) : $w->where('status', $v))
             ->when($request->school, fn ($w, $v) => $w->whereHas('school', fn ($s) => \App\Support\SchoolSearch::apply($s, (string) $v)));
     }
 

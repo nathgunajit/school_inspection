@@ -4967,3 +4967,16 @@ User request: "Dashboard Only Comparison Inspected School and VSK User Video Cal
 - Apply-only: `data-autosubmit`, `data-clears`, `data-live-search` and `:apply="false"` removed from every view (only the Rating report Sort select keeps autosubmit); cascades on Users, Inspections, My Schools, VSK Clusters, the dashboard View bar (+ Apply button) and School Master; CRCC visits day and Today's Schools date got an Apply button, Today's Schools settings an Open button; VSK Clusters Custom dates shown / enabled by `data-reveal` (app.js); a school suggestion in a filter bar only fills the box (`school-suggest.js`).
 - Tests: new `RoundFortyTwoTest` (4) + `xlsxRows()` helper in `tests/TestCase.php`; updated MasterExportTest, ModificationV13Test, StateAdminAreaViewTest, VskRoundTwentyTwoTest, VskTest.
 - Result: `npm run build` done; RoundFortyTwoTest 4 passed; full suite 715 passed, 1 failed (the old `VskRoundTenTest` VER_16). Not checked in a browser yet. Not committed.
+
+## 15-12-2026 · Round 43: logos, dashboard header + area totals, report filters, PDF header, map "You" pin
+- Request: "Govt logo right and Samagra Shiksha logo left", "Dashboard: Total Cluster, Block and District on the right side", "Dashboard header top not aligned with Filter and Map View; attractive and elegant", "Video Call Verification Report PDF remove Correct, Not correct, Satisfactory, Not checked", "School Master filter remove Map Location", "Inspections in My Area remove Status filter", "All PDF report header more attractive with the project name", "Map View current location icon more attractive and easy to identify". Choices: totals as a strip on the right of the dashboard title bar; the View filter stays in the top bar.
+- Logos swapped in `pdf/partials/header`, `components/layouts/portal`, `errors/page`, `components/layouts/app` (top-bar brand).
+- PDF header redesigned with the project name (`pdf/partials/header`, `header-styles`; same 30 mm).
+- `DashboardComparison::compute()`: one query for schools + distinct districts / blocks / clusters (`areas`); `dashboard/partials/compare` strip; `app.scss` `.dash-cmp-lead` / `.dash-cmp-areas`.
+- Top bar: `.dash-areaview` rewritten to 40 px controls (was 48 px pill), inline from xxl, own row below; `.dash-topbtn` on Add user.
+- `VskCallReportController::PDF_HEADS` / `PDF_WIDTHS` / `pdfRows()`: 11 columns.
+- `SchoolMasterController` + `admin/schools/index`: `location` filter removed.
+- `inspections/index` + `ReportController::filtered()` / `recentCards()` / `filterLabels()`: Status only on My Inspections.
+- `map-common.js` + `app.scss` `.si-me-*`, `.si-locate a.is-on`: bigger pin above the school pins.
+- Tests: new `RoundFortyThreeTest` (6); updated `ProjectNameTest`, `RoundFortyOneTest`, `RoundFortyTwoTest`.
+- Result: `npm run build` done; targeted tests 55 passed. Not checked in a browser. Not committed.

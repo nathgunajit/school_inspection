@@ -2024,7 +2024,7 @@ body.map-full-open { overflow: hidden; }
 /* V6 Module 8: My location button, school map and the distance / route panel */
 .school-map { height: clamp(240px, 40vh, 380px); border-radius: 0; }
 .si-locate a { display: grid; place-items: center; width: 34px; height: 34px; font-size: 1.05rem; color: #334155; background: #fff; }
-.si-locate a.is-on { color: #1a73e8; }
+.si-locate a.is-on { color: #fff; background: #1a73e8; } // 15-12-2026 (round 43): filled blue while showing your location
 .si-locate a.is-busy i { animation: si-spin 1s linear infinite; display: inline-block; }
 @keyframes si-spin { to { transform: rotate(360deg); } }
 .si-dir { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed #e2e8f0;
@@ -3298,25 +3298,31 @@ $half-holiday: #0284c7;
 }
 // 01-12-2026: the officer (person badge), schools outside the verification radius, inside / outside notes, errors
 // 04-12-2026 (later, user request): "my location" pin (map-common.js mePinIcon): a blue teardrop holding the officer's photo,
-// a pulsing glow on the ground at the tip (the position, 40 px from the top: 17 px centre + 16·√2); 04-12-2026 (later): smaller, under the school pins, no taps and a "You" tag under it
-.si-me-wrap { background: none; border: 0; }
-.si-me-pin { position: relative; width: 40px; height: 56px; pointer-events: none; animation: si-me-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: 50% 40px; }
-.si-me-drop { position: absolute; left: 4px; top: 1px; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
-    background: linear-gradient(135deg, #42a5f5, #1a73e8 55%, #1565c0); border: 2px solid #fff;
-    box-shadow: 0 4px 10px rgba(21, 101, 192, .4), 0 1px 2px rgba(15, 23, 42, .3); z-index: 2; }
-.si-me-face { position: absolute; inset: 2px; border-radius: 50%; overflow: hidden; transform: rotate(45deg); background: #e3eefb;
-    display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .9);
+// a pulsing glow on the ground at the tip; no taps (pointer-events: none), so a school under it can still be tapped.
+// 15-12-2026 (round 43, user request "Map View current location icon more attractive, easy to see and identify"): a bigger
+// pin (52 × 72, tip 52 px from the top: 24 px centre + 20·√2) with a thick white edge and a blue halo, two pulsing rings on
+// the ground, a solid blue "You are here" tag; drawn above the school pins (zIndexOffset) but still passes taps through
+.si-me-wrap { background: none; border: 0; pointer-events: none !important; }
+.si-me-pin { position: relative; width: 52px; height: 72px; pointer-events: none; animation: si-me-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; transform-origin: 50% 52px;
+    filter: drop-shadow(0 6px 8px rgba(13, 71, 161, .35)); }
+.si-me-drop { position: absolute; left: 6px; top: 4px; width: 40px; height: 40px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: linear-gradient(135deg, #64b5f6, #1a73e8 50%, #0d47a1); border: 3px solid #fff;
+    box-shadow: 0 0 0 3px rgba(26, 115, 232, .28), 0 2px 4px rgba(15, 23, 42, .3); z-index: 2; }
+.si-me-face { position: absolute; inset: 3px; border-radius: 50%; overflow: hidden; transform: rotate(45deg); background: #e3eefb;
+    display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .95);
     img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    b { font-size: .65rem; font-weight: 800; color: #1565c0; letter-spacing: .02em; } }
-.si-me-glow { position: absolute; left: 50%; top: 40px; width: 22px; height: 9px; margin: -4.5px 0 0 -11px; border-radius: 50%; z-index: 1;
-    background: radial-gradient(ellipse at center, rgba(26, 115, 232, .55), rgba(26, 115, 232, 0) 70%);
-    &::after { content: ''; position: absolute; inset: -4px -7px; border-radius: 50%; border: 2px solid rgba(26, 115, 232, .5); animation: si-me-pulse 2s ease-out infinite; } }
-.si-me-tag { position: absolute; left: 50%; top: 45px; transform: translateX(-50%); padding: 0 .35rem; border-radius: 999px; background: #fff; color: #1565c0;
-    font-size: .55rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.35; white-space: nowrap;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, .25); z-index: 3; }
-@keyframes si-me-pulse { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+    b { font-size: .78rem; font-weight: 800; color: #0d47a1; letter-spacing: .02em; } }
+.si-me-glow { position: absolute; left: 50%; top: 52px; width: 28px; height: 11px; margin: -5.5px 0 0 -14px; border-radius: 50%; z-index: 1;
+    background: radial-gradient(ellipse at center, rgba(26, 115, 232, .7), rgba(26, 115, 232, 0) 70%);
+    &::before, &::after { content: ''; position: absolute; inset: -6px -10px; border-radius: 50%; border: 2.5px solid rgba(26, 115, 232, .6); animation: si-me-pulse 2s ease-out infinite; }
+    &::after { animation-delay: 1s; } }
+.si-me-tag { position: absolute; left: 50%; top: 57px; transform: translateX(-50%); padding: .05rem .5rem; border-radius: 999px;
+    background: linear-gradient(90deg, #1565c0, #1a73e8); color: #fff; border: 1.5px solid #fff;
+    font-size: .6rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; line-height: 1.4; white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(13, 71, 161, .45); z-index: 3; }
+@keyframes si-me-pulse { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
 @keyframes si-me-pop { from { transform: translateY(-14px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .si-me-glow::after { animation: none; opacity: .5; } .si-me-pin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .si-me-glow::before, .si-me-glow::after { animation: none; opacity: .5; } .si-me-pin { animation: none; } }
 .si-pin.is-outside { opacity: .6; filter: saturate(.7); }
 .near-legend .dot.is-outside { background: $st-pending; opacity: .45; }
 // 04-12-2026: KML boundary key; (later, user request) the same look as the line on the map: orange on a white casing with
@@ -3587,28 +3593,37 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
         em { font-style: normal; font-size: .64rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; padding-top: 1px; } } }
 
 // 05-12-2026 (user request): the State Admin's District / Block / Cluster picker (partials/area-view-bar).
-// 05-12-2026 (later, user request "VIEW filter on the header top"): it sits in the top bar beside Map view: a "View" chip
-// and compact selects (tinted while an area is in view, × back to the state); below xl the top bar grows a second row for
-// it. The "as the District Programmer / Block MIS sees it" line is a strip at the top of #dashMain (.dash-areaview-now).
-.dash-areaview { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: .4rem; min-width: 0; margin: 0; padding: 3px; border-radius: 12px;
-    background: #f1f5f9; border: 1px solid #e3e9f2;
-    .form-select { width: 11rem; min-width: 0; max-width: 100%; border-color: transparent; background-color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .06); }
-    &.is-on { background: rgba($primary, .08); border-color: rgba($primary, .25); .form-select { border-color: rgba($primary, .2); } } }
-.dash-areaview-label { display: inline-flex; align-items: center; gap: .35rem; padding: 0 .45rem 0 .35rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #475569;
-    white-space: nowrap; i { color: $primary; } }
-.dash-areaview-reset { flex: 0 0 auto; width: 40px; padding: 0; display: inline-grid; place-items: center; color: #64748b; &:hover { color: $danger; } }
+// 05-12-2026 (later, user request "VIEW filter on the header top"): it sits in the top bar beside Map view.
+// 15-12-2026 (round 43, user request "Dashboard header top not aligned with the filter and Map view; attractive and
+// elegant"): every control of the top bar is 40 px (the 3 px pill padding made the bar 48 px against 40 px buttons): a
+// "View" chip, white selects with a thin border, Apply, Map view and Add user on one line and one baseline. Inline only
+// from xxl (1400 px; at 1200–1399 px it ran under the bell); below that the bar takes its own full-width second row.
+// The "as the District Programmer / Block MIS sees it" line is a strip at the top of #dashMain (.dash-areaview-now).
+.dash-areaview { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: .4rem; min-width: 0; margin: 0; padding: 0;
+    .form-select { width: 10rem; min-width: 0; max-width: 100%; height: 40px; border: 1px solid #dbe3ee; border-radius: .65rem; background-color: #fff;
+        font-size: .8125rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+        &:disabled { background-color: #f8fafc; color: #94a3b8; } }
+    .btn { height: 40px; min-height: 40px; border-radius: .65rem; }
+    &.is-on { .form-select { border-color: rgba($primary, .35); background-color: rgba($primary, .04); }
+        .dash-areaview-label { color: $primary; background: rgba($primary, .1); border-color: rgba($primary, .25); } } }
+.dash-areaview-label { display: inline-flex; align-items: center; gap: .35rem; height: 40px; padding: 0 .7rem; border-radius: .65rem; font-size: .7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em; color: #475569; background: #f1f5f9; border: 1px solid #e3e9f2; white-space: nowrap; i { color: $primary; } }
+.dash-areaview-reset { flex: 0 0 auto; width: 40px; padding: 0; display: inline-grid; place-items: center; color: #64748b; border: 1px solid #dbe3ee; &:hover { color: $danger; } }
 .dash-areaview-now { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; margin: 0 0 .85rem; padding: .45rem .55rem .45rem .8rem; border-radius: 12px;
     background: linear-gradient(90deg, rgba($primary, .1), rgba($primary, .03)); border: 1px solid rgba($primary, .18); color: darken($primary, 8%); font-size: .82rem;
     b { font-weight: 700; }
     .dash-areaview-back { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 8px; background: #fff;
         font-weight: 600; font-size: .78rem; color: $primary; text-decoration: none; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); &:hover { background: $primary; color: #fff; } } }
-@include media-breakpoint-down(xl) {
-    .app-topbar:has(.dash-areaview) { height: auto; min-height: var(--si-topbar-h); flex-wrap: wrap; padding-top: .45rem; padding-bottom: .45rem;
+// the dashboard's top-bar buttons (Map view, Add user) share the 40 px height and radius of the View bar
+.app-topbar [data-map-view], .app-topbar .dash-topbtn { height: 40px; border-radius: .65rem; white-space: nowrap; }
+@include media-breakpoint-down(xxl) {
+    .app-topbar:has(.dash-areaview) { height: auto; min-height: var(--si-topbar-h); flex-wrap: wrap; row-gap: .5rem; padding-top: .5rem; padding-bottom: .5rem;
         .dash-areaview { order: 10; flex: 1 1 100%; .form-select { flex: 1 1 0; width: auto; } } }
 }
 @include media-breakpoint-down(sm) {
     .dash-areaview { flex-wrap: wrap; .dash-areaview-label { display: none; } .form-select { flex: 1 1 100%; } }
 }
+@include media-breakpoint-down(md) { .dash-areaview { .form-select, .btn, .dash-areaview-label { height: 44px; min-height: 44px; } } } // phones: 44 px touch targets
 
 // 05-12-2026 (user request "No Internet PDF upload after the signature with the officer matching checked, history"): the
 // NET_02 upload box: the officer's earlier signed declarations to compare, and the signature check tick before attaching
@@ -5253,6 +5268,20 @@ $tsl-states23: (live: (#d3f5df, #15803d), near: (#dbeafe, #1565c0), insp: (#ffed
 // ---------------------------------------------------------------------------------------------------------------------
 .dash-cmp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-bottom: 1rem; }
 .dash-cmp-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f2a52; }
+// 15-12-2026 (round 43): title + switch on the left, the area totals (Districts / Blocks / Clusters) on the right
+.dash-cmp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; min-width: 0;
+    @include media-breakpoint-down(md) { width: 100%; } }
+.dash-cmp-areas { display: flex; align-items: stretch; margin: 0 0 0 auto; padding: 0; list-style: none; background: #fff; border: 1px solid #e3e9f2;
+    border-radius: .85rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); overflow: hidden;
+    li { --a: #{$primary}; display: flex; align-items: center; gap: .55rem; padding: .4rem .9rem .4rem .5rem; min-width: 0;
+        & + li { border-left: 1px solid #edf1f6; }
+        &.is-b { --a: #1e9b4b; } &.is-c { --a: #f39223; } }
+    .dash-cmp-area-ic { flex: 0 0 auto; width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: .6rem; font-size: .95rem;
+        color: var(--a); background: color-mix(in srgb, var(--a) 12%, #fff); }
+    .dash-cmp-area-tx { display: flex; flex-direction: column; line-height: 1.1;
+        b { font-size: 1.05rem; font-weight: 800; color: #0f2a52; font-variant-numeric: tabular-nums; }
+        small { font-size: .68rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .05em; } }
+    @include media-breakpoint-down(md) { width: 100%; margin-left: 0; li { flex: 1 1 0; justify-content: center; padding-right: .5rem; } } }
 .dash-cmp-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: #eef2f7; gap: 2px;
     a, button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 1rem; border: 0; background: transparent; border-radius: 999px; font-size: .82rem; font-weight: 600;
         color: #475569; text-decoration: none; transition: background-color .15s ease, color .15s ease;
@@ -5330,4 +5359,4 @@ $visit-tones: (none: #94a3b8, one: #f39223, two: #1565c0, more: #1e9b4b);
 .dash-areaview-apply { flex: 0 0 auto; gap: .3rem; padding-left: .75rem; padding-right: .8rem; white-space: nowrap; }
 .dash-visits-day { display: flex; align-items: center; gap: .4rem; }
 .dash-visits-apply { flex: 0 0 auto; width: 40px; padding: 0; }
-@include media-breakpoint-down(xl) { .dash-areaview-apply span { display: none; } .dash-areaview-apply { width: 40px; padding: 0; } }
+@include media-breakpoint-down(sm) { .dash-areaview-apply span { display: none; } .dash-areaview-apply { width: 44px; padding: 0; } } // round 43: the text shows on its own row above phones

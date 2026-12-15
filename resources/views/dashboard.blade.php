@@ -10,7 +10,7 @@
                 <a href="{{ route('map.index') }}#mapCard" class="btn btn-primary d-none d-lg-inline-flex" data-map-view><i class="bi bi-map"></i><span>Map view</span></a>
             @endcan
             @can('state_admin'){{-- 09-12-2026: the State Admin adds a user of any type (VSK included) --}}
-                <a href="{{ route('admin.users.create') }}" class="btn btn-soft-primary"><i class="bi bi-person-plus"></i><span>Add user</span></a>
+                <a href="{{ route('admin.users.create') }}" class="btn btn-soft-primary dash-topbtn"><i class="bi bi-person-plus"></i><span>Add user</span></a>
             @endcan
         </x-slot:actions>
     @endif

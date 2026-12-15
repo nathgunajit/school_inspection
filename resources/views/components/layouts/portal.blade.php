@@ -20,11 +20,12 @@
     {{-- Official header strip --}}
     <header class="reg-topbar">
         <div class="container-xl d-flex align-items-center gap-3">
-            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" title="{{ config('app.name') }}" class="reg-logo-govt" decoding="async">
+            {{-- 15-12-2026 (round 43, user request): Samagra Shiksha logo on the left, Government of Assam on the right --}}
+            <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" title="{{ config('app.name') }}" class="reg-logo-ss" decoding="async">
             <div class="reg-topbar-title">
                 <div class="t0 d-none d-sm-block">Government of Assam · Samagra Shiksha Axom</div>
                 <div class="t1" title="{{ config('app.name') }}"><i class="bi bi-clipboard2-check"></i>{{ config('app.short_name') }} <span class="d-none d-sm-inline">Application</span></div>            </div>
-            <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" title="{{ config('app.name') }}" class="reg-logo-ss ms-auto" decoding="async">
+            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" title="{{ config('app.name') }}" class="reg-logo-govt ms-auto" decoding="async">
         </div>
     </header>
 

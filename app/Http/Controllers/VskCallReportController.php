@@ -52,14 +52,14 @@ class VskCallReportController extends Controller
      * wide as its longest heading word ("Started", "Duration", "Verification", "Satisfaction" ran into the next column and
      * "Satisfaction" past the page edge); the text columns gave up the room.
      */
-    public const PDF_WIDTHS = [3, 9, 8, 12, 8.5, 7.5, 8.5, 7, 5, 5, 5.5, 4.5, 5, 6.5, 5];
+    public const PDF_WIDTHS = [3, 11, 13, 17, 11, 10, 10, 8, 5.5, 5.5, 6]; // 15-12-2026 (round 43): 11 columns
 
     /**
      * 15-12-2026 (round 41, user request): the PDF has its own, shorter column list (the Excel keeps HEADS); School name
      * when the call has one (directly or through its inspection), the CRCC's Cluster / District / Block. PDF_WIDTHS follow it.
      */
     public const PDF_HEADS = ['Sl', 'Date & time', 'CRCC', 'School name', 'Cluster', 'District', 'Block', 'Call status', 'Started', 'Ended',
-        'Duration (min)', 'Correct', 'Not correct', 'Satisfactory', 'Not checked'];
+        'Duration (min)']; // 15-12-2026 (round 43, user request): no Correct / Not correct / Satisfactory / Not checked
 
     /** 10-12-2026: the period tabs (custom = the From / To dates). */
     public const PERIODS = ['today' => 'Daily', 'week' => 'Weekly', 'month' => 'Monthly', 'year' => 'Yearly', 'custom' => 'Custom'];
@@ -367,9 +367,6 @@ class VskCallReportController extends Controller
                     VskCall::STATUSES[$c->status] ?? $c->status,
                     $c->started_at?->format('H:i') ?? ($c->vsk_joined_at ?? $c->crcc_joined_at)?->format('H:i') ?? '', $c->ended_at?->format('H:i') ?? '',
                     $c->duration_seconds !== null ? round($c->duration_seconds / 60, 1) : '',
-                    $c->v_id ? (int) $c->v_correct : '', $c->v_id ? (int) $c->v_incorrect : '',
-                    VD::SATISFACTION[$c->v_satisfaction] ?? '',
-                    $c->v_id ? (int) $c->v_unchecked : '',
                 ];
             })->all();
     }

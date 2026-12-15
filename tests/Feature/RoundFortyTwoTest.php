@@ -62,7 +62,7 @@ class RoundFortyTwoTest extends TestCase
         unlink($path);
     }
 
-    public function test_school_master_has_multi_category_location_and_inspected_filters(): void
+    public function test_school_master_has_multi_category_and_inspected_filters(): void
     {
         $admin = $this->admin();
         $cluster = Cluster::orderBy('id')->firstOrFail();
@@ -82,20 +82,20 @@ class RoundFortyTwoTest extends TestCase
         $page = $this->get(route('admin.schools.index', ['category_id' => [$c1->id, $c2->id]]))->assertOk()
             ->assertSee($a->name)->assertSee($b->name)->assertDontSee($c->name)
             ->assertSee('name="category_id[]"', false)->assertSee('2 categories')->assertDontSee('data-autosubmit', false)
-            ->assertSee('data-cascade-child="#sm-b"', false)->assertSee('name="location"', false)->assertSee('name="inspected"', false);
+            ->assertSee('data-cascade-child="#sm-b"', false)->assertDontSee('name="location"', false)->assertSee('name="inspected"', false); // round 43: no Map location filter
         $this->assertStringNotContainsString('btn-filter visually-hidden', $page->getContent());
 
-        $this->get(route('admin.schools.index', ['category_id' => [$c1->id, $c2->id, $c3->id], 'location' => 'missing']))->assertOk()
-            ->assertSee($b->name)->assertDontSee($a->name)->assertDontSee($c->name);
-        $this->get(route('admin.schools.index', ['category_id' => [$c1->id, $c2->id, $c3->id], 'location' => 'has', 'inspected' => 'month']))->assertOk()
+        $this->get(route('admin.schools.index', ['category_id' => [$c1->id, $c2->id, $c3->id], 'location' => 'missing']))->assertOk() // round 43: ignored
+            ->assertSee($a->name)->assertSee($b->name)->assertSee($c->name);
+        $this->get(route('admin.schools.index', ['category_id' => [$c1->id, $c2->id, $c3->id], 'inspected' => 'month']))->assertOk()
             ->assertSee($a->name)->assertDontSee($b->name)->assertDontSee($c->name);
         $this->get(route('admin.schools.index', ['category_id' => [$c1->id, $c2->id, $c3->id], 'inspected' => 'never']))->assertOk()
             ->assertSee($b->name)->assertSee($c->name)->assertDontSee($a->name);
-        $this->get(route('admin.schools.index', ['location' => 'somewhere']))->assertSessionHasErrors('location');
+        $this->get(route('admin.schools.index', ['location' => 'somewhere']))->assertOk()->assertSessionHasNoErrors();
         $this->get(route('admin.schools.index', ['category_id' => ['abc']]))->assertSessionHasErrors('category_id.0');
 
         // the Excel keeps the filters (streamed) and the PDF names them
-        $rows = $this->xlsxRows($this->get(route('admin.schools.export', ['category_id' => [$c1->id, $c2->id], 'location' => 'missing']))->assertOk());
+        $rows = $this->xlsxRows($this->get(route('admin.schools.export', ['category_id' => [$c1->id, $c2->id], 'inspected' => 'never']))->assertOk());
         $this->assertCount(2, $rows); // heading + school B
         $this->assertSame($b->udise_code, $rows[1][0]);
         $captured = null;

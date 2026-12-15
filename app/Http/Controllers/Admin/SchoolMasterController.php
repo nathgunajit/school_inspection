@@ -21,11 +21,9 @@ class SchoolMasterController extends Controller
      * Modification V13 item 2: list filters (query string, numeric IDs), shared by the list and its Excel export.
      * 04-12-2026 (user request): the Type, PC, Area (Rural / Urban) and Management filters and columns removed.
      */
-    public const FILTERS = ['q', 'district_id', 'block_id', 'cluster_id', 'ac_id', 'category_id', 'status', 'location', 'inspected'];
+    public const FILTERS = ['q', 'district_id', 'block_id', 'cluster_id', 'ac_id', 'category_id', 'status', 'inspected']; // round 43: Map location filter removed
 
-    /** 15-12-2026 (round 42, user request "recommended filter also"): map location and inspection filters. */
-    public const LOCATION = ['has' => 'Has map location', 'missing' => 'No map location'];
-
+    /** 15-12-2026 (round 42, user request "recommended filter also"): the inspection filter (round 43: the map location one removed, user request). */
     public const INSPECTED = ['month' => 'Inspected this month', 'year' => 'Inspected this year', 'never' => 'Never inspected'];
 
     public function index(Request $request)
@@ -104,7 +102,6 @@ class SchoolMasterController extends Controller
             ($v = $id('ac_id')) ? 'AC: '.AssemblyConstituency::find($v)?->name : null,
             \App\Support\CategoryFilter::label(\App\Support\CategoryFilter::ids($request)), // 15-12-2026 (round 42): several
             ($v = $request->query('status')) ? 'Status: '.ucfirst((string) $v) : null,
-            self::LOCATION[$request->query('location')] ?? null,
             self::INSPECTED[$request->query('inspected')] ?? null,
         ]));
         AuditLogger::log('school_list_exported', null, ['format' => 'pdf', 'filters' => array_filter($request->only(self::FILTERS)), 'rows' => count($rows)]);
@@ -175,7 +172,6 @@ class SchoolMasterController extends Controller
     {
         // 15-12-2026 (round 42): the new filters must be known values (a session error otherwise)
         $request->validate([
-            'location' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(self::LOCATION))],
             'inspected' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(self::INSPECTED))],
             'status' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(School::STATUSES))],
         ]);
@@ -190,9 +186,6 @@ class SchoolMasterController extends Controller
             ->when($id('ac_id'), fn ($q, $v) => $q->where('ac_id', $v))
             ->when($categories, fn ($q, $v) => $q->whereIn('category_id', $v))
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
-            ->when($request->query('location'), fn ($q, $v) => $v === 'has'
-                ? $q->whereNotNull('latitude')->whereNotNull('longitude')
-                : $q->where(fn ($w) => $w->whereNull('latitude')->orWhereNull('longitude')))
             ->when($request->query('inspected'), function ($q, $v) use ($request) {
                 // submitted inspections the viewer may see (JurisdictionService, CLAUDE.md rule 1); this month / this year from today
                 $done = app(\App\Services\JurisdictionService::class)->reportInspections($request->user())

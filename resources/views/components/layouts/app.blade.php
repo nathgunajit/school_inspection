@@ -153,8 +153,9 @@
             <a href="{{ route('dashboard') }}" class="btn btn-light topbar-nav-btn" data-home-link aria-label="Home" title="Go to the home page (dashboard)"><i class="bi bi-house"></i><span class="d-none d-lg-inline">Home</span></a>
             {{-- 04-12-2026 (user request): the logos in the top bar of a page without the sidebar --}}
             <a href="{{ route('dashboard') }}" class="topbar-brand" data-topbar-brand title="{{ config('app.name') }}">
-                <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
+                {{-- 15-12-2026 (round 43): Samagra Shiksha left, Government of Assam right --}}
                 <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async">
+                <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" decoding="async">
                 <span class="topbar-brand-text d-none d-md-flex">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></span>
             </a>{{-- 04-12-2026 (later, user request): logos with the project name; the page title is for screen readers only --}}
         @else

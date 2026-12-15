@@ -26,7 +26,7 @@ class ProjectNameTest extends TestCase
             ->getContent();
 
         $this->assertMatchesRegularExpression('/<img[^>]*reg-logo-govt[^>]*>/', $html);
-        $this->assertStringContainsString('title="'.self::NAME.'" class="reg-logo-govt"', $html);
+        $this->assertStringContainsString('title="'.self::NAME.'" class="reg-logo-govt', $html);
         $this->assertStringContainsString('title="'.self::NAME.'" class="reg-logo-ss', $html);
     }
 

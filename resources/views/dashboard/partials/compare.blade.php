@@ -36,13 +36,24 @@
             <a href="{{ route('dashboard', $cp['view'] === 'month' ? [] : ['view' => $cp['view']]) }}" class="dash-areaview-back"><i class="bi bi-arrow-left"></i>Back to state</a></div>
     @endif
 
+    {{-- 15-12-2026 (round 43, user request "Total Cluster, Block and District on the right side"): title and period switch
+         on the left, the area totals (districts / blocks / clusters with active schools) on the right --}}
     <div class="dash-cmp-bar">
-        <h2 class="dash-cmp-title">Inspected schools &amp; video calls</h2>
-        <nav class="dash-cmp-switch" aria-label="Period">
-            @foreach (\App\Services\DashboardComparison::VIEWS as $vk => $vl)
-                <a href="{{ route('dashboard', ($vk === 'month' ? [] : ['view' => $vk]) + $vq + $dq) }}" class="{{ $cp['view'] === $vk ? 'active' : '' }}" @if ($cp['view'] === $vk) aria-current="page" @endif>{{ $vl }}</a>
-            @endforeach
-        </nav>
+        <div class="dash-cmp-lead">
+            <h2 class="dash-cmp-title">Inspected schools &amp; video calls</h2>
+            <nav class="dash-cmp-switch" aria-label="Period">
+                @foreach (\App\Services\DashboardComparison::VIEWS as $vk => $vl)
+                    <a href="{{ route('dashboard', ($vk === 'month' ? [] : ['view' => $vk]) + $vq + $dq) }}" class="{{ $cp['view'] === $vk ? 'active' : '' }}" @if ($cp['view'] === $vk) aria-current="page" @endif>{{ $vl }}</a>
+                @endforeach
+            </nav>
+        </div>
+        @isset($cp['areas'])
+            <ul class="dash-cmp-areas" aria-label="Areas in view" data-area-totals>
+                @foreach ([['districts', 'Districts', 'bi-bank2', 'is-d'], ['blocks', 'Blocks', 'bi-diagram-3', 'is-b'], ['clusters', 'Clusters', 'bi-grid-3x3-gap', 'is-c']] as [$ak, $al, $ai, $ac])
+                    <li class="{{ $ac }}"><span class="dash-cmp-area-ic"><i class="bi {{ $ai }}"></i></span><span class="dash-cmp-area-tx"><b>{{ number_format($cp['areas'][$ak]) }}</b><small>{{ $al }}</small></span></li>
+                @endforeach
+            </ul>
+        @endisset
     </div>
 
     <div class="row g-3 mb-3">

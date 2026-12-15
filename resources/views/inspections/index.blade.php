@@ -69,10 +69,12 @@
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Officer</label><select name="officer_id" class="form-select form-select-sm"><option value="">All</option>@foreach ($officers as $o)<option value="{{ $o->id }}" @selected(request('officer_id') == $o->id)>{{ $o->name }}</option>@endforeach</select></div>
             @endif
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">School</label><input name="school" value="{{ request('school') }}" class="form-control form-control-sm" placeholder="UDISE / name" data-school-suggest="{{ route('schools.suggest') }}"></div>
+            @unless ($area){{-- 15-12-2026 (round 43, user request): no Status filter on Inspections in My Area --}}
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Status</label>
                 <select name="status" class="form-select form-select-sm"><option value="">All</option>
-                    @foreach (($area ? ['submitted' => 'Submitted', 'unlocked' => 'Unlocked'] : ['draft' => 'Draft / Unlocked', 'submitted' => 'Submitted', 'cancelled' => 'Cancelled']) as $k => $l)
+                    @foreach (['draft' => 'Draft / Unlocked', 'submitted' => 'Submitted', 'cancelled' => 'Cancelled'] as $k => $l)
                         <option value="{{ $k }}" @selected(request('status') === $k)>{{ $l }}</option>@endforeach</select></div>
+            @endunless
             <div class="col-12 col-md-auto"><x-filter-buttons /></div>
         </div>
     </form>

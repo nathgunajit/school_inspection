@@ -23,8 +23,8 @@
 <body>
     <main class="box" role="main">
         <div class="logos">
-            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" title="{{ config('app.name') }}">
             <img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" title="{{ config('app.name') }}">
+            <img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="Government of Assam" title="{{ config('app.name') }}">
         </div>
         <span class="code">{{ $code }}</span>
         <h1>{{ $title }}</h1>

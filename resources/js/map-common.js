@@ -203,8 +203,8 @@ function mePinIcon() {
     const face = photo ? `<img src="${esc(photo)}" alt="" draggable="false">` : `<b>${esc(meMeta('si-user-initials') || '')}</b>`;
     return L.divIcon({
         className: 'si-me-wrap',
-        html: `<div class="si-me-pin"><span class="si-me-glow"></span><span class="si-me-drop"><span class="si-me-face">${face}</span></span><span class="si-me-tag">You</span></div>`,
-        iconSize: [40, 56], iconAnchor: [20, 40], // 04-12-2026 (later): smaller; tip = 17 + 16·√2
+        html: `<div class="si-me-pin"><span class="si-me-glow"></span><span class="si-me-drop"><span class="si-me-face">${face}</span></span><span class="si-me-tag">You are here</span></div>`,
+        iconSize: [52, 72], iconAnchor: [26, 52], // 15-12-2026 (round 43): bigger; tip = 24 + 20·√2
     });
 }
 
@@ -239,7 +239,7 @@ export function createDirections(map, cfg = {}) {
             // 04-12-2026 (later, user request): the pin sits UNDER the school pins and takes no tap (interactive: false,
             // pointer-events: none), so an officer standing at the school can still tap the school to inspect it
             dot = (cfg.meIcon !== 'dot'
-                ? L.marker(pos, { icon: mePinIcon(), zIndexOffset: -1000, keyboard: false, interactive: false })
+                ? L.marker(pos, { icon: mePinIcon(), zIndexOffset: 1000, keyboard: false, interactive: false }) // round 43: above the school pins (still no taps)
                 : L.circleMarker(pos, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).bindTooltip('You are here')).addTo(map);
             // a photo that fails to load (e.g. signed out in another tab) falls back to the initials
             dot.getElement?.()?.querySelector('img')?.addEventListener('error', (e) => { e.target.replaceWith(Object.assign(document.createElement('b'), { textContent: meMeta('si-user-initials') || '' })); }, { once: true });
