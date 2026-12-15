@@ -32,16 +32,20 @@
     11-12-2026 (round 12, user requests): the button is "New Video Call"; Active CRCCs and Today's Schools 10 a page; the
     Today's Schools table highlights the CRCC (status ring, bold name, At school / Online / Offline pill); each Active CRCC
     card lists the CRCC's Today's Schools (vsk.partials.crcc-today-list, 3 then "+n more"); Activity links "Call Report".
+    11-12-2026 (round 15, user requests "Dashboard look like a call centre page", "Active CRCC include Near Now tabs, all list
+    view", "all dashboard data auto populated without reloading the url", "phone call icon remove"): a dark call-centre
+    header with live counters (#vsk-kpis), Active CRCCs as a list (one row per CRCC) with the tabs All / Near now / Online /
+    Inspecting (the Near now panel is now that tab), the Call queue and Activity in the right rail; every panel is a live
+    region (data-calls-live, vsk-calls.js: on change + every 60 s); no Phone buttons.
+    14-12-2026 (round 21, user requests "Desk clear and elegant, not hassle the background", "Today's Schools background
+    identifies the active, inspected, near-by school"): a white header with light KPI tiles, plain white panels; Today's
+    Schools colours only Live at school / At school / Inspecting (other rows white); no colour key on Active CRCCs.
 --}}
 @php
     $me = auth()->user();
-    $todayCalls = \App\Support\VskCallsDue::for($me)['calls'];
     $crccById = $crccs->keyBy('id');
-    $onlineCrccs = $crccs->filter(fn ($u) => isset($online[$u->id]))->sortBy(fn ($u) => [isset($near[$u->id]) ? 0 : 1, $u->name])->values();
-    $nearNow = $crccs->filter(fn ($u) => isset($near[$u->id]) && isset($online[$u->id]))->sortBy(fn ($u) => $near[$u->id]['m'])->values();
-    // the video call popup's CRCC list: online first (marked ●), then by cluster
-    $choices = $crccs->sortBy(fn ($u) => [isset($online[$u->id]) ? 0 : 1, (string) $clusterById->get($u->cluster_id)?->name])
-        ->map(fn ($u) => [(isset($online[$u->id]) ? '● ' : '').$u->name.' · '.($clusterById->get($u->cluster_id)?->label ?? 'Cluster'), $u])->values();
+    // the video call popup's CRCC list: online first (marked ●), then by cluster (App\Support\VskCrccs, 11-12-2026)
+    $choices = \App\Support\VskCrccs::choices($crccs, $clusterById, $online);
     $satTone = ['satisfactory' => 'badge-soft-success', 'needs_improvement' => 'badge-soft-warning', 'not_satisfactory' => 'badge-soft-danger'];
     $VD = \App\Verification\VerificationDefinition::class;
     $hour = (int) now()->format('G');
@@ -60,55 +64,30 @@
          ribbon (Live at school, CRCCs online, Open calls today, Pending verification, Verified this month) with Verify next,
          then the CRCC queue (one row per CRCC with a list today), To verify, and in the right rail Today's calls and the
          Activity feed. The Today's work strip and the separate Live at schools now band are folded into these. --}}
-    <section class="vsk-hero vsk-crm-head mb-3">
-        <div class="vsk-crm-top">
-            <span class="vsk-hero-ic" aria-hidden="true"><i class="bi bi-headset"></i></span>
+    {{-- 11-12-2026 (round 15): the call-centre header; the counters are a live region (#vsk-kpis) --}}
+    <section class="vsk-cc-head mb-3">
+        <div class="vsk-cc-top">
+            <span class="vsk-cc-ic" aria-hidden="true"><i class="bi bi-headset"></i></span>
             <div class="min-w-0 flex-grow-1">
-                <h2 class="vsk-hero-title">VSK Desk</h2>
-                <div class="vsk-hero-hi">{{ $greet }}, {{ \Illuminate\Support\Str::before($me->name, ' ') }} · {{ now()->format('l, d M') }} · {{ $districts->map->label->implode(' · ') }}</div>
+                <h2 class="vsk-cc-title">VSK Call Centre</h2>
+                <div class="vsk-cc-hi">{{ $greet }}, {{ \Illuminate\Support\Str::before($me->name, ' ') }} · {{ now()->format('l, d M') }} · {{ $districts->map->label->implode(' · ') }}</div>
             </div>
-            <span class="vsk-hero-live"><span class="vsk-live-dot" aria-hidden="true"></span>Live · {{ now()->format('h:i A') }}</span>
-            @if ($choices->isNotEmpty())<button type="button" class="btn btn-primary vsk-next" data-vsk-schedule title="Schedule a video call with a CRCC, now or later"><i class="bi bi-camera-video-fill"></i>New Video Call</button>@endif{{-- 11-12-2026 (user request): was "New call" --}}
+            <span class="vsk-cc-live"><span class="vsk-live-dot" aria-hidden="true"></span>Live · <span data-vsk-updated>{{ now()->format('h:i A') }}</span></span>
+            {{-- 14-12-2026 (round 23): the New Video Call button (vsk.partials.new-call-btn) --}}
+            @if ($choices->isNotEmpty())@include('vsk.partials.new-call-btn')@endif
         </div>
-        <div class="vsk-crm-kpis">
-            <a href="{{ route('vsk.clusters') }}" class="vsk-kpi k-slate"><i class="bi bi-people-fill"></i><b>{{ $crccs->count() }}</b><span>CRCCs</span></a>
-            <a href="#vsk-active" class="vsk-kpi k-blue"><i class="bi bi-broadcast-pin"></i><b>{{ $totals['online'] }}</b><span>Logged in</span></a>
-            <a href="#vsk-near-now" class="vsk-kpi k-green {{ $totals['near'] ? 'is-live' : '' }}"><i class="bi bi-geo-alt-fill"></i><b>{{ $totals['near'] }}</b><span>At school</span></a>
-            <a href="#vsk-calls-panel" class="vsk-kpi k-violet"><i class="bi bi-camera-video-fill"></i><b>{{ $todayCalls->count() }}</b><span>Calls today</span></a>
-            <a href="#vsk-recent" class="vsk-kpi k-teal"><i class="bi bi-patch-check-fill"></i><b>{{ $totals['verified_month'] }}</b><span>Verified</span></a>
+        <div class="vsk-cc-kpis" id="vsk-kpis" data-calls-live>
+            <a href="{{ route('vsk.clusters') }}" class="vsk-cc-kpi k-slate"><i class="bi bi-people-fill"></i><b>{{ $crccs->count() }}</b><span>CRCCs</span></a>
+            <a href="#vsk-active" class="vsk-cc-kpi k-blue" data-ts-jump="online"><i class="bi bi-broadcast-pin"></i><b>{{ $totals['online'] }}</b><span>Logged in</span></a>
+            <a href="#vsk-active" class="vsk-cc-kpi k-green {{ $totals['nearnow'] ? 'is-live' : '' }}" data-ts-jump="nearnow"><i class="bi bi-lightning-charge-fill"></i><b>{{ $totals['nearnow'] }}</b><span>Near now</span></a>
+            <a href="#vsk-active" class="vsk-cc-kpi k-amber" data-ts-jump="started"><i class="bi bi-pencil-square"></i><b>{{ $totals['inspecting'] }}</b><span>Inspecting</span></a>
+            <a href="#vsk-calls-panel" class="vsk-cc-kpi k-violet"><i class="bi bi-camera-video-fill"></i><b>{{ $todayCalls->count() }}</b><span>Calls today</span></a>
+            <a href="#vsk-recent" class="vsk-cc-kpi k-teal"><i class="bi bi-check2-circle"></i><b>{{ $totals['completed_today'] }}</b><span>Completed today</span></a>
         </div>
     </section>
 
     <div class="row g-3">
         <div class="col-xl-8 d-flex flex-column gap-3">
-            {{-- 10-12-2026 (round 6): CRCCs online within the near radius of a school: one-tap Instant call --}}
-            <section class="card vsk-panel vsk-near-now" id="vsk-near-now" data-calls-live>
-                <div class="vsk-panel-head"><span class="vsk-ph-ic is-green" aria-hidden="true"><i class="bi bi-lightning-charge-fill"></i></span><h3>Near now</h3><span class="vsk-count {{ $nearNow->isNotEmpty() ? 'is-ok' : '' }}">{{ $nearNow->count() }}</span>
-                    @if ($nearRadius)<span class="text-xs text-secondary ms-auto">within {{ $nearRadius }} m</span>@endif
-                    <a href="{{ route('vsk.map') }}" class="btn btn-sm btn-link px-0 {{ $nearRadius ? 'ms-2' : 'ms-auto' }}"><i class="bi bi-map"></i>Map</a></div>
-                @if ($nearNow->isEmpty())
-                    <div class="vsk-empty">No CRCC at a school now.</div>
-                @else
-                    <div class="vsk-near-list">
-                        @foreach ($nearNow as $nc)
-                            @php $ncNear = $near[$nc->id]; $ncCall = $openCalls['by_crcc']->get($nc->id); @endphp
-                            <div class="vsk-near-item">
-                                <span class="vsk-avatar"><x-user-avatar :user="$nc" /><span class="online-dot" aria-hidden="true"></span></span>
-                                <div class="min-w-0 flex-grow-1">
-                                    <div class="fw-semibold text-truncate">{{ $nc->name }}</div>
-                                    <div class="text-xs text-secondary text-truncate"><i class="bi bi-geo-alt-fill text-success"></i> {{ $ncNear['school'] }} · {{ $ncNear['m'] }} m</div>
-                                </div>
-                                @if ($ncCall?->canJoinNow())
-                                    <a href="{{ route('vsk-calls.room', $ncCall) }}" @unless ($ncCall->canEmbed()) data-call-side="{{ route('vsk-calls.join', $ncCall) }}" @endunless class="btn btn-sm btn-call-near"><i class="bi bi-layout-split"></i>Join</a>
-                                @else
-                                    @include('vsk.partials.call-now', ['with' => $nc, 'target' => '#vsk-schedule-modal', 'near' => $ncNear, 'online' => true, 'schoolKey' => \App\Models\School::routeKeyFor($ncNear['school_id'])])
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            </section>
-
             {{-- 10-12-2026 (round 7, user requests "only the active and online CRCCs, inspection started, with pagination" and
                  "CRCC queue: a different name, clearer, responsive"): Active CRCCs = online now or inspecting today; one
                  contact card each (at a school green, online blue, inspecting only amber), 10 a page (?ac=, 11-12-2026; was 8) --}}
@@ -122,12 +101,16 @@
                     <div class="vsk-empty"><i class="bi bi-moon-stars"></i>No CRCC online or inspecting now.</div>
                 @else
                     <div class="vsk-ts-tabs" role="toolbar" aria-label="Show" data-tab-scope>
-                        @foreach (['all' => ['All', 'bi-grid'], 'near' => ['At school', 'bi-geo-alt-fill'], 'online' => ['Online', 'bi-broadcast'], 'started' => ['Inspecting', 'bi-pencil-square']] as $tk => [$tl, $ti])
+                        @foreach (['all' => ['All', 'bi-grid'], 'nearnow' => ['Near now', 'bi-lightning-charge-fill'], 'online' => ['Online', 'bi-broadcast'], 'started' => ['Inspecting', 'bi-pencil-square']] as $tk => [$tl, $ti])
                             <button type="button" class="vsk-ts-tab t-{{ $tk }} {{ $tk === 'all' ? 'is-active' : '' }}" data-ts-filter="{{ $tk }}" aria-pressed="{{ $tk === 'all' ? 'true' : 'false' }}"><i class="bi {{ $ti }}"></i>{{ $tl }}<b>{{ $acCounts[$tk] ?? 0 }}</b></button>
                         @endforeach
+                        @if ($nearRadius)<span class="text-xs text-secondary ms-auto align-self-center">Near = within {{ $nearRadius }} m</span>@endif
                     </div>
                     <div class="vsk-empty" data-ts-none hidden>No CRCC on this page matches.</div>
-                    <div class="vsk-ac-grid">
+                    {{-- 11-12-2026 (round 15, user request "all are list view, proper design, info display attractive and elegant"):
+                         one row per CRCC: who, where, inspection, Today's schools, next call, one action --}}
+                    <div class="vsk-ac-list">
+                        <div class="vsk-ac-row vsk-ac-head d-none d-lg-grid" aria-hidden="true"><span>CRCC</span><span>Where now</span><span>Inspection</span><span>Today's schools</span><span class="text-end">Call</span></div>
                         @foreach ($activePanel as $ac)
                             @php
                                 $rows = $todayLists->get($ac->id, collect());
@@ -135,51 +118,54 @@
                                 $nr = $near[$ac->id] ?? null;
                                 $crccCall = $openCalls['by_crcc']->get($ac->id);
                                 $qIns = $todayInsp['by_crcc']->get($ac->id);
+                                $qStarted = $qIns && $qIns->status === \App\Enums\InspectionStatus::Draft;
                                 $qDone = $rows->where('status', 'visited')->count();
                                 $qPct = $rows->count() ? round($qDone * 100 / $rows->count()) : 0;
+                                $tone = $nr && $isOn ? 'is-near' : ($qStarted ? 'is-inspecting' : ($isOn ? 'is-online' : 'is-off'));
                             @endphp
-                            <article class="vsk-ac-card {{ $nr ? 'is-near' : ($isOn ? 'is-online' : 'is-inspecting') }}" data-ts-tags="{{ $acTags[$ac->id] ?? '' }}">
-                                <div class="vsk-ac-top">
-                                    <span class="vsk-avatar"><x-user-avatar :user="$ac" />@if ($isOn)<span class="online-dot" aria-hidden="true"></span>@endif</span>
-                                    <div class="min-w-0 flex-grow-1">
+                            <article class="vsk-ac-row {{ $tone }} {{ $nr && $isOn && $qStarted ? 'is-live' : '' }}" data-ts-tags="{{ $acTags[$ac->id] ?? '' }}">
+                                <div class="vsk-ac-who" data-label="CRCC">
+                                    <span class="vsk-avatar vsk-ring {{ $nr ? 'is-near' : ($isOn ? 'is-online' : 'is-off') }}"><x-user-avatar :user="$ac" />@if ($isOn)<span class="online-dot" aria-hidden="true"></span>@endif</span>
+                                    <div class="min-w-0">
                                         <div class="vsk-ac-name text-truncate">{{ $ac->name }}</div>
                                         <div class="text-xs text-secondary text-truncate">{{ $clusterById->get($ac->cluster_id)?->label }}</div>
                                     </div>
+                                </div>
+                                <div class="vsk-ac-where" data-label="Where now">
                                     @if ($nr)<x-near-chip :near="$nr" />
                                     @elseif ($isOn)<span class="vsk-pill is-blue"><span class="online-dot" aria-hidden="true"></span>Online</span>
-                                    @else<span class="vsk-pill is-amber">Offline · inspecting</span>@endif
-                                </div>
-                                <div class="vsk-ac-body">
-                                    <div class="vsk-ac-line">
-                                        @if ($qIns && $qIns->status === \App\Enums\InspectionStatus::Draft)<span class="ts-insp is-started"><i class="bi bi-pencil-square"></i>Started {{ $qIns->started_at?->format('h:i A') }}@if ($qIns->school_name) · {{ $qIns->school_name }}@endif</span>
-                                        @elseif ($qIns)<span class="ts-insp is-done"><i class="bi bi-check2-circle"></i>Submitted {{ $qIns->submitted_at?->format('h:i A') }}</span>
-                                        @else<span class="text-xs text-secondary"><i class="bi bi-hourglass"></i> Inspection not started</span>@endif
-                                        {{-- 11-12-2026 (round 13): how far from the school it was started --}}
-                                        @if ($qIns)@include('vsk.partials.insp-distance', ['insp' => $qIns, 'radius' => $startRadius])@endif
-                                    </div>
+                                    @else<span class="vsk-pill {{ $qStarted ? 'is-amber' : '' }}">{{ $qStarted ? 'Offline · inspecting' : 'Offline' }}</span>@endif
                                     @include('vsk.partials.crcc-where', ['loc' => $locs[$ac->id] ?? null, 'online' => $isOn])
+                                </div>
+                                <div class="vsk-ac-insp" data-label="Inspection">
+                                    @if ($qStarted)<span class="ts-insp is-started"><i class="bi bi-pencil-square"></i>Started {{ $qIns->started_at?->format('h:i A') }}</span>@if ($qIns->school_name)<div class="text-xs text-secondary text-truncate">{{ $qIns->school_name }}</div>@endif
+                                    @elseif ($qIns)<span class="ts-insp is-done"><i class="bi bi-check2-circle"></i>Submitted {{ $qIns->submitted_at?->format('h:i A') }}</span>
+                                    @else<span class="ts-insp is-none"><i class="bi bi-hourglass"></i>Not started</span>@endif
+                                    @if ($qIns)<div>@include('vsk.partials.insp-distance', ['insp' => $qIns, 'radius' => $startRadius])</div>@endif
+                                </div>
+                                <div class="vsk-ac-prog" data-label="Today's schools">
                                     @if ($rows->isNotEmpty())
-                                        <div class="vsk-ac-prog" title="{{ $qDone }} of {{ $rows->count() }} visited">
-                                            <span class="text-xs text-secondary">Today's schools <b class="text-body">{{ $qDone }}</b>/{{ $rows->count() }}</span>
-                                            <div class="vcr-meter"><i style="width: {{ $qPct }}%"></i></div>
-                                        </div>
-                                        {{-- 11-12-2026 (user request "Today's Schools also list"): the CRCC's schools, the one they are at highlighted --}}
-                                        @include('vsk.partials.crcc-today-list', ['rows' => $rows, 'near' => $nr, 'insp' => $todayInsp['by_school'], 'show' => 3])
+                                        <span class="text-xs"><b>{{ $qDone }}</b><span class="text-secondary">/{{ $rows->count() }} visited</span></span>
+                                        <div class="vcr-meter"><i style="width: {{ $qPct }}%"></i></div>
+                                    @else<span class="text-xs text-secondary">No list</span>@endif
+                                </div>
+                                <div class="vsk-ac-act" data-label="Call">
+                                    @if ($crccCall && ! $crccCall->canJoinNow())<x-call-time :at="$crccCall->scheduled_at" class="is-chip" />@endif
+                                    @if ($crccCall?->canJoinNow())
+                                        <x-call-btn size="sm" :href="route('vsk-calls.room', $crccCall)" :near="(bool) $nr" :data-call-side="$crccCall->canEmbed() ? null : route('vsk-calls.join', $crccCall)" />
+                                    @elseif ($isOn)
+                                        @include('vsk.partials.call-now', ['with' => $ac, 'target' => '#vsk-schedule-modal', 'near' => $nr, 'online' => $isOn, 'schoolKey' => $nr ? \App\Models\School::routeKeyFor($nr['school_id']) : null, 'inspection' => $qStarted && $nr && (int) $nr['school_id'] === (int) $qIns->school_id ? $qIns : null])
+                                    @elseif ($choices->isNotEmpty())
+                                        <button type="button" class="btn btn-sm btn-soft-primary" data-vsk-schedule data-crcc="{{ $ac->getRouteKey() }}" @if ($qIns?->school_id) data-school="{{ \App\Models\School::routeKeyFor($qIns->school_id) }}" @endif><i class="bi bi-calendar-plus"></i>Schedule</button>
                                     @endif
                                 </div>
-                                <div class="vsk-ac-foot">
-                                    @if ($crccCall)<x-call-time :at="$crccCall->scheduled_at" class="is-chip" />@endif
-                                    <span class="ms-auto d-inline-flex align-items-center gap-1">
-                                        @if ($crccCall?->canJoinNow())
-                                            <a href="{{ route('vsk-calls.room', $crccCall) }}" @unless ($crccCall->canEmbed()) data-call-side="{{ route('vsk-calls.join', $crccCall) }}" @endunless class="btn btn-sm {{ $nr ? 'btn-call-near' : 'btn-success' }}"><i class="bi bi-layout-split"></i>Join</a>
-                                        @elseif ($isOn)
-                                            @include('vsk.partials.call-now', ['with' => $ac, 'target' => '#vsk-schedule-modal', 'near' => $nr, 'online' => $isOn, 'schoolKey' => $nr ? \App\Models\School::routeKeyFor($nr['school_id']) : null])
-                                        @elseif ($choices->isNotEmpty())
-                                            <button type="button" class="btn btn-sm btn-soft-primary" data-vsk-schedule data-crcc="{{ $ac->getRouteKey() }}" @if ($qIns?->school_id) data-school="{{ \App\Models\School::routeKeyFor($qIns->school_id) }}" @endif><i class="bi bi-calendar-plus"></i>Schedule</button>
-                                        @endif
-                                        <a href="tel:+91{{ $ac->mobile }}" class="btn btn-sm btn-icon btn-ghost" data-no-loader title="Phone {{ $ac->name }}" aria-label="Phone {{ $ac->name }}"><i class="bi bi-telephone-fill"></i></a>
-                                    </span>
-                                </div>
+                                {{-- 11-12-2026 (round 12, kept in round 15): the CRCC's Today's Schools, open when at one of them --}}
+                                @if ($rows->isNotEmpty())
+                                    <details class="vsk-ac-today" @if ($nr) open @endif>
+                                        <summary><i class="bi bi-signpost-split"></i>Today's Schools <b>{{ $qDone }}/{{ $rows->count() }}</b> visited</summary>
+                                        @include('vsk.partials.crcc-today-list', ['rows' => $rows, 'near' => $nr, 'insp' => $todayInsp['by_school'], 'show' => 3, 'online' => $isOn])
+                                    </details>
+                                @endif
                             </article>
                         @endforeach
                     </div>
@@ -198,7 +184,7 @@
             <div id="vsk-today" data-calls-live>
                 <section class="card vsk-panel" id="vsk-calls-panel">
                     <div class="vsk-panel-head"><span class="vsk-ph-ic is-violet" aria-hidden="true"><i class="bi bi-camera-video-fill"></i></span><h3>Today's calls</h3>
-                        @if ($choices->isNotEmpty())<button type="button" class="btn btn-sm btn-link ms-auto px-0" data-vsk-schedule><i class="bi bi-camera-video"></i>New Video Call</button>@endif
+                        @if ($choices->isNotEmpty())<span class="ms-auto">@include('vsk.partials.new-call-btn', ['size' => 'sm'])</span>@endif
                     </div>
                     @if ($todayCalls->isEmpty())
                         <div class="vsk-empty">No calls today.</div>
@@ -214,7 +200,7 @@
                                         <x-near-chip :near="$tcNear" />
                                         <div class="vsk-tl-actions">
                                             @if ($tc->canJoinNow())
-                                                <a href="{{ route('vsk-calls.room', $tc) }}" @unless ($tc->canEmbed()) data-call-side="{{ route('vsk-calls.join', $tc) }}" @endunless class="btn btn-sm {{ $tcNear ? 'btn-call-near' : 'btn-success' }}"><i class="bi bi-layout-split"></i>{{ $tc->inspection_id ? 'Join & verify' : 'Join' }}</a>
+                                                <x-call-btn size="sm" :href="route('vsk-calls.room', $tc)" :near="(bool) $tcNear" :data-call-side="$tc->canEmbed() ? null : route('vsk-calls.join', $tc)" />
                                             @endif
                                             @include('vsk.partials.resched-button', ['call' => $tc, 'other' => $tc->crcc, 'icon' => true])
                                             @if (($to = $tc->otherParty($me))?->mobile)
@@ -235,14 +221,14 @@
                 $feed = collect($recent)->map(fn ($rv) => ['at' => $rv->submitted_at, 'icon' => $VD::RESULT_ICONS[$rv->result] ?? 'bi-patch-check',
                     'tone' => 'vf-result-'.$rv->result, 'title' => $rv->school_name, 'sub' => ($VD::RESULTS[$rv->result] ?? 'Verified'),
                     'url' => route('verifications.show', $rv), 'sat' => $rv->satisfaction])
-                    ->concat($callEvents->map(fn ($ce) => ['at' => $ce->updated_at, 'icon' => $ce->status === \App\Models\VskCall::COMPLETED ? 'bi-telephone-inbound' : 'bi-telephone-x',
+                    ->concat($callEvents->map(fn ($ce) => ['at' => $ce->updated_at, 'icon' => $ce->status === \App\Models\VskCall::COMPLETED ? 'bi-camera-video' : 'bi-camera-video-off', // round 15: no phone icons
                         'tone' => $ce->status === \App\Models\VskCall::COMPLETED ? 'is-call' : 'is-cancel',
                         'title' => ($ce->status === \App\Models\VskCall::COMPLETED ? 'Call with ' : 'Call cancelled · ').($ce->crcc?->name ?? 'CRCC'),
                         'sub' => trim(($ce->school?->name ?? 'General call').($ce->duration_seconds !== null ? ' · '.\App\Support\CallTime::duration($ce->duration_seconds) : '')),
                         'url' => null, 'sat' => null]))
                     ->sortByDesc(fn ($e) => $e['at']?->getTimestamp() ?? 0)->take(8)->values();
             @endphp
-            <section class="card vsk-panel" id="vsk-recent">
+            <section class="card vsk-panel" id="vsk-recent" data-calls-live>
                 <div class="vsk-panel-head"><span class="vsk-ph-ic is-teal" aria-hidden="true"><i class="bi bi-activity"></i></span><h3>Activity</h3>
                     @can('view_reports')<a href="{{ route('reports.vsk-calls') }}" class="btn btn-sm btn-link ms-auto px-0"><i class="bi bi-clipboard2-data"></i>Call Report</a>@endcan</div>
                 @if ($feed->isEmpty())
@@ -282,6 +268,13 @@
                     <a href="{{ request()->fullUrlWithQuery(['tsf' => $tk === 'all' ? null : $tk, 'ts' => null]) }}#vsk-today-schools" class="vsk-ts-tab t-{{ $tk }} {{ $tsf === $tk ? 'is-active' : '' }}" data-tsf="{{ $tk }}" @if ($tsf === $tk) aria-current="true" @endif><i class="bi {{ $ti }}"></i>{{ $tl }}<b>{{ $tsCounts[$tk] ?? 0 }}</b></a>
                 @endforeach
             </nav>
+            {{-- 11-12-2026 (round 16): what the row colours mean; 14-12-2026 (round 21): three coloured states only;
+                 14-12-2026 (round 23, user request "Live at school, at school and inspections in different colours, no dot
+                 before the school name"): four states (Inspected added), shown by the row background only --}}
+            <div class="vsk-tsl-legend" aria-label="Row colours">
+                <span><i class="sw st-live"></i>Live at school</span><span><i class="sw st-near"></i>At school</span>
+                <span><i class="sw st-insp"></i>Inspecting</span><span><i class="sw st-done"></i>Inspected</span>
+            </div>
             @if ($todayPanel->isEmpty())
                 <div class="vsk-empty">No school matches.</div>
             @else
@@ -299,10 +292,24 @@
                             $rc = $crccById->get($row->officer_id);
                             // round 9: is-live = at the school, online and inspecting (first in the list)
                             $rLive = $rNear && $rOn && $ti && $ti->status === \App\Enums\InspectionStatus::Draft;
+                            // 11-12-2026 (round 16, user request "Today's Schools: a different colour for active, near the school,
+                            // inspection"): one state colour per row
+                            $rDraft = $ti && $ti->status === \App\Enums\InspectionStatus::Draft;
+                            // 14-12-2026 (round 21, user requests "background identifies the active, inspected, near-by school" and
+                            // "Desk clean, not hassle the background"): only three states are coloured; every other row is white
+                            $rState = match (true) {
+                                $rLive => 'st-live',
+                                (bool) $rNear => 'st-near',
+                                $rDraft => 'st-insp',
+                                (bool) $ti => 'st-done', // 14-12-2026 (round 23): inspected (submitted) is coloured too
+                                default => '',
+                            };
                         @endphp
-                        <tr class="vsk-tsl-row {{ $rNear ? 'is-active' : '' }} {{ $rLive ? 'is-live' : '' }}">
+                        {{-- 11-12-2026 (round 14, user request "Today's Schools: online, at school, inspecting are green and can be called directly"):
+                             is-live (online + at school + inspecting) is a green row; online + at school a lighter green (is-here) --}}
+                        <tr class="vsk-tsl-row {{ $rState }} {{ $rNear ? 'is-active' : '' }} {{ $rNear && $rOn && ! $rLive ? 'is-here' : '' }} {{ $rLive ? 'is-live' : '' }}">
                             <td class="vsk-tsl-school" data-label="School">
-                                <div class="vsk-tsl-name"><span class="ts-dot {{ $statusTone[$row->status] ?? '' }}" aria-hidden="true"></span><span class="text-truncate">{{ $row->school->name }}</span>@if ($rLive)<span class="vsk-live-tag">Live</span>@endif</div>
+                                <div class="vsk-tsl-name"><span class="text-truncate">{{ $row->school->name }}</span>@if ($rLive)<span class="vsk-live-tag"><span class="online-dot" aria-hidden="true"></span>Live · At school</span>@endif</div>
                                 <div class="vsk-tsl-sub text-truncate">{{ $row->school->udise_code }} · <span class="ts-status {{ $statusTone[$row->status] ?? '' }}">{{ ['pending' => 'To visit', 'visited' => 'Visited', 'skipped' => 'Not visited'][$row->status] ?? ucfirst($row->status) }}</span></div>
                             </td>
                             {{-- 11-12-2026 (user request "Today's Schools: highlight the CRCC"): a status ring on the avatar, the name in bold
@@ -336,8 +343,7 @@
                                     <x-call-time :at="$sCall->scheduled_at" class="is-chip" />
                                     <span class="vsk-tsl-btns">
                                     @if ($sCall->canJoinNow())
-                                        <a href="{{ route('vsk-calls.room', $sCall) }}" @unless ($sCall->canEmbed()) data-call-side="{{ route('vsk-calls.join', $sCall) }}" @endunless
-                                           class="btn btn-sm {{ $rNear ? 'btn-call-near' : 'btn-success' }} vsk-ts-call"><i class="bi bi-camera-video-fill"></i>Call</a>
+                                        <x-call-btn size="sm" label="Call" class="vsk-ts-call" :href="route('vsk-calls.room', $sCall)" :near="(bool) $rNear" :data-call-side="$sCall->canEmbed() ? null : route('vsk-calls.join', $sCall)" />
                                     @else
                                         <form method="POST" action="{{ route('vsk-calls.store') }}" target="_blank" class="d-inline" data-no-loader>
                                             @csrf
@@ -345,10 +351,16 @@
                                             <input type="hidden" name="school" value="{{ $row->school->getRouteKey() }}">
                                             <input type="hidden" name="when" value="now">
                                             {{-- an open call is only moved to now (it keeps its own platform); jitsi here just passes validation --}}<input type="hidden" name="platform" value="jitsi">
-                                            <button class="btn btn-sm {{ $rNear ? 'btn-call-near' : 'btn-soft-primary' }} vsk-ts-call" title="Call now (the scheduled call moves to now)"><i class="bi bi-camera-video-fill"></i>Call</button>
+                                            <x-call-btn size="sm" label="Call" soft class="vsk-ts-call" :near="(bool) $rNear" title="Call now (the scheduled call moves to now)" />
                                         </form>
                                     @endif
                                     @include('vsk.partials.resched-button', ['call' => $sCall, 'other' => $rc, 'icon' => true])
+                                    </span>
+                                @elseif ($rc && $rNear && $rOn)
+                                    {{-- round 14: online at the school: one tap (about this school; the draft inspection makes it a During call) --}}
+                                    <span class="vsk-tsl-btns">
+                                    @include('vsk.partials.call-now', ['with' => $rc, 'target' => '#vsk-schedule-modal', 'near' => $rNear, 'online' => true, 'schoolKey' => $row->school->getRouteKey(), 'inspection' => $ti && $ti->status === \App\Enums\InspectionStatus::Draft ? $ti : null])
+                                    @if ($choices->isNotEmpty())<button type="button" class="btn btn-sm btn-light vsk-ts-sched-ic" data-vsk-schedule data-crcc="{{ $rc->getRouteKey() }}" data-school="{{ $row->school->getRouteKey() }}" title="Schedule a video call about {{ $row->school->name }}" aria-label="Schedule a video call"><i class="bi bi-calendar-plus"></i></button>@endif
                                     </span>
                                 @elseif ($rc && $choices->isNotEmpty())
                                     <button type="button" class="btn btn-sm {{ $rNear && $rOn ? 'btn-call-near' : 'btn-soft-primary' }} vsk-ts-sched" data-vsk-schedule data-crcc="{{ $rc->getRouteKey() }}" data-school="{{ $row->school->getRouteKey() }}"

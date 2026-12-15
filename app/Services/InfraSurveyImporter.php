@@ -10,8 +10,13 @@ use RuntimeException;
 /**
  * 08-12-2026 (user request): imports the districts' Infrastructure Survey
  * (Documents/43686 Nos Schools Data from District of Infrastructure Survey.xlsx) into infra_surveys (one row per
- * school, keyed by UDISE) and infra_survey_photos (one row per Google Drive link). Re-runnable: a school is updated
- * in place and its photo rows are replaced. Columns are found by their heading text, so a moved column still imports.
+ * school, keyed by UDISE). Re-runnable: a school is updated in place. Columns are found by their heading text, so a
+ * moved column still imports. 14-12-2026 (round 31, user request "unnecessary modules remove"): the Google Drive photo
+ * links (infra_survey_photos, 786k rows that no screen read) are no longer imported; the photo columns are ignored.
+ * 14-12-2026 (round 26): the final file (Documents/Final_Survey_of_Infrastructre_of_Schools_Under_Samagra_Shiksha_and_PMSHRI_
+ * Scheme_with_LAC.xlsx) renames "Final School Name (44103 list)" to "Final School Name" (both accepted, HEADING_ALIASES)
+ * and adds "LAC Name" (lac_name, OPTIONAL_COLUMNS: older files still import). The Class-Up-To cell is also read as a
+ * number 1–12 (upper_class, upperClass()).
  */
 class InfraSurveyImporter
 {
@@ -48,38 +53,25 @@ class InfraSurveyImporter
         'remarks' => 'Remarks',
     ];
 
-    /** [photo category, heading]; one category may come from several columns (solar). */
-    public const PHOTO_COLUMNS = [
-        ['classrooms', 'Photos of classrooms'],
-        ['girls_toilet', 'If Available Photo of Girls Toilet'],
-        ['boys_toilet', 'Photo of Boys Toilet'],
-        ['cwsn_toilet', 'Photo of CWSN Toilet With Ramp'],
-        ['solar', 'Photo of Solar Panel If available.'],
-        ['solar', 'If Solar Availabel Photo of Solar Panel'],
-        ['electricity', 'If Electricty Available Provide Photo'],
-        ['library_room', 'iF Library Available Provide Photos'],
-        ['library_corner', 'iF Library Corner Available Provide Photos'],
-        ['integrated_science_lab', 'If  Intrigrated Science Lab Availale Provide Photo'],
-        ['biology_lab', 'If Biology lab Available, Provide Photo'],
-        ['chemistry_lab', 'If Chemistry lab Available, Provide Photo'],
-        ['physics_lab', 'If  Physics Lab Available, Provide Photo'],
-        ['drinking_water', 'If  Drinking Water Facility Availble  , Provide Photo'],
-        ['boundary_wall', 'Photo of Boundary Wall/Without Boundary Wall'],
-        ['ramp', 'If Available, Photo of Ramp'],
-        ['furniture', 'Provide 2-3Nos of Furniture Photos'],
-        ['campus', 'Photographs of School Campus (May provide a photo with field level engineer) (2-3Photos)'],
-        ['kitchen_shed', 'If Available, Photo of Kitchen Shed.'],
+    /** 14-12-2026 (round 26): other headings a field may have in another version of the file. */
+    public const HEADING_ALIASES = [
+        'school_name' => ['Final School Name'],
+    ];
+
+    /** 14-12-2026 (round 26): read when the file has them; no error when missing. */
+    public const OPTIONAL_COLUMNS = [
+        'lac_name' => 'LAC Name',
     ];
 
     private const NUMBERS = ['existing_classrooms' => 65535, 'furniture_count' => 4294967295];
 
     /** Column sizes of infra_surveys (text beyond is cut); others are 60. */
-    private const TEXT_LIMITS = ['district' => 100, 'block' => 100, 'cluster' => 150, 'school_name' => 255, 'infra_remarks' => 65000, 'remarks' => 65000];
+    private const TEXT_LIMITS = ['district' => 100, 'block' => 100, 'cluster' => 150, 'lac_name' => 100, 'school_name' => 255, 'infra_remarks' => 65000, 'remarks' => 65000];
 
     private const CHUNK = 500;
 
     /**
-     * @return array{rows:int, saved:int, added:int, updated:int, matched:int, unmatched:int, photos:int, skipped:int, unread:array<string,int>}
+     * @return array{rows:int, saved:int, added:int, updated:int, matched:int, unmatched:int, skipped:int, unread:array<string,int>}
      */
     public function import(string $path, ?callable $progress = null): array
     {
@@ -91,7 +83,7 @@ class InfraSurveyImporter
             ->get(['s.udise_code', 's.id', 's.district_id', 's.block_id', 's.cluster_id', 'd.name as district', 'b.name as block', 'c.name as cluster'])
             ->keyBy('udise_code')->all();
         $existing = DB::table('infra_surveys')->pluck('id', 'udise_code')->all();
-        $sum = ['rows' => 0, 'saved' => 0, 'added' => 0, 'updated' => 0, 'matched' => 0, 'unmatched' => 0, 'photos' => 0, 'skipped' => 0, 'unread' => [],
+        $sum = ['rows' => 0, 'saved' => 0, 'added' => 0, 'updated' => 0, 'matched' => 0, 'unmatched' => 0, 'skipped' => 0, 'unread' => [], 'upper_class' => 0,
             'area_differs' => ['district' => 0, 'block' => 0, 'cluster' => 0]];
         $batch = [];
         $now = now();
@@ -128,32 +120,37 @@ class InfraSurveyImporter
         return $sum;
     }
 
-    /** Heading cells → [fields => field => column, photos => [[category, column]]]; a missing heading stops the import. */
+    /** Heading cells → [fields => field => column]; a missing heading stops the import. */
     private function headings(array $cells): array
     {
         $byName = [];
         foreach ($cells as $col => $text) {
             $byName[self::normalise($text)] ??= $col;
         }
-        $fields = $photos = $missing = [];
+        $fields = $missing = [];
         foreach (self::COLUMNS as $field => $heading) {
-            ($col = $byName[self::normalise($heading)] ?? null) ? $fields[$field] = $col : $missing[] = $heading;
+            $col = null;
+            foreach (array_merge([$heading], self::HEADING_ALIASES[$field] ?? []) as $h) {
+                $col ??= $byName[self::normalise($h)] ?? null;
+            }
+            $col ? $fields[$field] = $col : $missing[] = $heading;
         }
-        foreach (self::PHOTO_COLUMNS as [$cat, $heading]) {
-            ($col = $byName[self::normalise($heading)] ?? null) ? $photos[] = [$cat, $col] : $missing[] = $heading;
+        foreach (self::OPTIONAL_COLUMNS as $field => $heading) {
+            if ($col = $byName[self::normalise($heading)] ?? null) {
+                $fields[$field] = $col;
+            }
         }
         if ($missing) {
             throw new RuntimeException('The file does not match the Infrastructure Survey layout. Missing column(s): '.implode('; ', $missing));
         }
 
-        return ['fields' => $fields, 'photos' => $photos];
+        return ['fields' => $fields];
     }
 
-    /** One chunk: upsert the schools by UDISE, then replace their photo rows, in one transaction. */
+    /** One chunk: upsert the schools by UDISE, in one transaction. */
     private function save(array $batch, array $map, array $schools, array &$existing, array &$sum, $now): void
     {
         $surveyRows = [];
-        $photoLinks = [];
         foreach ($batch as $udise => [$rowNo, $cells]) {
             $school = $schools[$udise] ?? null;
             $row = ['udise_code' => $udise, 'school_id' => $school?->id, 'district_id' => $school?->district_id, 'block_id' => $school?->block_id,
@@ -164,6 +161,13 @@ class InfraSurveyImporter
                 }
                 $raw = $cells[$col] ?? null;
                 $row[$field] = $this->clean($field, $raw, $sum);
+                if ($field === 'class_up_to') { // 14-12-2026 (round 26): the upper class as a number
+                    $row['upper_class'] = self::upperClass($raw === null ? null : (string) $raw);
+                    if ($row['upper_class'] === null && $row['class_up_to'] !== null) {
+                        $sum['unread']['upper_class'] = ($sum['unread']['upper_class'] ?? 0) + 1;
+                    }
+                    $row['upper_class'] !== null && $sum['upper_class']++;
+                }
                 if (isset(self::NUMBERS[$field])) { // the counts keep the cell as written too ("10 pairs 2 seater")
                     $txt = $raw === null ? '' : trim(preg_replace('/\s+/u', ' ', (string) $raw));
                     $row[$field === 'furniture_count' ? 'furniture_text' : $field.'_text'] = $txt === '' ? null : mb_substr($txt, 0, 120);
@@ -179,16 +183,9 @@ class InfraSurveyImporter
             }
             isset($existing[$udise]) ? $sum['updated']++ : $sum['added']++;
             $surveyRows[] = $row;
-
-            $sort = [];
-            foreach ($map['photos'] as [$cat, $col]) {
-                foreach (self::links($cells[$col] ?? null) as $url) {
-                    $photoLinks[$udise][$cat.'|'.$url] = ['category' => $cat, 'url' => $url, 'sort' => $sort[$cat] = ($sort[$cat] ?? 0) + 1];
-                }
-            }
         }
 
-        DB::transaction(function () use ($surveyRows, $photoLinks, &$existing, &$sum, $now) {
+        DB::transaction(function () use ($surveyRows, &$existing, &$sum, $now) {
             $columns = array_keys($surveyRows[0]);
             foreach ($surveyRows as &$r) {
                 $r['created_at'] = $now;
@@ -197,18 +194,6 @@ class InfraSurveyImporter
             DB::table('infra_surveys')->upsert($surveyRows, ['udise_code'], array_values(array_diff($columns, ['udise_code'])));
             $ids = DB::table('infra_surveys')->whereIn('udise_code', array_column($surveyRows, 'udise_code'))->pluck('id', 'udise_code')->all();
             $existing += $ids;
-            DB::table('infra_survey_photos')->whereIn('infra_survey_id', array_values($ids))->delete();
-            $insert = [];
-            foreach ($photoLinks as $udise => $links) {
-                foreach ($links as $p) {
-                    $insert[] = ['infra_survey_id' => $ids[$udise], 'category' => $p['category'], 'url' => mb_substr($p['url'], 0, 500),
-                        'sort' => min(255, $p['sort']), 'created_at' => $now, 'updated_at' => $now];
-                }
-            }
-            foreach (array_chunk($insert, 1000) as $chunk) {
-                DB::table('infra_survey_photos')->insert($chunk);
-            }
-            $sum['photos'] += count($insert);
             $sum['saved'] += count($surveyRows);
         });
     }
@@ -257,15 +242,42 @@ class InfraSurveyImporter
         return count($m[0]) === 1 ? (int) $m[0][0] : null;
     }
 
-    /** http(s) links in a cell ("a, b" or one per line), without duplicates. */
-    public static function links(mixed $raw): array
+    /**
+     * 14-12-2026 (round 26): the upper class (1–12) of a Class-Up-To cell, as written in 1,456 ways: "5", "V", "Class V",
+     * "1 to 5", "I TO V", "Ka - V", "FIVE", "5(five)", "KG 1 to Class 5", "6 to 10", "XII". A range gives its largest
+     * class. A 5-digit number is an Excel date made when "1-5" was typed (46027 = 5 Jan): its day is the upper class.
+     * Null when no class number is found.
+     */
+    public static function upperClass(?string $text): ?int
     {
-        if ($raw === null || trim((string) $raw) === '') {
-            return [];
+        $t = trim((string) $text);
+        if ($t === '') {
+            return null;
         }
-        preg_match_all('#https?://[^\s,;]+#i', (string) $raw, $m);
+        if (preg_match('/^\d{5}(\.0+)?$/', $t) && (int) $t >= 40000 && (int) $t <= 60000) {
+            $day = (int) \Illuminate\Support\Carbon::create(1899, 12, 30)->addDays((int) $t)->format('j');
 
-        return array_values(array_unique($m[0]));
+            return $day >= 1 && $day <= 12 ? $day : null;
+        }
+        $t = mb_strtoupper($t);
+        $words = ['TWELVE' => 12, 'ELEVEN' => 11, 'TEN' => 10, 'NINE' => 9, 'EIGHT' => 8, 'SEVEN' => 7, 'SIX' => 6, 'FIVE' => 5, 'FOUR' => 4, 'THREE' => 3, 'TWO' => 2, 'ONE' => 1];
+        $roman = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5, 'VI' => 6, 'VII' => 7, 'VIII' => 8, 'IX' => 9, 'X' => 10, 'XI' => 11, 'XII' => 12];
+        $nums = [];
+        // tokens: digits, or runs of letters (so "VI-VIII", "Ka-V", "5(five)" split well)
+        preg_match_all('/\d+|[A-Z]+/u', $t, $m);
+        foreach ($m[0] as $tok) {
+            if (ctype_digit($tok)) {
+                $n = (int) $tok;
+            } else {
+                // "Vl to Vlll", "Class Xll": a small L typed for I
+                $n = $words[$tok] ?? $roman[$tok] ?? (preg_match('/^[IVXL]+$/', $tok) ? ($roman[str_replace('L', 'I', $tok)] ?? null) : null);
+            }
+            if ($n !== null && $n >= 1 && $n <= 12) {
+                $nums[] = $n;
+            }
+        }
+
+        return $nums ? max($nums) : null;
     }
 
     /** Area name comparison: upper case, spaces collapsed ("KADAMTALA  CRC" = "Kadamtala CRC"). */

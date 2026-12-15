@@ -8,6 +8,7 @@ use App\Models\Inspection;
 use App\Models\School;
 use App\Services\CoverageReportService;
 use App\Services\DashboardCharts;
+use App\Services\DashboardComparison;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -27,32 +28,36 @@ class DashboardPerformanceTest extends TestCase
         ]);
     }
 
-    public function test_charts_are_cached_and_a_submit_shows_at_once(): void
+    /** 14-12-2026 (round 27): the dashboard is DashboardComparison now: cached, and a submit or a completed call shows at once. */
+    public function test_comparison_is_cached_and_a_submit_shows_at_once(): void
     {
         $admin = $this->admin();
         $this->actingAs($admin);
-        $charts = fn () => app(DashboardCharts::class)->for($admin, ['level' => DashboardCharts::defaultTop($admin)], DashboardCharts::adminPeriod());
+        $cmp = fn () => app(DashboardComparison::class)->for($admin, 'month');
 
-        $first = $charts();
+        $first = $cmp();
         DB::flushQueryLog();
         DB::enableQueryLog();
-        $again = $charts();
+        $again = $cmp();
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
-        $this->assertSame($first['kpis'], $again['kpis']);
-        $this->assertLessThanOrEqual(5, $queries, 'the cached charts only read the live officer counts');
+        $this->assertSame($first['current']['inspected'], $again['current']['inspected']);
+        $this->assertLessThanOrEqual(2, $queries, 'the cached comparison only reads the video-call stamp');
 
         // a submitted inspection bumps the dashboard version: the figures change at once
         $cluster = Cluster::orderBy('id')->first();
-        $this->submitted(School::where('cluster_id', $cluster->id)->orderBy('id')->first(), $this->officer(UserLevel::Cluster, $cluster), today()->toDateString());
-        $this->assertSame($first['kpis']['inspected'] + 1, $charts()['kpis']['inspected']);
-        $this->assertSame($first['kpis']['today'] + 1, $charts()['kpis']['today']);
+        $crcc = $this->officer(UserLevel::Cluster, $cluster);
+        $this->submitted(School::where('cluster_id', $cluster->id)->orderBy('id')->first(), $crcc, today()->toDateString());
+        $this->assertSame($first['current']['inspected'] + 1, $cmp()['current']['inspected']);
+
+        // a completed video call changes the stamp: shown at once too
+        \App\Models\VskCall::create(['vsk_user_id' => $admin->id, 'crcc_user_id' => $crcc->id, 'scheduled_at' => now(), 'room' => \App\Models\VskCall::newRoom(),
+            'platform' => 'jitsi', 'status' => \App\Models\VskCall::COMPLETED, 'created_by' => $admin->id]);
+        $this->assertSame($first['current']['calls'] + 1, $cmp()['current']['calls']);
 
         // another view (a district) is its own entry
-        [$viewer, $viewQuery] = DashboardCharts::areaViewer($admin, $cluster->block->district_id, null);
-        $district = app(DashboardCharts::class)->withViewQuery($viewQuery)->for($viewer, ['level' => DashboardCharts::defaultTop($viewer)], DashboardCharts::adminPeriod());
-        $this->assertLessThanOrEqual($first['kpis']['schools'], $district['kpis']['schools']);
-        $this->assertStringContainsString('view_district='.$cluster->block->district_id, json_encode($district['drill']));
+        [$viewer] = DashboardCharts::areaViewer($admin, $cluster->block->district_id, null);
+        $this->assertLessThanOrEqual($first['schools'], app(DashboardComparison::class)->for($viewer, 'month')['schools']);
 
         // the dashboard page itself
         $this->get(route('dashboard'))->assertOk();
@@ -79,7 +84,7 @@ class DashboardPerformanceTest extends TestCase
 
         // cluster rows carry the block / district labels
         $admin = $this->admin();
-        $f = app(DashboardCharts::class)->coverageFilters($admin, DashboardCharts::adminPeriod());
+        $f = $cov->defaultFilters($admin); // 14-12-2026 (round 27): DashboardCharts::coverageFilters() removed
         $c = $cov->areas($admin, $f, 'cluster')->first();
         $this->assertNotSame('', $c['block']);
         $this->assertSame(trim($c['block'].' · '.$c['district'], ' ·'), $c['parent']);

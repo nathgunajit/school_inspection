@@ -70,6 +70,38 @@ class MasterImportService
     public const UDISE_CATEGORY = [1 => 'primary', 2 => 'primary_upper', 3 => 'pr_to_hsec', 4 => 'upper_primary', 5 => 'upr_to_hsec',
         6 => 'secondary_full', 7 => 'secondary', 8 => 'secondary_only', 10 => 'sec_hsec', 11 => 'higher_secondary'];
 
+    /**
+     * 14-12-2026 (round 32, user request): Category master labels = the UDISE+ wording of
+     * Documents/Assam_Schools_UDISE_Lat_Long.xlsx plus the class range, in UDISE number order.
+     * Codes never change. Used by MasterValueSeeder and migration 2026_12_14_000008.
+     */
+    public const CATEGORY_LABELS = [
+        'primary' => '1 - Primary (Class 1–5)',
+        'primary_upper' => '2 - Primary with Upper Primary (Class 1–8)',
+        'pr_to_hsec' => '3 - Pr. with Up.Pr. sec. and H.Sec. (Class 1–12)',
+        'upper_primary' => '4 - Upper Primary only (Class 6–8)',
+        'upr_to_hsec' => '5 - Up. Pr. Secondary and Higher Sec (Class 6–12)',
+        'secondary_full' => '6 - Pr. Up Pr. and Secondary Only (Class 1–10)',
+        'secondary' => '7 - Upper Pr. and Secondary (Class 6–10)',
+        'secondary_only' => '8 - Secondary Only (Class 9–10)',
+        'sec_hsec' => '10 - Secondary with Higher Secondary (Class 9–12)',
+        'higher_secondary' => '11 - Higher Secondary only/Jr. College (Class 11–12)',
+    ];
+
+    /** The labels used before round 32; an upload with the old wording still finds its code. */
+    public const OLD_CATEGORY_LABELS = [
+        'primary' => 'Primary (Class 1–5)',
+        'primary_upper' => 'Primary with Upper Primary (Class 1–8)',
+        'upper_primary' => 'Upper Primary only (Class 6–8)',
+        'secondary_full' => 'Primary to Secondary (Class 1–10)',
+        'secondary' => 'Upper Primary with Secondary (Class 6–10)',
+        'secondary_only' => 'Secondary only (Class 9–10)',
+        'pr_to_hsec' => 'Primary to Higher Secondary (Class 1–12)',
+        'upr_to_hsec' => 'Upper Primary to Higher Secondary (Class 6–12)',
+        'sec_hsec' => 'Secondary with Higher Secondary (Class 9–12)',
+        'higher_secondary' => 'Higher Secondary',
+    ];
+
     /** UDISE+ management number to the Management master code. */
     public const UDISE_MANAGEMENT = [1 => 'dept_education', 10 => 'kgbv', 17 => 'self_based'];
 
@@ -162,7 +194,12 @@ class MasterImportService
     /** The accepted values of the coded columns, one list per column. */
     public static function valueLists(): ArrayExport
     {
-        $label = fn (string $type, array $map) => array_map(fn ($n, $code) => $n.' - '.(MasterValue::where('type', $type)->where('code', $code)->value('label') ?? $code), array_keys($map), $map);
+        // round 32: a label that already starts with its UDISE number ("1 - Primary …") is printed as is
+        $label = fn (string $type, array $map) => array_map(function ($n, $code) use ($type) {
+            $text = MasterValue::where('type', $type)->where('code', $code)->value('label') ?? $code;
+
+            return self::udiseNumbered($text)[0] === $n ? $text : $n.' - '.$text;
+        }, array_keys($map), $map);
         $lists = [
             'category' => $label('category', self::UDISE_CATEGORY),
             'management' => $label('management', self::UDISE_MANAGEMENT),
@@ -172,7 +209,7 @@ class MasterImportService
             'pc' => ['PC code from the PC list, e.g. PC1801'],
             '*_stream' => ['1 - Yes', '2 - No', 'NA (no Higher Secondary)'],
             'pincode' => ['6 digits'],
-            'status' => ['active', 'closed'],
+            'status' => ['active', 'inactive', 'closed'], // inactive: 14-12-2026 (round 28b)
         ];
         $rows = [];
         for ($i = 0, $n = max(array_map('count', $lists)); $i < $n; $i++) {
@@ -482,7 +519,7 @@ class MasterImportService
             if ($lat !== null && $lat !== '' && (! is_numeric($lat) || ! is_numeric($lng) || abs($lat) > 90 || abs($lng) > 180)) { $fail('Invalid latitude/longitude'); continue; }
 
             $status = strtolower((string) (($r['status'] ?? '') ?: 'active'));
-            if (! in_array($status, ['active', 'closed'], true)) { $fail('Status must be active or closed'); continue; }
+            if (! in_array($status, ['active', 'inactive', 'closed'], true)) { $fail('Status must be active, inactive or closed'); continue; }
 
             $attrs = [
                 'name' => mb_substr((string) $r['school_name'], 0, 200),
@@ -545,6 +582,10 @@ class MasterImportService
         $mv = $no !== null && isset($map[$no]) ? MasterValue::where('type', $type)->where('code', $map[$no])->first() : null;
         $mv ??= MasterValue::where('type', $type)
             ->where(fn ($q) => $q->where('code', Str::snake($text))->orWhere('label', $text))->first();
+        // round 32: the category's pre-round-32 wording ("Primary (Class 1–5)") still matches its code
+        if (! $mv && $type === 'category' && ($old = array_search($value, self::OLD_CATEGORY_LABELS, true)) !== false) {
+            $mv = MasterValue::where('type', $type)->where('code', $old)->first();
+        }
         $mv ??= MasterValue::create(['type' => $type, 'code' => Str::limit(Str::snake($text), 40, ''), 'label' => mb_substr($text, 0, 120), 'sort' => 999]);
 
         return $this->masterCache[$key] = $mv->id;

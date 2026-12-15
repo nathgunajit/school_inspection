@@ -1,17 +1,17 @@
 {{-- 27-11-2026: District Ranking. Coverage % (schools with a submitted inspection; 03-12-2026 one figure) and Rating % (State Admin) ranked separately, for one period. --}}
 @php
-    use App\Models\CoverageSetting;
+    use App\Services\CoverageReportService as CoverageSetting; // 14-12-2026 (round 31): the periods live in the service
     use App\Services\DistrictRankingService as R;
     $keep = collect(request()->query())->except(['page'])->all();
     $periodQuery = fn ($p) => array_merge($keep, ['type' => $p->type, 'ref' => $p->fromDate()] + ($p->type === 'custom' ? ['from' => $p->fromDate(), 'to' => $p->toDate()] : []));
     $periodArgs = ['type' => $period->type, 'ref' => $period->fromDate()] + ($period->type === 'custom' ? ['from' => $period->fromDate(), 'to' => $period->toDate()] : []);
     $medal = fn ($rank) => match ($rank) { 1 => 'is-gold', 2 => 'is-silver', 3 => 'is-bronze', default => '' };
 @endphp
-<x-layouts.app title="District Ranking">
+<x-layouts.app title="District Ranking" clean>
     <x-slot:actions>
         @can('export_excel')<span id="rk-actions" class="d-contents" data-filter-region>
-            <a href="{{ route('reports.ranking.export', $keep) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader title="Download both rankings as Excel"><i class="bi bi-file-earmark-excel"></i>Excel</a>
-            <a href="{{ route('reports.ranking.export-pdf', $keep) }}" class="btn btn-soft-danger d-none d-sm-inline-flex" data-no-loader title="Download both rankings as PDF"><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="excel" :href="route('reports.ranking.export', $keep)" class="d-none d-sm-inline-flex" title="Download both rankings as Excel" />
+            <x-download-btn kind="pdf" :href="route('reports.ranking.export-pdf', $keep)" class="d-none d-sm-inline-flex" title="Download both rankings as PDF" />
         </span>@endcan
     </x-slot:actions>
     <x-page-tabs group="reports" />
@@ -19,8 +19,8 @@
     <div id="rk-top" data-filter-region>
     @can('export_excel')
         <div class="d-flex gap-2 mb-3 d-sm-none">
-            <a href="{{ route('reports.ranking.export', $keep) }}" class="btn btn-sm btn-soft-primary flex-fill" data-no-loader><i class="bi bi-file-earmark-excel"></i>Excel</a>
-            <a href="{{ route('reports.ranking.export-pdf', $keep) }}" class="btn btn-sm btn-soft-danger flex-fill" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="excel" :href="route('reports.ranking.export', $keep)" block />
+            <x-download-btn kind="pdf" :href="route('reports.ranking.export-pdf', $keep)" block />
         </div>
     @endcan
 
@@ -44,14 +44,15 @@
                 <button type="button" class="{{ $period->type === 'custom' ? 'active' : '' }}" data-bs-toggle="collapse" data-bs-target="#rk-custom" aria-expanded="{{ $period->type === 'custom' ? 'true' : 'false' }}">Custom</button>
             </div>
             <form method="GET" class="d-flex gap-2 align-items-center" data-filter data-loader-text="Ranking districts…">
-                @foreach (collect($keep)->only(['type', 'ref', 'from', 'to']) as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+                <x-hidden-inputs :values="collect($keep)->only(['type', 'ref', 'from', 'to'])->all()" />
+                {{-- 15-12-2026 (round 39): School category is a multi-select, applied by Apply --}}
                 <label class="form-label text-xs mb-0 text-nowrap" for="rk-cat">School category</label>
-                <select id="rk-cat" name="category_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
-                    @foreach ($categories as $c)<option value="{{ $c->id }}" @selected($filters['category_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select>
+                <x-multi-select name="category_id" id="rk-cat" :options="$categories" :selected="$filters['category_ids']" all="All categories" many="categories" />
+                <x-filter-buttons :reset="route('reports.ranking', collect($keep)->only(['type', 'ref', 'from', 'to'])->all())" />
             </form>
         </div>
         <form method="GET" id="rk-custom" data-filter data-loader-text="Ranking districts…" class="collapse cov-custom {{ $period->type === 'custom' ? 'show' : '' }}">
-            @foreach (collect($keep)->except(['type', 'ref', 'from', 'to']) as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+            <x-hidden-inputs :values="collect($keep)->except(['type', 'ref', 'from', 'to'])->all()" />
             <input type="hidden" name="type" value="custom">
             <div class="row g-2 align-items-end">
                 <div class="col-6 col-md-3"><label class="form-label text-xs mb-1" for="rk-from">From</label><input type="date" id="rk-from" name="from" value="{{ $period->type === 'custom' ? $period->fromDate() : '' }}" class="form-control form-control-sm" required></div>
@@ -72,7 +73,7 @@
                     :rows="$coverage->map(fn ($r) => [
                         'name' => $r['name'],
                         'badge' => ['text' => $r['rank'] ?: '—', 'class' => 'rank-badge '.$medal($r['rank'])],
-                        'href' => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_id']]),
+                        'href' => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_ids']]),
                         'values' => ['insp' => $r['pct']],
                         'text' => ['insp' => R::pct($r['pct'])],
                         'tips' => ['insp' => $r['name'].' · Coverage '.R::pct($r['pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools'],
@@ -91,7 +92,7 @@
                         @forelse ($coverage as $r)
                             <tr>
                                 <td class="c" data-label="Rank">@if ($r['rank'])<span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>@else<span class="text-secondary">—</span>@endif</td>
-                                <td class="rv-wide"><a href="{{ route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_id']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
+                                <td class="rv-wide"><a href="{{ route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_ids']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
                                 <td class="c" data-label="Schools">{{ number_format($r['schools']) }}</td>
                                 <td class="c" data-label="Inspected"><b>{{ number_format($r['inspected']) }}</b></td>
                                 <td class="c" data-label="Coverage">
@@ -122,7 +123,7 @@
                         @forelse ($rating as $r)
                             <tr>
                                 <td class="c" data-label="Rank">@if ($r['rank'])<span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>@else<span class="text-secondary">—</span>@endif</td>
-                                <td class="rv-wide"><a href="{{ route('reports.ratings', ['from' => $period->fromDate(), 'to' => $period->toDate(), 'district_id' => $r['id'], 'category_id' => $filters['category_id']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
+                                <td class="rv-wide"><a href="{{ route('reports.ratings', ['from' => $period->fromDate(), 'to' => $period->toDate(), 'district_id' => $r['id'], 'category_id' => $filters['category_ids']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
                                 <td class="c" data-label="Rated inspections">{{ number_format($r['rated']) }}</td>
                                 <td class="c" data-label="Schools">{{ number_format($r['schools']) }}</td>
                                 <td class="c" data-label="Average rating %">

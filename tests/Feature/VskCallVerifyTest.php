@@ -92,7 +92,7 @@ class VskCallVerifyTest extends TestCase
         // KPI ribbon (CRCCs, Logged in, At school, Calls today, Verified), the CRCC queue, Today's calls and the Activity feed
         $html = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('VSK Desk')->assertDontSee('Pending verification')
             ->assertDontSee('Verify next')->assertDontSee('id="vsk-to-verify"', false)->getContent();
-        foreach (['<span>CRCCs</span>', '<span>Logged in</span>', '<span>At school</span>', '<span>Calls today</span>', 'Active CRCCs', "Today's Schools", 'New Video Call', 'id="vsk-near-now"'] as $part) {
+        foreach (['<span>CRCCs</span>', '<span>Logged in</span>', '<span>Near now</span>', '<span>Calls today</span>', 'Active CRCCs', "Today's Schools", 'New Video Call', 'data-ts-filter="nearnow"'] /* round 15: Near now is a tab */ as $part) {
             $this->assertStringContainsString($part, $html);
         }
         $this->assertStringContainsString('id="vsk-schedule-modal"', $html); // 09-12-2026 (later): booking in a popup
@@ -105,7 +105,7 @@ class VskCallVerifyTest extends TestCase
             $this->assertStringNotContainsString($part, $html);
         }
         // Clusters & CRCCs: the online CRCC's cluster first; the directory parts
-        $dir = $this->get(route('vsk.clusters'))->assertOk()->assertSee('Logged in')->assertDontSee('to verify')->assertSee('vsk-block-toggle', false)->assertSee('id="vsk-form"', false)->getContent();
+        $dir = $this->get(route('vsk.clusters'))->assertOk()->assertSee('Registered CRCCs')->assertDontSee('to verify')->assertSee('vsk-block-toggle', false)->assertSee('id="vsk-form"', false)->getContent();
         $this->assertLessThan(strpos($dir, e(route('vsk.inspections-popup', ['cluster' => $c1->id]))), strpos($dir, e(route('vsk.inspections-popup', ['cluster' => $c2->id]))));
         // 09-12-2026 (later, user request "schedule from a popup"): one booking form for the page, not one per tile
         $this->assertStringContainsString('id="vsk-schedule-modal"', $dir);
@@ -217,7 +217,7 @@ class VskCallVerifyTest extends TestCase
             'room' => VskCall::newRoom(), 'platform' => 'jitsi', 'status' => VskCall::SCHEDULED, 'created_by' => $vsk->id]);
 
         // the Desk offers Join & verify (side window)
-        $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('Join &amp; verify', false)->assertSee('data-call-side', false);
+        $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('Video Call</span></a>' /* round 25: <x-call-btn> */, false) /* 11-12-2026 (round 19): Join & verify → Video Call */->assertSee('data-call-side', false);
         // call mode: the call bar and autosave
         $this->get(route('verifications.edit', ['inspection' => $insp, 'call' => $call->getRouteKey()]))->assertOk()
             ->assertSee('Finish call')->assertSee('Rejoin call')->assertSee('data-autosave', false)->assertSee(VD::extra()['VER_14']['label']);
@@ -392,9 +392,9 @@ class VskCallVerifyTest extends TestCase
         \App\Support\RequestMemo::forget();
         $this->get(route('verifications.edit', ['inspection' => $insp, 'call' => $call->getRouteKey()]))->assertOk()
             ->assertSee('data-vf-call-panel', false)->assertSee('data-src="'.route('vsk-calls.join', $call).'"', false)->assertSee('data-vf-embed', false)
-            ->assertSee('allow="camera; microphone', false);
+            ->assertSee('allow="camera &#039;self&#039; https://', false)->assertSee('; microphone &#039;self&#039; https://', false); // round 14: the Jitsi origin may use camera / mic
         $desk = $this->get(route('vsk.desk'))->assertOk()->getContent();
-        $this->assertStringContainsString('Join &amp; verify', $desk);
+        $this->assertStringContainsString('Video Call</span></a>' /* round 25: <x-call-btn> */, $desk);
         $this->assertStringNotContainsString('data-call-side', $desk);
         // Google Meet calls never embed
         $call->update(['platform' => 'meet', 'meet_url' => 'https://meet.google.com/abc-defg-hij']);

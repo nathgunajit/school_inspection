@@ -83,13 +83,7 @@ class VskCallRoomTest extends TestCase
         // sign-out deletes it
         $this->actingAs($crcc)->post(route('logout'))->assertRedirect();
         $this->assertSame(0, UserPosition::count());
-
-        // the highlight switched off on Video Call Settings: nothing is kept (an old position goes too)
-        $this->actingAs($crcc)->post(route('me.position'), ['lat' => 26.2, 'lng' => 91.8])->assertNoContent();
-        VideoCallSetting::current()->fill(['near_highlight' => false])->save();
-        \App\Support\RequestMemo::forget();
-        $this->post(route('me.position'), ['lat' => 26.2, 'lng' => 91.8])->assertNoContent();
-        $this->assertSame(0, UserPosition::count());
+        // 14-12-2026 (round 31): the highlight has no switch of its own any more (Inspection Rules distance, always on)
     }
 
     public function test_near_the_school_highlights_the_call_and_follows_the_setting(): void
@@ -107,24 +101,19 @@ class VskCallRoomTest extends TestCase
         $this->assertSame($school->name, $near[$crcc->id]['school']);
         $this->assertLessThanOrEqual(100, $near[$crcc->id]['m']);
         $desk = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('At school · ', false)->assertSee('btn-call-near', false)->getContent();
-        $this->assertMatchesRegularExpression('#<b>1</b><span>At school</span>#', $desk); // 10-12-2026 (round 6): the At school tile
+        $this->assertMatchesRegularExpression('#<b>1</b><span>Near now</span>#', $desk); // 11-12-2026 (round 15): the Near now counter (was At school)
 
-        // a smaller radius (set on Video Call Settings) or the highlight Off: not near
-        $this->actingAs($this->admin())->put(route('admin.video-call-settings.update'), ['jitsi_base' => VideoCallSetting::DEFAULT_JITSI, 'default_platform' => 'jitsi',
-            'max_height' => 240, 'near_highlight' => '1', 'near_radius_m' => 30])->assertSessionHasNoErrors();
+        // 14-12-2026 (round 31, user request "duplicated setting remove"): the radius is the Inspection Rules distance
+        // (Only near the school); a smaller one: not near. Video Call Settings has no radius of its own any more.
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 30]);
         \App\Support\RequestMemo::forget();
+        $this->assertSame(30, VideoCallSetting::current()->nearRadius());
         $this->assertSame([], CallNearness::for([$crcc->id]));
-        $this->put(route('admin.video-call-settings.update'), ['jitsi_base' => VideoCallSetting::DEFAULT_JITSI, 'default_platform' => 'jitsi',
-            'max_height' => 240, 'near_highlight' => '1', 'near_radius_m' => 5])->assertSessionHasErrors('near_radius_m');
-        $this->put(route('admin.video-call-settings.update'), ['jitsi_base' => VideoCallSetting::DEFAULT_JITSI, 'default_platform' => 'jitsi',
-            'max_height' => 240, 'near_highlight' => '0'])->assertSessionHasNoErrors();
-        \App\Support\RequestMemo::forget();
-        $this->assertNull(VideoCallSetting::current()->nearRadius());
-        $this->assertSame(30, VideoCallSetting::current()->near_radius_m, 'the radius is kept while Off');
-        $this->assertSame([], CallNearness::for([$crcc->id]));
+        $this->actingAs($this->admin())->get(route('admin.video-call-settings'))->assertOk()->assertDontSee('name="near_radius_m"', false)
+            ->assertDontSee('name="start_audio_only"', false)->assertDontSee('Start with camera off');
 
-        // back on: a stale position (or the CRCC offline) is never near
-        VideoCallSetting::current()->fill(['near_highlight' => true, 'near_radius_m' => 100])->save();
+        // a stale position (or the CRCC offline) is never near
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 100]);
         \App\Support\RequestMemo::forget();
         $this->assertNotSame([], CallNearness::for([$crcc->id]));
         UserPosition::query()->update(['located_at' => now()->subMinutes(UserPosition::FRESH_MINUTES + 1)]);
@@ -137,7 +126,7 @@ class VskCallRoomTest extends TestCase
      */
     public function test_desk_school_rows_active_call_and_the_compact_pages(): void
     {
-        $this->assertSame(200, VideoCallSetting::NEAR_DEFAULT);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 200]); // 14-12-2026 (round 31): the Inspection Rules distance
         $crcc = $this->officer(UserLevel::Cluster, $this->cluster, ['name' => 'Arjun Saikia']);
         $vsk = $this->officer(UserLevel::Vsk, $this->cluster);
         [$here, $there] = \App\Models\School::where('cluster_id', $this->cluster->id)->orderBy('id')->take(2)->get()->all();
@@ -178,7 +167,7 @@ class VskCallRoomTest extends TestCase
         // Clusters & CRCCs: one compact row with the five figures
         $call->update(['status' => VskCall::COMPLETED]);
         $this->get(route('vsk.clusters'))->assertOk()->assertSee('vsk-crow', false)
-            ->assertSeeInOrder(['Total visits', 'Last visit', 'Video calls', 'Verified', 'Scheduled']);
+            ->assertSeeInOrder(['Cluster', 'CRCC', 'Coverage', 'Visits', 'Video calls', 'Inspection', 'Call report']); // 11-12-2026 (round 16): separate Inspection / Call report columns
     }
 
     public function test_today_schools_show_on_the_desk_and_a_call_needs_no_inspection(): void
@@ -297,6 +286,7 @@ class VskCallRoomTest extends TestCase
 
         // a general call: the CRCC's Today's Schools beside the call; a closed call goes back to the list
         $general = $this->makeCall($vsk, $crcc);
+        DailySchoolList::where('officer_id', $crcc->id)->delete(); // 14-12-2026 (round 22): the list the VSK pages made after the response
         $this->todayRow($crcc, $this->schoolIn($this->cluster)->id, 'visited');
         $this->get(route('vsk-calls.room', $general))->assertOk()->assertSee('General call')->assertSee("Today's Schools", false)->assertSee('Visited');
         $general->update(['status' => VskCall::CANCELLED]);
@@ -320,7 +310,7 @@ class VskCallRoomTest extends TestCase
         // a VSK user: their own calls only, with the verification (10-12-2026: a VSK user has "My calls"
         // with the Call about / Verification filters; the State Admin has no list)
         $this->actingAs($vsk)->get(route('reports.vsk-calls'))->assertOk()->assertViewHas('kpi', fn ($k) => $k['calls'] === 1)->assertViewHas('kpi', fn ($k) => $k['verified'] === 1)
-            ->assertSee('With corrections 1')->assertSee('My calls')->assertSee('Toilet repair agreed')->assertSee('name="result"', false)->assertSee('name="stage"', false);
+            ->assertSee('With corrections 1')->assertSee('My calls')->assertSee('Toilet repair agreed')->assertDontSee('name="result"', false)->assertDontSee('name="stage"', false); // 14-12-2026 (round 24, V17): these two filters were removed
         $this->get(route('reports.vsk-calls', ['result' => 'not_verified']))->assertOk()->assertViewHas('kpi', fn ($k) => $k['calls'] === 0);
         $this->get(route('reports.vsk-calls.export'))->assertOk()->assertDownload();
         $this->get(route('reports.vsk-calls.export-pdf'))->assertOk()->assertHeader('content-disposition');
@@ -354,7 +344,7 @@ class VskCallRoomTest extends TestCase
 
         // VSK user-wise: one row per VSK user (calls, completed, cancelled), the latest caller first; the VSK filter
         $html = $this->get(route('reports.vsk-calls', ['period' => 'year']))->assertOk()->assertSee('VSK user-wise')->getContent();
-        $this->assertLessThan(strpos($html, 'Other Vsk</a>'), strpos($html, 'Bhaskar Medhi</a>'));
+        $this->assertLessThan(strpos($html, 'Other Vsk</b>'), strpos($html, 'Bhaskar Medhi</b>')); // 14-12-2026 (round 33): compact table, the row is the link
         $this->get(route('reports.vsk-calls', ['period' => 'year', 'vsk' => $other->id]))->assertOk()->assertViewHas('kpi', fn ($k) => $k['calls'] === 1);
 
         // a VSK user: no user-wise card, and vsk= cannot show another user's calls

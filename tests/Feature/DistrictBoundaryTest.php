@@ -114,8 +114,6 @@ class DistrictBoundaryTest extends TestCase
         $this->assertSame('Northpur', $rows->firstWhere('id', $district->id)['boundary']);
         $this->assertStringEndsWith('/northpur.geojson', $this->actingAs($admin)->getJson(route('map.areas', ['level' => 'block', 'parent' => $district->id]))->json('outline'));
 
-        $this->actingAs($admin)->get(route('schedules.plan', ['officer' => $officer->id]))->assertOk()->assertSee('northpur.geojson', false);
-
         // 04-12-2026: the Find School map draws the officer's district boundary; the State Admin has none
         $this->actingAs($officer)->get(route('schools.index'))->assertOk()->assertSee('northpur.geojson', false)->assertSee('Your district boundary');
         $this->actingAs($admin)->get(route('schools.index'))->assertOk()->assertDontSee('northpur.geojson', false)->assertDontSee('Your district boundary');

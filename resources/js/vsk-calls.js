@@ -182,6 +182,9 @@ async function refreshRegions() {
             if (fresh) r.replaceWith(document.importNode(fresh, true));
         });
         applyTsFilter();
+        // 11-12-2026 (round 15): the header's "Live · hh:mm"
+        const up = doc.querySelector('[data-vsk-updated]');
+        document.querySelectorAll('[data-vsk-updated]').forEach((el) => { if (up) el.textContent = up.textContent; });
     } catch { /* offline: try again next time */ }
 }
 
@@ -209,10 +212,18 @@ function applyTsFilter() {
 }
 document.addEventListener('click', (e) => {
     const b = e.target.closest('#vsk-active [data-ts-filter]');
-    if (!b) return;
-    tsFilter = b.dataset.tsFilter;
+    // 11-12-2026 (round 15): the header counters (Logged in / Near now / Inspecting) open that tab
+    const jump = e.target.closest('[data-ts-jump]');
+    if (!b && !jump) return;
+    tsFilter = b ? b.dataset.tsFilter : jump.dataset.tsJump;
     applyTsFilter();
 });
+
+// 11-12-2026 (round 15, user request "all dashboard data auto populated, refresh without reloading the url"): besides the
+// change stamp, the live regions refresh every 60 s while the page is visible
+setInterval(() => {
+    if (document.visibilityState === 'visible' && document.querySelector('[data-calls-live][id]')) refreshRegions();
+}, 60000);
 
 let stamp = null;
 let timer = null;
@@ -400,6 +411,52 @@ document.addEventListener('click', (e) => {
 // a popup the server refused (validation errors) opens again with the message
 document.querySelectorAll('.modal[data-vsk-reopen]').forEach((m) => Modal.getOrCreateInstance(m).show());
 
+// 11-12-2026 (round 18, user request "when scheduling a video call fails, show the error properly: not possible at this
+// time as per the settings, and others"): the time is checked before sending (office hours of Session & Office Hours,
+// not in the past) and the message shows under the time; the server keeps the final check
+const officeMsg = (f) => `Video calls are made in office hours, ${f.dataset.officeLabel}. Choose a time in them.`;
+function timeProblem(form) {
+    const at = form.querySelector('input[name="scheduled_at"]');
+    const later = form.querySelector('input[name="when"][value="later"]');
+    if (!at || (later && !later.checked) || !at.value) return '';
+    const d = new Date(at.value);
+    if (!Number.isNaN(d.getTime()) && d.getTime() < Date.now() - 5 * 60000) return 'Choose a time from now on.';
+    const hm = at.value.slice(11, 16);
+    const s = (form.dataset.officeStart || '').slice(0, 5);
+    const end = (form.dataset.officeEnd || '').slice(0, 5);
+    if (s && end && hm && (hm < s || hm >= end)) return officeMsg(form);
+    return '';
+}
+function showTimeMsg(form, msg) {
+    const at = form.querySelector('input[name="scheduled_at"]');
+    const box = form.querySelector('[data-vsk-at-msg]');
+    at?.classList.toggle('is-invalid', !!msg);
+    if (box) { box.hidden = !msg; box.textContent = msg; }
+}
+document.addEventListener('submit', (e) => {
+    const form = e.target.closest?.('form.vsk-schedule, form[data-vsk-resched-form]');
+    if (!form) return;
+    const msg = timeProblem(form);
+    showTimeMsg(form, msg);
+    if (msg) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        form.querySelector('input[name="scheduled_at"]')?.focus();
+    }
+}, true);
+document.addEventListener('change', (e) => {
+    const form = e.target.closest?.('form.vsk-schedule, form[data-vsk-resched-form]');
+    if (form && e.target.matches('input[name="scheduled_at"], input[name="when"]')) showTimeMsg(form, timeProblem(form));
+});
+// a new opening starts clean (no message of the last try)
+document.addEventListener('show.bs.modal', (e) => {
+    e.target.querySelectorAll('[data-vsk-sched-err]').forEach((n) => n.remove());
+    e.target.querySelectorAll('form.vsk-schedule, form[data-vsk-resched-form]').forEach((f) => {
+        f.querySelectorAll('.is-invalid').forEach((n) => n.classList.remove('is-invalid'));
+        showTimeMsg(f, '');
+    });
+});
+
 // 09-12-2026 (user request "verify the data during the call, the form open on one side"): [data-call-side="join url"]
 // opens the call in a side window on the left half of the screen; the link itself (the verification form) opens here.
 // On phones (no room for two windows) the call opens in its own tab.
@@ -479,6 +536,8 @@ document.addEventListener('change', (e) => {
 });
 // a form with its CRCC fixed (a CRCC's own page) lists the cluster's schools at once
 document.querySelectorAll('form[data-vsk-book][data-crcc-fixed]').forEach((form) => syncBook(form, 'open'));
+// 11-12-2026 (round 18): the refused popup keeps its school: list the cluster's schools again and select it
+document.querySelectorAll('form[data-vsk-book] [data-vsk-school-old]').forEach((sch) => syncBook(sch.form, 'open', sch.dataset.vskSchoolOld));
 
 // 10-12-2026 (user request "upcoming call timing displayed properly"): <x-call-time> [data-call-at] keeps "in 25 min" /
 // "Live now" / "started 8 min ago" fresh (App\Support\CallTime::relative()), every 30 s

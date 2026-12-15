@@ -21,7 +21,12 @@ class SchoolMasterController extends Controller
      * Modification V13 item 2: list filters (query string, numeric IDs), shared by the list and its Excel export.
      * 04-12-2026 (user request): the Type, PC, Area (Rural / Urban) and Management filters and columns removed.
      */
-    public const FILTERS = ['q', 'district_id', 'block_id', 'cluster_id', 'ac_id', 'category_id', 'status'];
+    public const FILTERS = ['q', 'district_id', 'block_id', 'cluster_id', 'ac_id', 'category_id', 'status', 'location', 'inspected'];
+
+    /** 15-12-2026 (round 42, user request "recommended filter also"): map location and inspection filters. */
+    public const LOCATION = ['has' => 'Has map location', 'missing' => 'No map location'];
+
+    public const INSPECTED = ['month' => 'Inspected this month', 'year' => 'Inspected this year', 'never' => 'Never inspected'];
 
     public function index(Request $request)
     {
@@ -43,6 +48,7 @@ class SchoolMasterController extends Controller
             'clusters' => $blockId ? Cluster::where('block_id', $blockId)->orderBy('name')->get(['id', 'code', 'name']) : collect(),
             'acs' => AssemblyConstituency::orderBy('code')->get(['id', 'code', 'name']),
             'categories' => MasterValue::ofType('category')->get(),
+            'categoryIds' => \App\Support\CategoryFilter::ids($request), // 15-12-2026 (round 42)
         ]);
     }
 
@@ -57,7 +63,8 @@ class SchoolMasterController extends Controller
         }
         AuditLogger::log('school_list_exported', null, ['filters' => array_filter($request->only(self::FILTERS))]);
 
-        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\SchoolListExport($this->filtered($request)), 'school_master_'.now()->format('Y-m-d').'.xlsx');
+        // 15-12-2026 (round 42): streamed (App\Support\XlsxStream), ~10 s for the whole state instead of 2-3 minutes
+        return (new \App\Exports\SchoolListExport($this->filtered($request)))->download('school_master_'.now()->format('Y-m-d').'.xlsx');
     }
 
     /**
@@ -71,8 +78,11 @@ class SchoolMasterController extends Controller
         $count = (clone $base)->count();
         $max = (int) config('inspection.master_pdf_max_rows', 3000);
         if ($count > $max) {
-            return back()->with('warning', number_format($count).' schools match. A PDF holds up to '.number_format($max)
+            return \App\Support\DownloadCheck::refuse($request, number_format($count).' schools match. A PDF holds up to '.number_format($max)
                 .' schools: filter by district, block or cluster, or use Export Excel for the full list.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33): only asked whether it fits
+            return $ok;
         }
         // one district (2,200 schools): about 70 s, 170 pages and ~650 MB
         set_time_limit(300);
@@ -92,8 +102,10 @@ class SchoolMasterController extends Controller
             ($v = $id('block_id')) ? 'Block: '.Block::find($v)?->label : null,
             ($v = $id('cluster_id')) ? 'Cluster: '.Cluster::find($v)?->label : null,
             ($v = $id('ac_id')) ? 'AC: '.AssemblyConstituency::find($v)?->name : null,
-            ($v = $id('category_id')) ? 'Category: '.MasterValue::find($v)?->label : null,
+            \App\Support\CategoryFilter::label(\App\Support\CategoryFilter::ids($request)), // 15-12-2026 (round 42): several
             ($v = $request->query('status')) ? 'Status: '.ucfirst((string) $v) : null,
+            self::LOCATION[$request->query('location')] ?? null,
+            self::INSPECTED[$request->query('inspected')] ?? null,
         ]));
         AuditLogger::log('school_list_exported', null, ['format' => 'pdf', 'filters' => array_filter($request->only(self::FILTERS)), 'rows' => count($rows)]);
 
@@ -125,8 +137,7 @@ class SchoolMasterController extends Controller
         }
         set_time_limit(0);
 
-        $used = fn ($q) => $q->whereExists(fn ($e) => $e->selectRaw('1')->from('inspections')->whereColumn('inspections.school_id', 'schools.id'))
-            ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('inspection_schedule_items')->whereColumn('inspection_schedule_items.school_id', 'schools.id'));
+        $used = fn ($q) => $q->whereExists(fn ($e) => $e->selectRaw('1')->from('inspections')->whereColumn('inspections.school_id', 'schools.id'));
         $total = School::withTrashed()->where('district_id', $district->id)->count();
         $removed = 0;
         School::withTrashed()->where('district_id', $district->id)->whereNot($used)->select('id')->chunkById(1000, function ($rows) use (&$removed) {
@@ -135,7 +146,7 @@ class SchoolMasterController extends Controller
         $kept = $total - $removed;
         AuditLogger::log('schools_removed', $district, ['district' => $district->name, 'removed' => $removed, 'kept' => $kept]);
 
-        return redirect()->route('admin.imports.index', ['tab' => 'report'])->with('success', number_format($removed).' school(s) of '.$district->name.' removed.'.($kept ? ' '.number_format($kept).' kept: they have inspections or schedules.' : ''));
+        return redirect()->route('admin.imports.index', ['tab' => 'report'])->with('success', number_format($removed).' school(s) of '.$district->name.' removed.'.($kept ? ' '.number_format($kept).' kept: they have inspections.' : ''));
     }
 
     /** The list query with the filters applied (numeric IDs from the query string). */
@@ -162,7 +173,14 @@ class SchoolMasterController extends Controller
 
     private function filtered(Request $request)
     {
-        $id = fn (string $k) => (int) $request->query($k) ?: null;
+        // 15-12-2026 (round 42): the new filters must be known values (a session error otherwise)
+        $request->validate([
+            'location' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(self::LOCATION))],
+            'inspected' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(self::INSPECTED))],
+            'status' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(School::STATUSES))],
+        ]);
+        $id = fn (string $k) => is_scalar($request->query($k)) ? ((int) $request->query($k) ?: null) : null;
+        $categories = \App\Support\CategoryFilter::ids($request); // 15-12-2026 (round 42): category_id[] (multi-select)
 
         return School::query()
             ->when(trim((string) $request->query('q')), fn ($q, $s) => \App\Support\SchoolSearch::apply($q, $s))
@@ -170,8 +188,20 @@ class SchoolMasterController extends Controller
             ->when($id('block_id'), fn ($q, $v) => $q->where('block_id', $v))
             ->when($id('cluster_id'), fn ($q, $v) => $q->where('cluster_id', $v))
             ->when($id('ac_id'), fn ($q, $v) => $q->where('ac_id', $v))
-            ->when($id('category_id'), fn ($q, $v) => $q->where('category_id', $v))
-            ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v));
+            ->when($categories, fn ($q, $v) => $q->whereIn('category_id', $v))
+            ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
+            ->when($request->query('location'), fn ($q, $v) => $v === 'has'
+                ? $q->whereNotNull('latitude')->whereNotNull('longitude')
+                : $q->where(fn ($w) => $w->whereNull('latitude')->orWhereNull('longitude')))
+            ->when($request->query('inspected'), function ($q, $v) use ($request) {
+                // submitted inspections the viewer may see (JurisdictionService, CLAUDE.md rule 1); this month / this year from today
+                $done = app(\App\Services\JurisdictionService::class)->reportInspections($request->user())
+                    ->where('inspections.status', \App\Enums\InspectionStatus::Submitted)
+                    ->when($v === 'month', fn ($i) => $i->whereDate('inspections.inspection_date', '>=', today()->startOfMonth()))
+                    ->when($v === 'year', fn ($i) => $i->whereDate('inspections.inspection_date', '>=', today()->startOfYear()))
+                    ->select('inspections.school_id');
+                $v === 'never' ? $q->whereNotIn('schools.id', $done) : $q->whereIn('schools.id', $done);
+            });
     }
 
     public function create()
@@ -227,7 +257,7 @@ class SchoolMasterController extends Controller
             'address' => ['nullable', 'string', 'max:500'],
             'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
-            'status' => ['required', 'in:active,closed'],
+            'status' => ['required', 'in:active,inactive,closed'], // inactive: 14-12-2026 (round 28b)
             // UDISE+ 2025-26 fields
             'school_type' => ['nullable', Rule::in(array_keys(School::SCHOOL_TYPES))],
             'area_type' => ['nullable', Rule::in(array_keys(School::AREA_TYPES))],

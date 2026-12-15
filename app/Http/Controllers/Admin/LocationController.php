@@ -131,7 +131,7 @@ class LocationController extends Controller
             return \App\Support\MasterPdf::download($label.' Master', $headings, $rows, $filters, $file.'.pdf');
         }
 
-        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\ArrayExport($headings, $rows), $file.'.xlsx');
+        return \App\Exports\ArrayExport::stream(new \App\Exports\ArrayExport($headings, $rows), $file.'.xlsx');
     }
 
     public function store(Request $request, string $type)

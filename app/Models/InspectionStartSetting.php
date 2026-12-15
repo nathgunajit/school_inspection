@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * 26-11-2026: inspection start rules set by the State Admin (Admin Settings → Inspection Rules), one row.
- * Read by InspectionStartGuard, ScheduleService::blockedSchools() and the Find School badges.
+ * Read by InspectionStartGuard, OfficerSchools::blockedSchools() (Today's Schools) and the Find School badges.
  */
 class InspectionStartSetting extends Model
 {
@@ -21,9 +21,9 @@ class InspectionStartSetting extends Model
         'none' => 'None (no block after a submitted inspection)',
     ];
 
-    protected $fillable = ['repeat_window', 'cross_level', 'schedules_enabled', 'updated_by'];
+    protected $fillable = ['repeat_window', 'cross_level', 'updated_by'];
 
-    protected $casts = ['cross_level' => 'boolean', 'schedules_enabled' => 'boolean'];
+    protected $casts = ['cross_level' => 'boolean'];
 
     protected static function booted(): void
     {
@@ -40,13 +40,6 @@ class InspectionStartSetting extends Model
     {
         return RequestMemo::remember('inspection-start', fn () => static::query()->first()
             ?? static::create(['repeat_window' => 'month', 'cross_level' => true]));
-    }
-
-    /** 08-12-2026: Inspection Schedules module switch (State Admin, Settings Overview). Off by default: no menu item,
-     * dashboard link or plan card, and every schedules.* page answers 404. */
-    public static function schedulesOn(): bool
-    {
-        return (bool) static::current()->schedules_enabled;
     }
 
     /** [from, to] of the block window that contains $date, or null for "none". */

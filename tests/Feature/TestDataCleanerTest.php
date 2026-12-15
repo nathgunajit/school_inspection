@@ -31,11 +31,6 @@ class TestDataCleanerTest extends TestCase
         Storage::disk('private')->put('evidence/test-photo.jpg', 'jpeg');
         DB::table('inspection_evidence')->insert(['evidence_uid' => (string) Str::uuid(), 'inspection_id' => $insp->id, 'storage_path' => 'evidence/test-photo.jpg',
             'status' => 'uploaded', 'uploaded_by' => $crcc->id, 'created_at' => $now, 'updated_at' => $now]);
-        Storage::disk('private')->put('schedule-orders/order.pdf', 'pdf');
-        $sid = DB::table('inspection_schedules')->insertGetId(['officer_id' => $crcc->id, 'schedule_date' => today()->addDay()->toDateString(),
-            'attachment_path' => 'schedule-orders/order.pdf', 'created_at' => $now, 'updated_at' => $now]);
-        DB::table('inspection_schedule_items')->insert(['schedule_id' => $sid, 'school_id' => $school->id, 'schedule_date' => today()->addDay()->toDateString(), 'sequence' => 1,
-            'inspection_id' => $insp->id, 'created_at' => $now, 'updated_at' => $now]);
         DB::table('daily_school_list_days')->insertOrIgnore(['officer_id' => $crcc->id, 'list_date' => today()->addDays(2)->toDateString(), 'created_at' => $now, 'updated_at' => $now]);
         DB::table('daily_school_lists')->insert(['officer_id' => $crcc->id, 'list_date' => today()->addDays(2)->toDateString(), 'school_id' => $school->id,
             'reason' => 'manual', 'source' => 'manual', 'created_at' => $now, 'updated_at' => $now]);
@@ -57,7 +52,7 @@ class TestDataCleanerTest extends TestCase
         $page = $this->get(route('admin.test-data.index'))->assertOk()
             ->assertSee('DELETE FROM inspection_answers;')->assertSee('UPDATE inspections SET prefilled_from_id = NULL;')
             ->assertSee('DELETE FROM user_login_logs;')->assertSee('DELETE FROM audit_logs WHERE id &lt;=', false)
-            ->assertSeeInOrder(['id="clean-inspections"', 'id="clean-schedules"', 'id="clean-login_logs"', 'id="clean-audit_logs"'], false);
+            ->assertSeeInOrder(['id="clean-inspections"', 'id="clean-login_logs"', 'id="clean-audit_logs"'], false);
         foreach (TestDataCleaner::GROUPS as $g) {
             foreach (array_keys($g['tables']) as $table) {
                 $page->assertSee($table);
@@ -77,13 +72,9 @@ class TestDataCleanerTest extends TestCase
         [$users, $schools] = [User::count(), School::count()];
         $this->actingAs($admin);
 
-        // schedules only: inspections stay
-        $this->clean('schedules')->assertRedirect();
-        $this->assertSame(0, DB::table('inspection_schedules')->count());
-        $this->assertSame(0, DB::table('inspection_schedule_items')->count());
-        Storage::disk('private')->assertMissing('schedule-orders/order.pdf');
+        // 14-12-2026 (round 31): no schedules group any more (the module was removed)
+        $this->clean('schedules')->assertSessionHasErrors('group');
         $this->assertSame(1, DB::table('inspections')->count());
-        $this->assertSame(1, DB::table('user_login_logs')->count());
 
         // inspections: their tables and the photo file; login log stays
         $this->clean('inspections')->assertRedirect();
@@ -133,7 +124,7 @@ class TestDataCleanerTest extends TestCase
     public function test_artisan_command_cleans_a_group_or_all(): void
     {
         $this->seedTestData();
-        $this->artisan('data:clean-test', ['group' => 'schedules', '--force' => true])->expectsOutputToContain('DELETE FROM inspection_schedules;')->assertSuccessful();
+        $this->artisan('data:clean-test', ['group' => 'login_logs', '--force' => true])->expectsOutputToContain('DELETE FROM user_login_logs;')->assertSuccessful();
         $this->assertSame(1, DB::table('inspections')->count());
         $this->artisan('data:clean-test', ['group' => 'nope', '--force' => true])->assertFailed();
         $this->artisan('data:clean-test', ['group' => 'all', '--force' => true])->assertSuccessful();

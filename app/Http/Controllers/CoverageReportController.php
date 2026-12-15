@@ -67,8 +67,11 @@ class CoverageReportController extends Controller
         $count = $this->report->pdfRowCount($user, $f);
         $max = MasterPdf::maxRows();
         if ($count > $max) {
-            return back()->with('warning', number_format($count).' rows in this view. A PDF holds at most '.number_format($max)
+            return \App\Support\DownloadCheck::refuse($request, number_format($count).' rows in this view. A PDF holds at most '.number_format($max)
                 .': choose a district or block, or use Excel for the full report.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33)
+            return $ok;
         }
         MasterPdf::prepare();
         $period = $this->report->period($f);
@@ -78,6 +81,9 @@ class CoverageReportController extends Controller
         // 25-11-2026: the title and the period chip name the period picked on screen (Daily, Monthly …)
         $chips = ['Area: '.$this->report->areaTitle($f), 'View: '.$this->report->viewLabel($user, $f),
             'Period: '.$period->typeLabel().' · '.$period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')', 'Downloaded by: '.$user->name];
+        if ($cat = \App\Support\CategoryFilter::label($f['category_ids'])) {
+            array_splice($chips, 2, 0, [$cat]); // round 39
+        }
 
         return MasterPdf::sections('Inspection Coverage Report · '.$period->typeLabel(), $this->report->pdfSections($user, $f), $chips, $this->fileName($user, $f, 'pdf'));
     }

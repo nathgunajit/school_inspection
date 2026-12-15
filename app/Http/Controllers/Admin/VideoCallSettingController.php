@@ -35,14 +35,7 @@ class VideoCallSettingController extends Controller
         ], ['jitsi_base.regex' => 'Enter the Jitsi server address, starting with https:// (for example https://meet.element.io).']);
         $data['jitsi_base'] = rtrim(strtolower($data['jitsi_base']), '/');
         $data['low_bandwidth'] = $request->boolean('low_bandwidth');
-        $data['start_audio_only'] = $request->boolean('start_audio_only');
-        // 10-12-2026 (user request "online and within 100 m → highlight the call; the metres set in the settings"): the radius
-        // is greyed out (not sent) while the highlight is Off, so the saved value is kept
-        $data['near_highlight'] = $request->boolean('near_highlight');
-        if ($data['near_highlight']) {
-            $data += $request->validate(['near_radius_m' => ['required', 'integer', 'min:'.VideoCallSetting::NEAR_MIN, 'max:'.VideoCallSetting::NEAR_MAX]],
-                ['near_radius_m.min' => 'At least '.VideoCallSetting::NEAR_MIN.' m.', 'near_radius_m.max' => 'At most '.VideoCallSetting::NEAR_MAX.' m.']);
-        }
+        // 14-12-2026 (round 31): no "Start with camera off" and no near-the-school radius here (Inspection Rules distance)
         // 09-12-2026 (user request "the video call inside the page"): a new server, or "Check again", checks whether it
         // lets the call show inside the verify form (outside the transaction: no database lock waits on the network)
         $current = VideoCallSetting::current();

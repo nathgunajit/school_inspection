@@ -135,7 +135,10 @@ class QuestionnaireDefinition
                 $yn('CND_10', 'Internal Electrification'),
                 $yn('CND_31', 'Solar Power available'),
                 $num('CND_32', 'Number of existing classrooms'),
-                $num('CND_33', 'Total furniture / desk-benches available'),
+                // 14-12-2026 (V17 item 4, "Remove this – Total furniture / desk-benches available"): no longer asked (hidden,
+                // not required). The code is kept so earlier answers stay readable; the furniture count now comes from
+                // Seating Arrangement (TSI_03), which the Infrastructure Survey fills (InfraSurveyPrefill).
+                ['code' => 'CND_33', 'label' => 'Total furniture / desk-benches available', 'type' => 'number', 'hidden' => true],
                 $yn('CND_11', 'Adequate Number of Classrooms'),
                 $yn('CND_12', 'Requirement of ACR (Additional Classroom)'),
                 $yn('CND_13', 'Land Availability'),

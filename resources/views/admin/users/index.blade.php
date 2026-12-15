@@ -7,32 +7,33 @@
             <div class="col-12 col-md">
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input name="q" id="us-q" value="{{ $filters['q'] ?? '' }}" class="form-control" placeholder="Name, mobile or employee ID" data-live-search autocomplete="off" aria-label="Search users">
+                    <input name="q" id="us-q" value="{{ $filters['q'] ?? '' }}" class="form-control" placeholder="Name, mobile or employee ID" autocomplete="off" aria-label="Search users">
                 </div>
             </div>
             <div class="col-6 col-md-2">
-                <select name="level" class="form-select" data-autosubmit aria-label="Level">
+                <select name="level" class="form-select" aria-label="Level">
                     <option value="">All levels</option>
                     @foreach ($levels as $l)<option value="{{ $l->value }}" @selected(($filters['level'] ?? '') === $l->value)>{{ $l->label() }}</option>@endforeach
                 </select>
             </div>
             <div class="col-6 col-md-2">
-                <select name="status" class="form-select" data-autosubmit aria-label="Status">
+                <select name="status" class="form-select" aria-label="Status">
                     <option value="">All statuses</option>
                     @foreach ($statuses as $s)<option value="{{ $s->value }}" @selected(($filters['status'] ?? '') === $s->value)>{{ $s->label() }}</option>@endforeach
                 </select>
             </div>
             @if (auth()->user()->level->isStateWide())
                 <div class="col-6 col-md-2">
-                    <select name="district_id" class="form-select" data-autosubmit aria-label="District" onchange="this.form.block_id && (this.form.block_id.value='')">
+                    {{-- 15-12-2026 (round 42): filters apply on Apply only; the Block list refills on the page --}}
+                    <select name="district_id" id="us-d" class="form-select" aria-label="District" data-cascade-child="#us-b" data-cascade-url="{{ route('locations', 'blocks') }}">
                         <option value="">All districts</option>
                         @foreach ($districts as $d)<option value="{{ $d->id }}" @selected(($filters['district_id'] ?? '') == $d->id)>{{ $d->label }}</option>@endforeach
                     </select>
                 </div>
             @endif
-            @if ($blocks->isNotEmpty())
+            @if ($blocks->isNotEmpty() || auth()->user()->level->isStateWide())
                 <div class="col-6 col-md-2">
-                    <select name="block_id" class="form-select" data-autosubmit aria-label="Block">
+                    <select name="block_id" id="us-b" class="form-select" aria-label="Block" data-placeholder="All blocks" @disabled($blocks->isEmpty())>
                         <option value="">All blocks</option>
                         @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected(($filters['block_id'] ?? '') == $b->id)>{{ $b->label }}</option>@endforeach
                     </select>

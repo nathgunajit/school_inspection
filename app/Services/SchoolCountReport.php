@@ -21,10 +21,11 @@ class SchoolCountReport
     {
         return School::query()->when($districtId, fn ($q) => $q->where('district_id', $districtId))
             ->groupBy($by)->select($by)
-            ->selectRaw('count(*) as schools')
-            ->selectRaw("sum(case when status = 'active' then 1 else 0 end) as active")
+            // 14-12-2026 (round 28b): "schools" and "with GPS" count active schools only; inactive / closed are shown apart
+            ->selectRaw("sum(case when status = 'active' then 1 else 0 end) as schools")
+            ->selectRaw("sum(case when status = 'inactive' then 1 else 0 end) as inactive")
             ->selectRaw("sum(case when status = 'closed' then 1 else 0 end) as closed")
-            ->selectRaw('sum(case when latitude is not null and longitude is not null then 1 else 0 end) as gps')
+            ->selectRaw("sum(case when status = 'active' and latitude is not null and longitude is not null then 1 else 0 end) as gps")
             ->get()->keyBy($by);
     }
 
@@ -50,7 +51,7 @@ class SchoolCountReport
             'blocks' => (int) ($blocks[$d->id] ?? 0),
             'clusters' => (int) ($clusters[$d->id] ?? 0),
             'schools' => (int) ($schools[$d->id]->schools ?? 0),
-            'active' => (int) ($schools[$d->id]->active ?? 0),
+            'inactive' => (int) ($schools[$d->id]->inactive ?? 0),
             'closed' => (int) ($schools[$d->id]->closed ?? 0),
             'gps' => (int) ($schools[$d->id]->gps ?? 0),
             'last_upload' => isset($uploads[$d->id]) ? \Illuminate\Support\Carbon::parse($uploads[$d->id]) : null,
@@ -68,7 +69,7 @@ class SchoolCountReport
             'id' => $b->id, 'code' => $b->code, 'name' => $b->name,
             'clusters' => (int) ($clusters[$b->id] ?? 0),
             'schools' => (int) ($schools[$b->id]->schools ?? 0),
-            'active' => (int) ($schools[$b->id]->active ?? 0),
+            'inactive' => (int) ($schools[$b->id]->inactive ?? 0),
             'closed' => (int) ($schools[$b->id]->closed ?? 0),
             'gps' => (int) ($schools[$b->id]->gps ?? 0),
         ]);
@@ -78,18 +79,18 @@ class SchoolCountReport
     public function export(): \App\Exports\SchoolTemplateExport
     {
         $districts = $this->districts();
-        $dRows = $districts->map(fn ($d) => [$d->code, $d->name, $d->blocks, $d->clusters, $d->schools, $d->active, $d->closed, $d->gps, $d->last_upload?->format('d M Y')])->all();
-        $dRows[] = ['', 'Total', $districts->sum('blocks'), $districts->sum('clusters'), $districts->sum('schools'), $districts->sum('active'), $districts->sum('closed'), $districts->sum('gps'), ''];
+        $dRows = $districts->map(fn ($d) => [$d->code, $d->name, $d->blocks, $d->clusters, $d->schools, $d->inactive, $d->closed, $d->gps, $d->last_upload?->format('d M Y')])->all();
+        $dRows[] = ['', 'Total', $districts->sum('blocks'), $districts->sum('clusters'), $districts->sum('schools'), $districts->sum('inactive'), $districts->sum('closed'), $districts->sum('gps'), ''];
         $bRows = [];
         foreach ($districts as $d) {
             foreach ($this->blocks($d->id) as $b) {
-                $bRows[] = [$d->name, $b->code, $b->name, $b->clusters, $b->schools, $b->active, $b->closed, $b->gps];
+                $bRows[] = [$d->name, $b->code, $b->name, $b->clusters, $b->schools, $b->inactive, $b->closed, $b->gps];
             }
         }
 
         return new \App\Exports\SchoolTemplateExport([
-            [new \App\Exports\ArrayExport(['district_code', 'district', 'blocks', 'clusters', 'schools', 'active', 'closed', 'with_gps', 'last_upload'], $dRows), 'Districts'],
-            [new \App\Exports\ArrayExport(['district', 'block_code', 'block', 'clusters', 'schools', 'active', 'closed', 'with_gps'], $bRows), 'Blocks'],
+            [new \App\Exports\ArrayExport(['district_code', 'district', 'blocks', 'clusters', 'active_schools', 'inactive', 'closed', 'with_gps', 'last_upload'], $dRows), 'Districts'],
+            [new \App\Exports\ArrayExport(['district', 'block_code', 'block', 'clusters', 'active_schools', 'inactive', 'closed', 'with_gps'], $bRows), 'Blocks'],
         ]);
     }
 }

@@ -66,10 +66,10 @@ class TodayNotify extends Command
                             continue;
                         }
                         $district = $calendar->districtOf($officer);
-                        if ($doNotice && ($next = $calendar->nextWorkingDay(today(), $district, $setting->weekly_off))) {
+                        if ($doNotice && ($next = $calendar->nextWorkingDay(today(), $district))) {
                             $sent['notice'] += (int) $this->notice($lists, $officer, $next);
                         }
-                        if ($doRemind && $calendar->isWorkingDay(today(), $district, $setting->weekly_off)) {
+                        if ($doRemind && $calendar->isWorkingDay(today(), $district)) {
                             $sent['remind'] += (int) $this->remind($lists, $officer, $today);
                         }
                     } catch (\Throwable $e) {

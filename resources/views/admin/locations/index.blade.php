@@ -12,7 +12,7 @@
                 <div class="col"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="Search {{ strtolower($label) }} by name or code"></div>
                 @if ($fk)
                     <div class="col-12 col-sm-5">
-                        <select name="parent" class="form-select" data-autosubmit aria-label="Parent">
+                        <select name="parent" class="form-select" aria-label="Parent">
                             <option value="">All</option>
                             @foreach ($parents as $p)<option value="{{ $p->id }}" @selected(request('parent') == $p->id)>{{ $p->name }}</option>@endforeach
                         </select>

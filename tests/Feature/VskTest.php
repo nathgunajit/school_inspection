@@ -131,7 +131,7 @@ class VskTest extends TestCase
         \App\Models\UserLoginLog::create(['user_id' => $crcc->id, 'mobile' => $crcc->mobile, 'status' => 'success', 'session_id' => 't-'.$crcc->id, 'login_at' => now()->subHour(), 'last_seen_at' => now()]);
 
         $this->actingAs($this->vsk($cluster))->get(route('vsk.desk'))->assertOk()
-            ->assertSee($cluster->label)->assertSee('Arjun Saikia')->assertSee('tel:+919000000031', false)->assertDontSee('Far Away CRCC');
+            ->assertSee($cluster->label)->assertSee('Arjun Saikia')->assertDontSee('tel:+919000000031', false)->assertDontSee('Far Away CRCC'); // round 15: no phone call
         // 09-12-2026 (later, user request "Call hidden; not for mobile users"): no phone call on Clusters & CRCCs; Inspections opens a popup
         $this->get(route('vsk.clusters'))->assertOk()
             ->assertSee($cluster->label)->assertSee('Arjun Saikia')->assertSee('9000000031')->assertDontSee('tel:', false)
@@ -228,7 +228,7 @@ class VskTest extends TestCase
         $this->actingAs($vsk)->get(route('inspections.show', $i))->assertOk()
             ->assertSee('value="For school inspection review: '.e($i->school->name), false);
         $this->get(route('vsk.desk'))->assertOk()->assertSee('value="For school inspection review"', false);
-        $this->get(route('vsk.clusters'))->assertOk()->assertSee('data-live-search', false);
+        $this->get(route('vsk.clusters'))->assertOk()->assertDontSee('data-live-search', false); // 15-12-2026 (round 42): the search applies on Apply / Enter
         $this->post(route('vsk-calls.store'), ['with' => $crcc->getRouteKey(), 'when' => 'now', 'agenda' => ''])->assertRedirect();
         $call = VskCall::latest('id')->firstOrFail();
         $this->assertSame(VskCall::DEFAULT_AGENDA, $call->agenda);
@@ -254,8 +254,8 @@ class VskTest extends TestCase
         $this->actingAs($crcc)->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('live', null);
         $this->assertNotSame($stamp, $this->getJson(route('vsk-calls.live'))->json('stamp'));
 
-        // the User List search works as you type
-        $this->actingAs($this->admin())->get(route('admin.users.index'))->assertOk()->assertSee('data-live-search', false);
+        // 15-12-2026 (round 42, user request "All filter should after apply button click"): the User List search applies on Apply / Enter
+        $this->actingAs($this->admin())->get(route('admin.users.index'))->assertOk()->assertDontSee('data-live-search', false);
     }
 
     /** 09-12-2026: Google Meet calls (pasted link), reminders, cancel / complete alerts, the "open now" highlight. */
@@ -366,7 +366,7 @@ class VskTest extends TestCase
         $this->assertStringStartsWith('https://meet.element.io/'.$call->room.'#', $to);
         foreach (['config.disableDeepLinking=true', 'config.prejoinConfig.enabled=false', 'config.resolution=240',
             'config.constraints.video.height.max=240', 'config.p2p.enabled=true', 'config.channelLastN=1',
-            'config.disableThirdPartyRequests=true', 'config.startWithVideoMuted=false'] as $part) {
+            'config.disableThirdPartyRequests=true'] as $part) {
             $this->assertStringContainsString($part, $to);
         }
 
@@ -383,15 +383,15 @@ class VskTest extends TestCase
             ->assertSessionHasErrors('jitsi_base');
         \Illuminate\Support\Facades\Http::fake(['jitsi.ssa.example.org*' => \Illuminate\Support\Facades\Http::response('ok')]); // 09-12-2026: the embed check
         $this->put(route('admin.video-call-settings.update'), ['jitsi_base' => 'https://jitsi.ssa.example.org/', 'default_platform' => 'jitsi',
-            'max_height' => 180, 'low_bandwidth' => '1', 'start_audio_only' => '1'])->assertRedirect()->assertSessionHas('success');
+            'max_height' => 180, 'low_bandwidth' => '1'])->assertRedirect()->assertSessionHas('success');
         $this->assertTrue(\App\Models\VideoCallSetting::query()->first()->jitsi_embeddable);
         \App\Support\RequestMemo::forget();
         $url = $call->fresh()->joinUrl($vsk);
         $this->assertStringStartsWith('https://jitsi.ssa.example.org/'.$call->room.'#', $url);
         $this->assertStringContainsString('config.resolution=180', $url);
-        $this->assertStringContainsString('config.startWithVideoMuted=true', $url);
+        $this->assertStringNotContainsString('startWithVideoMuted', $url); // 14-12-2026 (round 31): "Start with camera off" removed
         $this->assertTrue(AuditLog::where('action', 'video_call_settings_updated')->exists());
-        $this->get(route('admin.settings'))->assertOk()->assertSee('Video Call Settings')->assertSee('jitsi.ssa.example.org');
+        $this->get(route('admin.video-call-settings'))->assertOk()->assertSee('Video Call Settings')->assertSee('jitsi.ssa.example.org');
 
         // meet.jit.si is warned about (host sign-in)
         \App\Models\VideoCallSetting::current()->fill(['jitsi_base' => 'https://meet.jit.si'])->save();

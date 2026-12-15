@@ -82,7 +82,11 @@ function choose(input, i) {
     input.value = it.udise;
     close(input);
     const form = input.form;
-    if (form) (form.requestSubmit ? form.requestSubmit() : form.submit());
+    // 15-12-2026 (round 42, user request "All filter should after apply button click"): in a filter bar the pick only
+    // fills the box; Apply (or Enter) loads the list. Other forms still go on at once.
+    if (form && !form.matches('[data-filter], .filter-bar') && !form.closest('.filter-bar')) {
+        form.requestSubmit ? form.requestSubmit() : form.submit();
+    }
 }
 
 async function lookup(input, q) {

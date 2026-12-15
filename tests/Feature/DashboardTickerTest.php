@@ -114,7 +114,9 @@ class DashboardTickerTest extends TestCase
 
         $this->notice($admin, 'Holiday list published');
         $this->notice($admin, 'Withdrawn format', ['status' => 'withdrawn', 'withdrawn_at' => now()]);
-        $strip = $this->ticker($admin);
+        // 14-12-2026 (round 27): the State Admin's dashboard is the comparison only (no strip); a State officer sees it
+        $this->assertStringNotContainsString('news-ticker', $this->actingAs($admin)->get(route('dashboard'))->getContent());
+        $strip = $this->ticker($this->officer(UserLevel::State));
         $this->assertStringContainsString('Holiday list published', $strip);
         $this->assertStringNotContainsString('Withdrawn format', $strip);
         $this->assertStringNotContainsString('NEW', $strip);
@@ -176,7 +178,8 @@ class DashboardTickerTest extends TestCase
         $this->assertNotNull($new->pinned_at);
         $this->assertTrue($new->show_on_home);
         $this->assertNull($first->fresh()->pinned_at);
-        $this->assertStringContainsString('Composed and pinned', $this->ticker($admin));
+        // 14-12-2026 (round 27): the State Admin's dashboard is the comparison only; the Cluster officer (the notice's level) sees the strip
+        $this->assertStringContainsString('Composed and pinned', $this->ticker($this->officer(UserLevel::Cluster, Cluster::orderBy('id')->first())));
     }
 
     /** 30-11-2026: by default the strip and the options that feed it are hidden; new notices keep the homepage tick. */

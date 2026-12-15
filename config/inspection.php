@@ -144,16 +144,7 @@ return [
         ],
     ],
 
-    // New Module 2, inspection scheduling
-    'schedule' => [
-        'approval_required' => (bool) env('SCHEDULE_APPROVAL_REQUIRED', true), // an officer's own plan needs a higher officer's approval
-        'max_per_day' => (int) env('SCHEDULE_MAX_PER_DAY', 8),
-        'max_days_ahead' => 92,         // plans can be made up to about 3 months ahead
-        'road_factor' => 1.3,           // straight-line km × factor ≈ road km
-        'avg_speed_kmh' => 25,          // rural roads, for the estimated travel time
-        'visit_minutes' => 60,          // time spent at each school
-        'day_start' => '09:30',         // planned start of the day's visits
-    ],
+    // 14-12-2026 (round 31): the 'schedule' block went with the Inspection Schedules module (New Module 2)
 
     // V14 (25-11-2026): holiday calendar. Weekly off days: 0 = Sunday … 6 = Saturday (Today's schools settings may override)
     'holidays' => [
@@ -202,12 +193,10 @@ return [
     // (Show on homepage, Set as Latest Notification), are hidden unless DASHBOARD_TICKER=true.
     'dashboard_ticker' => (bool) env('DASHBOARD_TICKER', false),
 
-    // Inspection Coverage Report: defaults used until the State Admin saves a coverage setting
-    // (table coverage_settings). Bands colour the coverage % per area (minimum % => label, colour).
+    // Inspection Coverage Report: the period it opens on (14-12-2026, round 31: the coverage_settings table and its cycle
+    // and radius were dropped). Bands colour the coverage % per area (minimum % => label, colour).
     'coverage' => [
         'period_type' => 'monthly',        // daily | weekly | monthly | quarterly | custom
-        'inspection_cycle' => 'quarterly', // monthly | quarterly | half_yearly | yearly
-        'verify_radius_m' => 500,          // a visit is verified when a location is within this distance of the school
         'bands' => [75 => ['Good', 'success'], 50 => ['Moderate', 'primary'], 25 => ['Low', 'warning'], 0 => ['Critical', 'danger']],
     ],
 

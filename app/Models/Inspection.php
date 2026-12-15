@@ -20,6 +20,7 @@ class Inspection extends Model
         'person_met_name', 'person_met_designation', 'status', 'completion_pct', 'questionnaire_version',
         'unlocked_by', 'unlocked_at', 'unlock_reason', 'cancelled_reason',
         'prefilled_from_id', // V11 item 4
+        'infra_filled', // 14-12-2026 (V17 item 6): codes taken from the Infrastructure Survey (InfraSurveyPrefill)
         'officer_level', // 25-11-2026: visibility (InspectionVisibility) and same-level start rules
     ];
 
@@ -52,6 +53,7 @@ class Inspection extends Model
             'declaration_first_at' => 'datetime', 'declaration_last_at' => 'datetime', // 28-11-2026
             'start_lat' => 'float', 'start_lng' => 'float',
             'submit_lat' => 'float', 'submit_lng' => 'float',
+            'infra_filled' => 'array', // 14-12-2026 (V17 item 6)
         ];
     }
 

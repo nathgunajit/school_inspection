@@ -88,7 +88,7 @@ class VskRoundThirteenTest extends TestCase
         foreach (['CQ_01', 'CQ_08', 'VER_25', 'VER_30', 'VER_34', 'VER_35', 'VER_36'] as $code) {
             $this->assertStringContainsString('data-vf-extra="'.$code.'"', $html);
         }
-        foreach (['vf-chip t-ok', 'vf-chip t-bad', 'vf-chip t-warn', 'vf-chip t-na'] as $chip) {
+        foreach (['class="tone-good"', 'class="tone-bad"', 'class="tone-mid"', 'choice-group seg'] as $chip) { // round 14: wizard rows
             $this->assertStringContainsString($chip, $html);
         }
 
@@ -129,9 +129,9 @@ class VskRoundThirteenTest extends TestCase
 
         $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()
             ->assertSee('vsk-crow-cic', false)->assertSee('bi-diagram-3-fill', false)
-            ->assertSee('class="vsk-crow-insp"', false)->assertSee('Last call')
-            ->assertSee(e(route('reports.vsk-calls', ['period' => 'custom', 'from' => $when->toDateString(), 'to' => $when->toDateString(), 'crcc' => $crcc->id])), false)
-            ->assertSee(route('verifications.show', $v), false)
-            ->assertSee('Call checklist: 1 Yes');
+            // 11-12-2026 (round 16): Inspection and Call report are their own columns; the report covers the page's period
+            ->assertSee('class="vsk-crow-btn is-insp"', false)->assertSee('Call report')->assertSee('last '.$when->format('d M').' · 15 min')
+            ->assertSee(e(route('reports.vsk-calls', ['period' => 'custom', 'from' => now()->startOfMonth()->toDateString(), 'to' => now()->toDateString(), 'crcc' => $crcc->id])), false)
+            ->assertSee(route('verifications.show', $v), false);
     }
 }

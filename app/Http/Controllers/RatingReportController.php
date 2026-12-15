@@ -66,7 +66,7 @@ class RatingReportController extends Controller implements HasMiddleware
 
         AuditLogger::log('rating_report_exported', null, ['format' => 'xlsx', 'rows' => count($data)] + array_filter($f));
 
-        return Excel::download(new ArrayExport(['Inspection ID', 'Date', 'District', 'Block', 'Cluster', 'UDISE Code', 'School', 'Category', 'Officer',
+        return ArrayExport::stream(new ArrayExport(['Inspection ID', 'Date', 'District', 'Block', 'Cluster', 'UDISE Code', 'School', 'Category', 'Officer',
             'Score (%)', 'Rating band', 'Scheme version', ...$sections->map(fn ($s) => $s['title'].' (%)')->all()], $data),
             'rating-report-'.$f['from'].'-to-'.$f['to'].'.xlsx');
     }
@@ -81,8 +81,11 @@ class RatingReportController extends Controller implements HasMiddleware
         $f = $this->report->filters($request);
         $schools = $this->report->schools($user, $f);
         if ($schools->count() > MasterPdf::maxRows()) {
-            return back()->with('warning', 'The PDF holds up to '.number_format(MasterPdf::maxRows()).' schools; '.number_format($schools->count())
+            return \App\Support\DownloadCheck::refuse($request, 'The PDF holds up to '.number_format(MasterPdf::maxRows()).' schools; '.number_format($schools->count())
                 .' match. Choose a district or a shorter period, or download Excel.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33)
+            return $ok;
         }
         MasterPdf::prepare();
         $ranked = $schools->sortByDesc('score')->values();
@@ -116,7 +119,7 @@ class RatingReportController extends Controller implements HasMiddleware
             ($v = $name(\App\Models\Block::class, $f['block_id'])) ? 'Block: '.$v : null,
             ($v = $name(\App\Models\Cluster::class, $f['cluster_id'])) ? 'Cluster: '.$v : null,
             $f['band'] ? 'Band: '.$f['band'] : null,
-            $f['category_id'] ? 'Category: '.$options['categories']->firstWhere('id', $f['category_id'])?->label : null,
+            \App\Support\CategoryFilter::label($f['category_ids']),
             $f['version'] ? 'Scheme version '.$f['version'] : null,
         ]));
     }

@@ -55,7 +55,9 @@ class SchoolConditionQuestionsTest extends TestCase
     {
         $i = $this->draft();
         $missing = $this->missing($i);
-        foreach (['CND_28', 'CND_29', 'CND_30', 'CND_31', 'CND_32', 'CND_33', 'CND_34', 'CND_35', 'CND_36', 'CND_37', 'CND_38', 'CND_39', 'CND_40'] as $code) {
+        // 14-12-2026 (V17): CND_33 (furniture) is hidden and no longer asked
+        $this->assertNotContains('CND_33', $missing);
+        foreach (['CND_28', 'CND_29', 'CND_30', 'CND_31', 'CND_32', 'CND_34', 'CND_35', 'CND_36', 'CND_37', 'CND_38', 'CND_39', 'CND_40'] as $code) {
             $this->assertContains($code, $missing, "$code is required");
         }
         // Boundary wall type only with a boundary wall
@@ -77,11 +79,10 @@ class SchoolConditionQuestionsTest extends TestCase
         $i = $this->draft();
         $this->answer($i, 'CND_39', 'na')->assertOk();
         $this->answer($i, 'CND_28', 'na')->assertStatus(422); // only the labs have Not Applicable
+        $this->answer($i, 'CND_32', -4)->assertStatus(422);
+        $this->answer($i, 'CND_32', '2.5')->assertStatus(422);
         $this->answer($i, 'CND_32', 8)->assertOk();
-        $this->answer($i, 'CND_33', -4)->assertStatus(422);
-        $this->answer($i, 'CND_33', '2.5')->assertStatus(422);
-        $this->answer($i, 'CND_33', 120)->assertOk();
-        $this->assertSame(120, $i->fresh()->answerMap()['CND_33']);
+        $this->assertSame(8, $i->fresh()->answerMap()['CND_32']);
     }
 
     public function test_step_one_and_the_blank_form_show_the_new_questions(): void
@@ -97,7 +98,11 @@ class SchoolConditionQuestionsTest extends TestCase
         $questions = array_map(fn ($qs) => array_values(array_filter($qs, fn ($q) => empty($q['hidden']))), Q::questions());
         $blank = view('inspections.blank-form', ['school' => $school, 'steps' => Q::steps(), 'questions' => $questions,
             'logos' => ['assam' => null, 'ssa' => null], 'photoLabels' => ['Front view']])->render();
-        foreach (self::NEW as $label) {
+        foreach (self::NEW as $code => $label) {
+            if ($code === 'CND_33') { // 14-12-2026 (V17): hidden, not on the paper form
+                $this->assertStringNotContainsString(e($label), $blank);
+                continue;
+            }
             $this->assertStringContainsString(e($label), $blank, $label);
         }
     }

@@ -38,8 +38,7 @@ class FilterUiTest extends TestCase
         foreach ([route('admin.locations.index', 'districts'), route('admin.tlm.index'), route('admin.constituencies.index')] as $url) {
             $this->actingAs($admin)->get($url)->assertOk()->assertSee('btn-filter', false)->assertSee('Reset filters', false);
         }
-        $this->actingAs($this->officer(UserLevel::Block))->get(route('schedules.index'))->assertOk()->assertSee('btn-filter', false);
-        $this->get(route('inspections.mine'))->assertOk()->assertSee('btn-filter', false);
+        $this->actingAs($this->officer(UserLevel::Block))->get(route('inspections.mine'))->assertOk()->assertSee('btn-filter', false);
     }
 
     public function test_a_filtered_page_still_loads_in_full(): void

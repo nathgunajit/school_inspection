@@ -60,6 +60,8 @@ Schedule::command('exports:purge')->hourly();
 
 /* V15 (26-11-2026): Today's Schools next-day notice and pending reminder, at the State Administrator's times. */
 Schedule::command('today:notify')->everyFiveMinutes()->withoutOverlapping(30);
+/* 14-12-2026 (round 22): today's lists made without waiting for the officer (TodayPrepare); safe to re-run. */
+Schedule::command('today:prepare')->everyThirtyMinutes()->between('06:00', '18:00')->withoutOverlapping(30);
 
 /* 09-12-2026: VSK ↔ CRCC video calls: a bell reminder to both people 15 minutes before (VskCallRemind). */
 Schedule::command('vsk-calls:remind')->everyFiveMinutes()->withoutOverlapping(10);
@@ -90,7 +92,7 @@ Artisan::command('users:reset-demo {--force : Do not ask for confirmation}', fun
 
         return 1;
     }
-    if (! $this->option('force') && ! $this->confirm('Delete every user except the State Administrator (with their inspections and schedules) and create demo officers?')) {
+    if (! $this->option('force') && ! $this->confirm('Delete every user except the State Administrator (with their inspections) and create demo officers?')) {
         return 1;
     }
     $r = app(\App\Services\DemoUserReset::class)->run();
@@ -127,7 +129,7 @@ Artisan::command('inspections:demo {count=100 : How many (1 to 100)} {--clear : 
     return 0;
 })->purpose('Add up to 100 submitted demo inspections by the demo officers (testing; not in production)');
 
-/* 25-11-2026: clean test data by group (inspections, schedules, login log, audit log). Local server only. */
+/* 25-11-2026: clean test data by group (inspections, video calls, login log, audit log; schedules removed 14-12-2026). Local server only. */
 $cleanTestData = function (string $group, bool $force, $cmd): int {
     $cleaner = app(\App\Services\TestDataCleaner::class);
     $groups = array_keys(\App\Services\TestDataCleaner::GROUPS);
@@ -160,7 +162,7 @@ $cleanTestData = function (string $group, bool $force, $cmd): int {
     return 0;
 };
 
-Artisan::command('data:clean-test {group : inspections, schedules, video_calls, login_logs, audit_logs or all} {--force : Do not ask for confirmation}', function () use ($cleanTestData) {
+Artisan::command('data:clean-test {group : inspections, video_calls, login_logs, audit_logs or all} {--force : Do not ask for confirmation}', function () use ($cleanTestData) {
     return $cleanTestData((string) $this->argument('group'), (bool) $this->option('force'), $this);
 })->purpose('Clean test data by group (local server only; never in production)');
 

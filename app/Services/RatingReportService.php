@@ -35,11 +35,10 @@ class RatingReportService
     {
         $data = $request->validate([
             'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'to' => ['nullable', 'date', 'after_or_equal:from', \App\Support\ReportPeriod::spanRule($request)], // 14-12-2026 (round 33): at most 5 years
             'district_id' => ['nullable', 'integer'],
             'block_id' => ['nullable', 'integer'],
             'cluster_id' => ['nullable', 'integer'],
-            'category_id' => ['nullable', 'integer'],
             'band' => ['nullable', 'string', 'max:40'],
             'version' => ['nullable', 'integer'],
             'sort' => ['nullable', 'in:'.implode(',', array_keys(self::SORTS))],
@@ -51,7 +50,7 @@ class RatingReportService
             'district_id' => isset($data['district_id']) ? (int) $data['district_id'] : null,
             'block_id' => isset($data['block_id']) ? (int) $data['block_id'] : null,
             'cluster_id' => isset($data['cluster_id']) ? (int) $data['cluster_id'] : null,
-            'category_id' => isset($data['category_id']) ? (int) $data['category_id'] : null,
+            'category_ids' => \App\Support\CategoryFilter::ids($request), // 15-12-2026 (round 39): multi-select
             'band' => $data['band'] ?? null,
             'version' => isset($data['version']) ? (int) $data['version'] : null,
             'sort' => $data['sort'] ?? 'score_desc',
@@ -61,7 +60,7 @@ class RatingReportService
     /** Rated, submitted inspections in the user's jurisdiction matching the filters, joined with their rating. */
     public function base(User $user, array $f): Builder
     {
-        return $this->j->inspections($user)
+        return $this->j->reportInspections($user)
             ->join('inspection_ratings as ir', 'ir.inspection_id', '=', 'inspections.id')
             ->where('inspections.status', InspectionStatus::Submitted)
             ->whereNotNull('ir.score_percent')
@@ -70,7 +69,7 @@ class RatingReportService
             ->when($f['district_id'], fn ($q, $v) => $q->where('inspections.district_id', $v))
             ->when($f['block_id'], fn ($q, $v) => $q->where('inspections.block_id', $v))
             ->when($f['cluster_id'], fn ($q, $v) => $q->where('inspections.cluster_id', $v))
-            ->when($f['category_id'], fn ($q, $v) => $q->whereIn('inspections.school_id', School::query()->select('id')->where('category_id', $v)))
+            ->when($f['category_ids'] ?? [], fn ($q, $v) => $q->whereIn('inspections.school_id', School::query()->select('id')->whereIn('category_id', $v)))
             ->when($f['band'], fn ($q, $v) => $q->where('ir.band', $v))
             ->when($f['version'], fn ($q, $v) => $q->whereIn('ir.scheme_id', RatingScheme::query()->select('id')->where('version', $v)));
     }
@@ -194,7 +193,7 @@ class RatingReportService
             ->get();
 
         // earlier ratings of the same schools, newest first, to find the previous one
-        $earlier = $this->j->inspections($user)
+        $earlier = $this->j->reportInspections($user)
             ->join('inspection_ratings as ir', 'ir.inspection_id', '=', 'inspections.id')
             ->where('inspections.status', InspectionStatus::Submitted)->whereNotNull('ir.score_percent')
             ->whereIn('inspections.school_id', $latest->pluck('school_id'))

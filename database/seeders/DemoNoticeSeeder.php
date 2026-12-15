@@ -102,9 +102,9 @@ class DemoNoticeSeeder extends Seeder
             }
         }
 
-        // a few reads and acknowledgements, so the read report has data
-        $this->reads(Notice::where('ref_no', self::ATTACHMENT_REF)->first(), 2, true);
-        $this->reads(Notice::where('ref_no', 'DPO/KJR/2026/312')->first(), 1, false);
+        // a few reads, so the read report has data
+        $this->reads(Notice::where('ref_no', self::ATTACHMENT_REF)->first(), 2);
+        $this->reads(Notice::where('ref_no', 'DPO/KJR/2026/312')->first(), 1);
         NoticeService::flushCounts();
 
         $this->command?->info("Demo notices: $created created, ".Notice::count().' in total.');
@@ -131,14 +131,14 @@ class DemoNoticeSeeder extends Seeder
         return ['attachment_path' => $path, 'attachment_name' => 'Order-'.str_replace('/', '-', $n->ref_no).'.pdf', 'attachment_mime' => 'application/pdf'];
     }
 
-    private function reads(?Notice $notice, int $count, bool $ack): void
+    private function reads(?Notice $notice, int $count): void
     {
         if (! $notice) {
             return;
         }
         foreach ($notice->recipients()->where('users.id', '!=', $notice->created_by)->orderBy('users.id')->take($count)->get(['users.id']) as $i => $u) {
             NoticeRead::firstOrCreate(['notice_id' => $notice->id, 'user_id' => $u->id],
-                ['read_at' => now()->subHours(20 - $i), 'acknowledged_at' => $ack ? now()->subHours(19 - $i) : null]);
+                ['read_at' => now()->subHours(20 - $i)]);
         }
     }
 }

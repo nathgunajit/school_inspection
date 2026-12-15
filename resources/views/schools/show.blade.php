@@ -119,7 +119,7 @@
                             <p class="sb-note">Officers of different levels cannot inspect the same school on the same day. You can inspect it from <strong>{{ today()->addDay()->format('d M Y') }}</strong>.</p>
                         </div>
                     @elseif (! $school->isActive())
-                        <div class="alert alert-secondary border-0 mb-0"><i class="bi bi-slash-circle me-1"></i>This school is closed and cannot be inspected.</div>
+                        <div class="alert alert-secondary border-0 mb-0"><i class="bi bi-slash-circle me-1"></i>This school is {{ $school->status === 'inactive' ? 'inactive' : 'closed' }} and cannot be inspected.</div>
                     @else
                         <h3 class="h6 mb-1">Ready to inspect?</h3>
                         <p class="text-secondary text-sm">The date and time are recorded from the server. Your location is captured when you start, so allow location access when asked.</p>

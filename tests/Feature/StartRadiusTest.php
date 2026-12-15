@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\UserLevel;
 use App\Models\AuditLog;
 use App\Models\Cluster;
-use App\Models\CoverageSetting;
 use App\Models\DailySchoolList;
 use App\Models\Inspection;
 use App\Models\School;
@@ -67,8 +66,6 @@ class StartRadiusTest extends TestCase
     public function test_the_school_display_radius_is_used_not_the_coverage_radius(): void
     {
         [$officer, $school] = $this->setup1();
-        CoverageSetting::state()->update(['verify_radius_m' => 3000]);
-        CoverageSetting::create(['district_id' => $school->district_id, 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_radius_m' => 3000]);
         $this->start($officer, $school, self::LAT + 0.02, self::LNG)->assertSessionHas('warning'); // 2.2 km > 500 m
         $this->assertSame(0, Inspection::where('school_id', $school->id)->count());
 

@@ -85,8 +85,6 @@ class MapOfficesTest extends TestCase
         $offices = $this->actingAs($officer)->getJson(route('map.schools', ['cluster' => $cluster->id]))->assertOk()->json('offices');
         $this->assertSame($own, $this->types($offices));
 
-        $cfg = $this->get(route('schedules.plan'))->assertOk()->viewData('config');
-        $this->assertSame($own, $this->types($cfg['offices']), 'only the officer\'s own offices, not other districts or blocks');
     }
 
     public function test_office_address_is_saved_in_the_location_master(): void

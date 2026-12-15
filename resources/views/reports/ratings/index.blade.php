@@ -7,11 +7,11 @@
     $drill = ['district' => 'district_id', 'block' => 'block_id', 'cluster' => 'cluster_id'][$areaLevel] ?? null;
     $keep = request()->except('page');
 @endphp
-<x-layouts.app title="Rating Report">
+<x-layouts.app title="Rating Report" clean>
     <x-slot:actions>
         @can('export_excel')<span id="rr-actions" class="d-contents" data-filter-region>
-            <a href="{{ route('reports.ratings.export', $keep) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-excel"></i>Excel</a>
-            <a href="{{ route('reports.ratings.export-pdf', $keep) }}" class="btn btn-soft-danger d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="excel" :href="route('reports.ratings.export', $keep)" class="d-none d-sm-inline-flex" />
+            <x-download-btn kind="pdf" check :href="route('reports.ratings.export-pdf', $keep)" class="d-none d-sm-inline-flex" />
         </span>@endcan
         {{-- Modification V13 item 6: the same ratings on the map, school pins coloured by rating band --}}
         <a href="{{ route('map.index', ['colour' => 'rating']) }}" class="btn btn-soft-success" data-rating-map><i class="bi bi-geo-alt"></i>Map view</a>
@@ -20,34 +20,35 @@
 
     <form method="GET" id="rr-form" class="filter-bar filter-sm mb-3" data-filter data-filter-region data-loader-text="Loading rating report…">
         <div class="row g-2 align-items-end">
+            {{-- 15-12-2026 (round 39): nothing applies until Apply; a new district / block refills the lists on the page
+                 (data-cascade-child); School category is back, as a multi-select (category_id[]) --}}
+            @php
+                $showBlock = $districts->isNotEmpty() || $blocks->isNotEmpty();
+                $showCluster = $showBlock || $clusters->isNotEmpty();
+            @endphp
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-from">From</label><input type="date" id="r-from" name="from" value="{{ $filters['from'] }}" class="form-control form-control-sm"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-to">To</label><input type="date" id="r-to" name="to" value="{{ $filters['to'] }}" class="form-control form-control-sm"></div>
             @if ($districts->isNotEmpty())
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-d">District</label>
-                    <select id="r-d" name="district_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.block_id && (this.form.block_id.value=''); this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All</option>
+                    <select id="r-d" name="district_id" class="form-select form-select-sm" data-cascade-child="#r-b" data-cascade-url="{{ route('locations', 'blocks') }}"><option value="">All</option>
                         @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district_id'] === $d->id)>{{ $d->label }}</option>@endforeach</select></div>
             @endif
-            @if ($blocks->isNotEmpty())
+            @if ($showBlock)
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-b">Block</label>
-                    <select id="r-b" name="block_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All</option>
+                    <select id="r-b" name="block_id" class="form-select form-select-sm" data-placeholder="All" data-cascade-child="#r-c" data-cascade-url="{{ route('locations', 'clusters') }}" @disabled($blocks->isEmpty())><option value="">All</option>
                         @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected($filters['block_id'] === $b->id)>{{ $b->label }}</option>@endforeach</select></div>
             @endif
-            @if ($clusters->isNotEmpty())
+            @if ($showCluster)
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-c">Cluster</label>
-                    <select id="r-c" name="cluster_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
+                    <select id="r-c" name="cluster_id" class="form-select form-select-sm" data-placeholder="All" @disabled($clusters->isEmpty())><option value="">All</option>
                         @foreach ($clusters as $c)<option value="{{ $c->id }}" @selected($filters['cluster_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
             @endif
-            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-band">Rating band</label>
-                <select id="r-band" name="band" class="form-select form-select-sm" data-autosubmit><option value="">All bands</option>
-                    @foreach ($bandList as $b)<option value="{{ $b['label'] }}" @selected($filters['band'] === $b['label'])>{{ $b['label'] }}</option>@endforeach</select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-cat">School category</label>
-                <select id="r-cat" name="category_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
-                    @foreach ($categories as $c)<option value="{{ $c->id }}" @selected($filters['category_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
-            @if ($versions->count() > 1)
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-v">Scheme version</label>
-                    <select id="r-v" name="version" class="form-select form-select-sm" data-autosubmit><option value="">All versions</option>
-                        @foreach ($versions as $v)<option value="{{ $v }}" @selected($filters['version'] === $v)>Version {{ $v }}</option>@endforeach</select></div>
-            @endif
+                <x-multi-select name="category_id" id="r-cat" :options="$categories" :selected="$filters['category_ids']" all="All categories" many="categories" /></div>
+            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="r-band">Rating band</label>
+                <select id="r-band" name="band" class="form-select form-select-sm"><option value="">All bands</option>
+                    @foreach ($bandList as $b)<option value="{{ $b['label'] }}" @selected($filters['band'] === $b['label'])>{{ $b['label'] }}</option>@endforeach</select></div>
+            {{-- 14-12-2026 (round 24, V17): Scheme version was removed from the bar; the server still reads it from the URL --}}
             <input type="hidden" name="sort" value="{{ $filters['sort'] }}">
             <div class="col-12 col-md-auto ms-md-auto"><x-filter-buttons /></div>
         </div>
@@ -56,14 +57,14 @@
     <div id="rr-results" data-filter-region data-filter-results>
     @can('export_excel')
         <div class="d-flex gap-2 mb-3 d-sm-none">
-            <a href="{{ route('reports.ratings.export', $keep) }}" class="btn btn-soft-primary flex-fill" data-no-loader><i class="bi bi-file-earmark-excel"></i>Excel</a>
-            <a href="{{ route('reports.ratings.export-pdf', $keep) }}" class="btn btn-soft-danger flex-fill" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="excel" :href="route('reports.ratings.export', $keep)" block />
+            <x-download-btn kind="pdf" check :href="route('reports.ratings.export-pdf', $keep)" block />
         </div>
     @endcan
     {{-- Modification V8 item 5: clean tiles, the label stays inside the box --}}
     <div class="row g-2 g-md-3 mb-3 rating-stats">
-        <div class="col-6 col-lg-3"><x-stat-card wrap label="Rated inspections" :value="number_format($s['rated'])" icon="bi-clipboard-data" tone="primary" hint="submitted and rated" /></div>
-        <div class="col-6 col-lg-3"><x-stat-card wrap label="Schools rated" :value="number_format($s['schools'])" icon="bi-building-check" tone="accent" hint="different schools" /></div>
+        <div class="col-6 col-lg-3"><x-stat-card wrap label="Rated inspections" :value="number_format($s['rated'])" icon="bi-clipboard-data" tone="primary" /></div>
+        <div class="col-6 col-lg-3"><x-stat-card wrap label="Schools rated" :value="number_format($s['schools'])" icon="bi-building-check" tone="accent" /></div>
         <div class="col-6 col-lg-3">
             <div class="card stat-card stat-card-wrap tone-edge-success h-100"><div class="card-body d-flex align-items-center gap-3">
                 <div class="stat-icon tone-success"><i class="bi bi-star-half"></i></div>
@@ -72,7 +73,7 @@
                     @if ($s['avg_band']['band'])<span class="rating-pill rating-{{ $s['avg_band']['color'] }} mt-1">{{ $s['avg_band']['band'] }}</span>@endif</div>
             </div></div>
         </div>
-        <div class="col-6 col-lg-3"><x-stat-card wrap label="Lowest – highest" :value="$s['rated'] ? $fmt($s['low']).' – '.$fmt($s['high']).' %' : '—'" icon="bi-arrows-expand" tone="info" hint="score range" /></div>
+        <div class="col-6 col-lg-3"><x-stat-card wrap label="Lowest – highest" :value="$s['rated'] ? $fmt($s['low']).' – '.$fmt($s['high']).' %' : '—'" icon="bi-arrows-expand" tone="info" /></div>
     </div>
 
     @if ($s['rated'] === 0)
@@ -174,7 +175,7 @@
             <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
                 <span><i class="bi bi-building me-2 text-primary"></i>Schools <span class="text-xs text-secondary">(latest rating in the period, against the rating before it)</span></span>
                 <form method="GET" data-filter data-loader-text="Sorting schools…" class="d-flex align-items-center gap-2">
-                    @foreach (request()->except('sort', 'page') as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+                    <x-hidden-inputs :values="request()->except('sort', 'page')" />
                     <label for="r-sort" class="text-xs text-secondary text-nowrap">Sort</label>
                     <select id="r-sort" name="sort" class="form-select form-select-sm" data-autosubmit>
                         @foreach ($sorts as $k => $label)<option value="{{ $k }}" @selected($filters['sort'] === $k)>{{ $label }}</option>@endforeach</select>

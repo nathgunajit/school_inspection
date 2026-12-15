@@ -126,7 +126,7 @@ class MapController extends Controller
         $list = $this->netList($s, PHP_INT_MAX);
         $this->netAudit($s, $list, 'excel');
 
-        return Excel::download(new ArrayExport(self::NET_HEADS, $this->netExportRows($list['rows'])), $this->netFileName($s, 'xlsx'));
+        return ArrayExport::stream(new ArrayExport(self::NET_HEADS, $this->netExportRows($list['rows'])), $this->netFileName($s, 'xlsx'));
     }
 
     /** 28-11-2026: the Internet school list as PDF, at most MasterPdf::maxRows() schools. */
@@ -136,7 +136,10 @@ class MapController extends Controller
         $max = MasterPdf::maxRows();
         $list = $this->netList($s, $max);
         if ($list['total'] > $max) {
-            return back()->with('warning', number_format($list['total']).' schools match. A PDF holds at most '.number_format($max).': choose a district or a shorter period, or download Excel.');
+            return \App\Support\DownloadCheck::refuse($request, number_format($list['total']).' schools match. A PDF holds at most '.number_format($max).': choose a district or a shorter period, or download Excel.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33)
+            return $ok;
         }
         MasterPdf::prepare();
         $this->netAudit($s, $list, 'pdf');

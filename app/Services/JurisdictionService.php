@@ -83,6 +83,15 @@ class JurisdictionService
         return \App\Support\InspectionVisibility::apply($this->scope(Inspection::query(), $user, 'inspections'), $user);
     }
 
+    /**
+     * 15-12-2026 (round 36): inspections() for reports, lists and counts: only those of Active schools (Inactive / Closed
+     * schools are not shown). Access checks and a school's own history keep inspections().
+     */
+    public function reportInspections(User $user): Builder
+    {
+        return \App\Support\ActiveSchools::inspections($this->inspections($user));
+    }
+
     public function coversSchool(User $user, School $school): bool
     {
         return $this->schools($user)->whereKey($school->id)->exists();

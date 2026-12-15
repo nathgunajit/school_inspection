@@ -88,10 +88,10 @@ class VskRoundFourTest extends TestCase
         UserPosition::create(['user_id' => $crcc->id, 'lat' => 26.1450, 'lng' => 91.7362, 'accuracy' => 10, 'located_at' => now()]);
         $this->startInspection($crcc, $school);
         \Illuminate\Support\Facades\Cache::flush();
-        $html = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('vsk-ac-card is-near', false)
+        $html = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->assertSee('vsk-ac-row is-near', false)
             ->assertSee('id="vsk-today-schools" data-calls-live', false)->assertSee('Inspecting')->assertSee('Instant call ·') // 10-12-2026 (round 6): online within the radius
-            ->assertSee('data-ts-tags="near online started"', false)->getContent();
-        $live = substr($html, strpos($html, 'vsk-ac-card is-near'), 6000);
+            ->assertSee('data-ts-tags="nearnow near online started"', false)->getContent();
+        $live = substr($html, strpos($html, 'vsk-ac-row is-near'), 6000);
         $this->assertStringContainsString($school->name, $live);
         $this->assertStringContainsString('name="school"', $live, 'the call is about the school');
     }

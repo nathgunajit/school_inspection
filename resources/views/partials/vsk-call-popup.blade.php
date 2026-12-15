@@ -12,7 +12,7 @@
                 {{-- 09-12-2026: weak network tip (Google Meet cannot be set by a link) --}}
                 <div class="text-xs text-secondary mb-3" data-call-tip hidden><i class="bi bi-reception-2 me-1"></i>Weak network? Turn the camera off, or in Meet ⋮ → Settings → Video → Standard (360p).</div>
                 <div class="d-grid gap-2">
-                    <a href="#" target="_blank" rel="noopener" class="btn btn-success" data-call-join data-no-loader><i class="bi bi-camera-video"></i>Join now</a>
+                    <x-call-btn size="lg" label="Join now" href="#" target="_blank" rel="noopener" data-call-join data-no-loader />
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal" data-call-later>Later</button>
                 </div>
             </div>

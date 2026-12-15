@@ -49,6 +49,9 @@ class School extends Model
     /** UDISE+ School_Type (stored codes are stable; labels may change). */
     public const SCHOOL_TYPES = ['boys' => 'Boys', 'girls' => 'Girls', 'co_ed' => 'Co-ed'];
 
+    /** 14-12-2026 (round 28b): only active schools are listed, counted or inspected; inactive = KGBV / Residential (not in the Infrastructure Survey). */
+    public const STATUSES = ['active' => 'Active', 'inactive' => 'Inactive', 'closed' => 'Closed'];
+
     /** UDISE+ School_Location. */
     public const AREA_TYPES = ['rural' => 'Rural', 'urban' => 'Urban'];
 

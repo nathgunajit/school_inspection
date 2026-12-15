@@ -38,6 +38,7 @@ class AlertService
             'when' => $a->created_at?->diffForHumans(),
             'unread' => $a->read_at === null,
             'url' => route('alerts.open', $a->id),
+            'del' => route('alerts.destroy', $a->id), // 15-12-2026 (round 34): the × in the bell
         ])->all();
     }
 }

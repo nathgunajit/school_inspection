@@ -93,7 +93,7 @@ class HousekeepingService
     }
     /** 25-11-2026: tables whose index statistics are refreshed every month (db:maintain). */
     public const ANALYZE_TABLES = ['inspections', 'inspection_answers', 'inspection_absent_teachers', 'inspection_classroom_observations', 'inspection_classroom_tlm',
-        'inspection_evidence', 'inspection_fund_positions', 'inspection_remarks', 'inspection_ratings', 'inspection_schedules', 'inspection_schedule_items',
+        'inspection_evidence', 'inspection_fund_positions', 'inspection_remarks', 'inspection_ratings',
         'schools', 'users', 'user_jurisdictions', 'registration_requests', 'notices', 'notice_reads', 'holidays', 'daily_school_lists', 'daily_school_list_days',
         'user_login_logs', 'audit_logs'];
 

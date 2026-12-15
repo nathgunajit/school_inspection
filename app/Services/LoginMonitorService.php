@@ -77,7 +77,7 @@ class LoginMonitorService
     {
         $data = $request->validate([
             'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'to' => ['nullable', 'date', 'after_or_equal:from', \App\Support\ReportPeriod::spanRule($request)], // 14-12-2026 (round 33): at most 5 years
             'level' => ['nullable', 'in:'.implode(',', array_column(UserLevel::cases(), 'value'))],
             'district_id' => ['nullable', 'integer'],
             'status' => ['nullable', 'in:'.implode(',', [...array_keys(UserLoginLog::STATUSES), 'online'])],

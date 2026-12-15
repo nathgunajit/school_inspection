@@ -256,26 +256,7 @@ class HolidayCalendarTest extends TestCase
         $this->get(route('holidays.template'))->assertOk();
     }
 
-    public function test_no_plan_on_a_holiday(): void
-    {
-        $cluster = Cluster::orderBy('id')->first();
-        $officer = $this->officer(UserLevel::Cluster, $cluster);
-        $date = today()->addDays(2)->toDateString();
-        Holiday::create(['date' => $date, 'name' => 'Me-Dam-Me-Phi', 'district_id' => $cluster->block->district_id]);
-        $ids = School::where('cluster_id', $cluster->id)->orderBy('id')->take(1)->pluck('id')->all();
-
-        $this->actingAs($officer)->postJson(route('schedules.store'), ['officer_id' => $officer->id, 'date' => $date, 'school_ids' => $ids, 'action' => 'save'])
-            ->assertStatus(422)->assertJsonValidationErrors('date');
-        $this->get(route('schedules.index', ['view' => 'week', 'date' => $date]))->assertOk()->assertSee('Me-Dam-Me-Phi');
-
-        // another district's local holiday does not block
-        $other = $this->otherCluster($cluster);
-        $far = $this->officer(UserLevel::Cluster, $other);
-        $this->actingAs($far)->postJson(route('schedules.store'), ['officer_id' => $far->id, 'date' => $date,
-            'school_ids' => School::where('cluster_id', $other->id)->orderBy('id')->take(1)->pluck('id')->all(), 'action' => 'save'])->assertOk();
-    }
-
-    /** 25-11-2026: restricted and half holidays are shown, but never block a plan or the daily list. */
+    /** 25-11-2026: restricted and half holidays are shown, but never block the daily list (14-12-2026: plans removed). */
     public function test_restricted_and_half_holidays_are_shown_only(): void
     {
         $cluster = Cluster::orderBy('id')->first();
@@ -291,8 +272,8 @@ class HolidayCalendarTest extends TestCase
         $this->assertSame(['Lakshmi Puja', 'Uruka of Magh Bihu'], $calendar->upcoming($district)->pluck('name')->all());
 
         \App\Models\CalendarSetting::current()->update(['weekly_off' => []]);
-        $ids = School::where('cluster_id', $cluster->id)->orderBy('id')->take(1)->pluck('id')->all();
-        $this->actingAs($officer)->postJson(route('schedules.store'), ['officer_id' => $officer->id, 'date' => $date, 'school_ids' => $ids, 'action' => 'save'])->assertOk();
+        $this->assertTrue($calendar->isWorkingDay($date, $district));
+        $this->actingAs($officer);
 
         $this->get(route('holidays.index', ['month' => substr($date, 0, 7)]))->assertOk()->assertSee('Uruka of Magh Bihu')->assertSee('is-restricted', false);
         $this->get(route('holidays.index', ['month' => substr($date, 0, 7), 'restricted' => '0']))->assertOk()->assertDontSee('Uruka of Magh Bihu')->assertSee('Lakshmi Puja');
@@ -304,7 +285,8 @@ class HolidayCalendarTest extends TestCase
         $this->actingAs($this->admin())->post(route('holidays.store'), ['date' => $date, 'name' => 'Deuri Bihu', 'type' => 'restricted'])->assertRedirect();
         $this->assertSame('restricted', Holiday::where('name', 'Deuri Bihu')->value('type'));
         $this->post(route('holidays.store'), ['date' => $date, 'name' => 'Odd', 'type' => 'weekly'])->assertSessionHasErrors('type');
-        $this->get(route('dashboard'))->assertOk()->assertSee('Notices &amp; orders sent', false);
+        // 14-12-2026 (round 27): the State Admin's dashboard is the comparison only (the calendar and notices have their own pages)
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('mini-cal', false);
     }
 
     /** Menu order: Notices & Orders after Reports; Map View is not in the sidebar (04-12-2026, dashboard button only); the dashboard has the calendar and notices rail. */
@@ -312,7 +294,7 @@ class HolidayCalendarTest extends TestCase
     {
         $u = $this->officer(UserLevel::District, Cluster::orderBy('id')->first());
         $html = $this->actingAs($u)->get(route('dashboard'))->assertOk()
-            ->assertSeeInOrder(['Schools', 'Inspections', 'Reports', 'Notices &amp; Orders', 'Inspection Schedules'], false)
+            ->assertSeeInOrder(['Schools', 'Inspections', 'Reports', 'Notices &amp; Orders'], false)->assertDontSee('Inspection Schedules')
             ->assertSee('data-map-view', false)
             ->assertDontSee('Upcoming holidays')->assertSee('Notices &amp; orders', false)->assertSee('dash-hero-pill', false)->getContent();
         // the sidebar has no Map View link (data-map-view); 09-12-2026: the phone bottom menu has one (data-bottom-map)
@@ -340,7 +322,7 @@ class HolidayCalendarTest extends TestCase
         // V16: the District Programmer: Admin Settings with their own settings pages, Masters with only the Location / School Master
         $dpo = $this->districtProgrammer(Cluster::orderBy('id')->first());
         $this->actingAs($dpo)->get(route('dashboard'))->assertOk()->assertSee('id="nav-settings"', false)
-            ->assertDontSee('Coverage Settings')->assertDontSee(route('admin.settings'), false)->assertSee(route('today.settings'), false) // 03-12-2026: Coverage Settings removed; the overview is the State Admin's
+            ->assertDontSee('Coverage Settings')->assertSee(route('today.settings'), false) // 03-12-2026: Coverage Settings removed (14-12-2026: no Settings Overview)
             ->assertSee('id="nav-masters"', false)->assertSee(route('admin.schools.index'), false)
             ->assertDontSee(route('admin.imports.index'), false)->assertDontSee(route('admin.audit.index'), false);
     }
@@ -368,14 +350,14 @@ class HolidayCalendarTest extends TestCase
         $this->assertSame(0, (new \Database\Seeders\AssamHolidaySeeder)->run()['added']);
 
         $calendar = app(HolidayCalendar::class);
-        $this->assertSame('Holiday: Bohag Bihu', $calendar->offReason('2026-04-15', null, []));   // Deuri Bihu (restricted) not shown as off
-        $this->assertTrue($calendar->isWorkingDay('2026-02-18', null, []));                        // Ali Aye Ligang restricted outside the 11 districts
+        $this->assertSame('Holiday: Bohag Bihu', $calendar->offReason('2026-04-15', null));   // Deuri Bihu (restricted) not shown as off
+        $this->assertTrue($calendar->isWorkingDay('2026-02-18', null));                        // Ali Aye Ligang restricted outside the 11 districts
 
         // a district of the 11 gets the full holiday
         $d = \App\Models\District::orderBy('id')->first();
         $d->update(['code' => '1812']);
         (new \Database\Seeders\AssamHolidaySeeder)->run();
-        $this->assertFalse($calendar->isWorkingDay('2026-02-18', $d->id, []));
+        $this->assertFalse($calendar->isWorkingDay('2026-02-18', $d->id));
     }
 
     /** 25-11-2026: the data-holiday-day cells of a page, by date. */
@@ -401,9 +383,8 @@ class HolidayCalendarTest extends TestCase
         $this->assertSame(route('holidays.destroy', $h), $cells[$day->toDateString()]['holidays'][0]['remove']);
         $this->assertArrayHasKey($empty->toDateString(), $cells, 'an empty day is clickable for a manager');
 
-        // dashboard: the same popup; adding there returns to the dashboard
-        $dash = $this->get(route('dashboard'))->assertOk()->assertSee('id="holiday-day"', false)->getContent();
-        $this->assertSame('Test Bihu', $this->dayCells($dash)[$day->toDateString()]['holidays'][0]['name']);
+        // adding from a popup with back=dashboard returns to the dashboard (14-12-2026, round 27: the State Admin's dashboard
+        // has no calendar any more; officers keep it, checked below)
         $this->post(route('holidays.store'), ['_day' => 1, 'back' => 'dashboard', 'date' => $empty->toDateString(), 'name' => 'Dashboard Day', 'type' => 'gazetted'])
             ->assertRedirect(route('dashboard'));
         $this->assertTrue(Holiday::where('name', 'Dashboard Day')->exists());
@@ -438,7 +419,7 @@ class HolidayCalendarTest extends TestCase
         $rows = collect($this->dayCells($page)[$day->toDateString()]['holidays'])->keyBy('name');
         $this->assertTrue($rows['Popup Puja']['withdraw']);
         $this->assertFalse($rows['Local Fair']['withdraw']);
-        $this->assertTrue($this->dayCells($this->get(route('dashboard'))->getContent())[$day->toDateString()]['holidays'][0]['withdraw']);
+        // (14-12-2026, round 27: no calendar on the State Admin's dashboard; the Holidays page above has the same popup)
 
         // withdrawing from the dashboard popup: that one day, every district, back to the dashboard
         $this->post(route('holidays.withdraw'), ['_day_w' => 1, 'back' => 'dashboard', 'w_name' => 'Popup Puja', 'w_from' => $day->toDateString(),
@@ -450,10 +431,11 @@ class HolidayCalendarTest extends TestCase
         $this->assertFalse($calendar->isWorkingDay($day, $own), 'the district\'s own local holiday stays');
         $this->assertFalse($calendar->isWorkingDay($next, $other), 'only the clicked day');
 
-        // an error reopens the popup with the withdraw form
-        $this->post(route('holidays.withdraw'), ['_day_w' => 1, 'back' => 'dashboard', 'w_name' => 'Popup Puja', 'w_from' => $next->toDateString(),
+        // an error reopens the popup with the withdraw form (14-12-2026, round 27: on the Holidays page; the State Admin's
+        // dashboard has no calendar any more)
+        $this->from(route('holidays.index'))->post(route('holidays.withdraw'), ['_day_w' => 1, 'w_name' => 'Popup Puja', 'w_from' => $next->toDateString(),
             'w_to' => $next->toDateString(), 'year' => $next->year, 'w_district_id' => 'all', 'w_reason' => '']);
-        $this->get(route('dashboard'))->assertSee('data-reopen', false)->assertSee('Withdraw Popup Puja on this date');
+        $this->get(route('holidays.index'))->assertSee('data-reopen', false)->assertSee('Withdraw Popup Puja on this date');
 
         // the District Programmer: own district only, no All option; an ordinary officer: no Withdraw
         $dp = $this->districtProgrammer($cluster);

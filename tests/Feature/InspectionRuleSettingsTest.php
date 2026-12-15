@@ -11,7 +11,7 @@ use App\Models\School;
 use App\Models\SchoolDisplaySetting;
 use App\Models\User;
 use App\Services\InspectionStartGuard;
-use App\Services\ScheduleService;
+use App\Services\OfficerSchools;
 use App\Support\StartRadius;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -116,8 +116,8 @@ class InspectionRuleSettingsTest extends TestCase
         $this->get(route('schools.show', $school))->assertSee('Inspected today by an officer of another level');
         $this->get(route('schools.index', ['q' => $school->udise_code]), ['X-Requested-With' => 'XMLHttpRequest'])->assertSee('Inspected today by another level');
 
-        // the planner / Today's Schools: blocked on that day only
-        $plan = app(ScheduleService::class);
+        // Today's Schools (14-12-2026: plans removed): blocked on that day only
+        $plan = app(OfficerSchools::class);
         $this->assertArrayHasKey($school->id, $plan->blockedSchools($block, today(), collect([$school->id])));
         $this->assertArrayNotHasKey($school->id, $plan->blockedSchools($block, today()->addDay(), collect([$school->id])));
 
@@ -128,11 +128,11 @@ class InspectionRuleSettingsTest extends TestCase
         $this->assertNull($this->blockType($block, $school));
     }
 
-    public function test_plan_blocking_follows_the_window(): void
+    public function test_todays_schools_blocking_follows_the_window(): void
     {
         [$a, $b, $school] = $this->setupCluster();
         $this->submitted($a, $school, '2026-11-17');
-        $plan = app(ScheduleService::class);
+        $plan = app(OfficerSchools::class);
         $on = fn (string $d) => array_key_exists($school->id, $plan->blockedSchools($b, Carbon::parse($d), collect([$school->id])));
 
         $this->assertTrue($on('2026-11-28'), 'month: same month');
@@ -148,7 +148,7 @@ class InspectionRuleSettingsTest extends TestCase
     {
         [$a, $b, $school] = $this->setupCluster();
         $this->submitted($a, $school, '2026-11-23'); // a Monday
-        $plan = app(ScheduleService::class);
+        $plan = app(OfficerSchools::class);
         $on = fn (string $d, ?string $p) => array_key_exists($school->id, $plan->blockedSchools($b, Carbon::parse($d), collect([$school->id]), $p));
 
         $this->rules('none'); // the Inspection Rules do not decide the list's period

@@ -1,6 +1,6 @@
 {{-- Inspection Coverage Report. 03-12-2026: one figure, Coverage = schools with a submitted inspection in the period (Visit coverage removed) --}}
 @php
-    use App\Models\CoverageSetting;
+    use App\Services\CoverageReportService as CoverageSetting; // 14-12-2026 (round 31): the periods live in the service
     $s = $summary;
     $pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').'%';
     $keep = collect(request()->query())->except(['page'])->all();
@@ -15,12 +15,12 @@
     };
     $ring = fn ($v, $tone) => '<span class="cov-ring tone-'.$tone.'" style="--p: '.(int) round($v ?? 0).'"><b>'.e($v === null ? '—' : (int) round($v)).'</b></span>';
 @endphp
-<x-layouts.app title="Inspection Coverage Report">
+<x-layouts.app title="Inspection Coverage Report" clean>
     <x-slot:actions>
         {{-- 23-11-2026 (V14): both downloads hold the view on screen (the selected tab, or the cluster's schools) --}}
         @can('export_excel')<span id="cov-actions" class="d-contents" data-filter-region>
-            <a href="{{ route('reports.coverage.export', $keep + ['level' => $level]) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader title="Download the {{ $period->typeLabel() }} {{ $viewLabel }} report as Excel"><i class="bi bi-file-earmark-excel"></i>Excel · {{ $viewLabel }}</a>
-            <a href="{{ route('reports.coverage.export-pdf', $keep + ['level' => $level]) }}" class="btn btn-soft-danger d-none d-sm-inline-flex" data-no-loader title="Download the {{ $period->typeLabel() }} {{ $viewLabel }} report as PDF"><i class="bi bi-file-earmark-pdf"></i>PDF · {{ $viewLabel }}</a>
+            <x-download-btn kind="excel" :href="route('reports.coverage.export', $keep + ['level' => $level])" class="d-none d-sm-inline-flex" :label="'Excel · '.$viewLabel" :title="'Download the '.$period->typeLabel().' '.$viewLabel.' report as Excel'" />
+            <x-download-btn kind="pdf" check :href="route('reports.coverage.export-pdf', $keep + ['level' => $level])" class="d-none d-sm-inline-flex" :label="'PDF · '.$viewLabel" :title="'Download the '.$period->typeLabel().' '.$viewLabel.' report as PDF'" />
         </span>@endcan
     </x-slot:actions>
     <x-page-tabs group="reports" />
@@ -28,8 +28,8 @@
     <div id="cov-top" data-filter-region>
     @can('export_excel')
         <div class="d-flex gap-2 mb-3 d-sm-none">
-            <a href="{{ route('reports.coverage.export', $keep + ['level' => $level]) }}" class="btn btn-sm btn-soft-primary flex-fill" data-no-loader><i class="bi bi-file-earmark-excel"></i>Excel · {{ $viewLabel }}</a>
-            <a href="{{ route('reports.coverage.export-pdf', $keep + ['level' => $level]) }}" class="btn btn-sm btn-soft-danger flex-fill" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF · {{ $viewLabel }}</a>
+            <x-download-btn kind="excel" :href="route('reports.coverage.export', $keep + ['level' => $level])" :label="'Excel · '.$viewLabel" block />
+            <x-download-btn kind="pdf" check :href="route('reports.coverage.export-pdf', $keep + ['level' => $level])" :label="'PDF · '.$viewLabel" block />
         </div>
     @endcan
 
@@ -55,7 +55,7 @@
             </div>
         </div>
         <form method="GET" id="cov-custom" data-filter data-loader-text="Calculating coverage…" class="collapse cov-custom {{ $period->type === 'custom' ? 'show' : '' }}">
-            @foreach (collect($keep)->except(['type', 'ref', 'from', 'to']) as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+            <x-hidden-inputs :values="collect($keep)->except(['type', 'ref', 'from', 'to'])->all()" />
             <input type="hidden" name="type" value="custom">
             <div class="row g-2 align-items-end">
                 <div class="col-6 col-md-3"><label class="form-label text-xs mb-1" for="cv-from">From</label><input type="date" id="cv-from" name="from" value="{{ $period->type === 'custom' ? $period->fromDate() : '' }}" class="form-control form-control-sm" required></div>
@@ -69,28 +69,32 @@
     {{-- ============ Area filters ============ --}}
     {{-- 04-12-2026 (user request): a compact filter bar, each label beside its field (.filter-inline) --}}
     <form method="GET" id="cov-form" class="filter-bar filter-sm filter-inline mb-3" data-filter data-filter-region data-loader-text="Calculating coverage…">
-        @foreach (collect($keep)->only(['type', 'ref', 'from', 'to']) as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+        <x-hidden-inputs :values="collect($keep)->only(['type', 'ref', 'from', 'to'])->all()" />
+        {{-- 15-12-2026 (round 39): nothing applies until Apply; a new district / block refills the lists below on the page
+             (data-cascade-child, app.js cascade()); School category is a multi-select (category_id[]) --}}
+        @php
+            $showBlock = $districts->isNotEmpty() || $blocks->isNotEmpty();
+            $showCluster = $showBlock || $clusters->isNotEmpty();
+        @endphp
         @if ($districts->isNotEmpty())
             <div class="fi"><label for="cv-d">District</label>
-                <select id="cv-d" name="district_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.block_id && (this.form.block_id.value=''); this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All districts</option>
+                <select id="cv-d" name="district_id" class="form-select form-select-sm" data-cascade-child="#cv-b" data-cascade-url="{{ route('locations', 'blocks') }}"><option value="">All districts</option>
                     @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district_id'] === $d->id)>{{ $d->label }}</option>@endforeach</select></div>
         @endif
-        @if ($blocks->isNotEmpty())
+        @if ($showBlock)
             <div class="fi"><label for="cv-b">Block</label>
-                <select id="cv-b" name="block_id" class="form-select form-select-sm" data-autosubmit onchange="this.form.cluster_id && (this.form.cluster_id.value='')"><option value="">All blocks</option>
+                <select id="cv-b" name="block_id" class="form-select form-select-sm" data-placeholder="All blocks" data-cascade-child="#cv-c" data-cascade-url="{{ route('locations', 'clusters') }}" @disabled($blocks->isEmpty())><option value="">All blocks</option>
                     @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected($filters['block_id'] === $b->id)>{{ $b->label }}</option>@endforeach</select></div>
         @endif
-        @if ($clusters->isNotEmpty())
+        @if ($showCluster)
             <div class="fi"><label for="cv-c">Cluster</label>
-                <select id="cv-c" name="cluster_id" class="form-select form-select-sm" data-autosubmit><option value="">All clusters</option>
+                <select id="cv-c" name="cluster_id" class="form-select form-select-sm" data-placeholder="All clusters" @disabled($clusters->isEmpty())><option value="">All clusters</option>
                     @foreach ($clusters as $c)<option value="{{ $c->id }}" @selected($filters['cluster_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
         @endif
         <div class="fi"><label for="cv-cat">Category</label>
-            <select id="cv-cat" name="category_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
-                @foreach ($categories as $c)<option value="{{ $c->id }}" @selected($filters['category_id'] === $c->id)>{{ $c->label }}</option>@endforeach</select></div>
-        <div class="fi"><label for="cv-sort">Order by</label>
-            <select id="cv-sort" name="sort" class="form-select form-select-sm" data-autosubmit>
-                @foreach ($sorts as $k => $l)<option value="{{ $k }}" @selected($filters['sort'] === $k)>{{ $l }}</option>@endforeach</select></div>
+            <x-multi-select name="category_id" id="cv-cat" :options="$categories" :selected="$filters['category_ids']" all="All categories" many="categories" /></div>
+        {{-- 14-12-2026 (round 24, V17): "Order by" removed from the bar; the default order stays (the server still reads ?sort=) --}}
+        @if (request()->filled('sort'))<input type="hidden" name="sort" value="{{ $filters['sort'] }}">@endif
         @if ($level)<input type="hidden" name="level" value="{{ $level }}">@endif
         <div class="fi-actions"><x-filter-buttons :reset="route('reports.coverage', collect($keep)->only(['type', 'ref', 'from', 'to'])->all())" /></div>
     </form>
@@ -106,9 +110,9 @@
                     <span class="cov-band tone-{{ $s['band']['tone'] }}">{{ $s['band']['label'] }}</span></div>
             </div></div>
         </div>
-        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Schools in this area" :value="number_format($s['schools'])" icon="bi-buildings" tone="primary" hint="active schools" data-bs-toggle="tooltip" tabindex="0" title="Active schools of this area in the School Master. Coverage is out of this number." /></div>
-        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Schools inspected" :value="number_format($s['inspected'])" icon="bi-patch-check" tone="success" hint="submitted in the period" data-bs-toggle="tooltip" tabindex="0" title="Schools with at least one submitted inspection in the period. A school inspected 3 times counts once." /></div>
-        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Not inspected" :value="number_format($s['due'])" icon="bi-exclamation-triangle" tone="danger" hint="no submitted inspection" data-bs-toggle="tooltip" tabindex="0" title="Schools without a submitted inspection in the period. Open a cluster to see their names (not inspected first)." /></div>
+        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Schools in this area" :value="number_format($s['schools'])" icon="bi-buildings" tone="primary" data-bs-toggle="tooltip" tabindex="0" title="Active schools of this area in the School Master. Coverage is out of this number." /></div>
+        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Schools inspected" :value="number_format($s['inspected'])" icon="bi-patch-check" tone="success" data-bs-toggle="tooltip" tabindex="0" title="Schools with at least one submitted inspection in the period. A school inspected 3 times counts once." /></div>
+        <div class="col-6 col-md-6 col-xl-3"><x-stat-card wrap label="Not inspected" :value="number_format($s['due'])" icon="bi-exclamation-triangle" tone="danger" data-bs-toggle="tooltip" tabindex="0" title="Schools without a submitted inspection in the period. Open a cluster to see their names (not inspected first)." /></div>
     </div>
 
     {{-- ============ Area tables ============ --}}

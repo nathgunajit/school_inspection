@@ -7,7 +7,7 @@
 // swaps every [data-filter-region][id] with the one in the response and shows a spinner over the
 // [data-filter-results] boxes only. The URL is updated, Back / Forward work. Anything unexpected
 // (error, redirect such as an expired session, a missing region) falls back to a normal page load.
-import { enhanceDates } from './date-picker';
+import { enhanceDatesIn } from './lazy-modules'; // 15-12-2026 (round 40): the date picker loads on demand
 import { setBusy, clearBusy } from './button-busy';
 
 const regions = () => [...document.querySelectorAll('[data-filter-region][id]')];
@@ -46,7 +46,15 @@ async function load(url, { push = true, text } = {}) {
         if (!res.ok || res.redirected && finalUrl.pathname !== new URL(url, location.href).pathname) throw new Error('fallback');
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
         const mine = regions();
-        if (!mine.length || mine.some((r) => !doc.getElementById(r.id))) throw new Error('fallback');
+        // 14-12-2026 (round 21, user request "filter page reloads the URL: find and fix"): a region that only shows for some
+        // filters (an @if section such as the Call Report's By VSK) used to force a full page load; now it is emptied and
+        // hidden, and only a response with none of the page's regions falls back
+        if (!mine.length || !mine.some((r) => doc.getElementById(r.id))) throw new Error('fallback');
+        mine.filter((r) => !doc.getElementById(r.id)).forEach((r) => {
+            const empty = r.cloneNode(false);
+            empty.hidden = true;
+            doc.body.appendChild(empty);
+        });
         // 09-12-2026: typing in a live search box: keep the focus, the caret and what was typed meanwhile
         const active = document.activeElement?.matches?.('input[data-live-search][id]') ? document.activeElement : null;
         const typed = active ? { id: active.id, value: active.value, pos: active.selectionStart } : null;
@@ -54,6 +62,11 @@ async function load(url, { push = true, text } = {}) {
             const fresh = document.importNode(doc.getElementById(r.id), true);
             r.replaceWith(fresh);
         });
+        // a region the new page has and this one lacks (the placeholder was left out of an earlier page): full load
+        if ([...doc.querySelectorAll('[data-filter-region][id]')].some((r) => !r.hidden && !document.getElementById(r.id))) {
+            location.href = res.url;
+            return;
+        }
         if (typed) {
             const box = document.getElementById(typed.id);
             if (box) {
@@ -79,7 +92,7 @@ async function load(url, { push = true, text } = {}) {
 }
 
 function init(root) {
-    enhanceDates(root);
+    enhanceDatesIn(root);
     root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => window.bootstrap?.Tooltip.getOrCreateInstance(el));
 }
 

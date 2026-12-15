@@ -10,7 +10,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
-/** 08-12-2026: the districts' Infrastructure Survey import (infra_surveys + infra_survey_photos). */
+/** 08-12-2026: the districts' Infrastructure Survey import (infra_surveys; 14-12-2026, round 31: no photo links). */
 class InfraSurveyImportTest extends TestCase
 {
     private array $files = [];
@@ -24,9 +24,10 @@ class InfraSurveyImportTest extends TestCase
     }
 
     /** A survey workbook: headings from the importer's map (+ Sl No), then the given rows (heading => value). */
-    private function workbook(array $rows, array $drop = []): string
+    private function workbook(array $rows, array $drop = [], array $rename = [], array $add = []): string
     {
-        $headings = array_values(array_diff(array_merge(['Sl No'], array_values(Importer::COLUMNS), array_column(Importer::PHOTO_COLUMNS, 1)), $drop));
+        $headings = array_values(array_diff(array_merge(['Sl No'], array_values(Importer::COLUMNS), $add, ['Photos of classrooms']), $drop));
+        $headings = array_map(fn ($h) => $rename[$h] ?? $h, $headings); // 14-12-2026 (round 26): the final file's headings
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet();
         $sheet->fromArray([$headings], null, 'A1');
@@ -60,7 +61,7 @@ class InfraSurveyImportTest extends TestCase
         ];
     }
 
-    public function test_import_saves_answers_and_one_row_per_photo_link(): void
+    public function test_import_saves_answers_and_ignores_photo_links(): void
     {
         $school = School::orderBy('id')->first();
         $file = $this->workbook([
@@ -76,7 +77,7 @@ class InfraSurveyImportTest extends TestCase
         $this->assertSame(1, $sum['unmatched']);
         $this->assertEqualsCanonicalizing(['girls_toilet' => 1, 'existing_classrooms' => 1], $sum['unread']);
 
-        $s = InfraSurvey::with('photos')->where('udise_code', $school->udise_code)->first();
+        $s = InfraSurvey::where('udise_code', $school->udise_code)->first();
         $this->assertSame($school->id, $s->school_id);
         $this->assertTrue($s->girls_toilet);
         $this->assertTrue($s->boys_toilet);
@@ -87,10 +88,7 @@ class InfraSurveyImportTest extends TestCase
         $this->assertSame('Partially Covered', $s->boundary_wall_type);
         $this->assertSame('74m', $s->boundary_wall_length_without_playground);
         $this->assertSame('Roof leaks', $s->infra_remarks);
-        // classrooms: 2 distinct links (the duplicate dropped); solar from two columns
-        $this->assertSame(['https://drive.google.com/open?id=AAA', 'https://drive.google.com/open?id=BBB'], $s->photos->where('category', 'classrooms')->pluck('url')->values()->all());
-        $this->assertSame(2, $s->photos->where('category', 'solar')->count());
-        $this->assertSame(4, $s->photos->count());
+        $this->assertArrayNotHasKey('photos', $sum); // 14-12-2026 (round 31): a photo column in the file is ignored
         $this->assertSame($s->id, $school->infraSurvey()->value('id'));
 
         $other = InfraSurvey::where('udise_code', '99999999999')->first();
@@ -108,10 +106,7 @@ class InfraSurveyImportTest extends TestCase
 
         $this->assertSame(1, $sum['updated']);
         $this->assertSame(1, InfraSurvey::count());
-        $s = InfraSurvey::with('photos')->first();
-        $this->assertTrue($s->cwsn_toilet);
-        $this->assertSame(['https://drive.google.com/open?id=NEW'], $s->photos->where('category', 'classrooms')->pluck('url')->values()->all());
-        $this->assertSame(3, $s->photos->count()); // 1 classroom + 2 solar
+        $this->assertTrue(InfraSurvey::first()->cwsn_toilet);
     }
 
     public function test_a_missing_heading_stops_the_import_by_name(): void
@@ -185,5 +180,55 @@ class InfraSurveyImportTest extends TestCase
     public function test_command_reports_a_missing_file(): void
     {
         $this->artisan('infra:import', ['file' => 'no/such/file.xlsx'])->assertFailed();
+    }
+
+    /** 14-12-2026 (round 26): the final file: "Final School Name", a LAC Name column, the upper class as a number. */
+    public function test_the_final_file_with_lac_and_upper_class_imports(): void
+    {
+        $school = School::orderBy('id')->first();
+        $row = $this->row($school->udise_code, ['LAC Name' => 'BHOWANIPUR-SORBHOG', 'School Having Class-Up-To (Provide the Upper Class No)' => '46181']);
+        $row['Final School Name'] = $row['Final School Name (44103 list)'];
+        $file = $this->workbook([$row, $this->row('99999999999', ['LAC Name' => 'BAJALI', 'School Having Class-Up-To (Provide the Upper Class No)' => 'KG'])],
+            [], ['Final School Name (44103 list)' => 'Final School Name'], ['LAC Name']);
+
+        $sum = app(Importer::class)->import($file);
+
+        $this->assertSame(2, $sum['saved']);
+        $this->assertSame(1, $sum['upper_class']);
+        $this->assertSame(1, $sum['unread']['upper_class']);
+        $s = InfraSurvey::where('udise_code', $school->udise_code)->first();
+        $this->assertSame('1741 DAIRABARI LPS', $s->school_name);
+        $this->assertSame('BHOWANIPUR-SORBHOG', $s->lac_name);
+        $this->assertSame('46181', $s->class_up_to); // the cell as written
+        $this->assertSame(8, $s->upper_class); // 46181 = 8 Jun = "6-8"
+        $this->assertNull(InfraSurvey::where('udise_code', '99999999999')->value('upper_class'));
+    }
+
+    /** The older file (no LAC column, "Final School Name (44103 list)") still imports. */
+    public function test_the_older_file_without_lac_still_imports(): void
+    {
+        $school = School::orderBy('id')->first();
+        app(Importer::class)->import($this->workbook([$this->row($school->udise_code)]));
+
+        $s = InfraSurvey::where('udise_code', $school->udise_code)->first();
+        $this->assertNull($s->lac_name);
+        $this->assertSame('Five', $s->class_up_to);
+        $this->assertSame(5, $s->upper_class);
+    }
+
+    public function test_upper_class_is_read_from_the_many_spellings(): void
+    {
+        $cases = [
+            '5' => 5, 'V' => 5, 'Class V' => 5, '1 to 5' => 5, 'I TO V' => 5, 'Ka - V' => 5, 'KA — V' => 5, 'FIVE' => 5, '5(five)' => 5,
+            'KG 1 to Class 5' => 5, 'Class No-5' => 5, 'Ka-Shreni to class V' => 5, '1to5' => 5, 'v' => 5, '46027' => 5,
+            '6 to 8' => 8, 'VI TO VIII' => 8, 'VI-VIII' => 8, '46181' => 8, '46030' => 8,
+            '46183' => 10, 'X' => 10, 'VI to X' => 10, '6 to 10' => 10, '46032' => 10,
+            'XII' => 12, '6 to 12' => 12, '46185' => 12, 'Vl to Vlll' => 8, 'Class Xll' => 12, 'Xl to Xll' => 12,
+            'KG' => null, '' => null, 'Shreni' => null,
+        ];
+        foreach ($cases as $text => $want) {
+            $this->assertSame($want, Importer::upperClass((string) $text), "upperClass('$text')");
+        }
+        $this->assertNull(Importer::upperClass(null));
     }
 }

@@ -1,4 +1,4 @@
-/* Shared Leaflet helpers for the Map View (New Module 1) and the schedule planner (New Module 2). */
+/* Shared Leaflet helpers for the Map View (New Module 1); the schedule planner (New Module 2) was removed 14-12-2026. */
 import L from 'leaflet';
 
 export function createMap(el, cfg) {

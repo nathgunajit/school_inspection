@@ -22,7 +22,7 @@
 @endphp
 <x-layouts.app :title="$inspection->inspection_no ?: 'Inspection draft'" :back="url()->previous() !== url()->current() ? url()->previous() : route(auth()->user()->can('own_lists') ? 'inspections.mine' : 'inspections.area')">
     <x-slot:actions>
-        <a href="{{ route('inspections.pdf', $inspection) }}" download data-no-loader class="btn btn-soft-primary d-none d-sm-inline-flex"><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+        <x-download-btn kind="pdf" :href="route('inspections.pdf', $inspection)" class="d-none d-sm-inline-flex" download />
     </x-slot:actions>
 
     {{-- ============ Report hero (Modification V4 item 1) ============ --}}
@@ -123,7 +123,7 @@
                                 <div class="d-flex flex-wrap gap-2 mb-2">
                                     <a href="tel:+91{{ $inspection->officer->mobile }}" class="btn btn-sm btn-soft-success" data-no-loader><i class="bi bi-telephone"></i>Phone</a>
                                     @if ($rpCall)
-                                        @if ($rpCall->canJoinNow())<a href="{{ route('vsk-calls.room', $rpCall) }}" @unless ($rpCall->canEmbed()) data-call-side="{{ route('vsk-calls.join', $rpCall) }}" @endunless class="btn btn-sm btn-success"><i class="bi bi-layout-split"></i>Join &amp; verify</a>@endif
+                                        @if ($rpCall->canJoinNow())<x-call-btn size="sm" label="Join & verify" :href="route('vsk-calls.room', $rpCall)" :data-call-side="$rpCall->canEmbed() ? null : route('vsk-calls.join', $rpCall)" />@endif
                                         @include('vsk.partials.resched-button', ['call' => $rpCall, 'other' => $inspection->officer])
                                     @else
                                         @include('vsk.partials.call-now', ['with' => $inspection->officer, 'target' => '#rp-vsk-sched', 'inspection' => $inspection])

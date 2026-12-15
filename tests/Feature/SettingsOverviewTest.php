@@ -11,26 +11,17 @@ use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * 03-12-2026: Admin Settings cleaned up: a Settings Overview (State Admin), duplicates merged (weekly off days only on the
+ * 03-12-2026: Admin Settings cleaned up (14-12-2026, round 31: the Settings Overview page removed), duplicates merged (weekly off days only on the
  * Holiday Calendar; the Today's Schools skip period and the Coverage Settings distance follow Inspection Rules).
  */
 class SettingsOverviewTest extends TestCase
 {
-    public function test_the_overview_shows_every_settings_page_with_its_values(): void
+    /** 14-12-2026 (round 31, user request): the Settings Overview page is gone (it repeated the sidebar list). */
+    public function test_there_is_no_settings_overview_page(): void
     {
-        $admin = $this->admin();
-        $page = $this->actingAs($admin)->get(route('admin.settings'))->assertOk()
-            ->assertSeeInOrder(['Inspection Rules', 'Today\'s Schools Settings', 'Holiday Calendar', 'Rating Settings', 'Login Monitoring', 'Audit Log'])
-            ->assertSee('Block after a submission')->assertSee('This calendar month')->assertSee('Weekly off days')
-            ->assertSee(route('admin.inspection-rules'), false)->assertSee(route('holidays.index'), false)
-            ->assertDontSee('Coverage Settings');
-        $this->assertGreaterThanOrEqual(6, count($page->viewData('cards')));
-
-        // the sidebar: overview first, Login Monitoring back, no Coverage Settings
-        $this->get(route('dashboard'))->assertSeeInOrder([route('admin.settings'), route('admin.inspection-rules'), route('today.settings'), route('admin.rating.index'), route('admin.login-report.index'), route('admin.audit.index')], false)
-            ->assertDontSee('Coverage Settings');
-
-        $this->actingAs($this->officer(UserLevel::District, Cluster::orderBy('id')->first()))->get(route('admin.settings'))->assertForbidden();
+        $this->actingAs($this->admin())->get('/admin/settings')->assertNotFound();
+        $this->get(route('dashboard'))->assertDontSee('Settings Overview')
+            ->assertSeeInOrder([route('admin.inspection-rules'), route('today.settings'), route('admin.rating.index'), route('admin.login-report.index'), route('admin.audit.index')], false);
     }
 
     public function test_weekly_off_days_are_one_setting_on_the_holiday_calendar(): void
@@ -42,7 +33,7 @@ class SettingsOverviewTest extends TestCase
         $this->put(route('holidays.weekly-off'), ['weekly_off' => [0, 6]])->assertRedirect()->assertSessionHas('success', 'Weekly off days saved: Sunday, Saturday.');
         $this->assertSame([0, 6], CalendarSetting::current()->fresh()->weekly_off);
         $calendar = app(HolidayCalendar::class);
-        $this->assertSame([0, 6], $calendar->weeklyOff([1])); // the old per-setting override is ignored
+        $this->assertSame([0, 6], $calendar->weeklyOff());
         $saturday = Carbon::parse('2026-12-05');
         $this->assertFalse($calendar->isWorkingDay($saturday, null));
         $this->assertTrue(AuditLog::where('action', 'weekly_off_updated')->exists());

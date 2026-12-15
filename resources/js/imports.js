@@ -65,7 +65,7 @@ if (root) {
             const res = await fetch(`${root.dataset.blocksUrl}?district=${row.dataset.district}`, { headers: { Accept: 'application/json' } });
             const { blocks } = await res.json();
             const html = blocks.length ? blocks.map((b) => `<tr class="imp-block"><td><span class="imp-indent"></span>${esc(b.name)} <span class="text-xs text-secondary">${esc(b.code)}</span></td><td></td>`
-                + `<td class="text-end">${b.clusters}</td><td class="text-end fw-semibold">${fmt(b.schools)}</td><td class="text-end text-success">${fmt(b.active)}</td>`
+                + `<td class="text-end">${b.clusters}</td><td class="text-end fw-semibold">${fmt(b.schools)}</td><td class="text-end text-warning">${fmt(b.inactive)}</td>`
                 + `<td class="text-end text-secondary">${fmt(b.closed)}</td><td class="text-end">${fmt(b.gps)}</td><td></td></tr>`).join('')
                 : '<tr class="imp-block"><td colspan="8" class="text-secondary text-sm"><span class="imp-indent"></span>No blocks</td></tr>';
             row.insertAdjacentHTML('afterend', html);

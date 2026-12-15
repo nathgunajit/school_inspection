@@ -107,8 +107,11 @@ class DistrictSchoolImportTest extends TestCase
         $admin = $this->admin();
         $north = $this->north();
         $row = app(SchoolCountReport::class)->districts()->firstWhere('id', $north->id);
-        $this->assertSame(School::where('district_id', $north->id)->count(), $row->schools);
-        $this->assertSame(School::where('district_id', $north->id)->where('status', 'active')->count(), $row->active);
+        // 14-12-2026 (round 28b): "schools" counts active schools only; inactive / closed are separate
+        School::where('district_id', $north->id)->orderBy('id')->first()->update(['status' => 'inactive']);
+        $row = app(SchoolCountReport::class)->districts()->firstWhere('id', $north->id);
+        $this->assertSame(School::where('district_id', $north->id)->where('status', 'active')->count(), $row->schools);
+        $this->assertSame(1, $row->inactive);
 
         $blocks = $this->actingAs($admin)->getJson(route('admin.imports.district', ['district' => $north->id]))->assertOk()->json('blocks');
         $this->assertSame($row->schools, array_sum(array_column($blocks, 'schools')));

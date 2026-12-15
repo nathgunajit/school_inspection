@@ -51,6 +51,37 @@ class AlertController extends Controller
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
         AlertService::forget($request->user()->id);
 
-        return back()->with('success', 'All alerts marked as read.');
+        return $request->expectsJson() ? response()->json(['ok' => true, 'count' => 0]) : back()->with('success', 'All alerts marked as read.');
+    }
+
+    /** 15-12-2026 (round 34, user request "remove from the list"): delete one of the user's own alerts (another's is a 404). */
+    public function destroy(Request $request, string $alert)
+    {
+        $user = $request->user();
+        $user->notifications()->whereKey($alert)->firstOrFail()->delete();
+        AlertService::forget($user->id);
+
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'count' => $this->alerts->unreadCount($user)])
+            : back()->with('success', 'Alert removed.');
+    }
+
+    /** 15-12-2026 (round 34): Clear all: delete every alert of the user (notices and approvals are not alerts and stay). */
+    public function clearAll(Request $request)
+    {
+        $user = $request->user();
+        $n = \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $n = $user->notifications()->delete();
+            if ($n) {
+                \App\Services\AuditLogger::log('alerts_cleared', $user, ['count' => $n]);
+            }
+
+            return $n;
+        });
+        AlertService::forget($user->id);
+
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'count' => 0, 'removed' => $n])
+            : back()->with('success', $n ? 'All alerts cleared.' : 'There were no alerts to clear.');
     }
 }

@@ -64,9 +64,26 @@ document.addEventListener('click', (e) => {
         }
     }, 400);
 
-    const url = new URL(key);
-    url.searchParams.set(PARAM, token);
-    location.href = url.href; // a file keeps the page; a queued export comes back to it
+    const go = () => {
+        const url = new URL(key);
+        url.searchParams.set(PARAM, token);
+        location.href = url.href; // a file keeps the page; a queued export comes back to it
+    };
+    // 14-12-2026 (round 33, user request "All reports Ajax based without reloading the page"): an export with a row cap
+    // ([data-dl-check], App\Support\DownloadCheck) is asked first; "too many rows" is a toast and the page stays
+    if (!a.hasAttribute('data-dl-check')) return go();
+    fetch(key, { headers: { 'X-Download-Check': '1', Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+        .then(async (res) => {
+            if (res.status === 422) {
+                clearInterval(timer);
+                release(linksFor(key));
+                const msg = (await res.json().catch(() => ({}))).message || 'This download is too large: narrow the filters.';
+                if (window.toast) window.toast(msg, 'warning'); else alert(msg);
+                return;
+            }
+            go(); // 204, or anything unexpected: the normal download (the server answers as before)
+        })
+        .catch(() => go());
 });
 
 window.addEventListener('pageshow', (e) => {

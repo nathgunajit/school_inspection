@@ -75,7 +75,10 @@ class NetworkIssueController extends Controller
         $count = $query->clone()->count();
         $max = min(MasterPdf::maxRows(), (int) config('inspection.list_pdf_max_rows', 1000));
         if ($count > $max) {
-            return back()->with('warning', number_format($count).' reports match. A PDF holds at most '.number_format($max).': choose a district or a shorter period.');
+            return \App\Support\DownloadCheck::refuse($request, number_format($count).' reports match. A PDF holds at most '.number_format($max).': choose a district or a shorter period.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33)
+            return $ok;
         }
         MasterPdf::prepare();
 
@@ -146,7 +149,7 @@ class NetworkIssueController extends Controller
     {
         return $request->validate([
             'from' => ['nullable', 'date'],
-            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'to' => ['nullable', 'date', 'after_or_equal:from', \App\Support\ReportPeriod::spanRule($request)], // 14-12-2026 (round 33): at most 5 years
             'district_id' => ['nullable', 'integer'],
         ]);
     }
@@ -156,10 +159,10 @@ class NetworkIssueController extends Controller
     {
         // NET_01 = yes, read through the model cast (the JSON column compares differently on MySQL and SQLite)
         $yes = InspectionAnswer::where('question_code', 'NET_01')->whereNotNull('value')
-            ->whereIn('inspection_id', $this->j->inspections($user)->select('id'))
+            ->whereIn('inspection_id', $this->j->reportInspections($user)->select('id'))
             ->get(['inspection_id', 'value'])->filter(fn ($a) => $a->value === 'yes')->pluck('inspection_id');
 
-        return $this->j->inspections($user)
+        return $this->j->reportInspections($user)
             ->where('status', '!=', InspectionStatus::Cancelled)
             ->whereIn('id', $yes)
             ->when($f['from'] ?? null, fn ($q, $d) => $q->where('inspection_date', '>=', $d))

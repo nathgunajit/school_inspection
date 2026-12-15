@@ -10,25 +10,23 @@ import './password-encrypt';
 import './password-toggle'; // 27-11-2026: show / hide password eye
 import './mobile-input';
 import './required-star'; // 28-11-2026: red * on the label of every required field
-import './date-picker';
-import './rating-settings';
-import './imports';
 import './network-status';
 import './filter-partial';
+import './multi-select'; // 15-12-2026 (round 39): report multi-select filters
 import './school-suggest'; // V14: school name / UDISE suggestions
 import './notice-badge'; // 25-11-2026: live Notices & Orders unread counters
 import './alert-badge'; // V15 (26-11-2026): the alerts bell
 import './vsk-calls'; // 09-12-2026: incoming video call pop-up, live call lists
-import './holiday-day';
 import './setting-switch'; // 10-12-2026: settings switch state pills
 import './position-share'; // 10-12-2026: a CRCC's last position, for the VSK "near the school" call highlight
-import './dashboard-top'; // 03-12-2026: State Admin dashboard Top 10 cards change by AJAX
+// 14-12-2026 (round 27): './dashboard-top' (the dashboard Top 10 cards) removed with the dashboard graphs
 import './location-prompt'; // 04-12-2026: ask for the location once after sign-in
-import './location-gate'; // 10-12-2026: CRCC sign-in in office hours: allow the location, then the app
+import { lazyModules } from './lazy-modules'; // 15-12-2026 (round 40): page-specific modules load only where used
 import './session-guard'; // 25-11-2026: one user per browser // 25-11-2026: calendar day popup (see / add / remove holidays)
 
 const bootstrap = { Alert, Button, Collapse, Dropdown, Modal, Offcanvas, Tab, Toast, Tooltip };
 window.bootstrap = bootstrap;
+lazyModules();
 window.axios = axios;
 axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 axios.defaults.headers.common['Accept'] = 'application/json';
@@ -111,11 +109,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }, true);
 
     /* ---------- Location cascade: select[data-cascade-child="#id"][data-cascade-url="/api/..?parent="] ---------- */
-    document.querySelectorAll('select[data-cascade-child]').forEach((parent) => {
-        parent.addEventListener('change', () => cascade(parent));
+    // 15-12-2026 (round 39): delegated, so the report filter bars swapped in by filter-partial.js cascade too
+    document.addEventListener('change', (e) => {
+        const parent = e.target.closest?.('select[data-cascade-child]');
+        if (parent) cascade(parent);
     });
 
-    /* ---------- Auto-submit filter selects ---------- */
+    /* ---------- Reveal: select[data-reveal="#id"][data-reveal-value="custom"] ---------- */
+    // 15-12-2026 (round 42): filters apply only on Apply, so a Period select shows its From / To boxes on the page when
+    // "Custom" is picked; hidden boxes are disabled, so they are not sent with the form
+    document.addEventListener('change', (e) => {
+        const sel = e.target.closest?.('select[data-reveal]');
+        const box = sel && document.querySelector(sel.dataset.reveal);
+        if (!box) return;
+        const show = sel.value === sel.dataset.revealValue;
+        box.hidden = !show;
+        box.querySelectorAll('input, select').forEach((el) => {
+            el.disabled = !show;
+            if (el._flatpickr?.altInput) el._flatpickr.altInput.disabled = !show;
+        });
+    });
+
+    /* ---------- Auto-submit (only the Rating report's Sort select since round 42: every filter waits for Apply) ---------- */
     // delegated, so selects swapped in by filter-partial.js keep working; requestSubmit() fires the submit
     // event, which filter-partial.js turns into a section load. data-clears="block_id,cluster_id" empties the
     // lower selects first (a new district / block).

@@ -28,8 +28,8 @@
     @vite(['resources/scss/app.scss', 'resources/js/app.js'])
     @stack('head')
 </head>
-{{-- 25-11-2026: notice-badge.js keeps the unread counters live (not for the State Admin, who has none) --}}
-<body @class(['page-no-sidebar' => $noSidebar]) @if (auth()->user() && ! auth()->user()->isStateAdmin()) data-notice-count-url="{{ route('notices.unread-count') }}" @endif @if (auth()->user()?->can('video_calls')) data-vsk-calls-url="{{ route('vsk-calls.live') }}" @endif>
+{{-- 14-12-2026 (round 31): the unread notice counters follow the bell check (alert-badge.js, alerts.count) --}}
+<body @class(['page-no-sidebar' => $noSidebar]) @if (auth()->user()?->can('video_calls')) data-vsk-calls-url="{{ route('vsk-calls.live') }}" @endif>
 <x-page-loader />
 @php
     $u = auth()->user();
@@ -44,14 +44,15 @@
         \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('own_lists')] : null, // V14 item 5; 01-12-2026: hidden when the module is off; 04-12-2026: not for the State Admin (no list of their own)
         ['Schools', 'schools.index', 'bi-buildings', ['schools.index', 'schools.show', 'schools.blank-form', 'schools.mine*'], $can('conduct_inspections')], // Find School | My Schools
         // 04-12-2026 (user request): Map View is no longer in the sidebar; it opens from the dashboard "Map view" button
-        ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], $can('conduct_inspections', 'view_reports')], // Mine | In My Area
+        ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], fn ($u) => ! $u->level->isVsk() && ($u->can('conduct_inspections') || $u->can('view_reports'))], // Mine | In My Area (the VSK's is lower, round 21)
         ['Reports', $u->can('view_reports') ? 'reports.coverage' : 'reports.ratings', 'bi-bar-chart-line', ['reports.coverage', 'reports.coverage.export*', 'reports.ratings*', 'reports.network*', 'reports.ranking*'], fn ($u) => ! $u->level->isVsk() && ($u->can('view_reports') || $u->can('state_admin'))], // Coverage | Rating (State Admin) | Network Issues
         ['Video Calls', 'vsk-calls.index', 'bi-camera-video', 'vsk-calls.*', $can('video_calls')], // 09-12-2026: VSK and CRCC (Jitsi)
         // 10-12-2026: Video Call Verification report (VSK users, State Admin and State officers)
         // 11-12-2026 (user request "proper icon"): bi-clipboard2-data (a report, not the Video Calls camera)
         ['Call Report', 'reports.vsk-calls', 'bi-clipboard2-data', 'reports.vsk-calls*', fn ($u) => $u->can('view_reports') && ($u->level->isVsk() || $u->level->isStateWide())],
+        // 11-12-2026 (round 20, user request "VSK: Inspection menu before the notice and orders")
+        ['Inspections', 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], fn ($u) => $u->level->isVsk() && $u->can('view_reports')],
         ['Notices & Orders', 'notices.index', 'bi-megaphone', 'notices.*', null], // V14 item 1 (after Reports since 01-12-2026)
-        \App\Models\InspectionStartSetting::schedulesOn() ? ['Inspection Schedules', 'schedules.index', 'bi-calendar-week', 'schedules.*', fn ($u) => ! $u->level->isVsk() && $u->can('view_reports')] : null, // 08-12-2026: off by default (State Admin switch)
         ['Holiday Calendar', 'holidays.index', 'bi-calendar-heart', 'holidays.*', null], // V14 (25-11-2026)
     ];
     $nav = array_values(array_filter($nav)); // 01-12-2026: an item switched off (Today's Schools) is null
@@ -73,10 +74,9 @@
         ['admin.locations.index', 'admin.locations.*', 'bi-geo-alt', 'Location Master', null],
         ['admin.schools.index', 'admin.schools.*', 'bi-building', 'School Master', null],
     ] : []);
-    // 03-12-2026: one overview first, then the settings by importance; duplicates merged (Coverage Settings removed:
+    // 03-12-2026: the settings by importance (14-12-2026, round 31: no Settings Overview page); duplicates merged (Coverage Settings removed:
     // the coverage report uses the Inspection Rules radius; weekly off days are on the Holiday Calendar)
     $settingsNav = array_values(array_filter([
-        $u->can('state_admin') ? ['admin.settings', 'admin.settings', 'bi-grid', 'Settings Overview', null] : null,
         $u->can('state_admin') ? ['admin.inspection-rules', 'admin.inspection-rules*', 'bi-shield-lock', 'Inspection Rules', null] : null, // 26-11-2026
         $u->can('state_admin') ? ['admin.video-call-settings', 'admin.video-call-settings*', 'bi-camera-video', 'Video Call Settings', null] : null, // 09-12-2026
         $u->can('state_admin') ? ['admin.session-settings', 'admin.session-settings*', 'bi-hourglass-split', 'Session & Office Hours', null] : null, // 10-12-2026
@@ -100,11 +100,14 @@
     }
 @endphp
 
+{{-- 14-12-2026 (round 31, user request "Sidebar more clean, elegant and attractive for all screens"): brand card, close button
+     on phones (and on pages without the sidebar), the Government of Assam footer; styles in app.scss "Sidebar" --}}
 <aside class="app-sidebar" aria-label="Main navigation">
     <div class="brand">
         <a href="{{ route('dashboard') }}" class="brand-mark" title="{{ config('app.name') }}"><img src="{{ asset('logo/SSA LOGO.png') }}" alt="Samagra Shiksha Axom" decoding="async"></a>
         <a href="{{ route('dashboard') }}" class="brand-text text-white text-decoration-none" title="{{ config('app.name') }}">{{ config('app.short_name') }}<small>Samagra Shiksha Axom</small></a>
         @unless ($noSidebar)<button type="button" class="sidebar-toggle d-none d-lg-grid" data-sidebar-mini data-mini-tip title="Collapse menu" aria-label="Collapse menu" aria-expanded="true"><i class="bi bi-chevron-double-left"></i></button>@endunless
+        <button type="button" @class(['sidebar-close', 'd-lg-none' => ! $noSidebar]) data-toggle-sidebar aria-label="Close menu" title="Close menu"><i class="bi bi-x-lg"></i></button>
     </div>
     {{-- 04-12-2026 (user request): "New inspection" for everyone who inspects, except the State Admin --}}
     @if ($u->can('conduct_inspections') && ! $u->isStateAdmin())
@@ -139,7 +142,7 @@
             </div>
         @endforeach
     </nav>
-    <div class="sidebar-note">Government of Assam</div>
+    <div class="sidebar-note"><img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="" decoding="async" loading="lazy"><span>Government of Assam</span></div>
 </aside>
 
 <div class="app-main">
@@ -199,7 +202,13 @@
                             </a>
                         @endcan
                     </div>
-                    <div class="alert-menu-sub">Alerts</div>
+                    {{-- 15-12-2026 (round 34): Mark all read / Clear all (alert-badge.js, hidden while there are no alerts) --}}
+                    <div class="alert-menu-sub"><span class="flex-grow-1">Alerts</span>
+                        <span class="alert-menu-acts" data-alert-acts hidden>
+                            <button type="button" class="alert-menu-act" data-alert-readall data-url="{{ route('alerts.read-all') }}"><i class="bi bi-check2-all"></i>Mark all read</button>
+                            <button type="button" class="alert-menu-act is-danger" data-alert-clear data-url="{{ route('alerts.clear') }}"><i class="bi bi-trash3"></i>Clear all</button>
+                        </span>
+                    </div>
                     <div data-alert-items><div class="alert-menu-empty">Loading…</div></div>
                 </div>
             </div>
@@ -246,7 +255,8 @@
         </div>
     </header>
 
-    <main class="app-content">
+    {{-- 14-12-2026 (round 24, V17 "simple and clean"): <x-layouts.app clean> = the plain white report look (.report-clean) --}}
+    <main @class(['app-content', 'report-clean' => ! empty($clean)])>
         @include('partials.flash')
         @if ($callsDue !== null && ! request()->routeIs('vsk-calls.index') && ! $u->level->isVsk())
             {{-- 09-12-2026: always present for CRCC users, so vsk-calls.js can refresh it when a call opens. 09-12-2026 (later,

@@ -79,16 +79,27 @@ class ModificationV11Test extends TestCase
         $this->assertStringContainsString('class="ph pdf-head"', $html); // 04-12-2026: the shared PDF header
         $this->assertStringContainsString('Paper copy for use without internet', $html);
         $this->assertStringContainsString('Page <span class="pg"></span>', $html);
-        // 23-11-2026: the background is turned 45°, and the absentee table fills its page (12 rows, before section 4)
+        // 23-11-2026: the background is turned 45°
         $this->assertStringContainsString('rotate(-45deg)', $html);
+        // 15-12-2026 (round 34): the shared paper-form layout: 10 absentee rows with one tick column per teacher type, then
+        // Class Room Performance starts a page with 7 observation rows; School Governance follows without a forced break
         $absent = substr($html, strpos($html, 'Teachers Absentee'), strpos($html, 'Class Room Performance') - strpos($html, 'Teachers Absentee'));
-        $this->assertSame(12, substr_count($absent, '<td class="sl">'));
-        // Class Room Performance is one page of its own: 7 observation rows, and the next step starts the next page
-        // (08-12-2026: Fund Details removed, so School Governance follows)
+        $this->assertSame(10, substr_count($absent, '<td class="sl">'));
+        $this->assertSame(30, substr_count($absent, '<td class="bxc"></td>'), '3 type boxes per row');
         $class = substr($html, strpos($html, 'Class Room Performance'), strpos($html, 'School Governance') - strpos($html, 'Class Room Performance'));
         $this->assertSame(7, substr_count($class, '<td class="sl" rowspan="2">'));
-        $this->assertMatchesRegularExpression('/<table class="h newpage"><tr><td class="n">\d+<\/td><td class="t">School Governance/', $html);
+        $this->assertMatchesRegularExpression('/<div class="keep newpage">\s*<table class="h"><tr><td class="n">4<\/td><td class="t">Class Room Performance/', $html);
+        $this->assertDoesNotMatchRegularExpression('/newpage">\s*<table class="h"><tr><td class="n">\d+<\/td><td class="t">School Governance/', $html);
         $this->assertStringNotContainsString('Fund Received', $html);
+        // numbered as the app shows the steps (1–6) and the question list ({step}.{n}, hidden questions left out)
+        foreach (\App\Questionnaire\QuestionnaireDefinition::steps() as $n => $st) {
+            $this->assertStringContainsString('<td class="n">'.$st['no'].'</td><td class="t">'.e($st['title']).'</td>', $html);
+        }
+        $cond = array_values(array_filter(\App\Questionnaire\QuestionnaireDefinition::questions()[1], fn ($q) => empty($q['hidden'])));
+        foreach ([0, 5, count($cond) - 1] as $k) {
+            $this->assertMatchesRegularExpression('/<td class="no">1\.'.($k + 1).'<\/td>\s*<td class="q">'.preg_quote(e($cond[$k]['label']), '/').'/', $html);
+        }
+        $this->assertStringNotContainsString('Total furniture / desk-benches available', $html); // CND_33, hidden
     }
 
     public function test_network_issue_and_its_remark_are_optional_and_listed_for_the_area(): void

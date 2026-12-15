@@ -19,7 +19,9 @@
             <div class="col-12 col-md-auto today-daybar">
                 <div class="today-daynav">
                     <a href="{{ route('today.index', ['date' => $date->copy()->subDay()->toDateString()]) }}" class="btn btn-light btn-icon" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
-                    <input type="date" name="date" value="{{ $date->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" min="{{ today()->subDays(30)->toDateString() }}" class="form-control" data-autosubmit aria-label="Date">
+                    <input type="date" name="date" value="{{ $date->toDateString() }}" max="{{ today()->addDays(7)->toDateString() }}" min="{{ today()->subDays(30)->toDateString() }}" class="form-control" aria-label="Date">
+                    {{-- 15-12-2026 (round 42): a picked date applies on Apply only --}}
+                    <button class="btn btn-primary btn-icon" title="Show this day" aria-label="Show this day"><i class="bi bi-funnel"></i></button>
                     <a href="{{ route('today.index', ['date' => $date->copy()->addDay()->toDateString()]) }}" class="btn btn-light btn-icon" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
                     @unless ($isToday)<a href="{{ route('today.index') }}" class="btn btn-light">Today</a>@endunless
                 </div>
@@ -38,6 +40,8 @@
         <x-empty-state icon="bi-signpost-2" title="Today's schools is not switched on for you" text="The administrator decides which officers get a daily list of schools. You can still plan your own visits in Inspection Schedules." />
     @elseif ($list['state'] === 'future')
         <x-empty-state icon="bi-calendar-event" title="No list for this day yet" text="The list of a later working day is made the evening before (you get an alert), or when you open it that morning." />
+    @elseif ($rows->isEmpty() && ! empty($noActiveSchools))
+        <x-empty-state icon="bi-exclamation-circle" title="No active school in your area" text="Every school of your cluster is Inactive or Closed, so no list can be made. Ask your administrator to check your posting." />
     @elseif ($rows->isEmpty())
         <x-empty-state icon="bi-check2-all" :title="$isToday ? 'No schools for today' : 'No schools were listed on this day'" text="Every eligible school in your area was visited recently, or is on another officer's list. Use Find School to start any inspection." />
     @endif

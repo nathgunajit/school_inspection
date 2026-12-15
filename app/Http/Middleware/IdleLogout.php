@@ -24,7 +24,7 @@ class IdleLogout
     public const KEY = 'last_active_at';
 
     /** Calls made by the page itself, not by the user. */
-    public const BACKGROUND = ['me.position', 'vsk-calls.live', 'notices.unread-count', 'alerts.count', 'inspections.progress'];
+    public const BACKGROUND = ['me.position', 'vsk-calls.live', 'alerts.count', 'inspections.progress'];
 
     public function __construct(private LoginMonitorService $monitor) {}
 
@@ -61,11 +61,12 @@ class IdleLogout
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $msg = 'You were signed out after '.$minutes.' minutes without activity.';
+        $msg = 'You were signed out after '.$minutes.' minutes without activity. Please sign in again.';
         if ($request->expectsJson() || Str::startsWith((string) $request->header('Accept'), 'application/json')) {
             return response()->json(['message' => $msg, 'signed_out' => true], 401);
         }
 
-        return redirect()->route('login', ['expired' => 1])->with('warning', $msg);
+        // 11-12-2026 (round 18): a clean /login with the message flashed once (a refresh no longer shows it)
+        return redirect()->route('login')->with('warning', $msg);
     }
 }

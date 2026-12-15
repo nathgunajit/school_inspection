@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\MasterValue;
+use App\Services\MasterImportService;
 use Illuminate\Database\Seeder;
 
 class MasterValueSeeder extends Seeder
@@ -36,19 +37,8 @@ class MasterValueSeeder extends Seeder
                 'self_based' => 'Self Based School',
                 'other' => 'Other',
             ],
-            'category' => [
-                'primary' => 'Primary (Class 1–5)',
-                'primary_upper' => 'Primary with Upper Primary (Class 1–8)',
-                'upper_primary' => 'Upper Primary only (Class 6–8)',
-                'secondary_full' => 'Primary to Secondary (Class 1–10)',
-                'secondary' => 'Upper Primary with Secondary (Class 6–10)',
-                'secondary_only' => 'Secondary only (Class 9–10)',
-                // UDISE+ 2025-26 category codes 3, 5 and 10 (School Master upload)
-                'pr_to_hsec' => 'Primary to Higher Secondary (Class 1–12)',
-                'upr_to_hsec' => 'Upper Primary to Higher Secondary (Class 6–12)',
-                'sec_hsec' => 'Secondary with Higher Secondary (Class 9–12)',
-                'higher_secondary' => 'Higher Secondary',
-            ],
+            // 14-12-2026 (round 32): UDISE+ wording + class range, in UDISE number order
+            'category' => MasterImportService::CATEGORY_LABELS,
             'photo_category' => [
                 // v2 mandatory set (Modification V1, step 7)
                 'school' => 'Photograph of School',

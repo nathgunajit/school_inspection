@@ -308,7 +308,8 @@ class SchoolController extends Controller
         // sub-queries that the database runs once
         $vis = \App\Support\InspectionVisibility::sql($user, 'i');
         $doneIn = "schools.id in (select i.school_id from inspections i where i.status in (?, ?) and i.deleted_at is null$vis";
-        $c = $this->j->schools($user)->toBase()->selectRaw("count(*) as total,
+        // 14-12-2026 (round 28b): active schools only (inactive / closed are not counted)
+        $c = $this->j->schools($user)->where('schools.status', 'active')->toBase()->selectRaw("count(*) as total,
             sum(case when $doneIn) then 1 else 0 end) as inspected,
             sum(case when $doneIn and i.inspection_date >= ?) then 1 else 0 end) as this_month",
             [...array_map(fn ($st) => $st->value, $done), ...array_map(fn ($st) => $st->value, $done), now()->startOfMonth()->toDateString()])->first();
@@ -343,8 +344,11 @@ class SchoolController extends Controller
         $count = (clone $query)->count();
         $max = \App\Support\MasterPdf::maxRows();
         if ($count > $max) {
-            return back()->with('warning', number_format($count).' schools match. A PDF holds at most '.number_format($max)
+            return \App\Support\DownloadCheck::refuse($request, number_format($count).' schools match. A PDF holds at most '.number_format($max)
                 .': filter by district, block or cluster, or use Download Excel for the full list.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33)
+            return $ok;
         }
         \App\Support\MasterPdf::prepare();
         $meta = $this->exportMeta($request, $count);
@@ -427,7 +431,7 @@ class SchoolController extends Controller
         $visits = \App\Support\InspectionVisibility::apply(\App\Models\Inspection::query()->whereIn('status', $done), $user)
             ->selectRaw('school_id, count(*) as visits, max(inspection_date) as last_inspected_on')->groupBy('school_id');
 
-        return $this->j->schools($user)
+        return $this->j->schools($user)->where('schools.status', 'active') // 14-12-2026 (round 28b): closed / inactive schools are not listed
             ->leftJoinSub($visits, 'sv', 'sv.school_id', '=', 'schools.id')
             ->select('schools.*', 'sv.last_inspected_on')->selectRaw('coalesce(sv.visits, 0) as visits')
             ->when($q !== '', fn ($w) => \App\Support\SchoolSearch::apply($w, $q, 'split')) // exact, "%" and "_" as typed

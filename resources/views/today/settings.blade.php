@@ -38,6 +38,28 @@
                 <div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-eye-slash mt-1"></i>
                     <div><strong>The Today's Schools module is off.</strong> {{ $isState ? 'Enable it above.' : 'Only the State Administrator can turn it on.' }}</div></div>
             @endunless
+            {{-- 14-12-2026 (round 23, user request "State Admin and District Programmer: generate Today's School List"): make
+                 today's lists now (TodaySchoolsController::generate(), App\Jobs\GenerateTodayLists); the State Admin's scope
+                 follows "Apply to" below (All districts or the picked one) --}}
+            @if ($moduleOn)
+                <section class="card mb-4 today-gen">
+                    <form method="POST" action="{{ route('today.generate') }}" class="card-body d-flex flex-wrap align-items-center gap-3"
+                          data-confirm="Make today's lists now for {{ $gen['district'] ? ($isState ? $picked?->label : $district?->label) : 'every district' }}? Lists already made stay as they are.">
+                        @csrf
+                        @if ($isState && $gen['district'])<input type="hidden" name="district_id" value="{{ $gen['district'] }}">@endif
+                        <span class="today-gen-ic" aria-hidden="true"><i class="bi bi-lightning-charge-fill"></i></span>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold">Generate today's lists</div>
+                            <div class="text-xs text-secondary">
+                                {{ $gen['district'] ? ($isState ? $picked?->label : $district?->label) : 'All districts' }} ·
+                                Lists today <b class="text-body">{{ number_format($gen['lists']) }}</b> of {{ number_format($gen['officers']) }} officers
+                                @if ($gen['last']) · Last run {{ $gen['last']['at'] }} by {{ $gen['last']['by'] }}: {{ number_format($gen['last']['made']) }} made @endif
+                            </div>
+                        </div>
+                        <button class="btn btn-primary"><i class="bi bi-lightning-charge-fill"></i>Generate now</button>
+                    </form>
+                </section>
+            @endif
             @foreach ($forms as $i => $fm)
                 @php $r = $fm['row']; @endphp
                 <section class="card mb-4">
@@ -46,12 +68,15 @@
                         {{-- 03-12-2026: Apply to: reloads the form with that district's setting (or the state default) --}}
                         <form method="GET" action="{{ route('today.settings') }}" class="card-body pb-0">
                             <label class="form-label" for="apply-to">Apply to</label>
-                            <select id="apply-to" name="district" class="form-select" data-autosubmit>
+                            {{-- 15-12-2026 (round 42): opens on the Open button only --}}
+                            <div class="input-group">
+                            <select id="apply-to" name="district" class="form-select">
                                 <option value="">All districts (state default)</option>
                                 @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($picked?->id === $d->id)>{{ $d->label }}{{ in_array($d->id, $ownIds, true) ? ' · own setting' : '' }}</option>@endforeach
                             </select>
+                            <button class="btn btn-primary" data-loading-text="Opening…"><i class="bi bi-box-arrow-in-right"></i>Open</button>
+                            </div>
                             <div class="form-text">Only for a district that needs its own setting.</div>
-                            <noscript><button class="btn btn-light mt-2">Open</button></noscript>
                         </form>
                     @endif
                     <form method="POST" action="{{ route('today.settings.update') }}" class="card-body">
@@ -92,6 +117,19 @@
 
                             <div class="col-12"><div class="set-list">
                                 <x-setting-switch name="carry_forward" id="cf{{ $i }}" :checked="$r->carry_forward" label="Pending school list" hint="Not visited schools move to the next working day." />
+                                {{-- 14-12-2026 (round 23, user request "once completed, Stop or Continue option"): what a list where
+                                     every school is done does (DailyDisplaySetting::AFTER_DONE) --}}
+                                @php $ad = $r->after_done ?? 'continue'; @endphp
+                                <div class="set-row" role="radiogroup" aria-labelledby="ad-l{{ $i }}">
+                                    <div class="set-text"><span class="set-label" id="ad-l{{ $i }}">When the list is completed</span>
+                                        <span class="set-hint">Continue: the next schools are added. Stop: the list ends for the day.</span></div>
+                                    <div class="set-control"><div class="btn-group today-after-done" role="group">
+                                        @foreach (DS::AFTER_DONE as $ak => $al)
+                                            <input type="radio" class="btn-check" name="after_done" id="ad-{{ $ak }}{{ $i }}" value="{{ $ak }}" @checked($ad === $ak)>
+                                            <label class="btn btn-outline-{{ $ak === 'stop' ? 'danger' : 'success' }}" for="ad-{{ $ak }}{{ $i }}"><i class="bi {{ $ak === 'stop' ? 'bi-stop-circle' : 'bi-arrow-repeat' }}"></i>{{ $al }}</label>
+                                        @endforeach
+                                    </div></div>
+                                </div>
                                 <x-setting-switch name="skip_blocked" id="sb{{ $i }}" :checked="$r->skip_blocked" label="Skip schools taken by another officer" :hint="'Being inspected, or blocked ('.strtolower(\App\Models\InspectionStartSetting::current()->label()).').'" />
                             </div></div>
 

@@ -119,17 +119,20 @@ class ReportPdfTest extends TestCase
         $captured = null;
         $this->assertPdf($this->actingAs($district)->get(route('inspections.export-pdf', ['area', 'all' => 1])));
         $this->assertSame(['Officer', 'Designation', 'District'], array_keys($captured['area']));
-        $this->assertSame(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, $captured['sections'][0]['headings']);
+        // 15-12-2026 (round 41): no Status column on the In My Area PDF
+        $this->assertSame(array_values(array_diff(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, ['Status'])), $captured['sections'][0]['headings']);
         $this->assertSame('Inspections in My Area', $captured['title']);
         $this->assertPdf($this->get(route('inspections.export-pdf', ['mine', 'all' => 1])));
         $this->assertNotContains('Officer', $captured['sections'][0]['headings']);
+        $this->assertContains('Status', $captured['sections'][0]['headings']); // My Inspections keeps it
         $this->assertContains('Block', $captured['sections'][0]['headings']);
 
         // a State officer: the whole state
         $captured = null;
         $this->assertPdf($this->actingAs($this->officer(UserLevel::State))->get(route('inspections.export-pdf', ['area', 'all' => 1])));
         $this->assertSame('Whole state (Assam)', $captured['area']['Area']);
-        $this->assertSame(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, $captured['sections'][0]['headings']);
+        // 15-12-2026 (round 41): no Status column on the In My Area PDF
+        $this->assertSame(array_values(array_diff(\App\Http\Controllers\ReportController::LIST_PDF_HEADS, ['Status'])), $captured['sections'][0]['headings']);
     }
 
     /**

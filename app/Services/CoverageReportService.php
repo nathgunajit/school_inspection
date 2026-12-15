@@ -7,7 +7,6 @@ use App\Exports\ArrayExport;
 use App\Exports\SchoolTemplateExport;
 use App\Models\Block;
 use App\Models\Cluster;
-use App\Models\CoverageSetting;
 use App\Models\District;
 use App\Models\Inspection;
 use App\Models\MasterValue;
@@ -33,6 +32,17 @@ use Illuminate\Support\Facades\DB;
  */
 class CoverageReportService
 {
+    /** 14-12-2026 (round 31): the report periods (were CoverageSetting::PERIODS; the coverage_settings table was dropped). */
+    public const PERIODS = ['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'quarterly' => 'Quarterly', 'custom' => 'Custom date range'];
+
+    /** 03-12-2026: the period the report opens on (fixed, config inspection.coverage.period_type, monthly). */
+    public static function defaultPeriod(): string
+    {
+        $p = (string) config('inspection.coverage.period_type', 'monthly');
+
+        return array_key_exists($p, self::PERIODS) && $p !== 'custom' ? $p : 'monthly';
+    }
+
     public const SORTS = [
         'pct' => 'Coverage % (high → low)',
         'inspected' => 'Schools inspected (high → low)',
@@ -60,14 +70,13 @@ class CoverageReportService
             $request->merge(['sort' => self::OLD_SORTS[$request->query('sort')]]);
         }
         $data = $request->validate([
-            'type' => ['nullable', 'in:'.implode(',', array_keys(CoverageSetting::PERIODS))],
+            'type' => ['nullable', 'in:'.implode(',', array_keys(self::PERIODS))],
             'ref' => ['nullable', 'date'],
             'from' => ['nullable', 'date', 'required_if:type,custom'],
-            'to' => ['nullable', 'date', 'after_or_equal:from', 'required_if:type,custom'],
+            'to' => ['nullable', 'date', 'after_or_equal:from', 'required_if:type,custom', \App\Support\ReportPeriod::spanRule($request)], // 14-12-2026 (round 33): at most 5 years
             'district_id' => ['nullable', 'integer'],
             'block_id' => ['nullable', 'integer'],
             'cluster_id' => ['nullable', 'integer'],
-            'category_id' => ['nullable', 'integer'],
             'sort' => ['nullable', 'in:'.implode(',', array_keys(self::SORTS))],
             'level' => ['nullable', 'in:district,block,cluster'],
         ], ['to.after_or_equal' => 'The "to" date must be on or after the "from" date.']);
@@ -81,7 +90,7 @@ class CoverageReportService
             'district_id' => isset($data['district_id']) ? (int) $data['district_id'] : null,
             'block_id' => isset($data['block_id']) ? (int) $data['block_id'] : null,
             'cluster_id' => isset($data['cluster_id']) ? (int) $data['cluster_id'] : null,
-            'category_id' => isset($data['category_id']) ? (int) $data['category_id'] : null,
+            'category_ids' => \App\Support\CategoryFilter::ids($request), // 15-12-2026 (round 39): multi-select
             'sort' => $data['sort'] ?? 'pct',
             'level' => $data['level'] ?? null,
         ];
@@ -116,7 +125,7 @@ class CoverageReportService
     /** The coverage period: the viewer's choice, else the default (03-12-2026: fixed, monthly), around ?ref= (default today). */
     public function period(array $f): CoveragePeriod
     {
-        $type = $f['type'] ?? CoverageSetting::defaultPeriod();
+        $type = $f['type'] ?? self::defaultPeriod();
         $ref = $f['ref'] ? Carbon::parse($f['ref']) : today();
         if ($type === 'custom') {
             $from = $f['from'] ? Carbon::parse($f['from']) : null;
@@ -169,7 +178,7 @@ class CoverageReportService
             ->when($f['district_id'], fn ($q, $v) => $q->where('schools.district_id', $v))
             ->when($f['block_id'], fn ($q, $v) => $q->where('schools.block_id', $v))
             ->when($f['cluster_id'], fn ($q, $v) => $q->where('schools.cluster_id', $v))
-            ->when($f['category_id'], fn ($q, $v) => $q->where('schools.category_id', $v));
+            ->when($f['category_ids'] ?? [], fn ($q, $v) => $q->whereIn('schools.category_id', $v));
     }
 
     /**

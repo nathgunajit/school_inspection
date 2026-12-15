@@ -14,7 +14,7 @@
 @endphp
 <x-layouts.app title="Login Monitoring">
     <x-slot:actions>
-        <span id="ld-actions" class="d-contents" data-filter-region><a href="{{ route('admin.login-report.daily.export', request()->query()) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-excel"></i>Export</a></span>
+        <span id="ld-actions" class="d-contents" data-filter-region><x-download-btn kind="excel" :href="route('admin.login-report.daily.export', request()->query())" class="d-none d-sm-inline-flex" label="Export" /></span>
     </x-slot:actions>
 
     @include('admin.login-report.tabs', ['active' => 'daily'])
@@ -33,15 +33,15 @@
 
     <form method="GET" id="ld-form" class="filter-bar mb-3" data-filter data-filter-region data-loader-text="Loading daily report…">
         <div class="row g-2 align-items-end">
-            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="d-date">Date</label><input type="date" id="d-date" name="date" value="{{ $filters['date'] }}" max="{{ today()->toDateString() }}" class="form-control" data-autosubmit></div>
+            <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="d-date">Date</label><input type="date" id="d-date" name="date" value="{{ $filters['date'] }}" max="{{ today()->toDateString() }}" class="form-control"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="d-level">Level</label>
-                <select id="d-level" name="level" class="form-select" data-autosubmit><option value="">All levels</option>
+                <select id="d-level" name="level" class="form-select"><option value="">All levels</option>
                     @foreach ($levels as $l)<option value="{{ $l->value }}" @selected($filters['level'] === $l->value)>{{ $l->label() }}</option>@endforeach</select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="d-district">District</label>
-                <select id="d-district" name="district_id" class="form-select" data-autosubmit><option value="">All districts</option>
+                <select id="d-district" name="district_id" class="form-select"><option value="">All districts</option>
                     @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district_id'] === $d->id)>{{ $d->label }}</option>@endforeach</select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="d-state">Current status</label>
-                <select id="d-state" name="state" class="form-select" data-autosubmit><option value="">All</option>
+                <select id="d-state" name="state" class="form-select"><option value="">All</option>
                     @foreach (LM::DAILY_STATES as $k => [$label])<option value="{{ $k }}" @selected($filters['state'] === $k)>{{ $label }}</option>@endforeach</select></div>
             <div class="col-12 col-md"><label class="form-label text-xs mb-1" for="d-q">Officer</label>
                 <input id="d-q" name="q" value="{{ $filters['q'] }}" class="form-control" placeholder="Name, mobile or employee ID"></div>

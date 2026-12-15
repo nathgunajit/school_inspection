@@ -14,7 +14,7 @@ use Illuminate\Validation\Rule;
  * 26-11-2026: Admin Settings → Inspection Rules (State Admin only, route group can:state_admin).
  * How long a school stays blocked for officers of the same level after a submitted inspection, and whether
  * officers of different levels may inspect the same school on the same day. Read by InspectionStartGuard
- * and ScheduleService::blockedSchools() (plans and Today's Schools).
+ * and OfficerSchools::blockedSchools() (Today's Schools).
  * 03-12-2026: the near-the-school rule (On / Off and the radius, SchoolDisplaySetting, read by StartRadius) is set here
  * too (the separate School Display Settings page is merged in; no env override), and the page lists every inspection
  * rule point by point with its current value and default (rules()).

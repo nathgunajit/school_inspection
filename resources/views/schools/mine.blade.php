@@ -6,8 +6,8 @@
 <x-layouts.app title="My Schools">
     <x-slot:actions>
         @can('export_excel')<span id="ms-actions" class="d-contents" data-filter-region>
-            <a href="{{ route('schools.mine.export', request()->except('page')) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-excel"></i>Download Excel</a>
-            <a href="{{ route('schools.mine.export-pdf', request()->except('page')) }}" class="btn btn-soft-danger d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-pdf"></i>Download PDF</a>
+            <x-download-btn kind="excel" :href="route('schools.mine.export', request()->except('page'))" class="d-none d-sm-inline-flex" label="Download Excel" />
+            <x-download-btn kind="pdf" check :href="route('schools.mine.export-pdf', request()->except('page'))" class="d-none d-sm-inline-flex" label="Download PDF" />
         </span>@endcan
     </x-slot:actions>
     <x-page-tabs group="schools" />
@@ -17,8 +17,8 @@
         <span class="text-xs text-secondary">Schools you are responsible for. Not inspected schools are listed first.</span>
         @can('export_excel')
             <div class="d-flex gap-2 w-100 d-sm-none">
-                <a href="{{ route('schools.mine.export', request()->except('page')) }}" class="btn btn-sm btn-soft-primary flex-fill" data-no-loader><i class="bi bi-file-earmark-excel"></i>Excel</a>
-                <a href="{{ route('schools.mine.export-pdf', request()->except('page')) }}" class="btn btn-sm btn-soft-danger flex-fill" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+                <x-download-btn kind="excel" :href="route('schools.mine.export', request()->except('page'))" block />
+                <x-download-btn kind="pdf" check :href="route('schools.mine.export-pdf', request()->except('page'))" block />
             </div>
         @endcan
     </div>
@@ -36,21 +36,22 @@
                 <input id="ms-q" name="q" value="{{ $q }}" class="form-control" placeholder="Name or UDISE Code" maxlength="100" type="search" data-school-suggest="{{ route('schools.suggest') }}"></div>
             @if ($districts->isNotEmpty())
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="ms-d">District</label>
-                    <select id="ms-d" name="district_id" class="form-select" data-autosubmit data-clears="block_id,cluster_id"><option value="">All districts</option>
+                    <select id="ms-d" name="district_id" class="form-select" data-cascade-child="#ms-b" data-cascade-url="{{ route('locations', 'blocks') }}"><option value="">All districts</option>
                         @foreach ($districts as $d)<option value="{{ $d->id }}" @selected(request('district_id') == $d->id)>{{ $d->label }}</option>@endforeach</select></div>
             @endif
-            @if ($blocks->isNotEmpty())
+            {{-- 15-12-2026 (round 42): filters apply on Apply only; Block / Cluster refill on the page --}}
+            @if ($blocks->isNotEmpty() || $districts->isNotEmpty())
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="ms-b">Block</label>
-                    <select id="ms-b" name="block_id" class="form-select" data-autosubmit data-clears="cluster_id"><option value="">All blocks</option>
+                    <select id="ms-b" name="block_id" class="form-select" data-placeholder="All blocks" data-cascade-child="#ms-c" data-cascade-url="{{ route('locations', 'clusters') }}" @disabled($blocks->isEmpty())><option value="">All blocks</option>
                         @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected(request('block_id') == $b->id)>{{ $b->label }}</option>@endforeach</select></div>
             @endif
-            @if ($clusters->isNotEmpty())
+            @if ($clusters->isNotEmpty() || $blocks->isNotEmpty() || $districts->isNotEmpty())
                 <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="ms-c">Cluster</label>
-                    <select id="ms-c" name="cluster_id" class="form-select" data-autosubmit><option value="">All clusters</option>
+                    <select id="ms-c" name="cluster_id" class="form-select" data-placeholder="All clusters" @disabled($clusters->isEmpty())><option value="">All clusters</option>
                         @foreach ($clusters as $c)<option value="{{ $c->id }}" @selected(request('cluster_id') == $c->id)>{{ $c->label }}</option>@endforeach</select></div>
             @endif
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="ms-i">Inspection</label>
-                <select id="ms-i" name="inspected" class="form-select" data-autosubmit>
+                <select id="ms-i" name="inspected" class="form-select">
                     <option value="">All schools</option>
                     <option value="no" @selected(request('inspected') === 'no')>Not inspected yet</option>
                     <option value="yes" @selected(request('inspected') === 'yes')>Inspected</option>

@@ -23,7 +23,7 @@ class NoticeTest extends TestCase
         ]);
     }
 
-    public function test_state_admin_sends_to_cluster_officers_who_read_and_acknowledge(): void
+    public function test_state_admin_sends_to_cluster_officers_who_read_it(): void
     {
         Storage::fake('private');
         $cluster = Cluster::orderBy('id')->first();
@@ -46,15 +46,15 @@ class NoticeTest extends TestCase
         $this->assertSame(1, app(NoticeService::class)->unreadCount($crcc));
         $this->actingAs($crcc)->get(route('dashboard'))->assertOk()->assertSee('Visit 2-3 schools daily');
         $this->get(route('notices.index'))->assertOk()->assertSee('Visit 2-3 schools daily');
-        $this->get(route('notices.show', $notice))->assertOk()->assertSee('Acknowledge');
+        $this->get(route('notices.show', $notice))->assertOk()->assertDontSee('Acknowledge'); // 14-12-2026 (round 31): read only
         $this->assertSame(0, app(NoticeService::class)->unreadCount($crcc));
         $this->get(route('notices.attachment', $notice))->assertOk();
-        $this->post(route('notices.acknowledge', $notice))->assertRedirect();
-        $this->assertNotNull($notice->reads()->where('user_id', $crcc->id)->value('acknowledged_at'));
+        $this->assertNotNull($notice->reads()->where('user_id', $crcc->id)->value('read_at'));
+        $this->post('/notices/'.$notice->getRouteKey().'/acknowledge')->assertNotFound(); // the acknowledge route is gone
         $this->post(route('notices.store'), [])->assertForbidden(); // officers cannot send
 
         $report = app(NoticeService::class)->report($notice);
-        $this->assertSame([1, 1, 1], [$report['total'], $report['read'], $report['ack']]);
+        $this->assertSame([1, 1], [$report['total'], $report['read']]);
         $this->actingAs($admin)->get(route('notices.show', $notice))->assertOk()->assertSee('Who has read it')->assertSee($crcc->name);
 
         $this->post(route('notices.withdraw', $notice))->assertRedirect();
@@ -109,26 +109,25 @@ class NoticeTest extends TestCase
         $this->send($admin, ['title' => 'Second order', 'ref_no' => 'SSA/2026/2'])->assertRedirect();
         [$first, $second] = Notice::orderBy('id')->get()->all();
 
-        $this->actingAs($crcc)->getJson(route('notices.unread-count'))->assertOk()->assertExactJson(['count' => 2])
+        $this->actingAs($crcc)->getJson(route('alerts.count'))->assertOk()->assertJsonPath('notices', 2)
             ->assertHeader('Cache-Control', 'no-store, private');
-        $this->get(route('dashboard'))->assertOk()->assertSee('data-notice-count-url="'.route('notices.unread-count').'"', false)
+        $this->get(route('dashboard'))->assertOk()
             ->assertSee('data-notice-count', false)->assertSee('data-notice-unread', false)->assertSee('data-notice-new', false);
         $this->get(route('notices.index'))->assertOk()->assertSee('data-notice-unread', false);
 
         $this->get(route('notices.show', $first))->assertOk();
-        $this->getJson(route('notices.unread-count'))->assertExactJson(['count' => 1]); // not after 60 s: the cache is flushed
+        $this->getJson(route('alerts.count'))->assertJsonPath('notices', 1); // not after 60 s: the cache is flushed
 
         // a read row that exists without read_at (e.g. made elsewhere) also lowers the counter when opened
         \App\Models\NoticeRead::create(['notice_id' => $second->id, 'user_id' => $crcc->id]);
-        $this->getJson(route('notices.unread-count'))->assertExactJson(['count' => 1]);
+        $this->getJson(route('alerts.count'))->assertJsonPath('notices', 1);
         $this->get(route('notices.show', $second))->assertOk();
-        $this->getJson(route('notices.unread-count'))->assertExactJson(['count' => 0]);
+        $this->getJson(route('alerts.count'))->assertJsonPath('notices', 0);
         $this->get(route('notices.index'))->assertOk()->assertDontSee('data-notice-unread', false)
             ->assertSee('data-notice-count hidden', false);
 
-        $this->actingAs($admin)->getJson(route('notices.unread-count'))->assertExactJson(['count' => 0]);
-        $this->get(route('dashboard'))->assertDontSee('data-notice-count-url', false);
+        $this->actingAs($admin)->getJson(route('alerts.count'))->assertJsonPath('notices', 0);
         auth()->logout();
-        $this->get(route('notices.unread-count'))->assertRedirect();
+        $this->get(route('alerts.count'))->assertRedirect();
     }
 }

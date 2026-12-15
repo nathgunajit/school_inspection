@@ -18,6 +18,10 @@ class ThrottlePerRoute extends ThrottleRequests
     {
         $route = $request->route();
 
-        return parent::resolveRequestSignature($request).'|'.($route?->getName() ?: $route?->uri() ?: '');
+        // 14-12-2026 (round 33): the "does it fit" check before a PDF (X-Download-Check, App\Support\DownloadCheck) has its
+        // own counter, so asking first does not halve the downloads a minute (it is still limited the same)
+        $check = \App\Support\DownloadCheck::isCheck($request) ? '|check' : '';
+
+        return parent::resolveRequestSignature($request).'|'.($route?->getName() ?: $route?->uri() ?: '').$check;
     }
 }

@@ -20,7 +20,7 @@ class LocationRenumber
     /** table => columns that hold its id */
     public const REFS = [
         'districts' => [['blocks', 'district_id'], ['schools', 'district_id'], ['inspections', 'district_id'],
-            ['user_jurisdictions', 'district_id'], ['import_batches', 'district_id'], ['coverage_settings', 'district_id']],
+            ['user_jurisdictions', 'district_id'], ['import_batches', 'district_id']], // coverage_settings dropped 14-12-2026
         'blocks' => [['clusters', 'block_id'], ['schools', 'block_id'], ['inspections', 'block_id'], ['user_jurisdictions', 'block_id']],
         'clusters' => [['schools', 'cluster_id'], ['inspections', 'cluster_id'], ['user_jurisdictions', 'cluster_id']],
     ];

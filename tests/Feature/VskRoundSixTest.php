@@ -61,10 +61,10 @@ class VskRoundSixTest extends TestCase
         $insp = $this->submitted();
         $vsk = $this->officer(UserLevel::Vsk, $this->cluster);
         $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()
-            ->assertSee('<span>CRCCs</span>', false)->assertSee('<span>Logged in</span>', false)->assertSee('id="vsk-near-now"', false)
+            ->assertSee('<span>CRCCs</span>', false)->assertSee('<span>Logged in</span>', false)->assertSee('<span>Near now</span>', false) /* round 15: Near now is a counter and a tab */
             ->assertDontSee('id="vsk-to-verify"', false)->assertDontSee('Pending verification')->assertDontSee('Verify next')
             ->assertDontSee(route('verifications.edit', $insp), false);
-        $this->get(route('vsk.clusters'))->assertOk()->assertSee('Logged in')->assertDontSee('Inspections to verify');
+        $this->get(route('vsk.clusters'))->assertOk()->assertSee('Registered CRCCs')->assertDontSee('Inspections to verify');
     }
 
     public function test_a_crcc_gives_a_school_without_a_location_their_gps_and_other_levels_stay_blocked(): void
@@ -111,7 +111,7 @@ class VskRoundSixTest extends TestCase
 
     public function test_the_near_map_shows_a_crcc_on_the_school_pin_without_their_coordinates(): void
     {
-        VideoCallSetting::current()->update(['near_highlight' => true, 'near_radius_m' => 200]);
+        \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 200]); // 14-12-2026 (round 31): the Inspection Rules distance
         $crcc = $this->officer(UserLevel::Cluster, $this->cluster);
         $school = $this->schoolIn($this->cluster);
         $school->forceFill(['latitude' => 26.4, 'longitude' => 90.27])->save();

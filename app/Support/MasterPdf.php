@@ -19,10 +19,14 @@ class MasterPdf
      */
     public const ONE_TABLE = 1000;
 
+    /** 15-12-2026 (round 42): headings whose blank cells stay blank (codes, phone, PIN, coordinates, IDs). */
+    public const NOT_ZERO = '/udise|code|pin|mobile|phone|lat(itude)?\b|lng|long(itude)?\b|\bid\b|year/i';
+
     /** @param list<string> $headings  @param list<array> $rows  @param list<string> $filters "District: KOKRAJHAR (1801)" … */
-    public static function download(string $title, array $headings, array $rows, array $filters, string $file, array $area = [], int $chunk = 40)
+    /** @param list<float> $widths 14-12-2026 (round 21): optional column widths in % (a wide table: fixed layout, compact heads) */
+    public static function download(string $title, array $headings, array $rows, array $filters, string $file, array $area = [], int $chunk = 40, array $widths = [])
     {
-        return self::sections($title, [['title' => null, 'headings' => $headings, 'rows' => $rows]], $filters, $file, $area, $chunk);
+        return self::sections($title, [['title' => null, 'headings' => $headings, 'rows' => $rows, 'widths' => $widths]], $filters, $file, $area, $chunk);
     }
 
     /**
@@ -35,7 +39,7 @@ class MasterPdf
     public static function sections(string $title, array $sections, array $filters, string $file, array $area = [], int $chunk = 40)
     {
         return self::view('admin.exports.master-pdf', [
-            'title' => $title, 'sections' => $sections, 'filters' => $filters, 'area' => $area, 'chunk' => max(1, $chunk),
+            'title' => $title, 'sections' => array_map([self::class, 'prepareSection'], $sections), 'filters' => $filters, 'area' => $area, 'chunk' => max(1, $chunk),
             'records' => count(end($sections)['rows'] ?? []),
         ], 'landscape', $file);
     }
@@ -57,6 +61,82 @@ class MasterPdf
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$file.'"',
         ]);
+    }
+
+    /**
+     * 15-12-2026 (round 42, user request "PDF report Total Summary Highlight or 0 value"): marks the Total rows
+     * ('total_rows', printed bold on a blue band), a Summary section ('summary', tinted), and prints 0 in the blank cells
+     * of number columns (numericColumns()). The Sl column is never filled.
+     */
+    public static function prepareSection(array $sec): array
+    {
+        $headings = array_values($sec['headings'] ?? []);
+        $numeric = self::numericColumns($sec);
+        $totals = [];
+        foreach ($sec['rows'] as $i => $row) {
+            $cells = array_values((array) $row);
+            foreach ($numeric as $c) {
+                if (self::blank($cells[$c] ?? null)) {
+                    $cells[$c] = '0';
+                }
+            }
+            $sec['rows'][$i] = $cells;
+            if (self::isTotalRow($cells, $headings)) {
+                $totals[] = $i;
+            }
+        }
+        $sec['total_rows'] = $totals;
+        $sec['summary'] = ($sec['summary'] ?? false) || strcasecmp(trim((string) ($sec['title'] ?? '')), 'Summary') === 0;
+
+        return $sec;
+    }
+
+    /** Columns (0-based) whose filled cells are all numbers ("1,234", "12.5", "45 %"), with at least one filled; Sl excluded. */
+    public static function numericColumns(array $sec): array
+    {
+        $headings = array_values($sec['headings'] ?? []);
+        $out = [];
+        foreach ($headings as $c => $h) {
+            // identifiers and coordinates are numbers too, but a blank one is unknown, not 0
+            if (preg_match('/^sl\.?$/i', trim((string) $h)) || preg_match(self::NOT_ZERO, (string) $h)) {
+                continue;
+            }
+            $filled = 0;
+            foreach ($sec['rows'] ?? [] as $row) {
+                $v = array_values((array) $row)[$c] ?? null;
+                if (self::blank($v)) {
+                    continue;
+                }
+                if (! is_int($v) && ! is_float($v) && ! preg_match('/^-?[\d,]*\.?\d+\s*%?$/', trim((string) $v))) {
+                    continue 2;
+                }
+                $filled++;
+            }
+            if ($filled > 0) {
+                $out[] = $c;
+            }
+        }
+
+        return $out;
+    }
+
+    private static function blank($v): bool
+    {
+        return $v === null || (is_string($v) && in_array(trim($v), ['', '—', '-'], true));
+    }
+
+    /** A row whose first text cell (after Sl) is "Total…" or "Grand total…". */
+    private static function isTotalRow(array $cells, array $headings): bool
+    {
+        foreach ($cells as $c => $v) {
+            if (preg_match('/^sl\.?$/i', trim((string) ($headings[$c] ?? ''))) || self::blank($v) || is_numeric($v)) {
+                continue;
+            }
+
+            return (bool) preg_match('/^(grand\s+)?total\b/i', trim((string) $v));
+        }
+
+        return false;
     }
 
     /** The PDF row cap (DomPDF cannot lay out tens of thousands of rows). */

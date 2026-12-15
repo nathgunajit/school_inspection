@@ -14,6 +14,16 @@ class ArrayExport implements FromArray, WithHeadings, ShouldAutoSize, WithStyles
     /** @param array<string, string> $headerFills optional header colour per cell range, e.g. ['A1:B1' => '1565C0'] */
     public function __construct(private array $headings, private array $rows, private array $headerFills = []) {}
 
+    /**
+     * 15-12-2026 (round 42, user request "Excel File Downloads Load time issue"): a list download written by
+     * App\Support\XlsxStream (seconds, flat memory) instead of PhpSpreadsheet with auto-size, which measured every cell.
+     * Same headings and rows; the header row is bold white on blue and frozen.
+     */
+    public static function stream(self $export, string $fileName)
+    {
+        return \App\Support\XlsxStream::download($fileName, $export->headings, $export->rows);
+    }
+
     public function array(): array
     {
         return $this->rows;

@@ -20,6 +20,14 @@ if (form) {
     const RING = 2 * Math.PI * 52;
     if (ring) ring.style.strokeDasharray = `${RING}`;
 
+    // 11-12-2026 (round 14): question rows look like the wizard: the number turns into a tick once answered
+    form.addEventListener('input', (e) => {
+        const q = e.target.closest?.('.vf-question.q-block');
+        if (!q) return;
+        const answered = [...q.querySelectorAll('input, textarea')].some((i) => ((i.type === 'radio' || i.type === 'checkbox') ? i.checked : i.value.trim() !== ''));
+        q.classList.toggle('is-answered', answered);
+    });
+
     // 09-12-2026: a classroom card (data-vf-class): Satisfactory / Not satisfactory; Not satisfactory needs the remark
     const syncClass = (row) => {
         const st = row.querySelector('.vf-seg input:checked')?.value || '';
@@ -346,37 +354,11 @@ if (form) {
             place();
         });
     }
+    // 11-12-2026 (round 15): the call frame itself (Jitsi IFrame API, Hide / Show / Pop out / Rejoin, hang-up both ways) is
+    // resources/js/call-frame.js; here only Save draft: quietly while the call runs inside the page
     if (split && form.hasAttribute('data-vf-embed')) {
-        const frame = split.querySelector('.vf-call-frame');
-        const panel = split.querySelector('[data-vf-call-panel]');
-        const showBtn = split.querySelector('[data-vf-show]');
-        const wide = window.matchMedia('(min-width: 992px)');
-        const embedded = () => wide.matches && !!frame.getAttribute('src') && !panel.hidden;
-        const load = () => { if (wide.matches && !frame.getAttribute('src') && !split.classList.contains('is-popped')) frame.src = frame.dataset.src; };
-        load();
-        wide.addEventListener?.('change', load);
-        const setHidden = (h) => {
-            panel.hidden = h;
-            showBtn.hidden = !h;
-            split.classList.toggle('is-call-hidden', h);
-        };
-        split.querySelector('[data-vf-hide]')?.addEventListener('click', () => setHidden(true));
-        showBtn?.addEventListener('click', () => setHidden(false));
-        document.querySelector('[data-vf-rejoin]')?.addEventListener('click', () => {
-            split.classList.remove('is-popped');
-            setHidden(false);
-            frame.src = frame.dataset.src;
-        });
-        // Pop out: the window opens (vsk-calls.js); the panel stops its copy of the call
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('[data-vf-popout]')) return;
-            frame.removeAttribute('src');
-            split.classList.add('is-popped');
-            setHidden(true);
-        });
-        // Save draft: quietly, the call keeps running
         form.addEventListener('submit', (e) => {
-            if (e.submitter?.value !== 'save' || !embedded()) return;
+            if (e.submitter?.value !== 'save' || split.dataset.callOn !== '1' || split.querySelector('[data-vf-call-panel]')?.hidden) return;
             e.preventDefault();
             e.stopImmediatePropagation();
             clearTimeout(timer);

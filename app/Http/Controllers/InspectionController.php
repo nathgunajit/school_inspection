@@ -123,6 +123,12 @@ class InspectionController extends Controller
         // Modification V11 item 4: a brand-new draft starts from the school's previous inspection
         if ($inspection->wasRecentlyCreated) {
             app(\App\Services\InspectionPrefill::class)->apply($inspection);
+            // 14-12-2026 (V17 item 6): then the school's Infrastructure Survey fills the mapped questions still empty
+            try {
+                app(\App\Services\InfraSurveyPrefill::class)->apply($inspection);
+            } catch (\Throwable $e) {
+                report($e); // never stops the inspection from starting
+            }
             try { // V15 items 10–11: an inspection started, so today's school list is locked
                 app(\App\Services\DailySchoolListService::class)->lockOnStart($inspection);
             } catch (\Throwable $e) {
@@ -221,26 +227,92 @@ class InspectionController extends Controller
     public function saveAnswer(Request $request, Inspection $inspection)
     {
         $this->authorize('update', $inspection);
-        // 26-11-2026: the shape is checked first, so a wrong value is a 422 with a fix, never a 500
-        $code = $request->input('code');
-        $q = is_string($code) ? Q::find($code) : null;
-        if (! $q || ! empty($q['hidden'])) { // hidden codes (V9 / V10 / V12) are kept for old data, never saved again
-            throw ValidationException::withMessages(['value' => 'This question is not part of the form any more. Reload the page and answer the questions shown.']);
-        }
-        $raw = $request->input('value');
-        if (is_array($raw) && $q['type'] !== 'multi' || $raw !== null && ! is_array($raw) && ! is_scalar($raw)) {
-            throw ValidationException::withMessages(['value' => 'This answer could not be read. Choose or type it again.']);
-        }
-        if ($request->has('remarks') && ! is_null($request->input('remarks')) && ! is_scalar($request->input('remarks'))) {
-            throw ValidationException::withMessages(['remarks' => 'The remarks could not be read. Type them again.']);
+        $in = ['code' => $request->input('code')];
+        foreach (['value', 'remarks'] as $k) {
+            if ($request->has($k)) {
+                $in[$k] = $request->input($k);
+            }
         }
 
-        $value = $this->cleanValue($q, $raw);
+        // 04-12-2026: the answer, the cleared child answers, the absentee rows and the inspection's progress are saved together
+        return DB::transaction(function () use ($inspection, $in) {
+            $removed = $this->applyAnswer($inspection, $in, '');
+
+            return $this->progressResponse($inspection, $removed ? ['absent_removed' => $removed, 'teachers' => []] : []);
+        });
+    }
+
+    /**
+     * 15-12-2026 (round 38): the answers and remarks of a step, saved together when the officer presses Next
+     * (or Previous / a step tab). Applied in the order sent, in one transaction: one bad answer saves nothing.
+     * Safe to replay (the same values give the same result). Errors are keyed answers.{CODE}.value / .remarks.
+     */
+    public function saveAnswers(Request $request, Inspection $inspection)
+    {
+        $this->authorize('update', $inspection);
+        $items = $request->input('answers');
+        if (! is_array($items) || ! array_is_list($items) || count($items) > 200) {
+            throw ValidationException::withMessages(['answers' => 'The answers could not be read. Reload the page and answer again.']);
+        }
+        foreach ($items as $item) {
+            if (! is_array($item) || ! is_string($item['code'] ?? null)) {
+                throw ValidationException::withMessages(['answers' => 'The answers could not be read. Reload the page and answer again.']);
+            }
+        }
+
+        return DB::transaction(function () use ($inspection, $items) {
+            $removed = 0;
+            $errors = [];
+            foreach ($items as $item) {
+                try {
+                    $removed += $this->applyAnswer($inspection, $item, 'answers.'.$item['code'].'.');
+                } catch (ValidationException $e) {
+                    $errors += $e->errors();
+                }
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors); // rolls the whole step back
+            }
+
+            return $this->progressResponse($inspection, $removed ? ['absent_removed' => $removed, 'teachers' => []] : []);
+        });
+    }
+
+    /**
+     * Saves one answer and / or its remarks ($in: code, and value / remarks when sent). Runs inside the caller's
+     * transaction. Error keys get $prefix ('' or 'answers.CODE.'). Returns the number of absentee rows removed.
+     */
+    private function applyAnswer(Inspection $inspection, array $in, string $prefix): int
+    {
+        // 26-11-2026: the shape is checked first, so a wrong value is a 422 with a fix, never a 500
+        $code = $in['code'] ?? null;
+        $q = is_string($code) ? Q::find($code) : null;
+        if (! $q || ! empty($q['hidden'])) { // hidden codes (V9 / V10 / V12) are kept for old data, never saved again
+            throw ValidationException::withMessages([$prefix.'value' => 'This question is not part of the form any more. Reload the page and answer the questions shown.']);
+        }
+        $hasValue = array_key_exists('value', $in);
+        $hasRemarks = array_key_exists('remarks', $in);
+        $raw = $in['value'] ?? null;
+        if (is_array($raw) && $q['type'] !== 'multi' || $raw !== null && ! is_array($raw) && ! is_scalar($raw)) {
+            throw ValidationException::withMessages([$prefix.'value' => 'This answer could not be read. Choose or type it again.']);
+        }
+        if ($hasRemarks && ! is_null($in['remarks']) && ! is_scalar($in['remarks'])) {
+            throw ValidationException::withMessages([$prefix.'remarks' => 'The remarks could not be read. Type them again.']);
+        }
+
+        try {
+            $value = $this->cleanValue($q, $raw);
+        } catch (ValidationException $e) {
+            if ($prefix === '') {
+                throw $e;
+            }
+            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn ($m, $k) => [$prefix.$k => $m])->all());
+        }
         $remarks = null;
-        if ($request->has('remarks')) {
-            $remarks = trim((string) $request->input('remarks'));
+        if ($hasRemarks) {
+            $remarks = trim((string) $in['remarks']);
             if (($len = mb_strlen($remarks)) > self::REMARKS_MAX) {
-                throw ValidationException::withMessages(['remarks' => 'Too long: at most '.self::REMARKS_MAX." characters (you typed {$len}). Shorten the remarks."]);
+                throw ValidationException::withMessages([$prefix.'remarks' => 'Too long: at most '.self::REMARKS_MAX." characters (you typed {$len}). Shorten the remarks."]);
             }
         }
 
@@ -254,47 +326,44 @@ class InspectionController extends Controller
             }
         }
 
-        // 04-12-2026: the answer, the cleared child answers, the absentee rows and the inspection's progress are saved together
-        return DB::transaction(function () use ($inspection, $code, $q, $request, $value, $remarks) {
-            $answer = InspectionAnswer::firstOrNew(['inspection_id' => $inspection->id, 'question_code' => $code]);
-            $answer->step = $q['step'];
-            if ($request->has('value')) {
-                $answer->value = $value;
-            }
-            if ($request->has('remarks')) {
-                $answer->remarks = $remarks ?: null;
-            }
-            $answer->save();
+        $answer = InspectionAnswer::firstOrNew(['inspection_id' => $inspection->id, 'question_code' => $code]);
+        $answer->step = $q['step'];
+        if ($hasValue) {
+            $answer->value = $value;
+        }
+        if ($hasRemarks) {
+            $answer->remarks = $remarks ?: null;
+        }
+        $answer->save();
 
-            // Parent changed (e.g. Internet Facility = No): clear the answers of questions it now disables or hides (show_if since 26-11-2026)
-            if ($request->has('value')) {
-                foreach (Q::all() as $child) {
-                    if ((($child['enable_if'][0] ?? null) === $code && ! InspectionValidator::enabled($child, [$code => $value]))
-                        || (($child['show_if'][0] ?? null) === $code && ! InspectionValidator::visible($child, [$code => $value]))) {
-                        $inspection->answers()->where('question_code', $child['code'])->update(['value' => null]);
-                    }
+        // Parent changed (e.g. Internet Facility = No): clear the answers of questions it now disables or hides (show_if since 26-11-2026)
+        if ($hasValue) {
+            foreach (Q::all() as $child) {
+                if ((($child['enable_if'][0] ?? null) === $code && ! InspectionValidator::enabled($child, [$code => $value]))
+                    || (($child['show_if'][0] ?? null) === $code && ! InspectionValidator::visible($child, [$code => $value]))) {
+                    $inspection->answers()->where('question_code', $child['code'])->update(['value' => null]);
                 }
             }
+        }
 
-            if ($code === 'BAS_PERSON_NAME') {
-                $inspection->person_met_name = is_string($value) ? mb_substr($value, 0, 120) : null;
-            } elseif ($code === 'BAS_PERSON_DESIG') {
-                $inspection->person_met_designation = is_string($value) ? mb_substr($value, 0, 120) : null;
-            }
+        if ($code === 'BAS_PERSON_NAME') {
+            $inspection->person_met_name = is_string($value) ? mb_substr($value, 0, 120) : null;
+        } elseif ($code === 'BAS_PERSON_DESIG') {
+            $inspection->person_met_designation = is_string($value) ? mb_substr($value, 0, 120) : null;
+        }
 
-            // V12 item 2: all teachers present (Total = Present on step 2) -> the absentee list is removed
-            // (only when Present is exactly equal to Total: a mistyped Present above Total removes nothing)
-            $removed = 0;
-            $map = $request->has('value') && in_array($code, ['TSI_09', ...Q::TEACHER_TOTAL_CODES], true) ? $inspection->unsetRelation('answers')->answerMap() : null;
-            $total = $map !== null ? Q::totalTeachers($map) : null;
-            if ($total !== null && is_numeric($map['TSI_09'] ?? null) && (int) $map['TSI_09'] === $total
-                && ($removed = $inspection->absentTeachers()->count()) > 0) {
-                $inspection->absentTeachers()->delete();
-                AuditLogger::log('absent_teachers_cleared', $inspection, ['rows' => $removed, 'reason' => 'all teachers present']);
-            }
+        // V12 item 2: all teachers present (Total = Present on step 2) -> the absentee list is removed
+        // (only when Present is exactly equal to Total: a mistyped Present above Total removes nothing)
+        $removed = 0;
+        $map = $hasValue && in_array($code, ['TSI_09', ...Q::TEACHER_TOTAL_CODES], true) ? $inspection->unsetRelation('answers')->answerMap() : null;
+        $total = $map !== null ? Q::totalTeachers($map) : null;
+        if ($total !== null && is_numeric($map['TSI_09'] ?? null) && (int) $map['TSI_09'] === $total
+            && ($removed = $inspection->absentTeachers()->count()) > 0) {
+            $inspection->absentTeachers()->delete();
+            AuditLogger::log('absent_teachers_cleared', $inspection, ['rows' => $removed, 'reason' => 'all teachers present']);
+        }
 
-            return $this->progressResponse($inspection, $removed ? ['absent_removed' => $removed, 'teachers' => []] : []);
-        });
+        return $removed;
     }
 
     /** Teachers Absentee Form row (v2 step 3). */
@@ -652,7 +721,6 @@ class InspectionController extends Controller
         });
 
         AuditLogger::log($wasUnlocked ? 'inspection_resubmitted' : 'inspection_submitted', $inspection, ['inspection_no' => $inspection->inspection_no]);
-        app(\App\Services\ScheduleService::class)->markInspected($inspection); // New Module 2: the visit on today's published plan is done
         try {
             app(\App\Services\DailySchoolListService::class)->markVisited($inspection); // V14 item 5: Today's schools
         } catch (\Throwable $e) {
@@ -788,7 +856,11 @@ class InspectionController extends Controller
         $inspection->unsetRelations();
         $progress = (new InspectionValidator($inspection))->progress();
         $inspection->completion_pct = min(99, $progress['pct']);
-        $inspection->save(); // also touches updated_at (draft activity)
+        if ($inspection->isDirty()) {
+            $inspection->save(); // also moves updated_at (draft activity)
+        } elseif (! $inspection->updated_at || $inspection->updated_at->lt(now()->subMinute())) {
+            $inspection->touch(); // 15-12-2026: same % but still being filled: draft activity at most once a minute (one UPDATE less on most saves)
+        }
 
         return response()->json($extra + [
             'ok' => true,

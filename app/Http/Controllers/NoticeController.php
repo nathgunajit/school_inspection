@@ -32,8 +32,7 @@ class NoticeController extends Controller
         $query = $tab === 'sent'
             ? Notice::query()->when(! $user->isStateAdmin(), fn ($q) => $q->where(fn ($w) => $w->where('created_by', $user->id)
                 ->orWhere('district_id', $this->j->current($user)?->district_id ?: 0)))->withCount([
-                    'reads as read_count' => fn ($r) => $r->whereNotNull('read_at'),
-                    'reads as ack_count' => fn ($r) => $r->whereNotNull('acknowledged_at')])
+                    'reads as read_count' => fn ($r) => $r->whereNotNull('read_at')])
             : Notice::query()->for($user)->with(['reads' => fn ($r) => $r->where('user_id', $user->id)]);
 
         $items = $query->with(['creator:id,name,level,designation_id,designation_other', 'creator.designation:id,code,label', 'district:id,name,code', 'block:id,name,code', 'cluster:id,name,code'])
@@ -88,12 +87,6 @@ class NoticeController extends Controller
         return redirect()->route('notices.show', $notice)->with('success', $notice->typeLabel().' sent to '.$notice->recipients()->count().' officer(s).');
     }
 
-    /** 25-11-2026: the unread count for the live counters (notice-badge.js: on Back, tab focus and every minute). */
-    public function unreadCount(Request $request)
-    {
-        return response()->json(['count' => $this->notices->unreadCount($request->user())])->header('Cache-Control', 'no-store, private');
-    }
-
     public function show(Request $request, Notice $notice)
     {
         $user = $request->user();
@@ -103,14 +96,6 @@ class NoticeController extends Controller
 
         return view('notices.show', ['notice' => $notice->load('creator', 'district', 'block', 'cluster'), 'read' => $read,
             'manage' => $manage, 'report' => $manage ? $this->notices->report($notice) : null]);
-    }
-
-    public function acknowledge(Request $request, Notice $notice)
-    {
-        abort_unless($notice->status === 'published' && $notice->isFor($request->user()), 404);
-        $this->notices->acknowledge($request->user(), $notice);
-
-        return back()->with('success', 'Thank you. Your acknowledgement is recorded.');
     }
 
     public function withdraw(Request $request, Notice $notice)

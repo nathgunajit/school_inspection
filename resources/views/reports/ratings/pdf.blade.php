@@ -81,6 +81,7 @@
     .up { color: #1e9b4b; font-weight: bold; }
     .down { color: #d93025; font-weight: bold; }
     .flat { color: #64748b; }
+    .list tr.tot td { background: #e3edfb; font-weight: bold; color: #0d3c82; border-top: 1.5px solid #1565c0; border-bottom: 1px solid #1565c0; } /* 15-12-2026 (round 42) */
     .sec-title { font-size: 10pt; font-weight: bold; color: #0d47a1; margin: 2mm 0 1.6mm; }
     .sec-title small { font-weight: normal; color: #64748b; font-size: 7pt; margin-left: 2mm; }
     .empty { border: .6px dashed #cbd5e1; border-radius: 2.2mm; padding: 10mm; text-align: center; color: #64748b; font-size: 9pt; }
@@ -177,10 +178,18 @@
                     <td style="padding: 0 0 0 1.5mm; border: 0; background: none; width: 13mm; text-align: right"><b>{{ $fmt($a['avg']) }}%</b></td></tr></table></td>
                 @foreach ($bandList as $b)
                     @php $n = $a['bands'][$b['label']] ?? 0; @endphp
-                    <td class="r">@if ($n)<span class="chip" style="background: {{ $bg($b['color']) }}; color: {{ $c($b['color']) === '#d4a500' ? '#7a5f00' : $c($b['color']) }}">{{ $n }}</span>@else<span class="flat">·</span>@endif</td>
+                    <td class="r">@if ($n)<span class="chip" style="background: {{ $bg($b['color']) }}; color: {{ $c($b['color']) === '#d4a500' ? '#7a5f00' : $c($b['color']) }}">{{ $n }}</span>@else<span class="flat">0</span>@endif</td>
                 @endforeach
             </tr>
         @endforeach
+        {{-- 15-12-2026 (round 42, user request "Total Summary Highlight or 0 value"): the Total row, highlighted --}}
+        <tr class="tot">
+            <td></td><td>Total</td>
+            <td class="r">{{ number_format(collect($areas)->sum('rated')) }}</td>
+            <td class="r">{{ number_format(collect($areas)->sum('schools')) }}</td>
+            <td style="text-align: right">{{ $s['avg'] === null ? '0' : $fmt($s['avg']) }}%</td>
+            @foreach ($bandList as $b)<td class="r">{{ number_format(collect($areas)->sum(fn ($a) => $a['bands'][$b['label']] ?? 0)) }}</td>@endforeach
+        </tr>
         </tbody>
     </table>
 @endif

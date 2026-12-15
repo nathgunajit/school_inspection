@@ -29,7 +29,7 @@ class DemoNoticeSeederTest extends TestCase
         $order = Notice::where('ref_no', DemoNoticeSeeder::ATTACHMENT_REF)->firstOrFail();
         Storage::disk('private')->assertExists($order->attachment_path);
         $this->assertSame('application/pdf', $order->attachment_mime);
-        $this->assertSame(2, NoticeRead::where('notice_id', $order->id)->whereNotNull('acknowledged_at')->count());
+        $this->assertSame(2, NoticeRead::where('notice_id', $order->id)->whereNotNull('read_at')->count());
 
         // a Cluster officer of the first district: state-wide + their district's notice; not the other district's, the expired or the withdrawn one
         $crcc = User::where('mobile', '9000000031')->firstOrFail();

@@ -116,14 +116,12 @@ class ModificationV13Test extends TestCase
             ->assertDontSee('Type · Area')->assertDontSee('Category / Management');
         $this->get(route('admin.schools.index', ['block_id' => $other->block_id, 'district_id' => $other->district_id]))->assertOk()->assertSee($other->name);
 
-        Excel::fake();
-        $this->get(route('admin.schools.export', ['ac_id' => $ac->id]))->assertOk();
-        Excel::assertDownloaded('school_master_'.now()->format('Y-m-d').'.xlsx', function ($export) use ($s, $ac) {
-            $rows = $export->query()->get()->map(fn ($x) => $export->map($x));
-
-            return $export->headings() === MasterImportService::SCHOOL_COLUMNS && $rows->count() === 1
-                && $rows[0][0] === $s->udise_code && in_array($ac->code, $rows[0], true) && array_slice($export->headings(), -1)[0] === 'longitude';
-        });
+        // 15-12-2026 (round 42): streamed by App\Support\XlsxStream; the file keeps the upload columns
+        $rows = $this->xlsxRows($this->get(route('admin.schools.export', ['ac_id' => $ac->id]))->assertOk()->assertDownload('school_master_'.now()->format('Y-m-d').'.xlsx'));
+        $this->assertSame(MasterImportService::SCHOOL_COLUMNS, array_slice(array_shift($rows), 0, count(MasterImportService::SCHOOL_COLUMNS)));
+        $this->assertCount(1, $rows);
+        $this->assertSame($s->udise_code, $rows[0][0]);
+        $this->assertContains((string) $ac->code, $rows[0]);
     }
 
     /* ---------- item 3: delete unused master data ---------- */

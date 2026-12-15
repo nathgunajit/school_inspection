@@ -40,15 +40,14 @@
                 @else
                     <button type="button" class="btn btn-sm btn-light" data-call-side="{{ route('vsk-calls.join', $activeCall) }}"><i class="bi bi-layout-split"></i>Rejoin call</button>
                 @endif
-                @if ($inspection->officer?->mobile)
-                    <a href="tel:+91{{ $inspection->officer->mobile }}" class="btn btn-sm btn-light" data-no-loader><i class="bi bi-telephone"></i><span class="d-none d-sm-inline">Phone</span></a>
-                @endif
+                {{-- 11-12-2026 (round 15): no Phone button (video calls only) --}}
                 @include('vsk.partials.call-share', ['call' => $activeCall, 'me' => $me])
-                <form method="POST" action="{{ route('vsk-calls.update', $activeCall) }}" class="d-inline" data-vf-finish>
+                <form method="POST" action="{{ route('vsk-calls.update', $activeCall) }}" class="d-inline" data-vf-finish data-call-end>
                     @csrf @method('PATCH')
                     <input type="hidden" name="action" value="complete">
+                    <input type="hidden" name="return" value="verify">{{-- 14-12-2026 (round 22) --}}
                     <input type="hidden" name="outcome" value="">
-                    <button class="btn btn-sm btn-warning" title="Saves the draft and marks the call completed (the overall remark is the call outcome)"><i class="bi bi-telephone-x"></i>Finish call</button>
+                    <button class="btn btn-sm btn-warning" title="Saves the draft and marks the call completed (the overall remark is the call outcome)"><i class="bi bi-camera-video-off"></i>Finish call</button>
                 </form>
             </div>
         </div>
@@ -267,42 +266,58 @@
                         <span class="vf-section-icon vsk-ic tone-{{ ['checklist' => 'teal', 'call' => 'blue', 'class' => 'violet', 'fln' => 'orange', 'tlm' => 'orange', 'academic' => 'teal', 'facilities' => 'green', 'records' => 'slate', 'safety' => 'green', 'overall' => 'blue'][$gk] ?? 'blue' }}"><i class="bi {{ $grp['icon'] }}"></i></span>
                         <h3>{{ $grp['title'] }} <span class="vf-section-count">{{ count($grp['questions']) }} {{ count($grp['questions']) === 1 ? 'question' : 'questions' }}</span></h3>
                     </header>
-                    <div class="vf-questions">
+                    {{-- 11-12-2026 (round 14, user request "Verify inspection more attractive and elegant; Yes / No / NA the same
+                         design as the inspecting officer"): each question is a wizard row (inspections/partials/question):
+                         .q-block with a numbered .q-no (a tick once answered), short choices beside it in a .choice-group.seg
+                         coloured by QuestionnaireDefinition::tone(); longer lists and ticks below. Hooks for verification.js
+                         (.vf-question, .vf-q, data-vf-*) are kept. --}}
+                    <div class="vf-questions vf-qrows">
                         @foreach ($grp['questions'] as $code => $q)
-                            @php $val = $extra[$code] ?? ($cqPrefill[$code] ?? null); $eid = 'vx-'.$code; $qBad = $errors->has('extra.'.$code); $mOpts = $q['type'] === 'multi' ? ($q['options'] ?? $tlm) : []; @endphp
-                            <div class="vf-question {{ $qBad ? 'is-error' : '' }} {{ ! empty($q['highlight']) ? 'is-key' : '' }}" data-vf-extra="{{ $code }}" @if (! empty($q['required'])) data-vf-required="{{ $q['label'] }}" @endif @if (! empty($q['show_if'])) data-show-if="{{ $q['show_if'][0] }}" data-show-values="{{ implode(',', $q['show_if'][1]) }}" @if (! VD::shown($q, $extra)) hidden @endif @endif>
+                            @php
+                                $val = $extra[$code] ?? ($cqPrefill[$code] ?? null); $eid = 'vx-'.$code; $qBad = $errors->has('extra.'.$code);
+                                $mOpts = $q['type'] === 'multi' ? ($q['options'] ?? $tlm) : [];
+                                $rOpts = $q['type'] === 'radio' ? $q['options'] : [];
+                                $inline = $rOpts && count($rOpts) <= 3 && collect($rOpts)->every(fn ($l) => mb_strlen($l) <= 16);
+                                $answered = is_array($val) ? $val !== [] : filled($val);
+                                $qNo = ($qNo ?? 0) + 1;
+                            @endphp
+                            <div class="vf-question q-block {{ $inline ? 'q-inline' : '' }} {{ $answered ? 'is-answered' : '' }} {{ $qBad ? 'is-error has-error' : '' }} {{ ! empty($q['highlight']) ? 'is-key' : '' }}" data-vf-extra="{{ $code }}" @if (! empty($q['required'])) data-vf-required="{{ $q['label'] }}" @endif @if (! empty($q['show_if'])) data-show-if="{{ $q['show_if'][0] }}" data-show-values="{{ implode(',', $q['show_if'][1]) }}" @if (! VD::shown($q, $extra)) hidden @endif @endif>
+                                <div class="q-label">
+                                    <span class="q-no" aria-hidden="true"><span class="n">{{ $qNo }}</span><i class="bi bi-check-lg"></i></span>
+                                    @if (in_array($q['type'], ['radio', 'multi'], true))
+                                        <span class="q-text vf-q">@if (! empty($q['icon']))<i class="bi {{ $q['icon'] }} vf-q-ic" aria-hidden="true"></i>@endif{{ $q['label'] }}@if (! empty($q['required']))<span class="q-req">*</span>@endif
+                                            @if ($q['type'] === 'multi')<span class="opt">tick all that apply</span>@endif
+                                            @if (! empty($q['hint']))<small class="q-hint">{{ $q['hint'] }}</small>@endif</span>
+                                    @else
+                                        <label class="q-text vf-q mb-0" for="{{ $eid }}">{{ $q['label'] }}</label>
+                                    @endif
+                                </div>
+                                <div class="q-input">
                                 @if ($q['type'] === 'radio')
-                                    <div class="vf-q mb-2">{{ $q['label'] }}@if (! empty($q['required']))<span class="req">*</span>@endif @if (! empty($q['icon']))<i class="bi {{ $q['icon'] }} vf-q-ic" aria-hidden="true"></i>@endif</div>
-                                    <div class="vf-chips">
-                                        @foreach ($q['options'] as $ok => $ol)
-                                            <input type="radio" class="btn-check" name="extra[{{ $code }}]" id="{{ $eid }}-{{ $ok }}" value="{{ $ok }}" @checked($val === (string) $ok)>
-                                            {{-- round 11: VER_14 coloured by meaning; 11-12-2026 (round 13, user request "Yes / No / NA colourful"):
-                                                 every answer (VD::tone(): green / red / amber / grey), an icon once chosen --}}
-                                            @php $tn = VD::tone((string) $ok); @endphp
-                                            <label class="vf-chip {{ $tn }}" for="{{ $eid }}-{{ $ok }}"><i class="bi {{ ['t-ok' => 'bi-check-lg', 't-bad' => 'bi-x-lg', 't-warn' => 'bi-exclamation-lg', 't-na' => 'bi-dash-lg'][$tn] ?? 'bi-check2' }}"></i>{{ $ol }}</label>
+                                    <div class="choice-group {{ $inline ? 'seg' : '' }}" role="radiogroup" aria-label="{{ $q['label'] }}">
+                                        @foreach ($rOpts as $ok => $ol)
+                                            <input type="radio" name="extra[{{ $code }}]" id="{{ $eid }}-{{ $ok }}" value="{{ $ok }}" @checked($val === (string) $ok)>
+                                            <label class="{{ ['t-ok' => 'tone-good', 't-bad' => 'tone-bad', 't-warn' => 'tone-mid'][VD::tone((string) $ok)] ?? '' }}" for="{{ $eid }}-{{ $ok }}">{{ $ol }}</label>
                                         @endforeach
                                     </div>
                                 @elseif ($q['type'] === 'multi')
-                                    <div class="vf-q mb-1">{{ $q['label'] }} <span class="opt">tick all that apply</span></div>
-                                    @if (! empty($q['hint']))<div class="text-xs text-secondary mb-2">{{ $q['hint'] }}</div>@endif
                                     @if ($mOpts)
-                                        <div class="vf-chips">
+                                        <div class="choice-group" role="group" aria-label="{{ $q['label'] }}">
                                             @foreach ($mOpts as $tid => $tl)
-                                                <input class="btn-check" type="checkbox" name="extra[{{ $code }}][]" id="{{ $eid }}-{{ $tid }}" value="{{ $tid }}" @checked(in_array((string) $tid, array_map('strval', (array) $val), true))>
-                                                <label class="vf-chip" for="{{ $eid }}-{{ $tid }}"><i class="bi bi-check2"></i>{{ $tl }}</label>
+                                                <input type="checkbox" name="extra[{{ $code }}][]" id="{{ $eid }}-{{ $tid }}" value="{{ $tid }}" @checked(in_array((string) $tid, array_map('strval', (array) $val), true))>
+                                                <label for="{{ $eid }}-{{ $tid }}"><i class="bi bi-check2"></i>{{ $tl }}</label>
                                             @endforeach
                                         </div>
                                     @else
                                         <div class="text-xs text-secondary">No TLM items in the TLM Master for this school: write them below.</div>
                                     @endif
                                 @elseif ($q['type'] === 'textarea')
-                                    <label class="vf-q mb-1 d-block" for="{{ $eid }}">{{ $q['label'] }}</label>
                                     <textarea id="{{ $eid }}" name="extra[{{ $code }}]" rows="2" maxlength="{{ VD::REMARK_MAX }}" class="form-control">{{ $val }}</textarea>
                                 @else
-                                    <label class="vf-q mb-1 d-block" for="{{ $eid }}">{{ $q['label'] }}</label>
                                     <input id="{{ $eid }}" name="extra[{{ $code }}]" type="{{ $q['type'] === 'date' ? 'date' : 'text' }}" maxlength="{{ VD::VALUE_MAX }}" class="form-control" value="{{ $val }}" style="max-width: {{ $q['type'] === 'date' ? '12rem' : '100%' }}">
                                 @endif
                                 @error('extra.'.$code)<div class="text-danger text-xs mt-1">{{ $message }}</div>@enderror
+                                </div>
                             </div>
                         @endforeach
                     </div>

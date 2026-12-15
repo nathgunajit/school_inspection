@@ -148,7 +148,7 @@ class ConnectivitySurvey
             ->whereNotNull('inspection_answers.value')
             ->where('inspections.status', '!=', InspectionStatus::Cancelled->value)
             ->whereNull('inspections.deleted_at')
-            ->whereIn('inspections.id', $this->j->inspections($viewer)->select('inspections.id'))
+            ->whereIn('inspections.id', $this->j->reportInspections($viewer)->select('inspections.id'))
             ->when($from, fn ($q, $d) => $q->where('inspections.inspection_date', '>=', $d))
             ->when($to, fn ($q, $d) => $q->where('inspections.inspection_date', '<=', $d))
             ->when($officerId, fn ($q, $v) => $q->where('inspections.officer_id', $v))

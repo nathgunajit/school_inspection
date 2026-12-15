@@ -44,8 +44,13 @@ class DemoUserSeeder extends Seeder
 
             return;
         }
-        $blocks = $districts->flatMap(fn ($d) => Block::where('district_id', $d->id)->where('is_active', true)->whereHas('clusters')->orderBy('code')->take(2)->get())->values();
-        $clusters = $blocks->map(fn ($b) => Cluster::where('block_id', $b->id)->where('is_active', true)->orderBy('code')->first())->values();
+        // 15-12-2026 (round 37): a cluster with Active schools when there is one (a CRCC on a cluster of Closed schools gets no Today's list)
+        $blocks = $districts->flatMap(fn ($d) => Block::where('district_id', $d->id)->where('is_active', true)->whereHas('clusters')
+            ->orderByRaw('case when exists (select 1 from clusters c join schools s on s.cluster_id = c.id where c.block_id = blocks.id and s.status = ?) then 0 else 1 end', ['active'])
+            ->orderBy('code')->take(2)->get())->values();
+        $clusters = $blocks->map(fn ($b) => Cluster::where('block_id', $b->id)->where('is_active', true)
+            ->orderByRaw('case when exists (select 1 from schools s where s.cluster_id = clusters.id and s.status = ?) then 0 else 1 end', ['active'])
+            ->orderBy('code')->first())->values();
         [$d1, $d2] = [$districts[0], $districts[1]];
         $b = fn (int $i) => $blocks[$i % $blocks->count()];
         $c = fn (int $i) => $clusters[$i % $clusters->count()];

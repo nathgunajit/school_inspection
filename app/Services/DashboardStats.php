@@ -25,28 +25,33 @@ class DashboardStats
         Cache::forever(self::VERSION_KEY, (int) Cache::get(self::VERSION_KEY, 0) + 1);
     }
 
-    /** @return array{today:int, month:int, total:int, my_drafts:int, schools:int, schools_inspected_month:int} */
+    /** @return array{today:int, week:int, month:int, my_drafts:int, schools:int, schools_inspected_month:int} */
     public function for(User $user): array
     {
         $posting = $this->j->current($user)?->id ?? 0;
-        $key = 'dashboard:stats:'.Cache::get(self::VERSION_KEY, 0).':'.$user->id.':'.$posting.':'.today()->toDateString();
+        $key = 'dashboard:stats2:'.Cache::get(self::VERSION_KEY, 0).':'.$user->id.':'.$posting.':'.today()->toDateString();
 
         return Cache::remember($key, self::TTL, fn () => $this->compute($user));
     }
 
     private function compute(User $user): array
     {
-        $mine = fn () => $user->inspections()->where('status', InspectionStatus::Submitted);
+        // 15-12-2026 (round 36): Inactive / Closed schools are not counted
+        $mine = fn () => \App\Support\ActiveSchools::inspections($user->inspections()->where('inspections.status', InspectionStatus::Submitted));
         $monthStart = now()->startOfMonth()->toDateString();
 
+        // 15-12-2026 (round 35, user request "Dashboard only unique school inspected months, week and today for all users"):
+        // Today / This week (Mon–Sun) / This month count the distinct schools of the officer's submitted inspections
+        $schoolsSince = fn (string $from) => $mine()->where('inspection_date', '>=', $from)->distinct()->count('school_id');
+
         return [
-            'today' => $mine()->where('inspection_date', today()->toDateString())->count(),
-            'month' => $mine()->where('inspection_date', '>=', $monthStart)->count(),
-            'total' => $mine()->count(),
+            'today' => $schoolsSince(today()->toDateString()),
+            'week' => $schoolsSince(now()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString()),
+            'month' => $schoolsSince($monthStart),
             'my_drafts' => $user->inspections()->whereIn('status', [InspectionStatus::Draft, InspectionStatus::Unlocked])->count(),
             // Schools in the officer's own area (cluster / block / district / state), scoped by JurisdictionService
             'schools' => $this->j->schools($user)->where('schools.status', 'active')->count(),
-            'schools_inspected_month' => $this->j->inspections($user)
+            'schools_inspected_month' => $this->j->reportInspections($user)
                 ->where('inspections.status', InspectionStatus::Submitted)
                 ->where('inspections.inspection_date', '>=', $monthStart)
                 ->distinct()->count('inspections.school_id'),

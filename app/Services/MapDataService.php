@@ -245,6 +245,7 @@ class MapDataService
         return InspectionRating::query()
             ->join('inspections', 'inspections.id', '=', 'inspection_ratings.inspection_id')
             ->join('schools', 'schools.id', '=', 'inspections.school_id')
+            ->where('schools.status', 'active') // 15-12-2026 (round 36): Inactive / Closed schools are not shown
             ->where('inspections.status', InspectionStatus::Submitted)
             ->whereBetween('inspections.inspection_date', [$filters['from'], $filters['to']])
             ->when($filters['officer_id'] ?? null, fn ($q, $v) => $q->where('inspections.officer_id', $v))

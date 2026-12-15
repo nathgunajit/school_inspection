@@ -40,7 +40,6 @@ class DemoUserReset
                     DB::table('inspections')->whereIn('id', $ic)->delete(); // answers, rows, ratings cascade
                 }
                 DB::table('inspection_evidence')->whereIn('uploaded_by', $chunk)->update(['uploaded_by' => $admin]);
-                DB::table('inspection_schedules')->whereIn('officer_id', $chunk)->delete(); // items cascade
                 DB::table('import_batches')->whereIn('uploaded_by', $chunk)->update(['uploaded_by' => $admin]);
                 $files = array_merge($files,
                     DB::table('users')->whereIn('id', $chunk)->whereNotNull('photo_path')->pluck('photo_path')->all(),
@@ -64,6 +63,7 @@ class DemoUserReset
 
         app(DemoUserSeeder::class)->run();
         app(DemoNoticeSeeder::class)->run(); // the demo officers' notices again
+        app(\Database\Seeders\DemoVskCallSeeder::class)->run(); // 14-12-2026 (round 21): the demo VSK user's video calls
         $created = User::where('level', '!=', UserLevel::StateAdmin->value)->count();
         // the signed-in user may have been one of the removed accounts: record it under them only if they still exist
         $actor = User::find(auth()->id()) ?? User::find($admin);

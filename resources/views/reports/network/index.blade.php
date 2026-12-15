@@ -1,19 +1,19 @@
 {{-- Modification V11 item 2: internet / network problems reported during inspections (NET_01 = Yes) --}}
-<x-layouts.app title="Network Issues at Schools">
+<x-layouts.app title="Network Issues at Schools" clean>
     {{-- 25-11-2026: the filtered list as PDF; the region follows the filters --}}
     <x-slot:actions>
         @can('export_excel')<span id="nw-actions" class="d-contents" data-filter-region>
-            <a href="{{ route('reports.network.export-pdf', request()->except('page')) }}" class="btn btn-soft-danger d-none d-sm-inline-flex" data-no-loader title="Download the list as PDF"><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="pdf" check :href="route('reports.network.export-pdf', request()->except('page'))" class="d-none d-sm-inline-flex" title="Download the list as PDF" />
         </span>@endcan
     </x-slot:actions>
     <x-page-tabs group="reports" />
 
-    <p class="text-secondary text-sm mb-3">Schools where the inspecting officer reported an internet or network problem. Use the remarks to arrange connectivity and raise the issue.</p>
+    {{-- 14-12-2026 (round 24, V17 "no unnecessary text"): the intro line was removed --}}
 
     {{-- 03-12-2026: three tiles filling the row (was two in half a row); Submitted says how many are still drafts --}}
     <div id="nw-stats" class="row g-3 mb-3" data-filter-region>
-        <div class="col-6 col-md-4"><x-stat-card label="Reports" :value="number_format($total)" icon="bi-wifi-off" tone="warning" hint="inspections with no internet" /></div>
-        <div class="col-6 col-md-4"><x-stat-card label="Schools" :value="number_format($schools)" icon="bi-building" tone="primary" hint="schools affected" /></div>
+        <div class="col-6 col-md-4"><x-stat-card label="Reports" :value="number_format($total)" icon="bi-wifi-off" tone="warning" /></div>
+        <div class="col-6 col-md-4"><x-stat-card label="Schools" :value="number_format($schools)" icon="bi-building" tone="primary" /></div>
         <div class="col-12 col-md-4"><x-stat-card label="Submitted" :value="number_format($submitted)" icon="bi-send-check" tone="success" :hint="number_format($total - $submitted).' pending (draft)'" /></div>
     </div>
 
@@ -33,7 +33,7 @@
     <div id="nw-results" data-filter-region data-filter-results>
     @can('export_excel')
         <div class="d-flex gap-2 mb-3 d-sm-none">
-            <a href="{{ route('reports.network.export-pdf', request()->except('page')) }}" class="btn btn-soft-danger flex-fill" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="pdf" check :href="route('reports.network.export-pdf', request()->except('page'))" block />
         </div>
     @endcan
 

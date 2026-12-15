@@ -46,7 +46,6 @@ class FindSchoolNearbyTest extends TestCase
         $this->assertStringNotContainsString($foreign->name, $res->getContent());
 
         // 03-12-2026: the Coverage radius no longer matters; the School Display radius does
-        \App\Models\CoverageSetting::create(['district_id' => $cluster->block->district_id, 'period_type' => 'monthly', 'inspection_cycle' => 'quarterly', 'verify_radius_m' => 5000]);
         \App\Models\SchoolDisplaySetting::current()->update(['radius_m' => 300]);
         $res = $this->getJson(route('schools.nearby', ['lat' => self::LAT, 'lng' => self::LNG]))->assertOk()
             ->assertJsonPath('within', 0)->assertJsonPath('radius_m', 300);

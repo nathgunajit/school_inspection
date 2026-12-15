@@ -44,17 +44,22 @@ class ReportController extends Controller
         if (! $user->can('own_lists')) { // 03-12-2026: no My Inspections for the State Admin (old links open In My Area)
             return redirect()->route($user->can('view_reports') ? 'inspections.area' : 'dashboard');
         }
-        $query = $this->filtered(Inspection::where('officer_id', $user->id), $request, own: true);
+        $this->validateFilters($request); // 14-12-2026 (round 33)
+        // 15-12-2026 (round 36): submitted inspections of Inactive / Closed schools are not listed; the officer's own open
+        // drafts stay so they can be finished or cancelled
+        $own = fn () => Inspection::where('officer_id', $user->id)->where(fn ($w) => $w->whereIn('inspections.status', ['draft', 'unlocked'])
+            ->orWhere(fn ($x) => \App\Support\ActiveSchools::inspections($x)));
+        $query = $this->filtered($own(), $request, own: true);
 
         return view('inspections.index', [
             'mode' => 'mine',
             'inspections' => $query->clone()->with(['school', 'rating'])->latest('inspection_date')->latest('id')->paginate(config('inspection.per_page'))->withQueryString(),
             'counts' => [
                 'draft' => Inspection::where('officer_id', $user->id)->whereIn('status', ['draft', 'unlocked'])->count(),
-                'submitted' => Inspection::where('officer_id', $user->id)->where('status', 'submitted')->count(),
+                'submitted' => $own()->where('status', 'submitted')->count(),
             ],
             // 04-12-2026: Today / This week / This month cards (submitted), as on Inspections in My Area; a card sets From / To
-            'recent' => $this->recentCards(Inspection::where('officer_id', $user->id)->where('status', 'submitted'), $request,
+            'recent' => $this->recentCards($own()->where('status', 'submitted'), $request,
                 $request->date('from')?->toDateString(), $request->date('to')?->toDateString(), 'inspections.mine', withAll: false),
         ] + $this->filterOptions($request));
     }
@@ -62,14 +67,15 @@ class ReportController extends Controller
     public function area(Request $request)
     {
         $user = $request->user();
-        $base = $this->j->inspections($user)->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked]);
+        $this->validateFilters($request); // 14-12-2026 (round 33)
+        $base = $this->j->reportInspections($user)->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked]);
         $query = $this->filtered($base->clone(), $request); // a clone: filtered() adds to the builder it gets, $base stays without dates
 
         [$from, $to] = $this->period($request);
         $schoolsQ = $this->j->schools($user)->where('status', 'active');
         foreach (['district_id', 'block_id', 'cluster_id'] as $c) {
             if ($request->filled($c)) {
-                $schoolsQ->where($c, $request->input($c));
+                $schoolsQ->where($c, $request->integer($c)); // 14-12-2026 (round 33): a validated whole number
             }
         }
 
@@ -169,14 +175,18 @@ class ReportController extends Controller
     public function exportPdf(Request $request, string $mode)
     {
         abort_unless(in_array($mode, ['mine', 'area'], true), 404);
+        $this->validateFilters($request); // 14-12-2026 (round 33)
         $query = $this->exportQuery($request, $mode);
         $count = (clone $query)->count();
         // 04-12-2026 (later, user request "Inspections in My Area PDF not working"): DomPDF needs about 30 ms a row, so a
         // large area list ran for minutes and the button seemed stuck; this list has its own, lower cap
         $max = min(MasterPdf::maxRows(), (int) config('inspection.list_pdf_max_rows', 1000));
         if ($count > $max) {
-            return back()->with('warning', number_format($count).' inspections match. A PDF holds at most '.number_format($max)
+            return \App\Support\DownloadCheck::refuse($request, number_format($count).' inspections match. A PDF holds at most '.number_format($max)
                 .' inspections: narrow the period (From / To) or filter by district, block, cluster or officer.');
+        }
+        if ($ok = \App\Support\DownloadCheck::ok($request)) { // 14-12-2026 (round 33): only asked whether it fits
+            return $ok;
         }
         MasterPdf::prepare();
 
@@ -187,7 +197,7 @@ class ReportController extends Controller
         $area = OfficerCard::for($user);
         $drop = array_merge($mode === 'mine' || $user->level->value === 'cluster' ? ['Officer'] : [], match ($user->level->value) {
             'cluster' => ['Block', 'Cluster'], 'block' => ['Block'], default => [],
-        });
+        }, $mode === 'area' ? ['Status'] : []); // 15-12-2026 (round 41, user request): no Status column on the In My Area PDF
         $headings = array_values(array_diff(self::LIST_PDF_HEADS, $drop));
 
         $rows = [];
@@ -211,14 +221,65 @@ class ReportController extends Controller
 
     /* ---------------- helpers ---------------- */
 
+    /**
+     * 14-12-2026 (round 33, user request "find the security issue and fix all reports"): the list / PDF filters were read
+     * straight from the query string: an array (?district_id[]=1) gave a server error and any status was accepted. They are
+     * validated first; everything after reads only checked values. Area IDs stay scoped by JurisdictionService.
+     */
+    private function validateFilters(Request $request): void
+    {
+        $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from', \App\Support\ReportPeriod::spanRule($request)],
+            'all' => ['nullable', 'boolean'],
+            'district_id' => ['nullable', 'integer', 'min:1'],
+            'block_id' => ['nullable', 'integer', 'min:1'],
+            'cluster_id' => ['nullable', 'integer', 'min:1'],
+            'officer_id' => ['nullable', 'integer', 'min:1'],
+            'status' => ['nullable', \Illuminate\Validation\Rule::in(array_column(InspectionStatus::cases(), 'value'))],
+            'school' => ['nullable', 'string', 'max:100'],
+        ], ['to.after_or_equal' => 'The To date must be on or after the From date.']);
+    }
+
+    /**
+     * 14-12-2026 (round 33): the district / block IDs the viewer may list blocks / clusters for. A client ID outside the
+     * viewer's area gave the block and cluster names of another district; now it falls back to the viewer's own area.
+     *
+     * @return array{0: ?int, 1: ?int} [district id, block id]
+     */
+    private function scopedArea(User $user, Request $request): array
+    {
+        $jur = $this->j->current($user);
+        $districtId = $request->integer('district_id') ?: null;
+        $blockId = $request->integer('block_id') ?: null;
+        $districts = match (true) {
+            $user->level->isStateWide() => null, // every district
+            $user->level->isVsk() => $user->vskDistrictIds(),
+            default => array_filter([$jur?->district_id]),
+        };
+        if ($districtId && $districts !== null && ! in_array($districtId, array_map('intval', $districts), true)) {
+            $districtId = null;
+        }
+        $districtId ??= $jur?->district_id;
+        if ($blockId) {
+            $block = Block::find($blockId, ['id', 'district_id']);
+            $ok = $block && ($districts === null || in_array((int) $block->district_id, array_map('intval', $districts), true))
+                && (! $jur?->block_id || (int) $jur->block_id === $blockId);
+            $blockId = $ok ? $blockId : null;
+        }
+        $blockId ??= $jur?->block_id;
+
+        return [$districtId, $blockId];
+    }
+
     /** The export base: own inspections, or the jurisdiction's submitted ones. Cluster users export only their own (PRD 3.2). */
     private function exportQuery(Request $request, string $mode): Builder
     {
         $user = $request->user();
         // 04-12-2026 (user request): every download lists submitted (or unlocked) inspections only, no drafts or cancelled
         $base = ($mode === 'mine' || $user->level->value === 'cluster'
-            ? Inspection::where('officer_id', $user->id)
-            : $this->j->inspections($user))->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked]);
+            ? \App\Support\ActiveSchools::inspections(Inspection::where('officer_id', $user->id)) // round 36: active schools only
+            : $this->j->reportInspections($user))->whereIn('status', [InspectionStatus::Submitted, InspectionStatus::Unlocked]);
 
         return $this->filtered($base, $request, own: $mode === 'mine');
     }
@@ -373,9 +434,7 @@ class ReportController extends Controller
     private function filterOptions(Request $request): array
     {
         $user = $request->user();
-        $jur = $this->j->current($user);
-        $districtId = $request->district_id ?: $jur?->district_id;
-        $blockId = $request->block_id ?: $jur?->block_id;
+        [$districtId, $blockId] = $this->scopedArea($user, $request); // 14-12-2026 (round 33): never another area's names
 
         return [
             'districts' => $user->level->isStateWide() ? District::orderBy('name')->get()
@@ -383,7 +442,7 @@ class ReportController extends Controller
             'blocks' => $districtId && in_array($user->level->value, ['state_admin', 'state', 'district', 'vsk'], true) ? Block::where('district_id', $districtId)->orderBy('name')->get() : collect(),
             'clusters' => $blockId && $user->level->value !== 'cluster' ? Cluster::where('block_id', $blockId)->orderBy('name')->get() : collect(),
             'officers' => $user->level->value !== 'cluster'
-                ? $this->j->users($user)->whereIn('id', $this->j->inspections($user)->select('officer_id'))->orderBy('name')->get(['id', 'name'])
+                ? $this->j->users($user)->whereIn('id', $this->j->reportInspections($user)->select('officer_id'))->orderBy('name')->get(['id', 'name'])
                 : collect(),
         ];
     }

@@ -54,7 +54,7 @@ class DistrictRankingController extends Controller
         $chips = array_values(array_filter([
             'Area: Whole state',
             'Period: '.$period->typeLabel().' · '.$period->label().' ('.$period->from->format('d-m-Y').' to '.$period->to->format('d-m-Y').')',
-            $f['category_id'] ? 'Category: '.MasterValue::whereKey($f['category_id'])->value('label') : null,
+            \App\Support\CategoryFilter::label($f['category_ids']),
             'Downloaded by: '.$user->name,
         ]));
 
@@ -65,7 +65,7 @@ class DistrictRankingController extends Controller
     {
         $period = $this->ranking->period($f);
         AuditLogger::log('district_ranking_exported', null, ['format' => $format, 'type' => $period->type, 'from' => $period->fromDate(), 'to' => $period->toDate(),
-            'category_id' => $f['category_id'], 'rating' => DistrictRankingService::showsRating($user)]);
+            'category_ids' => $f['category_ids'], 'rating' => DistrictRankingService::showsRating($user)]);
     }
 
     private function fileName(array $f, string $ext): string

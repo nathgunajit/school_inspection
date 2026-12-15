@@ -7,7 +7,6 @@ use App\Models\DailyDisplaySetting;
 use App\Models\DailySchoolList;
 use App\Models\Inspection;
 use App\Models\InspectionAnswer;
-use App\Models\InspectionScheduleItem;
 use App\Models\School;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -42,7 +41,7 @@ class DailySchoolListService
     /** 10-12-2026: size of daily_school_list_days.setting_stamp; a stamp (incl. ':pre') must fit, or INSERT IGNORE cuts it on MySQL. */
     public const STAMP_MAX = 64;
 
-    public function __construct(private JurisdictionService $j, private HolidayCalendar $calendar, private ScheduleService $schedules) {}
+    public function __construct(private JurisdictionService $j, private HolidayCalendar $calendar, private OfficerSchools $officers) {} // 14-12-2026 (round 31): was ScheduleService
 
     public function settingFor(User $officer): DailyDisplaySetting
     {
@@ -66,27 +65,73 @@ class DailySchoolListService
     {
         $date = ($date ?? today())->copy()->startOfDay();
         $setting = $this->settingFor($officer);
-        $rows = fn () => DailySchoolList::query()->where('officer_id', $officer->id)->where('list_date', $date->toDateString())
+        $rows = fn () => self::activeOnly(DailySchoolList::query()->where('officer_id', $officer->id)->where('list_date', $date->toDateString()))
             ->with(['school:id,name,udise_code,latitude,longitude,cluster_id', 'school.cluster:id,name,code', 'inspection:id,inspection_no', 'assigner:id,name'])
             ->orderByRaw("case status when 'pending' then 0 when 'visited' then 1 else 2 end")->orderBy('position')->get();
 
         if (! $this->appliesTo($officer, $setting)) {
             return ['state' => 'disabled', 'reason' => null, 'rows' => $rows()];
         }
-        if ($off = $this->calendar->offReason($date, $this->calendar->districtOf($officer), $setting->weekly_off)) {
+        if ($off = $this->calendar->offReason($date, $this->calendar->districtOf($officer))) {
             return ['state' => 'off', 'reason' => $off, 'rows' => $rows()];
         }
         if ($date->gt(today())) { // V15: a list made ahead (next-day notice) can be looked at, not acted on
             return ['state' => $this->dayMarker($officer, $date->toDateString()) ? 'upcoming' : 'future', 'reason' => null, 'rows' => $rows()];
         }
-        $refreshed = $date->isToday() && $this->generate($officer, $date, $setting);
+        $dropped = $date->isToday() && $this->dropInactive($officer, $date, $setting); // round 36
+        $refreshed = ($date->isToday() && $this->generate($officer, $date, $setting)) || $dropped;
         if ($date->isToday()) {
+            $this->fillEmpty($officer, $date, $setting); // 14-12-2026 (round 22): a list made empty earlier today
             $this->topUp($officer, $date, $setting);
         }
         $list = $rows();
 
         // 10-12-2026: 'repeated' = every school of the day was inspected and the next ones were added (reason repeat)
         return ['state' => 'list', 'reason' => null, 'rows' => $list, 'refreshed' => $refreshed, 'repeated' => $list->contains('reason', 'repeat')];
+    }
+
+    /**
+     * 15-12-2026 (round 36, user request "inactive and closed school are not display todays school"): rows of a list
+     * whose school is no longer Active (Inactive / Closed) are not shown.
+     */
+    public static function activeOnly(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        return $q->whereHas('school', fn ($s) => $s->where('schools.status', 'active'));
+    }
+
+    /**
+     * 15-12-2026 (round 36): a school that became Inactive / Closed after the list was made leaves the day's list while
+     * nothing was done on it (pending, no open draft); an automatic place is filled again with an active school.
+     * Returns true when the list changed.
+     */
+    private function dropInactive(User $officer, Carbon $date, DailyDisplaySetting $setting): bool
+    {
+        $day = $date->toDateString();
+        $off = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)->where('status', 'pending')
+            ->whereDoesntHave('school', fn ($s) => $s->where('schools.status', 'active'))->get(['id', 'school_id', 'source']);
+        if ($off->isEmpty()) {
+            return false;
+        }
+        $off = $off->reject(fn ($r) => $this->openDrafts($officer, collect([$r->school_id]))->isNotEmpty());
+        if ($off->isEmpty()) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($officer, $date, $day, $setting, $off) {
+            DailySchoolList::whereIn('id', $off->pluck('id'))->delete();
+            $rows = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)->lockForUpdate()->get(['school_id', 'position', 'source']);
+            $taken = $rows->pluck('school_id')->map(fn ($id) => (int) $id)->all();
+            $position = (int) $rows->max('position');
+            // 15-12-2026 (round 37): carried rows are refilled too (a list of carried closed schools was left empty),
+            // never past the daily limit
+            $room = min($off->where('source', '!=', 'manual')->count(),
+                max(0, $setting->daily_limit - $rows->whereIn('source', ['manual', 'auto'])->count()));
+            $added = $this->addAuto($officer, $date, $setting, $taken, $position, $room);
+            AuditLogger::log('daily_list_inactive_removed', null, ['officer_id' => $officer->id, 'date' => $day,
+                'school_ids' => $off->pluck('school_id')->all(), 'added' => $added], $officer);
+
+            return true;
+        });
     }
 
     /**
@@ -135,15 +180,106 @@ class DailySchoolListService
             }
 
             $room = max(0, $setting->daily_limit - $manual); // carried ones are still excluded from the pick ($taken)
-            if ($room > 0) {
-                foreach ($this->pick($officer, $date, $setting, $taken, $room) as [$schoolId, $reason]) {
-                    $this->claim($officer, $day, $schoolId, ++$position, $reason, 'auto');
-                }
-            }
+            $this->addAuto($officer, $date, $setting, $taken, $position, $room);
             AuditLogger::log('daily_list_generated', null, ['officer_id' => $officer->id, 'date' => $day, 'schools' => $position] + ($ahead ? ['ahead' => true] : []), $officer);
 
             return false;
         });
+    }
+
+    /**
+     * The day's automatic schools: the usual picks, then (14-12-2026, round 22, user request "Today school list not auto
+     * generated") when none qualified (every school inspected within the recent days, or busy), the officer's schools
+     * inspected longest ago (reason repeat, as topUp()), so a list is never left empty while the area has schools. Never a school the officer already inspected that day. Returns the number added.
+     */
+    private function addAuto(User $officer, Carbon $date, DailyDisplaySetting $setting, array &$taken, int &$position, int $room): int
+    {
+        if ($room < 1) {
+            return 0;
+        }
+        $day = $date->toDateString();
+        $added = 0;
+        foreach ($this->pick($officer, $date, $setting, $taken, $room) as [$schoolId, $reason]) {
+            if ($this->claim($officer, $day, (int) $schoolId, ++$position, $reason, 'auto')) {
+                $taken[] = (int) $schoolId;
+                $added++;
+            }
+        }
+        if ($added === 0) {
+            $exclude = array_values(array_unique(array_merge($taken,
+                Inspection::where('officer_id', $officer->id)->where('inspection_date', $day)->pluck('school_id')->map(fn ($id) => (int) $id)->all())));
+            foreach ($this->repeatPick($officer, $date, $setting, $exclude, $room - $added) as [$schoolId]) {
+                if ($this->claim($officer, $day, (int) $schoolId, ++$position, 'repeat', 'auto')) {
+                    $taken[] = (int) $schoolId;
+                    $added++;
+                }
+            }
+        }
+
+        return $added;
+    }
+
+    /**
+     * 14-12-2026 (round 22): a list made earlier today with no automatic school (nothing qualified then) gets its
+     * schools now through addAuto(). Lists with an automatic school, or full with assigned ones, are left alone.
+     */
+    public function fillEmpty(User $officer, Carbon $date, DailyDisplaySetting $setting): int
+    {
+        $day = $date->toDateString();
+        // looked at once per 10 minutes per officer and day (page views stay cheap)
+        if (! \Illuminate\Support\Facades\Cache::add('today-fill:'.$officer->id.':'.$day, 1, 600)) {
+            return 0;
+        }
+        $counts = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)
+            ->selectRaw("sum(case when source = 'auto' then 1 else 0 end) as a, sum(case when source = 'manual' then 1 else 0 end) as m")->first();
+        if ((int) ($counts->a ?? 0) > 0 || $setting->daily_limit - (int) ($counts->m ?? 0) < 1
+            || ! DB::table('daily_school_list_days')->where('officer_id', $officer->id)->where('list_date', $day)->exists()) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($officer, $date, $day, $setting) {
+            $rows = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)->lockForUpdate()->get(['school_id', 'source', 'position']);
+            if ($rows->contains('source', 'auto')) {
+                return 0; // another request filled it meanwhile
+            }
+            $taken = $rows->pluck('school_id')->map(fn ($id) => (int) $id)->all();
+            $position = (int) $rows->max('position');
+            $added = $this->addAuto($officer, $date, $setting, $taken, $position, $setting->daily_limit - $rows->where('source', 'manual')->count());
+            if ($added) {
+                AuditLogger::log('daily_list_filled', null, ['officer_id' => $officer->id, 'date' => $day, 'schools' => $added], $officer);
+            }
+
+            return $added;
+        });
+    }
+
+    /**
+     * 14-12-2026 (round 22, user request "Today school list not auto generated"): make today's list of each officer who
+     * gets Today's Schools, without waiting for them to open it (today:prepare, and after the response on the VSK pages
+     * through PrepareTodayLists). An existing list is only filled when it has no automatic school (fillEmpty()); one
+     * already made is never rebuilt. Holidays and weekly offs are skipped (prepare()). Returns the lists made or filled.
+     */
+    public function prepareToday(iterable $officers): int
+    {
+        $n = 0;
+        foreach ($officers as $officer) {
+            try {
+                $setting = $this->settingFor($officer);
+                if (! $this->appliesTo($officer, $setting)) {
+                    continue;
+                }
+                $had = $this->dayMarker($officer, today()->toDateString()) !== null;
+                if ($this->prepare($officer, today()) === null) {
+                    continue; // not a working day
+                }
+                $filled = $this->fillEmpty($officer, today(), $setting);
+                $n += (! $had || $filled) ? 1 : 0;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $n;
     }
 
     /**
@@ -216,7 +352,7 @@ class DailySchoolListService
     {
         $day = $date->toDateString();
         // V15 item 3: skipped schools move on too, once (carried_to), and keep their status and reason on the earlier day
-        $pending = DailySchoolList::where('officer_id', $officer->id)
+        $pending = self::activeOnly(DailySchoolList::where('officer_id', $officer->id)) // round 36: no Inactive / Closed school
             ->where(fn ($q) => $q->where('status', 'pending')->orWhere(fn ($q) => $q->where('status', 'skipped')->whereNull('carried_to')))
             ->where('list_date', '<', $day)->where('list_date', '>=', $date->copy()->subDays(self::CARRY_DAYS)->toDateString())
             ->orderBy('list_date')->orderBy('position')->get();
@@ -275,14 +411,12 @@ class DailySchoolListService
         $ids = $schools->keys();
         $day = $date->toDateString();
 
-        // on another officer's list or plan today
-        $busy = DailySchoolList::whereIn('school_id', $ids)->where('list_date', $day)->where('officer_id', '!=', $officer->id)->pluck('school_id') // own rows: $exclude
-            ->merge(InspectionScheduleItem::whereIn('school_id', $ids)->where('schedule_date', $day)
-                ->whereHas('schedule', fn ($s) => $s->where('officer_id', '!=', $officer->id))->pluck('school_id'))->flip();
+        // on another officer's list today (14-12-2026: plans removed with the Inspection Schedules module)
+        $busy = DailySchoolList::whereIn('school_id', $ids)->where('list_date', $day)->where('officer_id', '!=', $officer->id)->pluck('school_id')->flip(); // own rows: $exclude
         $recent = $setting->recent_days > 0 ? $this->inspectedSince($ids, $date->copy()->subDays($setting->recent_days), $officer) : [];
         // 03-12-2026: the block period is the Inspection Rules one (the separate Today's Schools period was a duplicate)
-        $blocked = $setting->skip_blocked ? $this->schedules->blockedSchools($officer, $date, $ids) : [];
-        $start = $setting->max_distance_km ? $this->schedules->startInfo($officer)['point'] : null;
+        $blocked = $setting->skip_blocked ? $this->officers->blockedSchools($officer, $date, $ids) : [];
+        $start = $setting->max_distance_km ? $this->officers->startInfo($officer)['point'] : null;
 
         $eligible = $schools->filter(function ($s) use ($busy, $recent, $blocked, $start, $setting) {
             if (isset($busy[$s->id]) || isset($recent[$s->id]) || isset($blocked[$s->id])) {
@@ -342,6 +476,9 @@ class DailySchoolListService
      */
     public function topUp(User $officer, Carbon $date, DailyDisplaySetting $setting): bool
     {
+        if (($setting->after_done ?? 'continue') === 'stop') {
+            return false; // 14-12-2026 (round 23): the setting says a completed list ends for the day
+        }
         $day = $date->toDateString();
         $counts = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)
             ->selectRaw("count(*) as n, sum(case when status = 'pending' then 1 else 0 end) as p, sum(case when status = 'visited' then 1 else 0 end) as v")->first();
@@ -379,10 +516,8 @@ class DailySchoolListService
             return [];
         }
         $day = $date->toDateString();
-        $busy = DailySchoolList::whereIn('school_id', $ids)->where('list_date', $day)->where('officer_id', '!=', $officer->id)->pluck('school_id')
-            ->merge(InspectionScheduleItem::whereIn('school_id', $ids)->where('schedule_date', $day)
-                ->whereHas('schedule', fn ($s) => $s->where('officer_id', '!=', $officer->id))->pluck('school_id'))->flip();
-        $blocked = $setting->skip_blocked ? $this->schedules->blockedSchools($officer, $date, $ids) : [];
+        $busy = DailySchoolList::whereIn('school_id', $ids)->where('list_date', $day)->where('officer_id', '!=', $officer->id)->pluck('school_id')->flip();
+        $blocked = $setting->skip_blocked ? $this->officers->blockedSchools($officer, $date, $ids) : [];
         $visits = $this->visits($ids, $officer);
 
         return $ids->reject(fn ($id) => isset($busy[$id]) || isset($blocked[$id]))
@@ -416,7 +551,7 @@ class DailySchoolListService
 
     public function skip(User $actor, DailySchoolList $row, string $reason): void
     {
-        if ($row->officer_id !== $actor->id && ! $this->schedules->isSuperior($actor, $row->officer)) {
+        if ($row->officer_id !== $actor->id && ! $this->officers->isSuperior($actor, $row->officer)) {
             abort(403);
         }
         if (! $this->settingFor($row->officer)->allow_skip) { // V15 item 1
@@ -439,14 +574,14 @@ class DailySchoolListService
      */
     public function assign(User $actor, User $officer, Carbon $date, array $schoolIds): int
     {
-        if (! $this->schedules->isSuperior($actor, $officer)) {
+        if (! $this->officers->isSuperior($actor, $officer)) {
             throw ValidationException::withMessages(['officer_id' => 'You can assign schools only to officers below you in your area.']);
         }
         if ($date->lt(today())) {
             throw ValidationException::withMessages(['date' => 'Pick today or a later date.']);
         }
         $setting = $this->settingFor($officer);
-        if ($off = $this->calendar->offReason($date, $this->calendar->districtOf($officer), $setting->weekly_off)) {
+        if ($off = $this->calendar->offReason($date, $this->calendar->districtOf($officer))) {
             throw ValidationException::withMessages(['date' => $date->format('d M Y').' is not a working day ('.$off.').']);
         }
         $this->ensureUnlocked($officer, $date->toDateString());
@@ -568,7 +703,7 @@ class DailySchoolListService
 
     private function ensureChangeable(User $actor, DailySchoolList $row): void
     {
-        if (! $this->schedules->isSuperior($actor, $row->officer) || $row->status !== 'pending') {
+        if (! $this->officers->isSuperior($actor, $row->officer) || $row->status !== 'pending') {
             abort(403);
         }
         $this->ensureUnlocked($row->officer, $row->list_date);
@@ -595,12 +730,14 @@ class DailySchoolListService
     {
         $date = Carbon::parse($date->toDateString());
         $setting = $this->settingFor($officer);
-        if (! $this->appliesTo($officer, $setting) || $this->calendar->offReason($date, $this->calendar->districtOf($officer), $setting->weekly_off)) {
+        if (! $this->appliesTo($officer, $setting) || $this->calendar->offReason($date, $this->calendar->districtOf($officer))) {
             return null;
         }
         $this->generate($officer, $date, $setting, ahead: $date->gt(today()));
+        $this->dropInactive($officer, $date, $setting); // round 36
 
-        return DailySchoolList::where('officer_id', $officer->id)->where('list_date', $date->toDateString())->with('school:id,name')->orderBy('position')->get();
+        return self::activeOnly(DailySchoolList::where('officer_id', $officer->id)->where('list_date', $date->toDateString()))
+            ->with('school:id,name')->orderBy('position')->get();
     }
 
     /**
@@ -643,7 +780,7 @@ class DailySchoolListService
             ->get(['list_date', 'notified_at', 'locked_at']);
         foreach ($days as $m) {
             $day = substr((string) $m->list_date, 0, 10);
-            if (! $this->calendar->offReason($day, $district, $setting->weekly_off)) {
+            if (! $this->calendar->offReason($day, $district)) {
                 continue;
             }
             $hadNotice = $hadNotice || $m->notified_at !== null;
@@ -659,7 +796,7 @@ class DailySchoolListService
 
         $noticed = null;
         if (($hadNotice || $noticeRan) && DailyDisplaySetting::state()->notify_enabled && $this->appliesTo($officer, $setting)
-            && ($next = $this->calendar->nextWorkingDay(today(), $district, $setting->weekly_off))
+            && ($next = $this->calendar->nextWorkingDay(today(), $district))
             && $this->sendNextDayNotice($officer, $next)) {
             $noticed = $next->toDateString();
         }

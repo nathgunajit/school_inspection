@@ -230,36 +230,36 @@
                 <a href="{{ route('admin.imports.report') }}" class="btn btn-sm btn-soft-success"><i class="bi bi-file-earmark-excel"></i>Export Excel</a>
             </div>
             <div class="imp-tiles mb-3">
-                <div class="t-total"><b>{{ number_format($tot('schools')) }}</b><span>Schools</span></div>
-                <div class="t-new"><b>{{ number_format($tot('active')) }}</b><span>Active</span></div>
+                <div class="t-total"><b>{{ number_format($tot('schools')) }}</b><span>Active schools</span></div>{{-- 14-12-2026 (round 28b): inactive / closed not counted --}}
+                <div class="t-new"><b>{{ number_format($tot('inactive')) }}</b><span>Inactive</span></div>
                 <div class="t-upd"><b>{{ number_format($tot('gps')) }}</b><span>With GPS</span></div>
                 <div class="t-err"><b>{{ number_format($tot('closed')) }}</b><span>Closed</span></div>
             </div>
             <div class="table-responsive">
                 <table class="table imp-table imp-report mb-0">
-                    <thead><tr><th>District</th><th class="text-end">Blocks</th><th class="text-end">Clusters</th><th class="text-end">Schools</th><th class="text-end">Active</th><th class="text-end">Closed</th><th class="text-end">With GPS</th><th>Last upload</th></tr></thead>
+                    <thead><tr><th>District</th><th class="text-end">Blocks</th><th class="text-end">Clusters</th><th class="text-end">Active schools</th><th class="text-end">Inactive</th><th class="text-end">Closed</th><th class="text-end">With GPS</th><th>Last upload</th></tr></thead>
                     <tbody>
                         @foreach ($report as $d)
                             <tr class="imp-district" data-district="{{ $d->id }}" tabindex="0" role="button" aria-expanded="false">
                                 <td><i class="bi bi-chevron-right imp-caret"></i><b>{{ $d->name }}</b> <span class="text-xs text-secondary">{{ $d->code }}</span></td>
                                 <td class="text-end">{{ $d->blocks }}</td><td class="text-end">{{ $d->clusters }}</td>
                                 <td class="text-end fw-bold">{{ number_format($d->schools) }}</td>
-                                <td class="text-end text-success">{{ number_format($d->active) }}</td><td class="text-end text-secondary">{{ number_format($d->closed) }}</td>
+                                <td class="text-end text-warning">{{ number_format($d->inactive) }}</td><td class="text-end text-secondary">{{ number_format($d->closed) }}</td>
                                 <td class="text-end">{{ number_format($d->gps) }} @if ($d->schools)<span class="text-xs text-secondary">({{ round($d->gps / $d->schools * 100) }}%)</span>@endif</td>
                                 <td class="text-xs text-secondary">{{ $d->last_upload?->format('d M Y') ?? 'Not yet' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr><th>Total</th><th class="text-end">{{ $tot('blocks') }}</th><th class="text-end">{{ $tot('clusters') }}</th><th class="text-end">{{ number_format($tot('schools')) }}</th><th class="text-end">{{ number_format($tot('active')) }}</th><th class="text-end">{{ number_format($tot('closed')) }}</th><th class="text-end">{{ number_format($tot('gps')) }}</th><th></th></tr></tfoot>
+                    <tfoot><tr><th>Total</th><th class="text-end">{{ $tot('blocks') }}</th><th class="text-end">{{ $tot('clusters') }}</th><th class="text-end">{{ number_format($tot('schools')) }}</th><th class="text-end">{{ number_format($tot('inactive')) }}</th><th class="text-end">{{ number_format($tot('closed')) }}</th><th class="text-end">{{ number_format($tot('gps')) }}</th><th></th></tr></tfoot>
                 </table>
             </div>
             <div class="text-xs text-secondary mt-2"><i class="bi bi-hand-index me-1"></i>Tap a district to see its blocks.</div>
         </div>
 
-        {{-- Modification V13 item 3: remove a district's School Master data (schools with inspections or schedules are kept) --}}
+        {{-- Modification V13 item 3: remove a district's School Master data (schools with inspections are kept) --}}
         <div class="imp-card mt-3 border-danger-subtle" id="remove-schools">
             <h2 class="imp-title text-danger"><i class="bi bi-trash"></i>Remove schools of a district</h2>
-            <p class="text-sm text-secondary mb-3">Deletes the district's schools so a corrected file can be uploaded. Schools with an inspection or a schedule are kept. This cannot be undone.</p>
+            <p class="text-sm text-secondary mb-3">Deletes the district's schools so a corrected file can be uploaded. Schools with an inspection are kept. This cannot be undone.</p>
             <form method="POST" action="{{ route('admin.schools.remove-district') }}" class="row g-2 align-items-end" data-confirm="Remove the schools of this district? This cannot be undone.">
                 @csrf
                 <div class="col-md-5">

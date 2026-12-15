@@ -57,7 +57,7 @@ class DistrictRankingService
     {
         $period = $this->period($f);
         $rf = ['from' => $period->fromDate(), 'to' => $period->toDate(), 'district_id' => null, 'block_id' => null, 'cluster_id' => null,
-            'category_id' => $f['category_id'], 'band' => null, 'version' => null, 'sort' => 'score_desc'];
+            'category_ids' => $f['category_ids'], 'band' => null, 'version' => null, 'sort' => 'score_desc'];
         $rated = collect($this->ratings->areas($user, $rf))->keyBy('id');
         $rows = District::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name'])->map(function ($d) use ($rated) {
             $r = $rated->get($d->id);

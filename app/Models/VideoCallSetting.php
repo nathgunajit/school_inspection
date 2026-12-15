@@ -27,20 +27,11 @@ class VideoCallSetting extends Model
 
     public const HEIGHTS = [180 => '180p (very weak network)', 240 => '240p (weak network, default)', 360 => '360p (fair network)'];
 
-    /** 10-12-2026: the near-the-school call highlight radius (metres): default and limits. */
-    /** 10-12-2026 (user request "Active / Inactive on the school within 200 m"): was 100. */
-    public const NEAR_DEFAULT = 200;
-
-    public const NEAR_MIN = 20;
-
-    public const NEAR_MAX = 1000;
-
-    protected $fillable = ['jitsi_base', 'jitsi_embeddable', 'jitsi_checked_at', 'default_platform', 'low_bandwidth', 'max_height', 'start_audio_only', 'updated_by',
-        'google_client_id', 'google_client_secret', 'google_refresh_token', 'google_account', 'google_connected_at', 'near_highlight', 'near_radius_m'];
+    protected $fillable = ['jitsi_base', 'jitsi_embeddable', 'jitsi_checked_at', 'default_platform', 'low_bandwidth', 'max_height', 'updated_by',
+        'google_client_id', 'google_client_secret', 'google_refresh_token', 'google_account', 'google_connected_at'];
 
     /** 09-12-2026: the Google OAuth secret and refresh token are stored encrypted (APP_KEY) and never serialised. */
-    protected $casts = ['low_bandwidth' => 'boolean', 'start_audio_only' => 'boolean', 'max_height' => 'integer',
-        'near_highlight' => 'boolean', 'near_radius_m' => 'integer',
+    protected $casts = ['low_bandwidth' => 'boolean', 'max_height' => 'integer',
         'google_client_secret' => 'encrypted', 'google_refresh_token' => 'encrypted', 'google_connected_at' => 'datetime',
         'jitsi_embeddable' => 'boolean', 'jitsi_checked_at' => 'datetime'];
 
@@ -48,7 +39,7 @@ class VideoCallSetting extends Model
 
 
     /** Cache key of the row (read on every page with "Video call now", every booking form and every Join). */
-    public const CACHE_KEY = 'video-call-setting.v1';
+    public const CACHE_KEY = 'video-call-setting.v2'; // v2 (round 31): columns removed
 
     protected static function booted(): void
     {
@@ -84,14 +75,17 @@ class VideoCallSetting extends Model
         return ['jitsi_base' => $base,
             // 11-12-2026 (round 13): the default server is known to allow framing (checked 11-12-2026); any other is checked on Save
             'jitsi_embeddable' => rtrim($base, '/') === self::DEFAULT_JITSI ? true : null,
-            'default_platform' => 'jitsi', 'low_bandwidth' => true, 'max_height' => 240, 'start_audio_only' => false,
-            'near_highlight' => true, 'near_radius_m' => self::NEAR_DEFAULT];
+            'default_platform' => 'jitsi', 'low_bandwidth' => true, 'max_height' => 240];
     }
 
-    /** 10-12-2026: the near-the-school highlight radius in metres, or null when the highlight is switched off. */
+    /**
+     * 10-12-2026: the near-the-school call highlight radius in metres. 14-12-2026 (round 31, user request "duplicated
+     * setting remove"): the Inspection Rules distance (school_display_settings.radius_m, "Only near the school"), always
+     * on; the Video Call Settings radius and switch were removed. Kept nullable for the callers.
+     */
     public function nearRadius(): ?int
     {
-        return ($this->near_highlight ?? true) ? (int) ($this->near_radius_m ?: self::NEAR_DEFAULT) : null;
+        return (int) (SchoolDisplaySetting::current()->radius_m ?: 500);
     }
 
     public function jitsiBase(): string

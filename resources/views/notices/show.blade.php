@@ -1,3 +1,4 @@
+{{-- 14-12-2026 (round 31, user request "Notices & Orders no need to Acknowledge"): read only; opening it marks it read --}}
 <x-layouts.app :title="$notice->typeLabel()" :back="route('notices.index', $manage && ! $read ? ['tab' => 'sent'] : [])">
     <div class="row g-4">
         <div class="{{ $manage ? 'col-lg-7' : 'col-lg-9' }}">
@@ -27,16 +28,6 @@
                             @elseif ($notice->show_on_home && ! $notice->isWithdrawn()) · <span class="text-danger"><i class="bi bi-broadcast"></i> on the homepage Latest Notice</span>@endif</div>
                     </div>
                 </div>
-                @if ($read && ! $notice->isWithdrawn())
-                    <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
-                        @if ($read->acknowledged_at)
-                            <span class="text-success text-sm"><i class="bi bi-check2-circle me-1"></i>You acknowledged this on {{ $read->acknowledged_at->format('d M Y, h:i A') }}.</span>
-                        @else
-                            <span class="text-sm text-secondary flex-grow-1">Please confirm that you have read and will follow it.</span>
-                            <form method="POST" action="{{ route('notices.acknowledge', $notice) }}">@csrf<button class="btn btn-success"><i class="bi bi-check2-circle"></i>Acknowledge</button></form>
-                        @endif
-                    </div>
-                @endif
             </div>
             @if ($manage && ! $notice->isWithdrawn())
                 <div class="d-flex flex-wrap gap-2 mt-3">
@@ -69,7 +60,7 @@
                         <div class="row g-2 text-center mb-2">
                             <div class="col-4"><div class="notice-stat"><b>{{ $report['total'] }}</b><span>Officers</span></div></div>
                             <div class="col-4"><div class="notice-stat is-read"><b>{{ $report['read'] }}</b><span>Read</span></div></div>
-                            <div class="col-4"><div class="notice-stat is-ack"><b>{{ $report['ack'] }}</b><span>Acknowledged</span></div></div>
+                            <div class="col-4"><div class="notice-stat"><b>{{ $report['total'] - $report['read'] }}</b><span>Not read</span></div></div>
                         </div>
                     </div>
                     @if ($report['total'] === 0)
@@ -80,8 +71,7 @@
                                 <li class="list-group-item d-flex gap-2 align-items-center">
                                     <span class="flex-grow-1 min-w-0"><span class="d-block text-sm fw-semibold text-truncate">{{ $u->name }}</span>
                                         <span class="d-block text-xs text-secondary text-truncate">{{ $u->level->label() }} · {{ $u->currentJurisdiction?->label() }}</span></span>
-                                    @if ($r?->acknowledged_at)<span class="badge text-bg-success" title="{{ $r->acknowledged_at->format('d M Y, h:i A') }}">Acknowledged</span>
-                                    @elseif ($r?->read_at)<span class="badge text-bg-primary" title="{{ $r->read_at->format('d M Y, h:i A') }}">Read</span>
+                                    @if ($r?->read_at)<span class="badge text-bg-primary" title="{{ $r->read_at->format('d M Y, h:i A') }}">Read</span>
                                     @else<span class="badge text-bg-light">Not read</span>@endif
                                 </li>
                             @endforeach

@@ -123,17 +123,6 @@ class NoticeService
         return $read;
     }
 
-    public function acknowledge(User $user, Notice $notice): void
-    {
-        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $notice) { // 04-12-2026: read, acknowledged and the audit entry together
-            $read = $this->markRead($user, $notice);
-            if (! $read->acknowledged_at) {
-                $read->update(['acknowledged_at' => now()]);
-                AuditLogger::log('notice_acknowledged', $notice, ['title' => $notice->title]);
-            }
-        });
-    }
-
     /** May this user manage (see the read report, withdraw) this notice? */
     public function canManage(User $user, Notice $notice): bool
     {
@@ -151,7 +140,7 @@ class NoticeService
             || NoticeRead::where('notice_id', $notice->id)->where('user_id', $user->id)->exists(); // a read notice stays readable
     }
 
-    /** Read report: recipients with read / acknowledged times. */
+    /** Read report: recipients with their read times (14-12-2026, round 31: no acknowledgement any more, opening = read). */
     public function report(Notice $notice): array
     {
         $users = $notice->recipients()->with(['currentJurisdiction.cluster:id,name,code', 'currentJurisdiction.block:id,name,code', 'currentJurisdiction.district:id,name,code'])
@@ -162,7 +151,6 @@ class NoticeService
             'rows' => $users->map(fn ($u) => ['user' => $u, 'read' => $reads->get($u->id)]),
             'total' => $users->count(),
             'read' => $users->filter(fn ($u) => $reads->get($u->id)?->read_at)->count(),
-            'ack' => $users->filter(fn ($u) => $reads->get($u->id)?->acknowledged_at)->count(),
         ];
     }
 

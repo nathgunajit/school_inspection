@@ -80,7 +80,7 @@ class VskRoundTenTest extends TestCase
 
         VskCall::create(['vsk_user_id' => $vsk->id, 'crcc_user_id' => $crcc->id, 'inspection_id' => $insp->id, 'stage' => 'after',
             'scheduled_at' => now()->addMinutes(2), 'room' => VskCall::newRoom(), 'platform' => 'jitsi', 'status' => VskCall::SCHEDULED, 'created_by' => $vsk->id]);
-        $this->get(route('verifications.edit', $insp))->assertOk()->assertSee('Join call')->assertSee('data-vsk-resched', false)
+        $this->get(route('verifications.edit', $insp))->assertOk()->assertSee('Video Call</span></a>' /* round 25: <x-call-btn> */, false)->assertSee('data-vsk-resched', false)
             ->assertDontSee('id="vf-callnow"', false);
     }
 
@@ -96,11 +96,13 @@ class VskRoundTenTest extends TestCase
 
         $html = $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->getContent();
         $left = $schools->count() - 1;
-        $this->assertStringContainsString($left.' of '.$schools->count().' schools not inspected', $html);
+        $this->assertStringContainsString('1<span>/'.$schools->count().'</span></b>', $html); // round 15: the row's coverage (1 of n visited, $left not inspected)
+        $this->assertGreaterThan(0, $left);
 
         // every active school of the VSK user's clusters, CRCC or not, minus the one started
         $all = School::query()->where('status', 'active')->whereIn('cluster_id', Cluster::query()->whereIn('block_id',
             \App\Models\Block::where('district_id', \App\Models\Block::whereKey($this->cluster->block_id)->value('district_id'))->pluck('id'))->pluck('id'))->count();
-        $this->assertMatchesRegularExpression('/<b>'.($all - 1).'<\/b><span>Not inspected<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/<b>'.$all.'<\/b><span>Schools<\/span>/', $html); // 11-12-2026 (round 17): the Not inspected tile is gone
+        $this->assertStringNotContainsString('Not inspected', $html);
     }
 }

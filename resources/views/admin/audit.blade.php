@@ -31,7 +31,7 @@
 
     <form method="GET" id="au-form" class="filter-bar mb-3 row g-2" data-filter data-filter-region data-loader-text="Loading audit log…">
         <div class="col-12 col-md"><input name="q" value="{{ request('q') }}" class="form-control" placeholder="User name or mobile"></div>
-        <div class="col-6 col-md-2"><select name="action" class="form-select" data-autosubmit aria-label="Action"><option value="">All actions</option>
+        <div class="col-6 col-md-2"><select name="action" class="form-select" aria-label="Action"><option value="">All actions</option>
             @foreach ($actions as $a)<option value="{{ $a }}" @selected(request('action') === $a)>{{ str_replace('_', ' ', $a) }}</option>@endforeach</select></div>
         <div class="col-6 col-md-2"><input name="ip" value="{{ request('ip') }}" class="form-control" placeholder="IP address"></div>
         <div class="col-6 col-md-2"><input type="date" name="from" value="{{ request('from') }}" class="form-control" aria-label="From"></div>

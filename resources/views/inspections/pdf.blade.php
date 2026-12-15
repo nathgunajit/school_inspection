@@ -51,28 +51,12 @@
     .val { font-size: 10pt; font-weight: bold; color: #0f172a; margin-top: .6mm; }
     .mono { font-family: DejaVu Sans Mono, monospace; letter-spacing: .5pt; }
 
-    /* Section heading: numbered badge + title + hairline (05-12-2026: rounded badge, accent rule) */
-    .h { margin: 6.5mm 0 2.2mm; page-break-after: avoid; }
-    .h td { vertical-align: middle; }
-    .h td { padding: 0; }
-    .h .n { width: 6.5mm; height: 6.5mm; background: #1565c0; color: #fff; text-align: center; vertical-align: middle; font-size: 8.5pt; font-weight: bold; border-radius: 1.4mm; }
-    .h .t { font-size: 11pt; font-weight: bold; color: #0d47a1; padding-left: 2.8mm; letter-spacing: .3pt; }
-    .h .c { text-align: right; font-size: 7.5pt; color: #64748b; }
-    .h-rule { border-top: .6px solid #dbe3ef; margin: -1mm 0 2.4mm; }
-    .h-rule:before { content: ''; display: block; width: 18mm; border-top: .8mm solid #f39223; margin-top: -.7mm; }
-
-    /* Key / value and question tables: zebra rows, no vertical borders */
+    /* Key / value table (Basic Information): zebra rows, no vertical borders */
     .kv td { padding: 2mm 2.6mm; border-bottom: .5px solid #edf1f6; vertical-align: top; }
     .kv tr:nth-child(even) td { background: #f8fafc; }
     .kv td.k { width: 21%; color: #64748b; }
     .kv td.v { width: 29%; font-weight: bold; color: #0f172a; }
-    .qa td { padding: 2mm 2.6mm; border-bottom: .5px solid #edf1f6; vertical-align: top; }
-    .qa tr.z td { background: rgba(15, 23, 42, .03); } /* see-through, so the background logo shows */
-    .qa td.no { width: 6%; color: #94a3b8; }
-    .qa td.v { width: 34%; font-weight: bold; color: #0f172a; }
     .rem { color: #64748b; font-size: 7.8pt; font-style: italic; margin-top: .6mm; }
-    .d { font-size: 8pt; padding-right: 1.2mm; color: #cbd5e1; }
-    .d.g { color: #1e9b4b; } .d.m { color: #f39223; } .d.b { color: #d93025; }
 
     /* Data tables: light head with a blue rule (05-12-2026, cleaner than the solid dark head), zebra rows, Sl. column */
     .dt { margin-top: 1mm; table-layout: fixed; }
@@ -84,7 +68,6 @@
     .dt th.sl { color: #0d47a1; }
     .dt tr.tot td { background: #eaf2fc; font-weight: bold; color: #0d47a1; border-bottom: 0; }
     .r, .dt th.r, .dt td.r { text-align: right; }
-    .keep { page-break-inside: avoid; }
     /* classroom rows carry a second line (TLM items), so their zebra is set per record */
     .dt.cls tr td { background: #fff; }
     .dt.cls tr.z td { background: #f8fafc; }
@@ -143,6 +126,11 @@
     .sig td { vertical-align: bottom; }
     .sig td.box { width: 42%; border-top: .8px solid #1565c0; text-align: center; padding-top: 2mm; font-size: 8.5pt; color: #0f172a; }
     .sig .role { font-size: 7.2pt; text-transform: uppercase; letter-spacing: .8pt; color: #64748b; margin-bottom: .6mm; }
+
+    /* 15-12-2026 (round 34, user request "the School Inspection Report in the same design as the inspection form"): the
+       sections of the form are the shared paper-form layout (partials/form), filled in; the heading style is shared too */
+    @include('inspections.partials.form.styles')
+    .h.plain .t { padding-left: 0; }
 </style>
 </head>
 <body>
@@ -179,8 +167,7 @@
     </tr></table>
 </div>
 
-@php $sec++; @endphp
-<table class="h"><tr><td class="n">{{ $sec }}</td><td class="t">Basic Information</td></tr></table><div class="h-rule"></div>
+<table class="h plain"><tr><td class="t">Basic Information</td></tr></table><div class="h-rule"></div>
 @php
     // Modification V8: the device location at start and submit is no longer printed (still stored, shown on the web report)
     $basic = [
@@ -198,109 +185,21 @@
     @endforeach
 </table>
 
+{{-- 15-12-2026 (round 34): the form's sections as on the blank paper form, filled in: same numbers ({step}.{n}), group
+     headings and every question of the list in order; the chosen boxes ticked, numbers in their boxes, "Not applicable" where a
+     condition was not met, "Not answered" where nothing was entered --}}
 @foreach ($steps as $n => $st)
-    @continue($n === array_key_last($steps)) {{-- 08-12-2026: keys have a gap (Fund Details removed) --}}
-    @php
-        $sec++;
-        $qs = collect($questions[$n])->reject(fn ($q) => str_starts_with($q['code'], 'BAS_') || $q['code'] === 'ABS_00')
-            // the male / female split (TSI_10..13); an inspection with only the V10 totals (TSI_14 / TSI_15, rolled back) prints those
-            ->filter(fn ($q) => $n === 2 && in_array($q['code'], array_merge(QD::TEACHER_BREAKDOWN_CODES, QD::TOTALS_ONLY_CODES), true)
-                ? in_array($q['code'], QD::shownBreakdownCodes($answers), true) : V::visible($q, $answers))->values();
-        $count = match ($n) {
-            3 => $inspection->absentTeachers->count().' absent', 4 => $inspection->classroomObservations->count().' observed',
-            default => '',
-        };
-    @endphp
-    @php
-        $lead = 3; // question rows kept on the same page as the heading
-        $smallTable = ($n === 3 && $inspection->absentTeachers->count() <= 10) || ($n === 4 && $inspection->classroomObservations->count() <= 6);
-        $open = true; // the keep block below is still open
-    @endphp
-    <div class="keep">
-    <table class="h"><tr><td class="n">{{ $sec }}</td><td class="t">{{ $st['title'] }}</td><td class="c">{{ $count }}</td></tr></table><div class="h-rule"></div>
-
-    @if ($n === 2)
-        {{-- figures first: three boxes with the automatic totals --}}
-        @php $totS = QD::totalStudents($answers); $totT = QD::totalTeachers($answers); $bd = QD::teacherBreakdown($answers); $fa = QD::withDefaults($answers); @endphp
-        {{-- 23-11-2026: four boxes; trained / untrained with the male / female totals, then Teachers absent today (highlighted) --}}
-        @php $absT = V::absentLimit($answers); @endphp
-        <table class="figs"><tr>
-            <td class="fig"><div class="lbl">Total students</div><div class="big">{{ $totS ?? '—' }}</div><div class="small">Present {{ $fa['TSI_01'] ?? '—' }} · Absent {{ $fa['TSI_02'] ?? '—' }}</div></td>
-            <td class="fig hi"><div class="lbl">Total teachers</div><div class="big">{{ $totT ?? '—' }}</div><div class="small">Present {{ $fa['TSI_09'] ?? '—' }}</div></td>
-            <td class="fig"><div class="lbl">Trained / Untrained</div><div class="big">{{ $bd ? $bd['trained'].' / '.$bd['untrained'] : '—' }}</div><div class="small">@if ($bd && $bd['split'])Male {{ $bd['male'] }} · Female {{ $bd['female'] }}@else of {{ $bd['sum'] ?? '—' }} counted @endif</div></td>
-            <td class="fig hi {{ $absT ? 'warn' : '' }}"><div class="lbl">Absent today</div><div class="big">{{ $absT ?? '—' }}</div><div class="small">Total teachers − Present</div></td>
-        </tr></table>
-        @if ($qs->isNotEmpty())
-            <table class="qa" style="margin-top:2.4mm">
-                @foreach ($qs as $i => $q)
-                    @if ($i === $lead)</table></div>@php $open = false; @endphp<table class="qa">@endif
-                    <tr class="{{ $i % 2 ? 'z' : '' }}"><td class="no">{{ $i + 1 }}</td><td>{{ $q['label'] }}</td><td class="v">{{ $fa[$q['code']] ?? '—' }}</td></tr>
-                @endforeach
-            </table>
-        @endif
-    @elseif ($qs->isNotEmpty())
-        <table class="qa">
-            @foreach ($qs as $i => $q)
-                @php $a = $answers[$q['code']] ?? null; $tone = $dot($a); @endphp
-                @if ($i === $lead)</table></div>@php $open = false; @endphp<table class="qa">@endif
-                <tr class="{{ $i % 2 ? 'z' : '' }}">
-                    <td class="no">{{ $i + 1 }}</td>
-                    <td>{{ $q['label'] }}@if (! empty($remarks[$q['code']]))<div class="rem">Remarks: {{ $remarks[$q['code']] }}</div>@endif</td>
-                    <td class="v">@if ($tone)<span class="d {{ $tone }}">●</span>@endif{{ QD::optionLabel($q['code'], $a) }}</td>
-                </tr>
-            @endforeach
-        </table>
-    @endif
-
-    @if ($open && in_array($n, [3, 4], true) && ! $smallTable)</div>@php $open = false; @endphp @endif
-    @if ($n === 3)
-        @if ($inspection->absentTeachers->isNotEmpty())
-            {{-- Modification V10: one line per absent teacher (type and reason do not wrap) --}}
-            <table class="dt abs"><thead><tr><th class="sl">Sl.</th><th style="width:30%">Name of the teacher</th><th style="width:18%">Type</th><th style="width:24%">Reason for absence</th><th>Remarks</th></tr></thead>
-                @foreach ($inspection->absentTeachers as $i => $t)
-                    <tr><td class="sl">{{ $i + 1 }}</td><td><b>{{ $t->teacher_name }}</b></td><td class="nw">{{ $t->typeLabel() }}</td>
-                        <td class="nw"><span class="pill {{ $t->reason === 'UL' ? 'bad' : 'warn' }}">{{ $t->reasonLabel() }}</span></td><td>{{ $t->remarks ?: '—' }}</td></tr>
-                @endforeach
-            </table>
-        @else <div class="note">{{ V::allTeachersPresent($answers) || V::absentLimit($answers) === 0 ? 'All teachers present (no absent teacher).' : 'No absent teachers recorded.' }}</div> @endif
-    @endif
-    @if ($n === 4)
-        @if ($inspection->classroomObservations->isNotEmpty())
-            <table class="dt cls"><thead><tr><th class="sl">Sl.</th><th style="width:13%">Class</th><th style="width:29%">Subject &amp; teacher</th><th style="width:14%">Use of TLM / ECCE</th><th style="width:18%">Participation</th><th style="width:19%">Remarks</th></tr></thead>
-                @foreach ($inspection->classroomObservations as $i => $c)
-                    @php $groups = \App\Models\TlmItem::asked() ? $c->tlmGroups() : []; /* 08-12-2026 */ $z = $i % 2 ? 'z' : ''; @endphp
-                    <tr class="{{ $z }} {{ $groups ? 'main' : '' }}"><td class="sl">{{ $i + 1 }}</td>
-                        <td><b>{{ \App\Models\InspectionClassroomObservation::CLASSES[$c->class] ?? $c->class }}</b></td>
-                        <td><b>{{ $c->subject }}</b><div class="small">{{ $c->teacher_name }}</div></td>
-                        <td>@if (! $c->tlm_used && ! \App\Models\InspectionClassroomObservation::tlmAllowed($c->class))<span class="pill na">N/A</span>@else<span class="pill {{ $c->tlm_used ? 'ok' : 'bad' }}">{{ $c->tlm_used ? 'Yes' : 'No' }}</span>@endif
-                            @foreach ($groups as $g)<span class="tag {{ $g['list'] }}">{{ $g['short'] }} {{ count($g['items']) }}</span>@endforeach</td>
-                        <td><span class="pill {{ $c->participation === 'satisfactory' ? 'ok' : 'bad' }}">{{ $c->participationLabel() }}</span></td>
-                        <td>{{ $c->remarks ?: '—' }}</td></tr>
-                    @foreach ($groups as $g)
-                        <tr class="sub {{ $z }} {{ $loop->last ? '' : 'main' }}"><td></td><td colspan="5"><span class="tag {{ $g['list'] }}">{{ $g['short'] }}</span> <b class="{{ $g['list'] }}">{{ $g['label'] }}:</b> {{ implode(' · ', $g['items']) }}</td></tr>
-                    @endforeach
-                @endforeach
-            </table>
-        @else <div class="note">No classroom records.</div> @endif
-    @endif
-    @if ($n === 6)
-        @php $sug = $inspection->remarks->where('type', 'suggestion')->values(); @endphp
-        <div class="fy">Suggestions</div>
-        @if ($sug->isNotEmpty())
-            <table class="dt"><thead><tr><th class="sl">Sl.</th><th style="width:93%">Suggestion</th></tr></thead>
-                @foreach ($sug as $i => $sg)<tr><td class="sl">{{ $i + 1 }}</td><td>{{ $sg->body }}</td></tr>@endforeach
-            </table>
-        @else
-            <div class="note">No suggestions recorded.</div>
-        @endif
-    @endif
-    @if ($open)</div>@endif
+    @continue($n === array_key_last($steps)) {{-- the photographs follow below, with their images --}}
+    @include('inspections.partials.form.section', ['n' => $n, 'meta' => $st, 'answers' => $answers, 'remarks' => $remarks,
+        'inspection' => $inspection, 'school' => $s, 'count' => match ($n) {
+            3 => $inspection->absentTeachers->count().' absent', 4 => $inspection->classroomObservations->count().' observed', default => '' }])
 @endforeach
 
-@if ($photos->isNotEmpty())
-    @php $sec++; @endphp
+@php $sec = $steps[array_key_last($steps)]['no']; @endphp
+@unless ($declaration)
     <div class="keep">
     <table class="h"><tr><td class="n">{{ $sec }}</td><td class="t">Photographs of School</td><td class="c">{{ $photos->count() }} photo(s)</td></tr></table><div class="h-rule"></div>
+    @if ($photos->isEmpty())<div class="fempty">No photographs uploaded.</div></div>@endif
     @foreach ($photos->chunk(2)->values() as $ri => $pair)
         @if ($ri === 1)</div>@endif
         <table class="photos keep"><tr>
@@ -310,15 +209,15 @@
                     <div class="cap"><b>{{ $p->category?->label }}</b>@if ($p->source === 'gallery') · <em>From gallery</em>@endif @if ($p->question_code) · {{ QD::find($p->question_code)['label'] ?? $p->question_code }}@endif @if ($p->caption) · {{ $p->caption }}@endif<br>
                         {{ $p->taken_at?->format('d M Y, h:i:s A') }} ·
                         @if ($p->hasLocation()) {{ number_format($p->latitude, 6) }}, {{ number_format($p->longitude, 6) }}{{ $fmtDist($inspection->distanceFromSchool($p->latitude, $p->longitude)) }}
-                        @else <b>No location</b>{{ $p->no_location_reason ? ': '.$p->no_location_reason : '' }} @endif<br>
-                        <span class="muted">SHA-256 {{ substr($p->sha256, 0, 16) }}…</span></div>
+                        @else <b>No location</b>{{ $p->no_location_reason ? ': '.$p->no_location_reason : '' }} @endif
+                        {{-- 15-12-2026 (round 38, user request): the SHA-256 line is no longer printed; the hash stays in the database --}}</div>
                 </div></td>
             @endforeach
             @if ($pair->count() === 1)<td></td>@endif
         </tr></table>
     @endforeach
-    @if ($photos->count() <= 2)</div>@endif
-@endif
+    @if ($photos->count() && $photos->count() <= 2)</div>@endif
+@endunless
 
 {{-- Modification V9: the automatic rating is no longer printed --}}
 

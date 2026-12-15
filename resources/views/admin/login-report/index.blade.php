@@ -2,7 +2,7 @@
 @php use App\Models\UserLoginLog; use App\Services\LoginMonitorService as LM; $s = $summary; $keep = request()->except('status', 'page'); @endphp
 <x-layouts.app title="Login Monitoring">
     <x-slot:actions>
-        <span id="lr-actions" class="d-contents" data-filter-region><a href="{{ route('admin.login-report.export', request()->query()) }}" class="btn btn-soft-primary d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-excel"></i>Export</a></span>
+        <span id="lr-actions" class="d-contents" data-filter-region><x-download-btn kind="excel" :href="route('admin.login-report.export', request()->query())" class="d-none d-sm-inline-flex" label="Export" /></span>
     </x-slot:actions>
 
     @include('admin.login-report.tabs', ['active' => 'log'])
@@ -22,13 +22,13 @@
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="f-from">From</label><input type="date" id="f-from" name="from" value="{{ $filters['from'] }}" class="form-control"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="f-to">To</label><input type="date" id="f-to" name="to" value="{{ $filters['to'] }}" class="form-control"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="f-level">Level</label>
-                <select id="f-level" name="level" class="form-select" data-autosubmit><option value="">All levels</option>
+                <select id="f-level" name="level" class="form-select"><option value="">All levels</option>
                     @foreach ($levels as $l)<option value="{{ $l->value }}" @selected($filters['level'] === $l->value)>{{ $l->label() }}</option>@endforeach</select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="f-district">District</label>
-                <select id="f-district" name="district_id" class="form-select" data-autosubmit><option value="">All districts</option>
+                <select id="f-district" name="district_id" class="form-select"><option value="">All districts</option>
                     @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district_id'] === $d->id)>{{ $d->label }}</option>@endforeach</select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="f-status">Result</label>
-                <select id="f-status" name="status" class="form-select" data-autosubmit><option value="">All</option>
+                <select id="f-status" name="status" class="form-select"><option value="">All</option>
                     @foreach (UserLoginLog::STATUSES + ['online' => 'Online now'] as $k => $label)<option value="{{ $k }}" @selected($filters['status'] === $k)>{{ $label }}</option>@endforeach</select></div>
             <div class="col-12 col-md"><label class="form-label text-xs mb-1" for="f-q">Officer</label>
                 <input id="f-q" name="q" value="{{ $filters['q'] }}" class="form-control" placeholder="Name or mobile"></div>

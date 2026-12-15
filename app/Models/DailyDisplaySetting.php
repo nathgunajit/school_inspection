@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * V14 item 5: Today's schools settings. district_id null = state default; a district row overrides it
- * for that district (the same pattern as CoverageSetting).
+ * for that district (one row per district over a state row).
  */
 class DailyDisplaySetting extends Model
 {
@@ -19,11 +19,18 @@ class DailyDisplaySetting extends Model
 
     public const SELECTIONS = ['priority' => 'By priority (the options below)', 'random' => 'Random from the eligible schools'];
 
+    /**
+     * 14-12-2026 (round 23, user request "once completed, Stop or Continue option"): a list where every school is done
+     * gets the next schools (continue, DailySchoolListService::topUp()) or ends for the day (stop). Not in listStamp():
+     * it changes no list already made.
+     */
+    public const AFTER_DONE = ['continue' => 'Continue', 'stop' => 'Stop'];
+
     protected $fillable = ['district_id', 'enabled', 'module_enabled', 'levels', 'daily_limit', 'selection', 'prefer_not_inspected', 'prefer_low_rating', 'low_rating_below',
-        'prefer_issues', 'prefer_less_visited', 'carry_forward', 'recent_days', 'weekly_off', 'skip_blocked', 'skip_window', 'max_distance_km', 'updated_by',
+        'prefer_issues', 'prefer_less_visited', 'carry_forward', 'after_done', 'recent_days', 'skip_blocked', 'max_distance_km', 'updated_by',
         'allow_skip', 'notify_enabled', 'notify_time', 'reminder_enabled', 'reminder_time'];
 
-    protected $casts = ['enabled' => 'boolean', 'module_enabled' => 'boolean', 'levels' => 'array', 'weekly_off' => 'array', 'daily_limit' => 'integer', 'low_rating_below' => 'integer',
+    protected $casts = ['enabled' => 'boolean', 'module_enabled' => 'boolean', 'levels' => 'array', 'daily_limit' => 'integer', 'low_rating_below' => 'integer',
         'prefer_not_inspected' => 'boolean', 'prefer_low_rating' => 'boolean', 'prefer_issues' => 'boolean', 'prefer_less_visited' => 'boolean',
         'carry_forward' => 'boolean', 'recent_days' => 'integer', 'skip_blocked' => 'boolean', 'max_distance_km' => 'integer',
         'allow_skip' => 'boolean', 'notify_enabled' => 'boolean', 'reminder_enabled' => 'boolean'];
@@ -34,8 +41,8 @@ class DailyDisplaySetting extends Model
     public static function defaults(): array
     {
         return ['enabled' => true, 'levels' => ['cluster'], 'daily_limit' => 2, 'selection' => 'priority', 'prefer_not_inspected' => true,
-            'prefer_low_rating' => true, 'low_rating_below' => 50, 'prefer_issues' => true, 'prefer_less_visited' => true, 'carry_forward' => true,
-            'recent_days' => 30, 'weekly_off' => [0], 'skip_blocked' => true, 'skip_window' => 'month', 'max_distance_km' => null,
+            'prefer_low_rating' => true, 'low_rating_below' => 50, 'prefer_issues' => true, 'prefer_less_visited' => true, 'carry_forward' => true, 'after_done' => 'continue',
+            'recent_days' => 30, 'skip_blocked' => true, 'max_distance_km' => null,
             'allow_skip' => true, 'notify_enabled' => true, 'notify_time' => '18:00', 'reminder_enabled' => true, 'reminder_time' => '14:00'];
     }
 
@@ -62,7 +69,7 @@ class DailyDisplaySetting extends Model
 
     /**
      * 26-11-2026: read once per request (the dashboard asked three times, two queries each), like
-     * CoverageSetting::forDistrict(). Each caller gets its own copy, so changing it in memory never leaks.
+     * the old CoverageSetting::forDistrict(). Each caller gets its own copy, so changing it in memory never leaks.
      */
     public static function forDistrict(?int $districtId): self
     {
@@ -93,7 +100,7 @@ class DailyDisplaySetting extends Model
      * 26-11-2026: a fingerprint of the values that decide which schools are on a list. A day's list made with another
      * stamp is refreshed on the officer's next view (DailySchoolListService::refresh()), so a settings change shows the
      * same day. enabled / levels / weekly off days are not in it: they are checked on every view anyway.
-     * 03-12-2026: the skip period is the Inspection Rules block period (the skip_window column is no longer used).
+     * 03-12-2026: the skip period is the Inspection Rules block period (14-12-2026, round 31: the skip_window and weekly_off columns were dropped).
      */
     public function listStamp(): string
     {

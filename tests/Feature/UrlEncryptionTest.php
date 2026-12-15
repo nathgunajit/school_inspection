@@ -63,7 +63,7 @@ class UrlEncryptionTest extends TestCase
         }
 
         $admin = $this->admin();
-        foreach (['admin.users.index', 'admin.approvals.index', 'admin.schools.index', 'admin.imports.index', 'admin.mobile-requests.index', 'inspections.area', 'schedules.index'] as $name) {
+        foreach (['admin.users.index', 'admin.approvals.index', 'admin.schools.index', 'admin.imports.index', 'admin.mobile-requests.index', 'inspections.area'] as $name) {
             $html = $this->actingAs($admin)->get(route($name))->assertOk()->getContent();
             $this->assertDoesNotMatchRegularExpression('#/(schools|inspections|evidence|schedules|users|approvals|imports|mobile-requests)/\d+(?:["/?]|$)#', $html, "numeric ID URL on $name");
         }

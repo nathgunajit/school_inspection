@@ -2,12 +2,12 @@
     <div class="filter-bar mb-3">
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-12 col-md-4"><label class="form-label text-xs mb-1" for="a-officer">Officer</label>
-                <select id="a-officer" name="officer" class="form-select" data-autosubmit>
+                <select id="a-officer" name="officer" class="form-select">
                     <option value="">Pick an officer</option>
                     @foreach ($officers as $o)<option value="{{ $o->id }}" @selected($officer?->id === $o->id)>{{ $o->name }} · {{ $o->level->label() }} · {{ $o->currentJurisdiction?->cluster?->label ?? $o->currentJurisdiction?->block?->label ?? $o->currentJurisdiction?->district?->label }}</option>@endforeach
                 </select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="a-date">Date</label>
-                <input id="a-date" type="date" name="date" value="{{ $date->toDateString() }}" min="{{ today()->toDateString() }}" class="form-control" data-autosubmit></div>
+                <input id="a-date" type="date" name="date" value="{{ $date->toDateString() }}" min="{{ today()->toDateString() }}" class="form-control"></div>
             <div class="col-6 col-md"><label class="form-label text-xs mb-1" for="a-q">School</label>
                 <input id="a-q" name="q" value="{{ request('q') }}" class="form-control" placeholder="Name or UDISE"></div>
             <div class="col-12 col-md-auto"><x-filter-buttons :reset="route('today.assign')" /></div>

@@ -3,6 +3,7 @@
     (VskController::map / mapData, resources/js/vsk-map.js). Pins: the schools of the CRCCs' Today's Schools and today's
     inspections; a green pin = a CRCC online within the near radius of that school, labelled "Name · 80 m" on the school
     pin (never the CRCC's own position, CLAUDE.md rule 16). Side list "Near now" with Instant call. Refreshes every 60 s.
+    11-12-2026 (round 15): + the radius circle, Away distances, the Inspecting ring (vsk-map.js).
 --}}
 <x-layouts.app title="Near Map" icon="bi-pin-map">
     <x-slot:actions>
@@ -22,9 +23,13 @@
             <div class="card vsk-map-card">
                 <div id="vskMap" class="vsk-map" data-config='@json($cfg)' data-initial='@json($data)'></div>
                 <div class="vsk-map-legend">
-                    <span><i class="vmap-dot is-near"></i>CRCC at school @if ($data['radius'])(within {{ $data['radius'] }} m)@endif</span>
-                    <span><i class="vmap-dot is-online"></i>CRCC logged in</span>
-                    <span><i class="vmap-dot"></i>Not there</span>
+                    {{-- 11-12-2026 (round 15): the near radius is the admin's setting (Video Call Settings) --}}
+                    <span><i class="vmap-dot is-near"></i>CRCC at school @if ($data['radius'])(within {{ $data['radius'] }} m · admin setting)@endif</span>
+                    {{-- 11-12-2026 (round 17): the whole pin takes the state's colour --}}
+                    <span><i class="vmap-dot is-insp"></i>Inspecting</span>
+                    <span><i class="vmap-dot is-done"></i>Submitted</span>
+                    <span><i class="vmap-dot is-online"></i>Online · away (distance shown)</span>
+                    <span><i class="vmap-dot is-off"></i>Offline</span>
                     <span class="ms-auto text-secondary" data-vmap-updated>Updated {{ $data['updated'] }}</span>
                 </div>
             </div>

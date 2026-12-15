@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\UserLevel;
 use App\Models\AuditLog;
 use App\Models\Cluster;
-use App\Models\CoverageSetting;
 use App\Models\Inspection;
 use App\Models\School;
 use App\Models\User;
@@ -283,12 +282,11 @@ class CoverageReportTest extends TestCase
         $this->assertStringContainsString('has a submitted inspection from 01 Oct 2026 to 31 Oct 2026', $custom->viewData('explain')['coverage']);
     }
 
-    /** 03-12-2026: the report opens on this month; an old district coverage row is never used. */
+    /** 03-12-2026: the report opens on this month (14-12-2026, round 31: the coverage_settings table is gone). */
     public function test_the_report_opens_on_this_month_and_ignores_old_district_rows(): void
     {
         $admin = $this->admin();
         $districtId = $this->north->block->district_id;
-        CoverageSetting::create(['district_id' => $districtId, 'period_type' => 'weekly', 'inspection_cycle' => 'monthly', 'verify_radius_m' => 50]);
         $res = $this->actingAs($admin)->get(route('reports.coverage', ['district_id' => $districtId]))->assertOk()->assertDontSee('Configured:');
         $this->assertSame(['monthly', '2026-11-01', '2026-11-30'], [$res->viewData('period')->type, $res->viewData('period')->fromDate(), $res->viewData('period')->toDate()]);
         $this->assertArrayNotHasKey('radius', $res->getOriginalContent()->getData());

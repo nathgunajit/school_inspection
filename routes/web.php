@@ -16,7 +16,6 @@ use App\Http\Controllers\NetworkIssueController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\RatingReportController;
 use App\Http\Controllers\ReportController;
-use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\TodaySchoolsController;
 use App\Http\Controllers\VerificationController;
@@ -69,13 +68,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('password.fresh')->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
-        // 03-12-2026: one Top 10 card (clusters / blocks / districts) of the State Admin dashboard, for the AJAX filters
-        Route::get('/dashboard/top/{kind}', \App\Http\Controllers\DashboardTopController::class)
-            ->whereIn('kind', ['clusters', 'blocks', 'districts', 'areas'])->middleware('throttle:120,1')->name('dashboard.top');
-        // 04-12-2026 (fix): the Top 10 card as Excel / PDF (only its rows, not the whole Coverage Report)
-        Route::get('/dashboard/top/{kind}/export/{format}', [\App\Http\Controllers\DashboardTopController::class, 'export'])
-            ->whereIn('kind', ['clusters', 'blocks', 'districts'])->whereIn('format', ['xlsx', 'pdf'])
-            ->middleware(['can:export_excel', 'throttle:12,1'])->name('dashboard.top.export');
+        // 14-12-2026 (round 27): the dashboard Top 10 endpoints (dashboard.top, dashboard.top.export) removed with the graphs
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
         Route::post('/profile/mobile', [ProfileController::class, 'requestMobileChange'])->name('profile.mobile');
         Route::post('/profile/photo', [ProfileController::class, 'updatePhoto'])->name('profile.photo');
@@ -101,6 +94,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::prefix('inspections/{inspection}')->group(function () {
             Route::get('/step/{step}', [InspectionController::class, 'step'])->whereNumber('step')->name('inspections.step');
             Route::post('/answers', [InspectionController::class, 'saveAnswer'])->name('inspections.answers');
+            Route::post('/answers/batch', [InspectionController::class, 'saveAnswers'])->name('inspections.answers.batch'); // round 38: a step's answers, saved on Next
             Route::get('/progress', [InspectionController::class, 'progress'])->name('inspections.progress');
             Route::get('/teacher-names', [InspectionController::class, 'teacherNames'])->middleware('throttle:120,1')->name('inspections.teacher-names'); // V11
             Route::post('/teachers', [InspectionController::class, 'addAbsentTeacher'])->name('inspections.teachers.store');
@@ -147,22 +141,28 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/verifications/{verification}', [VerificationController::class, 'show'])->name('verifications.show');
         // 09-12-2026: video calls between VSK users and CRCCs (Jitsi Meet rooms), now or scheduled
         Route::middleware('can:video_calls')->prefix('video-calls')->name('vsk-calls.')->group(function () {
+            // 14-12-2026 (round 22, user request "video call End then Not Found"): a call removed or replaced (e.g. demo calls
+            // seeded again) never shows Not Found: a page goes to Video Calls with a message, a background call gets 410
+            $gone = fn (\Illuminate\Http\Request $r) => $r->expectsJson()
+                ? response()->json(['message' => VskCallController::GONE, 'gone' => true], 410)
+                : redirect()->route('vsk-calls.index')->with('info', VskCallController::GONE);
             Route::get('/', [VskCallController::class, 'index'])->name('index');
             Route::get('/live', [VskCallController::class, 'live'])->middleware('throttle:30,1')->name('live'); // 09-12-2026: pop-up / ring / auto refresh (every 10 s, several tabs)
             Route::post('/', [VskCallController::class, 'store'])->middleware('throttle:20,1')->name('store');
-            Route::get('/{call}/join', [VskCallController::class, 'join'])->name('join');
-            Route::get('/{call}/room', [VskCallController::class, 'room'])->name('room'); // 10-12-2026: call + inspection / verification side by side
-            Route::patch('/{call}', [VskCallController::class, 'update'])->name('update');
+            Route::get('/{call}/join', [VskCallController::class, 'join'])->name('join')->missing($gone);
+            Route::get('/{call}/room', [VskCallController::class, 'room'])->name('room')->missing($gone); // 10-12-2026: call + inspection / verification side by side
+            Route::patch('/{call}', [VskCallController::class, 'update'])->name('update')->missing($gone);
             // 10-12-2026: the call checklist beside the call (autosaved while the VSK user types)
-            Route::patch('/{call}/checklist', [VskCallController::class, 'checklist'])->middleware('throttle:60,1')->name('checklist');
+            Route::patch('/{call}/checklist', [VskCallController::class, 'checklist'])->middleware('throttle:60,1')->name('checklist')->missing($gone);
+            Route::post('/{call}/frame', [VskCallController::class, 'frame'])->middleware('throttle:60,1')->name('frame')->missing($gone); // 11-12-2026 (round 15): Jitsi joined / hung up
         });
         // Inspection Coverage Report (District / Block / Cluster wise) and its configurable coverage period
         Route::prefix('reports/coverage')->name('reports.coverage')->group(function () {
             Route::get('/', [CoverageReportController::class, 'index'])->middleware('can:view_reports')->name('');
-            Route::get('/export', [CoverageReportController::class, 'export'])->middleware(['can:view_reports', 'can:export_excel'])->name('.export');
+            Route::get('/export', [CoverageReportController::class, 'export'])->middleware(['can:view_reports', 'can:export_excel', 'throttle:6,1'])->name('.export'); // 14-12-2026 (round 33): throttled like the PDF
             Route::get('/export-pdf', [CoverageReportController::class, 'exportPdf'])->middleware(['can:view_reports', 'can:export_excel', 'throttle:6,1'])->name('.export-pdf');
             // 03-12-2026: Coverage Settings removed (the report uses the Inspection Rules radius); the old address opens those rules
-            Route::get('/settings', fn () => redirect()->route('admin.inspection-rules'))->middleware('can:state_admin');
+            Route::get('/settings', fn () => redirect()->route('admin.inspection-rules'))->middleware('can:state_admin')->name('.old-settings'); // 15-12-2026 (round 40): own name, or `route:cache` fails (it took the group's "reports.coverage")
         });
         // Modification V11 item 2: network / internet problems reported at schools
         Route::get('/reports/network-issues', [NetworkIssueController::class, 'index'])->middleware('can:view_reports')->name('reports.network');
@@ -183,7 +183,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         // V6 Module 10: rating report
         Route::middleware('can:view_reports')->prefix('reports/ratings')->name('reports.ratings')->group(function () {
             Route::get('/', [RatingReportController::class, 'index'])->name('');
-            Route::get('/export', [RatingReportController::class, 'export'])->name('.export');
+            Route::get('/export', [RatingReportController::class, 'export'])->middleware(['can:export_excel', 'throttle:6,1'])->name('.export'); // 14-12-2026 (round 33)
             Route::get('/export-pdf', [RatingReportController::class, 'exportPdf'])->middleware(['can:export_excel', 'throttle:6,1'])->name('.export-pdf');
         });
         // 25-11-2026: the Inspections Excel download is gone (My Inspections in V14, My Area now); the PDF stays
@@ -225,6 +225,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/module', [TodaySchoolsController::class, 'module'])->middleware('can:state_admin')->name('module');
             Route::get('/settings', [TodaySchoolsController::class, 'settings'])->middleware('can:manage_holidays')->name('settings');
             Route::put('/settings', [TodaySchoolsController::class, 'updateSettings'])->middleware('can:manage_holidays')->name('settings.update');
+            // 14-12-2026 (round 23): State Admin / District Programmer make today's lists now
+            Route::post('/generate', [TodaySchoolsController::class, 'generate'])->middleware(['can:manage_holidays', 'throttle:6,1'])->name('generate');
         });
         Route::prefix('today')->name('today.')->middleware(\App\Http\Middleware\EnsureTodayModule::class)->group(function () {
             Route::get('/', [TodaySchoolsController::class, 'index'])->middleware('can:conduct_inspections')->name('index');
@@ -242,12 +244,14 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/count', [\App\Http\Controllers\AlertController::class, 'count'])->middleware('throttle:120,1')->name('count');
             Route::get('/{alert}/open', [\App\Http\Controllers\AlertController::class, 'open'])->name('open');
             Route::post('/read-all', [\App\Http\Controllers\AlertController::class, 'readAll'])->name('read-all');
+            // 15-12-2026 (round 34, user request "top notification bell: remove all from the list"): Clear all + remove one
+            Route::delete('/', [\App\Http\Controllers\AlertController::class, 'clearAll'])->middleware('throttle:30,1')->name('clear');
+            Route::delete('/{alert}', [\App\Http\Controllers\AlertController::class, 'destroy'])->middleware('throttle:120,1')->name('destroy');
         });
 
         /* ---------------- V14 item 1: Instruction / Notification / Order letters ---------------- */
         Route::prefix('notices')->name('notices.')->group(function () {
             Route::get('/', [NoticeController::class, 'index'])->name('index');
-            Route::get('/unread-count', [NoticeController::class, 'unreadCount'])->middleware('throttle:120,1')->name('unread-count'); // 25-11-2026
             Route::middleware('can:issue_notices')->group(function () {
                 Route::get('/create', [NoticeController::class, 'create'])->name('create');
                 Route::post('/', [NoticeController::class, 'store'])->middleware('throttle:20,1')->name('store');
@@ -256,25 +260,10 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::post('/{notice}/pin', [NoticeController::class, 'pin'])->name('pin'); // 25-11-2026: Latest Notification
             });
             Route::get('/{notice}', [NoticeController::class, 'show'])->name('show');
-            Route::post('/{notice}/acknowledge', [NoticeController::class, 'acknowledge'])->name('acknowledge');
             Route::get('/{notice}/attachment', [NoticeController::class, 'attachment'])->name('attachment');
         });
 
-        /* ---------------- Inspection schedules (New Module 2) ---------------- */
-        Route::middleware('can:view_reports')->prefix('schedules')->name('schedules.')->group(function () {
-            Route::get('/', [ScheduleController::class, 'index'])->name('index');
-            Route::get('/plan', [ScheduleController::class, 'plan'])->name('plan');
-            Route::get('/plan/schools', [ScheduleController::class, 'schools'])->middleware('throttle:120,1')->name('schools');
-            Route::post('/', [ScheduleController::class, 'store'])->middleware('throttle:60,1')->name('store');
-            Route::get('/approvals', [ScheduleController::class, 'approvals'])->name('approvals');
-            Route::post('/items/{item}/skip', [ScheduleController::class, 'skip'])->name('skip');
-            Route::get('/{schedule}', [ScheduleController::class, 'show'])->name('show');
-            Route::get('/{schedule}/order', [ScheduleController::class, 'attachment'])->name('attachment'); // V14 item 4
-            Route::post('/{schedule}/approve', [ScheduleController::class, 'approve'])->name('approve');
-            Route::post('/{schedule}/reject', [ScheduleController::class, 'reject'])->name('reject');
-            Route::post('/{schedule}/cancel', [ScheduleController::class, 'cancel'])->name('cancel');
-            Route::post('/{schedule}/reassign', [ScheduleController::class, 'reassign'])->name('reassign');
-        });
+        // 14-12-2026 (round 31, user request): the Inspection Schedules module (New Module 2) was removed
 
         /* ---------------- Administration ---------------- */
         Route::prefix('admin')->name('admin.')->group(function () {
@@ -317,10 +306,10 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::post('/test-data/clean', [Admin\TestDataController::class, 'clean'])->middleware('throttle:3,1')->name('test-data.clean');
                 // V6 Module 6: login user monitoring
                 Route::get('/login-report', [Admin\LoginReportController::class, 'index'])->name('login-report.index');
-                Route::get('/login-report/export', [Admin\LoginReportController::class, 'export'])->name('login-report.export');
+                Route::get('/login-report/export', [Admin\LoginReportController::class, 'export'])->middleware('throttle:6,1')->name('login-report.export'); // 14-12-2026 (round 33)
                 // Modification V8 item 7: daily login report with the current login status
                 Route::get('/login-report/daily', [Admin\LoginReportController::class, 'daily'])->name('login-report.daily');
-                Route::get('/login-report/daily/export', [Admin\LoginReportController::class, 'dailyExport'])->name('login-report.daily.export');
+                Route::get('/login-report/daily/export', [Admin\LoginReportController::class, 'dailyExport'])->middleware('throttle:6,1')->name('login-report.daily.export'); // 14-12-2026 (round 33)
                 Route::get('/login-report/users/{user}', [Admin\LoginReportController::class, 'user'])->name('login-report.user');
                 // 26-11-2026: inspection start rules (repeat block window, different levels on the same day)
                 Route::get('/inspection-rules', [Admin\InspectionRuleController::class, 'edit'])->name('inspection-rules');
@@ -339,10 +328,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
                 // 03-12-2026: the old School Display Settings address (merged into Inspection Rules)
                 Route::get('/school-display', fn () => redirect()->route('admin.inspection-rules'));
-                // 03-12-2026: one page that explains every setting with its current values
-                Route::get('/settings', [Admin\SettingsOverviewController::class, 'index'])->name('settings');
-                // 08-12-2026: Inspection Schedules module on / off (off by default)
-                Route::put('/settings/schedules', [Admin\SettingsOverviewController::class, 'schedules'])->name('settings.schedules');
+                // 14-12-2026 (round 31, user request): the Settings Overview page was removed (it repeated the sidebar list)
             });
 
             // V16 item 1 (27-11-2026): the Location and School Master lists and downloads, also for District Programmers / Block MIS (own area, read-only)

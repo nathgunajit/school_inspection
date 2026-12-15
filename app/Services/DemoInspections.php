@@ -281,7 +281,6 @@ class DemoInspections
             $a[$c] = $yes($p);
         }
         $a['CND_32'] = mt_rand(3, 12);
-        $a['CND_33'] = $a['CND_32'] * mt_rand(6, 15);
         $a['CND_34'] = $yes(-10);
         if ($a['CND_34'] === 'yes') {
             $a['CND_16'] = $yes(); // Ramp with Rails is asked only when there is a ramp

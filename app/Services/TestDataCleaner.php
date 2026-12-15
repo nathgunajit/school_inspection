@@ -39,15 +39,6 @@ class TestDataCleaner
                 'inspections' => 'Inspections, drafts and submitted (also soft-deleted ones)',
             ],
         ],
-        'schedules' => [
-            'title' => 'Inspection Schedules', 'icon' => 'bi-calendar-week',
-            'text' => 'Every inspection plan with its school stops and order letters. Inspections are not touched.',
-            'pre_sql' => null,
-            'tables' => [
-                'inspection_schedule_items' => 'Planned school stops',
-                'inspection_schedules' => 'Inspection plans (their order files are deleted too)',
-            ],
-        ],
         // 09-12-2026 (user request "all video call history data clean from database"): calls only, inspections stay
         'video_calls' => [
             'title' => 'Video calls (VSK ↔ CRCC)', 'icon' => 'bi-camera-video',
@@ -173,7 +164,6 @@ class TestDataCleaner
     {
         return match ($group) {
             'inspections' => DB::table('inspection_evidence')->whereNotNull('storage_path')->distinct()->pluck('storage_path')->all(),
-            'schedules' => DB::table('inspection_schedules')->whereNotNull('attachment_path')->distinct()->pluck('attachment_path')->all(),
             default => [],
         };
     }

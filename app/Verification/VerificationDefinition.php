@@ -430,7 +430,10 @@ class VerificationDefinition
         $all = $questions ?? self::extra();
         $out = [];
         foreach (self::GROUPS as $k => [$title, $icon, $codes]) {
-            $out[$k] = ['title' => $title, 'icon' => $icon, 'questions' => array_intersect_key($all, array_flip($codes))];
+            if ($k === 'checklist') { // 15-12-2026 (round 34): every Call room question, in its groups' order
+                $codes = collect(CallChecklist::grouped())->flatMap(fn ($g) => array_keys($g[2]))->all();
+            }
+            $out[$k] =['title' => $title, 'icon' => $icon, 'questions' => array_intersect_key($all, array_flip($codes))];
             // keep the GROUPS order inside a group
             $out[$k]['questions'] = array_replace(array_intersect_key(array_flip($codes), $out[$k]['questions']), $out[$k]['questions']);
             $all = array_diff_key($all, $out[$k]['questions']);

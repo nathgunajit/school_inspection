@@ -230,6 +230,22 @@ class VskCall extends Model
         return $this->platform !== 'meet' && VideoCallSetting::current()->embeddable();
     }
 
+    /**
+     * 11-12-2026 (round 14, user report "Verify inspection: video call camera and mic on / off not working"): the iframe's
+     * `allow` list. The frame opens vsk-calls.join (this site), which redirects to the Jitsi server; `allow="camera"`
+     * without an origin means the origin of `src` (this site), so the browser withheld camera and mic from the Jitsi page.
+     * Each feature now names this site and the Jitsi server's origin.
+     */
+    public function frameAllow(): string
+    {
+        $p = parse_url(VideoCallSetting::current()->jitsiBase());
+        $origin = isset($p['scheme'], $p['host']) ? $p['scheme'].'://'.$p['host'].(isset($p['port']) ? ':'.$p['port'] : '') : '';
+        $list = trim("'self' ".$origin);
+
+        return collect(['camera', 'microphone', 'display-capture', 'autoplay', 'fullscreen', 'clipboard-write'])
+            ->map(fn ($f) => $f.' '.$list)->implode('; ');
+    }
+
     /** Joinable now (open, from JOIN_EARLY_MINUTES before until OVERDUE_MINUTES after the time). */
     public function isLive(): bool
     {

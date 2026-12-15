@@ -24,11 +24,11 @@ class LoginController extends Controller
     /** Demo accounts shown on the login page for each level. */
     public const DEMO_PER_LEVEL = 3;
 
-    /** 10-12-2026 (user request): one VSK demo account on the login page. */
-    public const DEMO_PER_LEVEL_VSK = 1;
+    /** 10-12-2026 (user request): one VSK demo account on the login page; 14-12-2026 (round 31): one District Programmer and one Block MIS too. */
+    public const DEMO_PER_ROLE = 1;
 
     /** 09-12-2026: the demo list is cached (forgotten whenever a user is saved or deleted). */
-    public const DEMO_CACHE_KEY = 'login:demo-users';
+    public const DEMO_CACHE_KEY = 'login:demo-users:v2'; // v2 (round 31): role groups
 
     public const DEMO_CACHE_SECONDS = 300;
 
@@ -40,8 +40,17 @@ class LoginController extends Controller
         if ($signedIn = $request->user()) {
             return view('auth.login', ['signedIn' => $signedIn, 'needsCaptcha' => false, 'mathCaptcha' => false, 'demoUsers' => collect()]);
         }
+        // 11-12-2026 (round 18, user request "the session logout message once; after a refresh it is hidden"): ?expired=1
+        // (app.js ping) flashes the warning and comes back to a clean /login, so a refresh shows nothing. A message already
+        // flashed (IdleLogout, with its own minutes) is kept.
         if ($request->boolean('expired')) {
-            $request->session()->now('warning', 'You were signed out after '.config('session.lifetime').' minutes without activity. Please sign in again.');
+            if (! $request->session()->has('warning')) {
+                $request->session()->flash('warning', 'You were signed out after '.config('session.lifetime').' minutes without activity. Please sign in again.');
+            } else {
+                $request->session()->reflash();
+            }
+
+            return redirect()->route('login', [], 303);
         }
 
         if (MathCaptcha::enabled()) {
@@ -78,10 +87,11 @@ class LoginController extends Controller
             ->where('status', UserStatus::Active)
             ->orderBy('mobile')
             ->get(['id', 'name', 'mobile', 'level', 'designation_id', 'designation_other'])
-            ->groupBy(fn ($u) => $u->level->label())
-            // District Programmer / Block MIS first, so the special roles stay on the short list
-            ->map(fn ($users) => $users->sortBy(fn ($u) => [$u->isUserManager() ? 0 : 1, $u->mobile])
-                ->take($users->first()->level === UserLevel::Vsk ? self::DEMO_PER_LEVEL_VSK : self::DEMO_PER_LEVEL)
+            // 14-12-2026 (round 31, user request): District Programmer and Block MIS have their own group, right after
+            // District / Block (the mobile order puts 9000000015 / 9000000025 there)
+            ->groupBy(fn ($u) => $u->isDistrictProgrammer() ? 'District Programmer' : ($u->isBlockMis() ? 'Block MIS' : $u->level->label()))
+            ->map(fn ($users) => $users
+                ->take($users->first()->level === UserLevel::Vsk || $users->first()->isUserManager() ? self::DEMO_PER_ROLE : self::DEMO_PER_LEVEL)
                 // VSK users have no designation: show the type ("VSK") instead
                 ->map(fn ($u) => ['name' => $u->name, 'mobile' => $u->mobile, 'designation_label' => $u->designation_label ?? $u->level->shortLabel()])->values()->all())
             ->all());
@@ -186,7 +196,7 @@ class LoginController extends Controller
         } catch (\Throwable) {
             return $home; // no such page
         }
-        $deny = ['evidence.*', 'session.*', 'map.schools', 'map.areas', 'subjects.suggest', 'schools.suggest', 'inspections.teacher-names', 'inspections.progress', 'notices.unread-count', 'alerts.count',
+        $deny = ['evidence.*', 'session.*', 'map.schools', 'map.areas', 'subjects.suggest', 'schools.suggest', 'inspections.teacher-names', 'inspections.progress', 'alerts.count',
             'inspections.pdf', 'inspections.export', 'schools.blank-form', '*.export', '*.export-pdf', '*.template', '*.photo', 'register.*', 'login*', 'locations.*'];
         $name = (string) $route->getName();
 

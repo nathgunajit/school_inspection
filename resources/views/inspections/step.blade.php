@@ -21,6 +21,7 @@
         'step' => $step,
         'inspectionKey' => $inspection->getRouteKey(), // offline storage key (T2)
         'saveUrl' => route('inspections.answers', $inspection),
+        'saveBatchUrl' => route('inspections.answers.batch', $inspection), // round 38: answers are saved on Next
         'progressUrl' => route('inspections.progress', $inspection),
         'evidenceUrl' => route('evidence.store', $inspection),
         'loginUrl' => route('login'),
@@ -28,7 +29,7 @@
         'answers' => (object) $answers,
         'evidence' => $inspection->evidence->map->toClientArray()->values(),
         'teachers' => $teacherRows,
-        'classrooms' => $classroomRows,
+        'classrooms' => $classroomRows,
         'absentLimit' => $absentLimit ?? null,
         'tlmItems' => $tlmItems ?? [],
         'tlmPick' => $tlmPick ?? false, // 08-12-2026: the FLN / ECCE item list (TlmItem::asked())
@@ -72,6 +73,13 @@
                                     Check each answer and change what is different today.
                                 @endif
                                 @if ($step === 2)<span class="d-block">Students present / absent are not copied, and Teachers present starts at 0: enter today's figures. The Teachers Absentee Form starts blank.</span>@endif</div>
+                        </div>
+                    @endif
+                    {{-- 14-12-2026 (V17 item 6): answers taken from the school's Infrastructure Survey (InfraSurveyPrefill) --}}
+                    @php $infraHere = array_intersect((array) $inspection->infra_filled, array_column(collect($questions)->values()->all(), 'code')); @endphp
+                    @if ($infraHere)
+                        <div class="prefill-note is-infra mt-3"><i class="bi bi-clipboard-data"></i>
+                            <div><strong>Some answers come from the Infrastructure Survey.</strong> They are marked; check them and change what is different today.</div>
                         </div>
                     @endif
                     <div id="step-warnings">

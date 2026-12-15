@@ -87,7 +87,7 @@ class VskRoundThreeTest extends TestCase
 
         // the report: talk time, per VSK user, the Excel columns
         $this->actingAs($this->admin())->get(route('reports.vsk-calls'))->assertOk()
-            ->assertSee('Talk time')->assertSee('23 min')->assertSee('VSK user-wise')->assertSee('Calls per day');
+            ->assertSee('Talk time')->assertSee('23 min')->assertSee('VSK user-wise'); // 14-12-2026 (round 33): the calls-per-day chart left the screen (clean view)
         $this->assertContains('Duration (min)', \App\Http\Controllers\VskCallReportController::HEADS);
         $this->assertContains('Satisfaction', \App\Http\Controllers\VskCallReportController::HEADS);
         $this->get(route('reports.vsk-calls.export'))->assertOk()->assertDownload();
@@ -108,7 +108,9 @@ class VskRoundThreeTest extends TestCase
         $this->travel(20)->minutes();
         $this->getJson(route('alerts.count'), ['X-Background' => '1'])->assertOk();
         $this->travel(11)->minutes();
-        $this->get(route('alerts.index'))->assertRedirect(route('login', ['expired' => 1]));
+        $this->get(route('alerts.index'))->assertRedirect(route('login')); // 11-12-2026 (round 18): no ?expired=1, flashed once
+        $this->get(route('login'))->assertSee('without activity');
+        $this->get(route('login'))->assertDontSee('without activity');
         $this->assertGuest();
         $this->assertSame('idle', $log->fresh()->logout_reason);
         $this->assertNotNull($log->fresh()->logout_at);
@@ -140,7 +142,7 @@ class VskRoundThreeTest extends TestCase
         RequestMemo::forget();
         $this->assertSame([45, '10:00 AM – 1:00 PM'], [SessionSetting::idleMinutes(), SessionSetting::officeLabel()]);
         $this->assertSame(1, AuditLog::where('action', 'session_settings_updated')->count());
-        $this->get(route('admin.settings'))->assertOk()->assertSee('Session &amp; Office Hours', false);
+        $this->get(route('admin.session-settings'))->assertOk()->assertSee('Session &amp; Office Hours', false); // 14-12-2026: no Settings Overview
         $this->actingAs($this->officer(UserLevel::Cluster, $this->cluster))->get(route('admin.session-settings'))->assertForbidden();
     }
 

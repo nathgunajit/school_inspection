@@ -37,7 +37,7 @@ class VskRoundFiveTest extends TestCase
         $this->makeCall($vsk, $crcc, ['outcome' => 'A general talk']);
 
         $this->actingAs($vsk)->get(route('reports.vsk-calls'))->assertOk()->assertSee('My calls')->assertSee('About the school')->assertSee('A general talk')
-            ->assertSee('name="stage"', false)->assertSee('name="result"', false)->assertSee('name="q"', false);
+            ->assertDontSee('name="stage"', false)->assertDontSee('name="result"', false)->assertSee('name="q"', false); // 14-12-2026 (round 24, V17): Call about / Verification removed, the school search stays
         $this->get(route('reports.vsk-calls', ['stage' => 'general']))->assertOk()->assertViewHas('kpi', fn ($k) => $k['calls'] === 2); // both have no stage
         $this->get(route('reports.vsk-calls', ['q' => $school->udise_code]))->assertOk()->assertSee('About the school')->assertDontSee('A general talk');
         $this->get(route('reports.vsk-calls', ['result' => 'none']))->assertOk()->assertViewHas('kpi', fn ($k) => $k['calls'] === 0);
@@ -52,7 +52,7 @@ class VskRoundFiveTest extends TestCase
         $this->officer(UserLevel::Cluster, $this->cluster);
         $vsk = $this->officer(UserLevel::Vsk, $this->cluster);
         $html = $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()
-            ->assertSee('<span>CRCCs</span>', false)->assertSee('<span>Logged in</span>', false)->assertSee('schools not inspected') /* round 10: counted by school */ /* 10-12-2026 (round 6): short tile labels */->assertSee('vsk-block-head', false)
+            ->assertSee('<span>Registered CRCCs</span>', false)->assertSee('<span>Clusters</span>', false)->assertDontSee('not inspected') /* 11-12-2026 (round 17): Not inspected removed */ /* round 10: counted by school */ /* 10-12-2026 (round 6): short tile labels */->assertSee('vsk-block-head', false)
             ->assertSee('Schedule a video call')->assertSee('data-vsk-at-box', false)->assertSee('data-vsk-meet-box', false)->getContent();
         foreach (['name="with"', 'name="school"', 'name="when" value="later"', 'name="when" value="now"', 'name="scheduled_at"', 'name="agenda"', 'name="meet_url"'] as $f) {
             $this->assertStringContainsString($f, $html);

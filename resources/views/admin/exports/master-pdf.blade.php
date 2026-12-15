@@ -29,6 +29,16 @@
     .pill-ok { background: #e3f4ea; color: #167a3a; }
     .pill-warn { background: #fff1e0; color: #b45309; }
     .list thead { display: table-header-group; }
+    /* 14-12-2026 (round 21): wide tables (MasterPdf widths): fixed columns, compact heads, long words wrap */
+    .list.is-fixed { table-layout: fixed; }
+    .list.is-fixed th { font-size: 6pt; text-transform: none; letter-spacing: 0; padding: 1.4mm .9mm; vertical-align: bottom; word-wrap: break-word; line-height: 1.2; } /* 14-12-2026 (round 23): heads wrap inside their column */
+    .list.is-fixed td { font-size: 6.8pt; padding: 1mm .9mm; vertical-align: top; word-wrap: break-word; }
+    .list.is-fixed th.c-sl, .list.is-fixed td.c-sl { width: auto; }
+    /* 15-12-2026 (round 42, user request): Total rows and the Summary table stand out (MasterPdf::prepareSection) */
+    .list tr.tot td { background: #e3edfb; font-weight: bold; color: #0d3c82; border-top: 1.5px solid #1565c0; border-bottom: 1px solid #1565c0; }
+    .list.is-summary td { background: #f3f7fd; }
+    .list.is-summary td:first-child { color: #475569; width: 45%; }
+    .list.is-summary td + td { font-weight: bold; color: #0d47a1; }
     .empty { padding: 6mm; text-align: center; color: #64748b; }
     /* 04-12-2026 (later, user request): the officer card: name, designation and District / Block / Cluster */
     .oc { margin-bottom: 3mm; border: .5px solid #c9d8ee; background: #f3f7fd; }
@@ -64,14 +74,18 @@
 @if (! empty($sec['title']))<div class="sec">{{ $sec['title'] }}</div>@endif
 {{-- several tables: DomPDF keeps a cell map per table, and one table of 4,600 rows runs out of memory; 04-12-2026 (later): 40 rows each (one page) build about 30 % faster and with 35 % less memory than 300.
      The capped lists pass $chunk = MasterPdf::ONE_TABLE (one table, the heading repeats only at the top of each page). --}}
-@forelse (array_chunk($sec['rows'], $chunk) as $part)
-<table class="list">
-    <thead><tr>@foreach ($sec['headings'] as $h)<th @class(['c-sl' => $h === 'Sl'])>{{ $h }}</th>@endforeach</tr></thead>
+{{-- 14-12-2026 (round 21, user request "PDF report header top not properly visible"): a section with 'widths' (%) is a fixed-layout
+     table with compact heads; the 18 columns of the Video Call Report ran past the right edge of the page --}}
+@php $w = $sec['widths'] ?? []; $fixed = count($w) === count($sec['headings']); @endphp
+@php $tot = array_flip($sec['total_rows'] ?? []); @endphp
+@forelse (array_chunk($sec['rows'], $chunk, true) as $part)
+<table @class(['list', 'is-fixed' => $fixed, 'is-summary' => $sec['summary'] ?? false])>
+    <thead><tr>@foreach ($sec['headings'] as $hi => $h)<th @class(['c-sl' => $h === 'Sl']) @if ($fixed) style="width: {{ $w[$hi] }}%" @endif>{{ $h }}</th>@endforeach</tr></thead>
     <tbody>
     @foreach ($part as $n => $row)
-        <tr @class(['z' => $n % 2])>@foreach (array_values($row) as $c => $cell)@php $h = $sec['headings'][$c] ?? ''; @endphp
+        <tr @class(['z' => $n % 2 && ! isset($tot[$n]), 'tot' => isset($tot[$n])])>@foreach (array_values($row) as $c => $cell)@php $h = $sec['headings'][$c] ?? ''; @endphp
             @if ($h === 'Status' && in_array($cell, ['Submitted', 'Unlocked'], true))<td><span class="pill {{ $cell === 'Submitted' ? 'pill-ok' : 'pill-warn' }}">{{ $cell }}</span></td>
-            @else<td @class(['c-sl' => $h === 'Sl', 'c-nw' => str_contains($h, 'Date')])>{{ $cell }}</td>@endif
+            @else<td @class(['c-sl' => $h === 'Sl', 'c-nw' => ! $fixed && str_contains($h, 'Date')])>{{ $cell }}</td>@endif
         @endforeach</tr>
     @endforeach
     </tbody>

@@ -28,19 +28,19 @@
         <form method="GET" class="row g-2 align-items-end">
             <div class="col-12 col-md-auto d-flex gap-1 align-items-center">
                 <a href="{{ $q(['month' => $month->copy()->subMonthNoOverflow()->format('Y-m')]) }}" class="btn btn-light btn-icon" aria-label="Previous month"><i class="bi bi-chevron-left"></i></a>
-                <input type="month" name="month" value="{{ $month->format('Y-m') }}" class="form-control" data-autosubmit aria-label="Month">
+                <input type="month" name="month" value="{{ $month->format('Y-m') }}" class="form-control" aria-label="Month">
                 <a href="{{ $q(['month' => $month->copy()->addMonthNoOverflow()->format('Y-m')]) }}" class="btn btn-light btn-icon" aria-label="Next month"><i class="bi bi-chevron-right"></i></a>
                 <a href="{{ $q(['month' => today()->format('Y-m')]) }}" class="btn btn-light">Today</a>
             </div>
             @if ($districts->isNotEmpty())
                 <div class="col-12 col-md-3"><label class="form-label text-xs mb-1" for="h-district">Local holidays of</label>
-                    <select id="h-district" name="district" class="form-select" data-autosubmit>
+                    <select id="h-district" name="district" class="form-select">
                         <option value="">State holidays only</option>
                         @foreach ($districts as $d)<option value="{{ $d->id }}" @selected((int) $district === $d->id)>{{ $d->label }}</option>@endforeach
                     </select></div>
             @endif
             <div class="col-12 col-md-auto"><label class="form-label text-xs mb-1" for="h-restricted">Restricted holidays</label>
-                <select id="h-restricted" name="restricted" class="form-select" data-autosubmit>
+                <select id="h-restricted" name="restricted" class="form-select">
                     <option value="1" @selected($showRestricted)>Show</option>
                     <option value="0" @selected(! $showRestricted)>Hide</option>
                 </select></div>

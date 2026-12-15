@@ -44,8 +44,6 @@ abstract class TestCase extends BaseTestCase
         // test position; tests of the rule turn it on (StartRadiusTest). Was the START_RADIUS_CHECK env switch.
         \App\Models\SchoolDisplaySetting::current()->update(['radius_check' => false]);
         config(['inspection.location_bypass' => false]); // 11-12-2026: the local-testing bypass is off (LocationBypassTest)
-        // 08-12-2026: Inspection Schedules is off by default; tests start with it on (SchedulesModuleTest checks the off state)
-        \App\Models\InspectionStartSetting::current()->update(['schedules_enabled' => true]);
         // 10-12-2026: idle sign-out, office hours and the sign-in location request start off in tests (tests that travel in
         // time or book calls at any hour); SessionSettingTest turns them on
         \App\Models\SessionSetting::current()->update(['idle_logout' => false, 'office_hours' => false, 'location_prompt' => false]);
@@ -130,5 +128,30 @@ abstract class TestCase extends BaseTestCase
         $this->actingAs($officer)->post(route('inspections.start', $school), ['lat' => 26.1, 'lng' => 91.7, 'accuracy' => 10]);
 
         return Inspection::where('officer_id', $officer->id)->where('school_id', $school->id)->latest('id')->firstOrFail();
+    }
+
+    /**
+     * 15-12-2026 (round 42): the rows of a streamed .xlsx download (App\Support\XlsxStream), header first; each row a
+     * list of strings with blank cells as '' (read with App\Support\XlsxRows).
+     *
+     * @return list<list<string>>
+     */
+    protected function xlsxRows(\Illuminate\Testing\TestResponse $response): array
+    {
+        $file = $response->baseResponse->getFile()->getPathname();
+        $rows = [];
+        foreach (\App\Support\XlsxRows::read($file) as [, $cells]) {
+            $row = [];
+            foreach ($cells as $col => $v) {
+                $n = 0;
+                foreach (str_split($col) as $ch) {
+                    $n = $n * 26 + (ord($ch) - 64);
+                }
+                $row[$n - 1] = (string) $v;
+            }
+            $rows[] = $row ? array_replace(array_fill(0, max(array_keys($row)) + 1, ''), $row) : [];
+        }
+
+        return $rows;
     }
 }

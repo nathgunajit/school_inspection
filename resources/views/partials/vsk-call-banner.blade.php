@@ -4,6 +4,6 @@
     <span class="call-dot" aria-hidden="true"></span>
     <i class="bi {{ $call->platformIcon() }}" aria-hidden="true"></i>
     <span class="flex-grow-1 min-w-0">Video call with <b>{{ $other?->name }}</b> is open now <span class="text-nowrap">({{ $call->platformLabel() }} · {{ $call->scheduled_at->format('H:i') }})</span></span>
-    <a href="{{ route('vsk-calls.join', $call) }}" target="_blank" rel="noopener" class="btn btn-sm btn-success" data-no-loader><i class="bi bi-box-arrow-up-right"></i>Join</a>
+    <x-call-btn size="sm" label="Join" :href="route('vsk-calls.join', $call)" target="_blank" rel="noopener" data-no-loader />
     <a href="{{ route('vsk-calls.index') }}" class="btn btn-sm btn-light">Video Calls</a>
 </div>

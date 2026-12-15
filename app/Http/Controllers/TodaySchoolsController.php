@@ -11,7 +11,7 @@ use App\Services\AuditLogger;
 use App\Services\DailySchoolListService;
 use App\Services\HolidayCalendar;
 use App\Services\JurisdictionService;
-use App\Services\ScheduleService;
+use App\Services\OfficerSchools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 class TodaySchoolsController extends Controller
 {
-    public function __construct(private DailySchoolListService $lists, private ScheduleService $schedules, private HolidayCalendar $calendar,
+    public function __construct(private DailySchoolListService $lists, private OfficerSchools $officers, private HolidayCalendar $calendar,
         private JurisdictionService $j) {}
 
     public function index(Request $request)
@@ -36,9 +36,9 @@ class TodaySchoolsController extends Controller
         // V15: up to a week ahead, so a list made for the next working day (next-day notice) can be opened
         $date = $date->gt(today()->addDays(7)) || $date->lt(today()->subDays(30)) ? today() : $date->startOfDay();
         $list = $this->lists->forOfficer($user, $date);
-        $start = $this->schedules->startInfo($user);
+        $start = $this->officers->startInfo($user);
         $setting = $this->lists->settingFor($user);
-        $next = $this->calendar->nextWorkingDay(today(), $this->calendar->districtOf($user), $setting->weekly_off);
+        $next = $this->calendar->nextWorkingDay(today(), $this->calendar->districtOf($user));
 
         return view('today.index', [
             'date' => $date, 'list' => $list, 'start' => $start,
@@ -49,6 +49,8 @@ class TodaySchoolsController extends Controller
             'setting' => $setting,
             'marker' => $this->lists->dayMarker($user, $date->toDateString()),
             'nextDay' => $next && $this->lists->dayMarker($user, $next->toDateString()) ? $next : null,
+            // 15-12-2026 (round 37): an empty list because the area has no Active school says so
+            'noActiveSchools' => $list['rows']->isEmpty() && $list['state'] === 'list' && ! $this->j->schools($user)->where('schools.status', 'active')->exists(),
         ]);
     }
 
@@ -70,15 +72,15 @@ class TodaySchoolsController extends Controller
         $date = $request->date('date') ?? today();
         $date = $date->lt(today()) ? today() : $date->startOfDay();
 
-        $candidates = $officer ? collect($this->schedules->candidateSchools($officer, $date, null, $request->query('q'))) : collect();
-        $rows = $officer ? DailySchoolList::where('officer_id', $officer->id)->where('list_date', $date->toDateString())
+        $candidates = $officer ? collect($this->officers->candidateSchools($officer, $date, $request->query('q'))) : collect();
+        $rows = $officer ? \App\Services\DailySchoolListService::activeOnly(DailySchoolList::where('officer_id', $officer->id)->where('list_date', $date->toDateString())) // round 36
             ->with('school:id,name,udise_code', 'assigner:id,name')->orderBy('position')->get() : collect();
         $taken = $officer ? DailySchoolList::whereIn('school_id', $candidates->pluck('id'))->where('list_date', $date->toDateString())
             ->where('officer_id', '!=', $officer->id)->with('officer:id,name')->get()->keyBy('school_id') : collect();
 
         return view('today.assign', [
             'officers' => $officers, 'officer' => $officer, 'date' => $date, 'candidates' => $candidates, 'rows' => $rows, 'taken' => $taken,
-            'off' => $officer ? $this->calendar->offReason($date, $this->calendar->districtOf($officer), $this->lists->settingFor($officer)->weekly_off) : null,
+            'off' => $officer ? $this->calendar->offReason($date, $this->calendar->districtOf($officer)) : null,
             'marker' => $officer ? $this->lists->dayMarker($officer, $date->toDateString()) : null,
             'drafts' => $officer ? $this->lists->openDrafts($officer, $rows->where('status', 'pending')->pluck('school_id')) : collect(),
         ]);
@@ -143,6 +145,13 @@ class TodaySchoolsController extends Controller
         // 03-12-2026: the State Admin has one form; "Apply to" (?district=) picks All districts (state default) or one district
         $districts = $isState ? District::where('is_active', true)->orderBy('code')->get(['id', 'name', 'code']) : collect();
         $picked = $isState && ctype_digit((string) $request->query('district')) ? $districts->firstWhere('id', (int) $request->query('district')) : null;
+        // 14-12-2026 (round 23): the Generate card: officers of the scope, how many have a list today, the last run
+        $genDistrict = $isState ? $picked?->id : $district->id;
+        $genOfficers = \App\Jobs\GenerateTodayLists::officers($genDistrict);
+        $gen = ['district' => $genDistrict, 'officers' => (clone $genOfficers)->count(),
+            'lists' => \Illuminate\Support\Facades\DB::table('daily_school_list_days')->where('list_date', today()->toDateString())
+                ->whereIn('officer_id', $genOfficers->select('id'))->count(),
+            'last' => \App\Jobs\GenerateTodayLists::lastRun($genDistrict)];
 
         return view('today.settings', [
             'isState' => $isState, 'district' => $district,
@@ -152,6 +161,7 @@ class TodaySchoolsController extends Controller
             'districts' => $districts,
             'picked' => $picked,
             'pickedRow' => $picked ? DailyDisplaySetting::where('district_id', $picked->id)->with('updater:id,name')->first() : null,
+            'gen' => $gen,
         ]);
     }
 
@@ -196,6 +206,7 @@ class TodaySchoolsController extends Controller
             'low_rating_below' => ['required', 'integer', 'min:1', 'max:100'],
             'recent_days' => ['required', 'integer', 'min:0', 'max:365'],
             'max_distance_km' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'after_done' => ['nullable', Rule::in(array_keys(DailyDisplaySetting::AFTER_DONE))], // 14-12-2026 (round 23)
         ], ['daily_limit.max' => 'At most 10 schools a day.']);
         // 03-12-2026: the skip period is the Inspection Rules one, and weekly off days are on the Holiday Calendar
         // (both were duplicates here); posted skip_window / weekly_off are ignored
@@ -207,6 +218,7 @@ class TodaySchoolsController extends Controller
         $allowed = $districtId ? DailyDisplaySetting::DISTRICT_LEVELS : ['cluster', 'block', 'district', 'state'];
         $data['levels'] = array_values(array_intersect($allowed, $data['levels'] ?? []));
         $data['max_distance_km'] = $data['max_distance_km'] ?? null;
+        $data['after_done'] = $data['after_done'] ?? 'continue';
         // V15: Skip and the notices are set once, by the State Administrator, for everyone
         if (! $districtId && $request->boolean('_alerts')) { // only the state form carries these (hidden _alerts)
             $data += $request->validate([
@@ -218,11 +230,9 @@ class TodaySchoolsController extends Controller
             }
         }
 
-        // 03-12-2026: weekly_off is no longer set here (Holiday Calendar); a new row still needs the NOT NULL column filled
+        // 03-12-2026: weekly off days are on the Holiday Calendar (14-12-2026, round 31: the weekly_off column was dropped)
         $row = \Illuminate\Support\Facades\DB::transaction(function () use ($districtId, $data, $user) { // 04-12-2026: the settings row and its audit entry together
-            $new = ! DailyDisplaySetting::where('district_id', $districtId)->exists();
-            $row = DailyDisplaySetting::updateOrCreate(['district_id' => $districtId], $data + ['updated_by' => $user->id]
-                + ($new ? ['weekly_off' => \App\Models\CalendarSetting::current()->weekly_off ?? [0]] : []));
+            $row = DailyDisplaySetting::updateOrCreate(['district_id' => $districtId], $data + ['updated_by' => $user->id]);
             AuditLogger::log('daily_settings_updated', $row, ['district_id' => $districtId] + $data);
 
             return $row;
@@ -230,6 +240,36 @@ class TodaySchoolsController extends Controller
         $this->refreshLists($districtId); // V15 item 8: every list made already follows the change at once
 
         return back()->with('success', "Today's schools settings saved".($districtId ? ' for the district' : '').'. Lists already made for today and the next day follow at once (schools already visited, skipped, started or assigned stay; a list locked by a started inspection is not changed).');
+    }
+
+    /**
+     * 14-12-2026 (round 23, user request "State Admin and District Programmer: generate Today's School List"): makes
+     * today's lists now (App\Jobs\GenerateTodayLists). The State Admin picks every district or one; anyone else
+     * (District Programmer) only their own district, whatever is posted.
+     */
+    public function generate(Request $request)
+    {
+        if (! DailyDisplaySetting::moduleOn()) {
+            return back()->with('warning', "The Today's Schools module is off: turn it on first.");
+        }
+        $user = $request->user();
+        if ($user->isStateAdmin()) {
+            $data = $request->validate(['district_id' => ['nullable', 'integer', Rule::exists('districts', 'id')]]);
+            $districtId = ! empty($data['district_id']) ? (int) $data['district_id'] : null;
+        } else {
+            $districtId = $this->calendar->districtOf($user);
+            abort_unless($districtId, 403);
+        }
+        AuditLogger::log('daily_lists_generate_requested', null, ['district_id' => $districtId]);
+        if (\App\Support\QueueWorker::workerAlive()) {
+            \App\Jobs\GenerateTodayLists::dispatch($districtId, $user->id);
+        } else {
+            \App\Support\QueueWorker::allowLongRequest();
+            \App\Jobs\GenerateTodayLists::dispatchAfterResponse($districtId, $user->id);
+        }
+        $where = $districtId ? District::find($districtId)?->label : 'every district';
+
+        return back()->with('success', "Today's lists are being made for {$where}. Lists already made stay as they are; refresh in a minute to see the count.");
     }
 
     /**
@@ -250,6 +290,6 @@ class TodaySchoolsController extends Controller
     /** Active officers below the user in their area (not the user). */
     private function subordinates(User $user)
     {
-        return $this->schedules->officersFor($user)->where('id', '!=', $user->id)->values();
+        return $this->officers->officersFor($user)->where('id', '!=', $user->id)->values();
     }
 }

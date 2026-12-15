@@ -5,7 +5,7 @@
     <div class="alert alert-warning text-sm d-flex gap-2"><i class="bi bi-shield-exclamation fs-5"></i>
         <div><b>Local server only.</b> Use this to clean data made while testing. It is never available on the production server
             (the page does not exist there), and can be switched off here with <code>TEST_DATA_CLEANUP=false</code>. What is deleted cannot be brought back.
-            Also from the command line: <code>php artisan data:clean-test {inspections|schedules|login_logs|audit_logs|all}</code>.</div></div>
+            Also from the command line: <code>php artisan data:clean-test {inspections|video_calls|login_logs|audit_logs|all}</code>.</div></div>
 
     @if ($cleaned)
         <div class="card mb-3 border-success">

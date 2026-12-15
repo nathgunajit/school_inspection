@@ -37,13 +37,13 @@ class VskController extends Controller
         $user = $request->user();
         $districtIds = $this->districtIds($user);
         $districts = \App\Models\District::query()->select(['id', 'name', 'code'])->whereIn('id', $districtIds)->orderBy('name')->get();
-        // every cluster of the districts (one query) and their CRCCs
-        $clusters = Cluster::query()->join('blocks', 'blocks.id', '=', 'clusters.block_id')->whereIn('blocks.district_id', $districtIds)
-            ->orderBy('clusters.name')->get(['clusters.id', 'clusters.name', 'clusters.code', 'clusters.block_id'])->keyBy('id');
+        // every cluster of the districts (one query) and their CRCCs (11-12-2026, round 15: App\Support\VskCrccs)
+        $clusters = \App\Support\VskCrccs::clusters($districtIds);
         $crccs = $this->crccs($clusters->keys());
 
-        // the CRCCs online now (one query, with the CRCCs of today's calls)
-        $online = UserPresence::onlineIds($crccs->pluck('id')->merge(\App\Support\VskCallsDue::for($user)['calls']->pluck('crcc_user_id')));
+        // the CRCCs online now (one query, with the CRCCs of today's calls); today's calls once (the view used to ask again)
+        $due = \App\Support\VskCallsDue::for($user);
+        $online = UserPresence::onlineIds($crccs->pluck('id')->merge($due['calls']->pluck('crcc_user_id')));
         $onlineIds = array_keys($online);
         // 10-12-2026 (round 6, user request "no need to verify the inspection; To verify removed from the Desk"): the
         // To verify list is no longer queried here
@@ -51,6 +51,7 @@ class VskController extends Controller
         $recent = InspectionVerification::query()->from('inspection_verifications as v')
             ->join('inspections', 'inspections.id', '=', 'v.inspection_id')->join('schools', 'schools.id', '=', 'inspections.school_id')
             ->where('v.user_id', $user->id)->where('v.status', InspectionVerification::SUBMITTED)
+            ->where('schools.status', 'active') // 15-12-2026 (round 36): Inactive / Closed schools are not shown
             ->select(['v.id', 'v.inspection_id', 'v.result', 'v.submitted_at', 'v.incorrect_count', 'inspections.inspection_date', 'schools.name as school_name', 'schools.udise_code as school_udise'])
             ->selectSub(fn ($q) => $q->from('inspection_verification_items')->whereColumn('verification_id', 'v.id')->where('item_key', 'VER_14')->select('value')->limit(1), 'satisfaction')
             ->selectSub(fn ($q) => $q->from('inspection_verification_items')->whereColumn('verification_id', 'v.id')->where('item_key', 'like', 'mon:%')
@@ -89,12 +90,15 @@ class VskController extends Controller
             self::ACTIVE_PAGE, $acPage, ['path' => $request->url(), 'pageName' => 'ac', 'fragment' => 'vsk-active']);
         $activePanel->appends($request->except('ac'));
         // the tabs (All / At school / Online / Inspecting): each card carries its tags, the counts are over every page
+        // 11-12-2026 (round 15, user request "Active CRCC include Near Now tabs"): Near now = at a school AND online (the
+        // separate Near now panel is folded into this tab)
         $acTags = $active->mapWithKeys(fn ($u) => [$u->id => implode(' ', array_filter([
+            isset($near[$u->id]) && isset($online[$u->id]) ? 'nearnow' : null,
             isset($near[$u->id]) ? 'near' : null,
             isset($online[$u->id]) ? 'online' : null,
             $inspecting($u) ? 'started' : null,
         ]))]);
-        $acCounts = ['all' => $active->count()] + collect(['near', 'online', 'started'])
+        $acCounts = ['all' => $active->count()] + collect(['nearnow', 'near', 'online', 'started'])
             ->mapWithKeys(fn ($t) => [$t => $acTags->filter(fn ($s) => in_array($t, explode(' ', $s), true))->count()])->all();
 
         // 10-12-2026 (round 7, user request "Today's list as a separate list: online, near the school, schedule, inspection
@@ -159,6 +163,7 @@ class VskController extends Controller
             'todayInsp' => $todayInsp,
             'locs' => $locs,
             'recent' => $recent,
+            'todayCalls' => $due['calls'],
             // 10-12-2026 (user request "VSK dashboard like a support system CRM"): the activity feed also lists today's
             // finished calls (completed / cancelled) of this VSK user
             'callEvents' => VskCall::query()->where('vsk_user_id', $user->id)->whereIn('status', [VskCall::COMPLETED, VskCall::CANCELLED])
@@ -169,6 +174,11 @@ class VskController extends Controller
                 'verified_month' => (int) ($recent->first()?->month_verified ?? 0),
                 'upcoming' => VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::SCHEDULED)->count(),
                 'near' => count($near),
+                // 11-12-2026 (round 15, call-centre counters)
+                'nearnow' => count(array_intersect_key($near, $online)),
+                'inspecting' => $todayInsp['by_crcc']->filter(fn ($i) => $i->status === $Draft)->count(),
+                'completed_today' => VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::COMPLETED)
+                    ->where('completed_at', '>=', today())->count(),
             ],
         ]);
     }
@@ -206,7 +216,10 @@ class VskController extends Controller
     {
         $user = $request->user();
         $districtIds = $this->districtIds($user);
-        $f = ['district' => $request->integer('district') ?: null, 'block' => $request->integer('block') ?: null, 'q' => trim((string) $request->query('q', ''))];
+        // 11-12-2026 (round 15, user request "Clusters and CRCCs report: default Monthly; Daily, Monthly, Yearly and Custom
+        // From and To"): the figures are for the period (App\Support\ReportPeriod)
+        $p = \App\Support\ReportPeriod::resolve($request, self::CLUSTER_PERIODS, 'month');
+        $f = ['district' => $request->integer('district') ?: null, 'block' => $request->integer('block') ?: null, 'q' => trim((string) $request->query('q', ''))] + $p;
         if ($f['district'] && ! in_array($f['district'], $districtIds, true)) {
             $f['district'] = null; // never trust an area id from the client
         }
@@ -229,17 +242,16 @@ class VskController extends Controller
 
         // Submitted CRCC inspections per cluster: this month, the last date and how many of the last VERIFY_DAYS this VSK
         // user has not verified yet (JurisdictionService: own districts, Cluster level only)
-        $stats = $this->j->inspections($user)
+        $stats = $this->j->reportInspections($user)
             ->whereIn('inspections.status', [InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value])
             ->whereIn('inspections.cluster_id', $clusters->pluck('id'))
             // 10-12-2026 (user request "Clusters and CRCCs: Total visit, Last visit, Video call, Verification"): + all-time total
             // and how many this VSK user verified, in the same query
-            ->selectRaw('inspections.cluster_id, count(*) as total_count, sum(case when inspections.inspection_date >= ? then 1 else 0 end) as month_count, max(inspections.inspection_date) as last_date,'
+            // 11-12-2026 (round 15): visits of the period (total_count), the last visit ever
+            ->selectRaw('inspections.cluster_id, sum(case when inspections.inspection_date between ? and ? then 1 else 0 end) as total_count, max(inspections.inspection_date) as last_date,'
                 .' sum(case when inspections.inspection_date >= ? and inspections.officer_level = ? and not exists (select 1 from inspection_verifications iv'
-                .' where iv.inspection_id = inspections.id and iv.user_id = ? and iv.status = ?) then 1 else 0 end) as to_verify,'
-                .' sum(case when exists (select 1 from inspection_verifications iv2 where iv2.inspection_id = inspections.id and iv2.user_id = ? and iv2.status = ?) then 1 else 0 end) as verified_count',
-                [now()->startOfMonth()->toDateString(), now()->subDays(self::VERIFY_DAYS)->toDateString(), UserLevel::Cluster->value, $user->id,
-                    InspectionVerification::SUBMITTED, $user->id, InspectionVerification::SUBMITTED])
+                .' where iv.inspection_id = inspections.id and iv.user_id = ? and iv.status = ?) then 1 else 0 end) as to_verify',
+                [$p['from'], $p['to'], now()->subDays(self::VERIFY_DAYS)->toDateString(), UserLevel::Cluster->value, $user->id, InspectionVerification::SUBMITTED])
             ->groupBy('inspections.cluster_id')->get()->keyBy('cluster_id');
 
         // The VSK user's next open call with each CRCC (from an hour ago, so a live one is still shown)
@@ -250,7 +262,11 @@ class VskController extends Controller
         // 10-12-2026 (user request "Clusters and CRCCs: Video call"): this VSK user's completed video calls with each CRCC
         // 11-12-2026 (round 13, user request "Clusters & CRCCs: the last video call report icon on the list"): + the last one's id
         $callAgg = $crccs->isEmpty() ? collect() : VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::COMPLETED)
-            ->whereIn('crcc_user_id', $crccs->pluck('id'))->groupBy('crcc_user_id')->selectRaw('crcc_user_id, count(*) as n, max(id) as last_id')->get()->keyBy('crcc_user_id');
+            ->whereIn('crcc_user_id', $crccs->pluck('id'))->groupBy('crcc_user_id')
+            // 11-12-2026 (round 15): calls of the period; the last call ever
+            ->selectRaw('crcc_user_id, sum(case when scheduled_at >= ? and scheduled_at < ? then 1 else 0 end) as n, max(id) as last_id',
+                [$p['from'].' 00:00:00', \Illuminate\Support\Carbon::parse($p['to'])->addDay()->toDateString().' 00:00:00'])
+            ->get()->keyBy('crcc_user_id');
         $callCounts = $callAgg->map(fn ($r) => (int) $r->n);
         // the last completed call with each CRCC and this VSK user's submitted verification made on it (one query)
         $lastCalls = $callAgg->isEmpty() ? collect() : VskCall::query()->whereIn('id', $callAgg->pluck('last_id'))
@@ -272,18 +288,41 @@ class VskController extends Controller
         $schoolCounts = $clusters->isEmpty() ? collect() : \App\Models\School::query()->whereIn('cluster_id', $clusters->pluck('id'))->where('status', 'active')
             ->groupBy('cluster_id')
             ->selectRaw('cluster_id, count(*) as total, sum(case when exists (select 1 from inspections i where i.school_id = schools.id and i.officer_level = ?'
-                .' and i.status in (?, ?, ?) and i.inspection_date >= ?) then 1 else 0 end) as inspected',
-                [UserLevel::Cluster->value, InspectionStatus::Draft->value, InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value, now()->startOfMonth()->toDateString()])
+                .' and i.status in (?, ?, ?) and i.inspection_date between ? and ?) then 1 else 0 end) as inspected',
+                [UserLevel::Cluster->value, InspectionStatus::Draft->value, InspectionStatus::Submitted->value, InspectionStatus::Unlocked->value, $p['from'], $p['to']])
             ->get()->keyBy('cluster_id');
         $notInspected = $schoolCounts->map(fn ($r) => ['total' => (int) $r->total, 'visited' => (int) $r->inspected, 'left' => (int) $r->total - (int) $r->inspected]);
         $is = [
             'online' => fn ($c) => ($u = $crccs->get($c->id)) && isset($online[$u->id]),
             'near' => fn ($c) => ($u = $crccs->get($c->id)) && isset($near[$u->id]),
-            'novisit' => fn ($c) => ($notInspected->get($c->id)['left'] ?? 0) > 0, // clusters with a school not inspected
+            // 11-12-2026 (round 17, user request "Not inspected removed"): no Not inspected chip
         ];
         $showCounts = ['all' => $clusters->count()] + collect($is)->map(fn ($test) => $clusters->filter($test)->count())->all();
         $f['show'] = array_key_exists((string) $request->query('show'), $is) ? (string) $request->query('show') : 'all';
         $allClusters = $clusters;
+        // 11-12-2026 (round 17, user request "Total Cluster, Registered Cluster User, Total School, Video Call Percentage, Total
+        // Block (if more than one district); tabs district-wise and Total"): the figures of the search, in total and per
+        // district (no new query). Video call % = CRCCs with a completed call in the period / registered CRCCs.
+        $districtOfBlock = $blocks->pluck('district_id', 'id');
+        $figures = function ($cs, string $label) use ($crccs, $callCounts, $notInspected) {
+            $reg = $cs->map(fn ($c) => $crccs->get($c->id))->filter();
+
+            return [
+                'label' => $label,
+                'blocks' => $cs->pluck('block_id')->unique()->count(),
+                'clusters' => $cs->count(),
+                'crccs' => $reg->count(),
+                'called' => $reg->filter(fn ($u) => ($callCounts[$u->id] ?? 0) > 0)->count(),
+                'schools' => $cs->sum(fn ($c) => $notInspected->get($c->id)['total'] ?? 0),
+                'visited' => $cs->sum(fn ($c) => $notInspected->get($c->id)['visited'] ?? 0),
+            ];
+        };
+        $scopes = ['all' => $figures($allClusters, 'Total')];
+        if ($districts->count() > 1) {
+            foreach ($districts as $d) {
+                $scopes['d'.$d->id] = $figures($allClusters->filter(fn ($c) => (int) ($districtOfBlock[$c->block_id] ?? 0) === $d->id), $d->label);
+            }
+        }
         if ($f['show'] !== 'all') {
             $clusters = $clusters->filter($is[$f['show']])->values();
         }
@@ -309,11 +348,13 @@ class VskController extends Controller
             'online' => $online,
             'near' => $near,
             'todayLists' => $todayLists,
+            // 11-12-2026 (round 19): today's CRCC inspections for the school-list colours (Inspecting / Submitted)
+            'todayInsp' => $crccs->isEmpty() ? collect() : \App\Support\VskMonitor::inspections($crccs->pluck('id'))['by_school'],
             'unverified' => $unverified,
             'filters' => $f,
             'showCounts' => $showCounts,
             'notInspected' => $notInspected,
-            'notInspectedSchools' => $allClusters->sum(fn ($c) => $notInspected->get($c->id)['left'] ?? 0),
+            'scopes' => $scopes,
             // 10-12-2026 (round 11, user request "Clusters & CRCCs: total schools and total unique schools visited"): this
             // month, so Schools = Visited + Not inspected
             'totalSchools' => $allClusters->sum(fn ($c) => $notInspected->get($c->id)['total'] ?? 0),
@@ -342,7 +383,7 @@ class VskController extends Controller
             : ($block ? Block::query()->whereIn('district_id', $districtIds)->whereKey($block)->first(['id', 'name', 'code', 'district_id']) : null);
         abort_unless($area, 404);
 
-        $rows = $this->j->inspections($user)
+        $rows = $this->j->reportInspections($user)
             ->join('schools', 'schools.id', '=', 'inspections.school_id')
             ->leftJoin('users as o', 'o.id', '=', 'inspections.officer_id')
             ->where('inspections.officer_level', UserLevel::Cluster->value)
@@ -412,6 +453,9 @@ class VskController extends Controller
         $near = \App\Support\CallNearness::for($crccIds, $openCalls['by_crcc_school'], $todayLists);
         $todayInsp = \App\Support\VskMonitor::inspections($crccIds);
         $byId = $crccs->keyBy('id');
+        // 11-12-2026 (round 15, user request "map: if near the school a different colour, and the distance"): how far each
+        // online CRCC is from the school they are inspecting / the nearest of their list (distance only, never coordinates)
+        $locs = \App\Support\VskMonitor::locations(array_intersect_key($online, $crccIds->flip()->all()), $todayLists, $todayInsp['by_crcc']);
 
         // school id => the CRCCs with it today (list or inspection)
         $owners = [];
@@ -440,14 +484,17 @@ class VskController extends Controller
                 }
                 $n = $near[$cid] ?? null;
                 $here = $n && (int) $n['school_id'] === (int) $s->id;
+                $loc = $locs[$cid] ?? null;
+                $away = ! $here && isset($online[$cid]) && $loc && $loc['m'] !== null && (int) ($loc['school_id'] ?? 0) === (int) $s->id ? (int) $loc['m'] : null;
                 $people[] = ['key' => $u->getRouteKey(), 'name' => $u->name, 'cluster' => $clusters->get($u->cluster_id)?->name,
-                    'online' => isset($online[$cid]), 'near_m' => $here ? (int) $n['m'] : null,
+                    'online' => isset($online[$cid]), 'near_m' => $here ? (int) $n['m'] : null, 'away_m' => $away,
                     'status' => $o['status'] ?? null, 'insp' => $o['insp'] ?? null];
             }
             usort($people, fn ($a, $b) => [$a['near_m'] === null, ! $a['online']] <=> [$b['near_m'] === null, ! $b['online']]);
             $out[] = ['key' => $s->getRouteKey(), 'name' => $s->name, 'udise' => $s->udise_code,
                 'lat' => (float) $s->latitude, 'lng' => (float) $s->longitude,
-                'near' => collect($people)->contains(fn ($p) => $p['near_m'] !== null), 'crccs' => $people];
+                'near' => collect($people)->contains(fn ($p) => $p['near_m'] !== null),
+                'inspecting' => collect($people)->contains(fn ($p) => $p['insp'] === 'started'), 'crccs' => $people];
         }
         usort($out, fn ($a, $b) => [! $a['near'], $a['name']] <=> [! $b['near'], $b['name']]);
         $nearList = collect($near)->filter(fn ($n, $cid) => isset($online[$cid]) && $byId->has($cid))->sortBy('m')
@@ -477,7 +524,7 @@ class VskController extends Controller
         abort_unless($user->level === UserLevel::Cluster && $user->isActive() && $this->j->contains($vsk, $this->j->current($user)), 404);
         $today = \App\Support\CrccTodaySchools::for([$user->id])->get($user->id, collect())->pluck('school_id')->map(fn ($id) => (int) $id)->all();
 
-        $rows = $this->j->schools($user)->orderBy('schools.name')->limit(self::CLUSTER_SCHOOLS_MAX)
+        $rows = $this->j->schools($user)->where('schools.status', 'active')->orderBy('schools.name')->limit(self::CLUSTER_SCHOOLS_MAX) // round 28b: active schools only
             ->get(['schools.id', 'schools.name', 'schools.udise_code']);
 
         return response()->json($rows->map(fn ($s) => ['key' => $s->getRouteKey(), 'name' => $s->name, 'udise' => $s->udise_code,
@@ -486,6 +533,9 @@ class VskController extends Controller
 
     /** 10-12-2026: at most this many schools of a cluster in the schedule popup. */
     public const CLUSTER_SCHOOLS_MAX = 500;
+
+    /** 11-12-2026 (round 15): the Clusters & CRCCs period tabs (ReportPeriod::LABELS), Monthly by default. */
+    public const CLUSTER_PERIODS = ['today', 'month', 'year', 'custom'];
 
     /** How many inspections the Inspections popup lists (the rest: Inspections in My Area). */
     public const POPUP_LIST = 25;
@@ -499,15 +549,9 @@ class VskController extends Controller
         return $ids;
     }
 
-    /** The CRCC of each cluster: the Active / Locked Cluster officer posted there (one per cluster), keyed by cluster_id. */
+    /** The CRCC of each cluster (App\Support\VskCrccs, 11-12-2026), keyed by cluster_id. */
     private function crccs($clusterIds)
     {
-        return User::query()->select(['users.id', 'users.name', 'users.level', 'users.mobile', 'users.gender', 'users.photo_path', 'users.status', 'users.designation_id', 'users.designation_other', 'user_jurisdictions.cluster_id'])
-            ->join('user_jurisdictions', fn ($j) => $j->on('user_jurisdictions.user_id', '=', 'users.id')->whereNull('user_jurisdictions.end_date'))
-            ->where('users.level', UserLevel::Cluster->value)
-            ->whereIn('users.status', [UserStatus::Active->value, UserStatus::Locked->value])
-            ->whereIn('user_jurisdictions.cluster_id', $clusterIds)
-            ->with('designation')
-            ->get()->keyBy('cluster_id');
+        return \App\Support\VskCrccs::crccs($clusterIds);
     }
 }

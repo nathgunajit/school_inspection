@@ -39,7 +39,7 @@ return new class extends Migration
             ['inspection_schedule_items', 'chk_schedule_items_status', $in('status', ['planned', 'inspected', 'skipped'])],
             // Today's Schools
             ['daily_school_lists', 'chk_daily_lists_values', $in('status', ['pending', 'visited', 'skipped', 'carried']).' AND '.$in('source', ['auto', 'carried', 'manual'])
-                .' AND '.$in('reason', ['not_inspected', 'low_rating', 'issue', 'less_visited', 'random', 'carried', 'carried_skipped', 'manual'], true)],
+                .' AND '.$in('reason', ['not_inspected', 'low_rating', 'issue', 'less_visited', 'random', 'carried', 'carried_skipped', 'manual', 'repeat'], true)], // 'repeat': 14-12-2026 (2026_12_14_000001)
             ['daily_display_settings', 'chk_daily_settings', $in('selection', ['priority', 'random']).' AND `daily_limit` >= 1 AND (`low_rating_below` IS NULL OR `low_rating_below` BETWEEN 0 AND 100)'],
             // settings
             ['inspection_start_settings', 'chk_start_repeat_window', $in('repeat_window', ['month', 'week', 'day', 'none'])],

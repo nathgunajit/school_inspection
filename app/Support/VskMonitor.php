@@ -97,14 +97,14 @@ final class VskMonitor
                 }
                 $m = (int) round(Inspection::haversine($p->lat, $p->lng, (float) $s->latitude, (float) $s->longitude));
                 if (! $best || $m < $best['m']) {
-                    $best = ['school' => $s->name, 'm' => $m];
+                    $best = ['school' => $s->name, 'school_id' => (int) $s->id, 'm' => $m]; // 11-12-2026 (round 15): + id, for the Near map
                 }
             }
             $ago = (int) $p->located_at->diffInMinutes(now(), true);
             $out[$crccId] = match (true) {
                 $best && $best['m'] <= $radius => ['state' => 'at'] + $best + ['ago' => $ago],
                 $best && $best['m'] <= $radius * self::NEAR_FACTOR => ['state' => 'near'] + $best + ['ago' => $ago],
-                default => ['state' => 'away', 'school' => $best['school'] ?? null, 'm' => $best['m'] ?? null, 'ago' => $ago],
+                default => ['state' => 'away', 'school' => $best['school'] ?? null, 'school_id' => $best['school_id'] ?? null, 'm' => $best['m'] ?? null, 'ago' => $ago],
             };
         }
 

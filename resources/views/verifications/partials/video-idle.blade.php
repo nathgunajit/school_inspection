@@ -24,7 +24,7 @@
                 <x-call-time :at="$openCall->scheduled_at" class="is-chip" />
                 <div class="d-flex flex-wrap justify-content-center gap-2">
                     @if ($openCall->canJoinNow())
-                        <a href="{{ route('vsk-calls.room', $openCall) }}" class="btn btn-success" data-vf-join><i class="bi bi-camera-video-fill"></i>Join call</a>
+                        <x-call-btn :href="route('vsk-calls.room', $openCall)" data-vf-join />
                     @endif
                     @include('vsk.partials.resched-button', ['call' => $openCall, 'other' => $crcc])
                 </div>
@@ -34,16 +34,14 @@
                     @if (! \App\Models\SessionSetting::inOfficeHours())
                         <span class="btn btn-light disabled" aria-disabled="true"><i class="bi bi-clock"></i>Office hours {{ \App\Models\SessionSetting::officeLabel() }}</span>
                     @elseif ($online && \App\Models\VideoCallSetting::current()->default_platform === 'meet' && ! app(\App\Services\GoogleMeetService::class)->connected())
-                        <button type="button" class="btn btn-success" data-call-now="#vsk-schedule-modal" data-crcc="{{ $crcc->getRouteKey() }}" @if ($inspection->school) data-school="{{ $inspection->school->getRouteKey() }}" @endif><i class="bi bi-camera-video-fill"></i>Video call now</button>
+                        <x-call-btn type="button" label="Video call now" soft data-call-now="#vsk-schedule-modal" :data-crcc="$crcc->getRouteKey()" :data-school="$inspection->school?->getRouteKey()" />
                     @elseif ($online)
-                        <button type="submit" form="vf-callnow" class="btn btn-success" title="{{ $crcc->name }} is alerted at once"><i class="bi bi-camera-video-fill"></i>Video call now</button>
+                        <x-call-btn label="Video call now" soft form="vf-callnow" :title="$crcc->name.' is alerted at once'" />
                     @endif
                     <button type="button" class="btn btn-soft-primary" data-vsk-schedule data-crcc="{{ $crcc->getRouteKey() }}" @if ($inspection->school) data-school="{{ $inspection->school->getRouteKey() }}" @endif><i class="bi bi-calendar-plus-fill"></i>Schedule call</button>
                 </div>
             @endif
-            @if ($crcc->mobile)
-                <a href="tel:+91{{ $crcc->mobile }}" class="btn btn-sm btn-ghost mt-1" data-no-loader title="Phone {{ $crcc->name }}"><i class="bi bi-telephone-fill"></i>Phone</a>
-            @endif
+            {{-- 11-12-2026 (round 15, user request "Video call: phone call icon remove"): no Phone link --}}
         </div>
         <p class="vf-idle-tip"><i class="bi bi-info-circle"></i>The call opens on this side; ask the questions on the other.</p>
     </div>

@@ -90,8 +90,8 @@ class VskRoundEightTest extends TestCase
         $this->online($on);
         $vsk = $this->officer(UserLevel::Vsk, $this->cluster);
 
-        $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->assertSee('VSK Desk')->assertSee('vsk-crm-kpis is-6', false)
-            ->assertSee('<span>CRCCs</span>', false)->assertSee('?show=online', false)->assertSee('Online Officer')->assertSee('Offline Officer');
+        $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->assertSee('VSK Desk')->assertSee('vsk-clsum-figs is-3', false) /* 14-12-2026 (round 25): one summary card */
+            ->assertSee('<span>Registered CRCCs</span>', false)->assertSee('?show=online', false)->assertSee('Online Officer')->assertSee('Offline Officer');
         $results = $this->section($this->get(route('vsk.clusters', ['show' => 'online']))->assertOk()->getContent(), 'vsk-results', 'id="vsk-insp-modal"');
         $this->assertStringContainsString('Online Officer', $results);
         $this->assertStringNotContainsString('Offline Officer', $results);
@@ -124,7 +124,7 @@ class VskRoundEightTest extends TestCase
         $html = $this->actingAs($vsk)->get(route('vsk.desk'))->assertOk()->getContent();
         $list = $this->section($html, 'vsk-today-schools', 'id="vsk-schedule-modal"');
         $this->assertLessThan(strpos($list, 'Bee LP School'), strpos($list, 'Ex LP School'));
-        $this->assertStringContainsString('is-active is-live', $list);
+        $this->assertMatchesRegularExpression('/is-active\s+is-live/', $list);
         $this->assertLessThan(strpos($list, 'Ex LP School'), strpos($list, 'vsk-tsl-head'), 'the header row is inside the list');
         $active = $this->section($html, 'vsk-active', 'id="vsk-today"');
         $this->assertLessThan(strpos($active, 'Aaron Online'), strpos($active, 'Zara Inspecting'));

@@ -19,6 +19,21 @@
     11-12-2026 (round 12, user requests "Clusters & CRCCs more elegant and attractive", "Today's Schools also list"): each block
     head has a visited meter, the column heads have icons, the CRCC avatar a status ring (green at school / blue online /
     grey offline), and the CRCC's Today's Schools open under the row (vsk.partials.crcc-today-list; open when at a school).
+    11-12-2026 (round 15, user requests "Clusters and CRCCs more clear, easy to understand, no unnecessary data, as an
+    analytical expert suggests" and "report default Monthly; Daily, Monthly, Yearly and Custom From and To"): period tabs
+    (?period=, App\Support\ReportPeriod), every figure for the period; the columns are only what drives action: Cluster ·
+    CRCC, Coverage (schools visited / schools, meter), Visits, Video calls, Last visit, Last call, Action (Verified and
+    Scheduled columns and the "not inspected" flag text are gone; a scheduled call is a chip by the action). The results
+    refresh in place (data-calls-live).
+    11-12-2026 (round 18, user request "Cluster list: no repeated text and figures, clean; alignment issue found and fixed"):
+    the View / Report buttons carry no count (Visits / Video calls have it), the cluster line no school count (Coverage), the
+    coverage no % (in its title), no Offline pill or avatar dot (the ring), the block's visited pill folded into its meter;
+    a fixed action column (is-r18) so every row lines up with the heads.
+    14-12-2026 (round 21, user request "CRCC column: name and photo only; Schedule and Reschedule video call icons large"):
+    the CRCC cell is the ringed photo and the name; Schedule / Reschedule are 44 px icon buttons.
+    14-12-2026 (round 22, user request "Daily, Monthly, Yearly and Custom in the filter; cleaner; recommend the option"): one
+    Period select in the filter bar (Monthly (recommended) first, From / To only for Custom); the period strip is gone; the
+    period dates and the colour key sit in the status-chip row.
 --}}
 @php
     // clusters with a CRCC and no inspection this month ("Not inspected this month")
@@ -26,8 +41,7 @@
     $clusterLabel = collect($byBlock)->flatten(1)->mapWithKeys(fn ($c) => [$c->id => $c->label]);
     $choices = $crccs->map(fn ($u, $cid) => [(isset($online[$u->id]) ? '● ' : '').$u->name.' · '.($clusterLabel[$cid] ?? 'Cluster'), $u, isset($online[$u->id]) ? 0 : 1, (string) ($clusterLabel[$cid] ?? '')])
         ->sortBy(fn ($r) => [$r[2], $r[3]])->map(fn ($r) => [$r[0], $r[1]])->values();
-    // 10-12-2026 (round 10): no school of the cluster inspected this month (draft or submitted, CRCC or not)
-    $noVisit = collect($byBlock)->flatten(1)->filter(fn ($c) => ($t = $notInspected->get($c->id)) && $t['total'] && $t['left'] === $t['total'])->pluck('id')->flip();
+    $periodLabel = \App\Support\ReportPeriod::label($filters);
 @endphp
 <x-layouts.app title="Clusters and CRCCs" icon="bi-diagram-3">
     <x-slot:actions>
@@ -46,50 +60,103 @@
             </div>
             <span class="vsk-hero-live"><span class="vsk-live-dot" aria-hidden="true"></span>Live · {{ now()->format('h:i A') }}</span>
         </div>
-        {{-- 10-12-2026 (round 11): + Schools and Visited (unique schools this month; Schools = Visited + Not inspected) --}}
-        <div class="vsk-crm-kpis is-6">
-            <div class="vsk-kpi k-slate"><i class="bi bi-people-fill"></i><b>{{ $totals['crccs'] }}<small>/{{ $totals['clusters'] }}</small></b><span>CRCCs</span></div>
-            <div class="vsk-kpi k-blue"><i class="bi bi-broadcast-pin"></i><b>{{ $totals['online'] }}</b><span>Logged in</span></div>
-            <div class="vsk-kpi k-green {{ $showCounts['near'] ? 'is-live' : '' }}"><i class="bi bi-geo-alt-fill"></i><b>{{ $showCounts['near'] }}</b><span>At school</span></div>
-            <div class="vsk-kpi k-violet"><i class="bi bi-building-fill"></i><b>{{ $totalSchools }}</b><span>Schools</span></div>
-            <div class="vsk-kpi k-teal" title="Schools with a CRCC inspection started or submitted this month (each school once)"><i class="bi bi-building-check"></i><b>{{ $visitedSchools }}</b><span>Visited</span></div>
-            <div class="vsk-kpi k-orange"><i class="bi bi-calendar-x-fill"></i><b>{{ $notInspectedSchools }}</b><span>Not inspected</span></div>
+        {{-- 11-12-2026 (round 17, user request "Not inspected removed; Total Cluster, Registered Cluster User, Total School,
+             Video Call Percentage, Total Block if more than one district; tabs district-wise and Total"): the figures of the
+             search for the period; with more than one district, tabs Total | each district (switched in the page) --}}
+        @php $multi = count($scopes) > 1; @endphp
+        @if ($multi)
+            <nav class="nav vsk-cl-scope-tabs" role="tablist" aria-label="District">
+                @foreach ($scopes as $sk => $sc)
+                    <button type="button" class="vsk-cl-scope {{ $loop->first ? 'active' : '' }}" data-bs-toggle="pill" data-bs-target="#vsk-scope-{{ $sk }}" role="tab" aria-controls="vsk-scope-{{ $sk }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}"><i class="bi {{ $sk === 'all' ? 'bi-collection-fill' : 'bi-geo-alt-fill' }}"></i>{{ $sc['label'] }}</button>
+                @endforeach
+            </nav>
+        @endif
+        <div class="tab-content">
+            @foreach ($scopes as $sk => $sc)
+                @php $scCover = $sc['schools'] ? (int) round($sc['visited'] * 100 / $sc['schools']) : 0; $scCall = $sc['crccs'] ? (int) round($sc['called'] * 100 / $sc['crccs']) : 0; @endphp
+                <div class="tab-pane fade {{ $loop->first ? 'show active' : '' }}" id="vsk-scope-{{ $sk }}" role="tabpanel" data-scope="{{ $sk }}">
+                    {{-- 14-12-2026 (round 25, user request "merge the cards into one sum card for easy understanding"): one card,
+                         the area's figures on the left (one colour) and the period's two percentages as bars on the right --}}
+                    <div class="vsk-clsum">
+                        <div class="vsk-clsum-area">
+                            <div class="vsk-clsum-h"><i class="bi bi-geo-alt"></i>Your area</div>
+                            <div class="vsk-clsum-figs {{ $multi ? 'is-4' : 'is-3' }}">
+                                @if ($multi)<div><b>{{ $sc['blocks'] }}</b><span>Blocks</span></div>@endif
+                                <div><b>{{ $sc['clusters'] }}</b><span>Clusters</span></div>
+                                <div><b>{{ $sc['crccs'] }}</b><span>Registered CRCCs</span></div>
+                                <div><b>{{ $sc['schools'] }}</b><span>Schools</span></div>
+                            </div>
+                        </div>
+                        <div class="vsk-clsum-period">
+                            <div class="vsk-clsum-h"><i class="bi bi-calendar3"></i>{{ $periodLabel }}</div>
+                            <div class="vsk-clsum-bar is-cover" title="{{ $sc['visited'] }} of {{ $sc['schools'] }} schools with a CRCC inspection in the period (each school once)">
+                                <div class="vsk-clsum-bl"><span><i class="bi bi-building-check"></i>Coverage</span><b>{{ $scCover }}%</b></div>
+                                <div class="vsk-clsum-meter"><i style="width: {{ min(100, $scCover) }}%"></i></div>
+                                <small>{{ $sc['visited'] }} of {{ $sc['schools'] }} schools visited</small>
+                            </div>
+                            <div class="vsk-clsum-bar is-call" title="{{ $sc['called'] }} of {{ $sc['crccs'] }} registered CRCCs with a completed video call in the period">
+                                <div class="vsk-clsum-bl"><span><i class="bi bi-camera-video"></i>Video calls</span><b>{{ $scCall }}%</b></div>
+                                <div class="vsk-clsum-meter"><i style="width: {{ min(100, $scCall) }}%"></i></div>
+                                <small>{{ $sc['called'] }} of {{ $sc['crccs'] }} CRCCs on a video call</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
         </div>
     </section>
     <form method="GET" id="vsk-form" class="card vsk-cl-toolbar mb-3" data-filter data-filter-region data-loader-text="Loading clusters…">
         <input type="hidden" name="show" value="{{ $filters['show'] === 'all' ? '' : $filters['show'] }}">
+        @if ($errors->has('to') || $errors->has('from'))<div class="text-danger text-sm px-3 pt-2">{{ $errors->first('to') ?: $errors->first('from') }}</div>@endif
         <div class="vsk-cl-bar">
             <div class="input-group vsk-cl-search">
                 <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                <input name="q" id="vsk-q" value="{{ $filters['q'] }}" class="form-control" placeholder="Cluster, CRCC name or mobile" aria-label="Search" data-live-search autocomplete="off">
+                <input name="q" id="vsk-q" value="{{ $filters['q'] }}" class="form-control" placeholder="Cluster, CRCC name or mobile" aria-label="Search" autocomplete="off">
             </div>
             @if ($districts->count() > 1)
-                <select name="district" class="form-select vsk-cl-sel" data-autosubmit data-clears="block" aria-label="District">
+                {{-- 15-12-2026 (round 42): filters apply on Apply only; the Block list refills on the page --}}
+                <select name="district" id="vsk-d" class="form-select vsk-cl-sel" aria-label="District" data-cascade-child="#vsk-b" data-cascade-url="{{ route('locations', 'blocks') }}">
                     <option value="">All my districts</option>
                     @foreach ($districts as $d)<option value="{{ $d->id }}" @selected($filters['district'] === $d->id)>{{ $d->label }}</option>@endforeach
                 </select>
             @endif
-            <select name="block" class="form-select vsk-cl-sel" data-autosubmit aria-label="Block">
+            <select name="block" id="vsk-b" class="form-select vsk-cl-sel" aria-label="Block" data-placeholder="All blocks">
                 <option value="">All blocks</option>
                 @foreach ($blocks as $b)<option value="{{ $b->id }}" @selected($filters['block'] === $b->id)>{{ $b->label }}</option>@endforeach
             </select>
+            {{-- 14-12-2026 (round 22, user request "Daily, Monthly, Yearly and Custom in the filter; not confusing; recommend the
+                 option"): one Period select, Monthly (recommended) first and the default; From / To only for Custom --}}
+            <select name="period" id="vsk-period" class="form-select vsk-cl-sel" aria-label="Period" data-reveal="#vsk-dates" data-reveal-value="custom">
+                @foreach (array_unique(array_merge(['month'], \App\Http\Controllers\VskController::CLUSTER_PERIODS)) as $pk)
+                    <option value="{{ $pk === 'month' ? '' : $pk }}" @selected($filters['period'] === $pk)>{{ $pk === 'month' ? 'Monthly (recommended)' : ($pk === 'custom' ? 'Custom range' : \App\Support\ReportPeriod::LABELS[$pk]) }}</option>
+                @endforeach
+            </select>
+            {{-- 15-12-2026 (round 42): always in the form, shown when Custom is picked (data-reveal, app.js) --}}
+                <div class="vsk-cl-dates" id="vsk-dates" @if ($filters['period'] !== 'custom') hidden @endif>
+                    <label class="visually-hidden" for="vsk-from">From</label><input id="vsk-from" type="date" name="from" value="{{ $filters['from'] }}" max="{{ now()->toDateString() }}" class="form-control" @disabled($filters['period'] !== 'custom')>
+                    <span class="text-secondary">to</span>
+                    <label class="visually-hidden" for="vsk-to">To</label><input id="vsk-to" type="date" name="to" value="{{ $filters['to'] }}" max="{{ now()->toDateString() }}" class="form-control" @disabled($filters['period'] !== 'custom')>
+                </div>
             <div class="vsk-cl-btns"><x-filter-buttons /></div>
         </div>
+        <div class="vsk-cl-chips-row">
         <div class="vsk-ts-tabs vsk-cl-chips" role="toolbar" aria-label="Show">
-            @foreach (['all' => ['All', 'bi-grid'], 'online' => ['Online', 'bi-broadcast'], 'near' => ['At school', 'bi-geo-alt-fill'], 'novisit' => ['Not inspected', 'bi-calendar-x']] as $sk => [$sl, $si])
+            @foreach (['all' => ['All', 'bi-grid'], 'online' => ['Online', 'bi-broadcast'], 'near' => ['At school', 'bi-geo-alt-fill']] as $sk => [$sl, $si])
                 <a href="{{ request()->fullUrlWithQuery(['show' => $sk === 'all' ? null : $sk]) }}" class="vsk-ts-tab t-{{ $sk }} {{ $filters['show'] === $sk ? 'is-active' : '' }}" @if ($filters['show'] === $sk) aria-current="true" @endif><i class="bi {{ $si }}"></i>{{ $sl }}<b>{{ $showCounts[$sk] }}</b></a>
             @endforeach
         </div>
+            <span class="vsk-cl-when" title="Period of every figure"><i class="bi bi-calendar3"></i>{{ $periodLabel }}</span>
+            @include('vsk.partials.tdl-legend')
+        </div>
     </form>
 
-    <div id="vsk-results" data-filter-region data-filter-results>
+    <div id="vsk-results" data-filter-region data-filter-results data-calls-live>
     @forelse ($blocks->filter(fn ($b) => $byBlock->has($b->id)) as $b)
         @php
             $bSchools = $byBlock[$b->id]->sum(fn ($c) => $notInspected->get($c->id)['total'] ?? 0);
             $bVisited = $byBlock[$b->id]->sum(fn ($c) => $notInspected->get($c->id)['visited'] ?? 0);
             $bOpen = $loop->first || $filters['block'] || $filters['q'] !== '';
             $bOnline = $byBlock[$b->id]->filter(fn ($c) => ($u = $crccs->get($c->id)) && isset($online[$u->id]))->count();
-            $bNoVisit = $byBlock[$b->id]->sum(fn ($c) => $notInspected->get($c->id)['left'] ?? 0); // schools
         @endphp
         <div class="card vsk-panel vsk-crm vsk-block mb-3">
             <div class="card-header vsk-block-head">
@@ -103,78 +170,74 @@
                 <div class="vsk-block-pills">
                     <span class="vsk-pill"><i class="bi bi-grid-3x3-gap"></i>{{ $byBlock[$b->id]->count() }} cluster{{ $byBlock[$b->id]->count() === 1 ? '' : 's' }}</span>
                     @if ($bOnline)<span class="vsk-pill is-ok"><span class="online-dot" aria-hidden="true"></span>{{ $bOnline }} online</span>@endif
-                    <span class="vsk-pill is-blue"><i class="bi bi-building"></i>{{ $bSchools }} schools · {{ $bVisited }} visited</span>
-                    @if ($bNoVisit)<span class="vsk-pill is-bad" title="Schools with no inspection started this month"><i class="bi bi-building-x"></i>{{ $bNoVisit }} {{ $bNoVisit === 1 ? 'school' : 'schools' }} not inspected</span>@endif
-                </div>
+                    </div>
                 {{-- 11-12-2026 (user request "Clusters & CRCCs more elegant"): the block's schools visited this month as a meter --}}
                 @php $bPct = $bSchools ? (int) round($bVisited * 100 / $bSchools) : 0; @endphp
-                <div class="vsk-block-meter" title="{{ $bVisited }} of {{ $bSchools }} schools visited this month"><span>{{ $bPct }}%</span><div class="vcr-meter"><i style="width: {{ $bPct }}%"></i></div></div>
+                <div class="vsk-block-meter" title="{{ $bVisited }} of {{ $bSchools }} schools visited · {{ $periodLabel }}"><span>{{ $bVisited }}/{{ $bSchools }} visited · {{ $bPct }}%</span><div class="vcr-meter"><i style="width: {{ $bPct }}%"></i></div></div>
                 <button type="button" class="btn btn-sm btn-soft-primary ms-auto" data-vsk-insp-pop="{{ route('vsk.inspections-popup', ['block' => $b->id]) }}" data-title="CRCC inspections · {{ $b->label }}"><i class="bi bi-clipboard-check"></i>Inspections</button>
             </div>
             <div class="collapse {{ $bOpen ? 'show' : '' }}" id="vsk-b-{{ $b->id }}"><div class="card-body">
                 {{-- 10-12-2026 (user request "Clusters and CRCCs: less space; Total visit, Last visit, Video call, Verification, if
                      scheduled: more clear and compact"): one row per cluster (CRCC, five figures, actions) instead of tall tiles --}}
-                <div class="vsk-crow-head d-none d-lg-grid" aria-hidden="true">
-                    <span><i class="bi bi-person-badge"></i>Cluster · CRCC</span><span><i class="bi bi-building"></i>Schools</span><span><i class="bi bi-clipboard-check"></i>Total visits</span><span><i class="bi bi-calendar-event"></i>Last visit</span><span><i class="bi bi-camera-video"></i>Video calls</span><span><i class="bi bi-clipboard2-data"></i>Last call</span><span><i class="bi bi-patch-check"></i>Verified</span><span><i class="bi bi-alarm"></i>Scheduled</span><span></span>
+                {{-- 11-12-2026 (round 16, user request "Clusters and CRCCs more clean and elegant; Video Call Report and Inspection in
+                     separate columns; clean display of the school name and the CRCC name and details"): Cluster | CRCC | Coverage |
+                     Visits (+ last) | Video calls (+ last) | Inspection | Call report | Action --}}
+                <div class="vsk-crow-head is-r16 is-r18 d-none d-lg-grid" aria-hidden="true">
+                    <span><i class="bi bi-diagram-3"></i>Cluster</span><span><i class="bi bi-person-badge"></i>CRCC</span><span><i class="bi bi-building-check"></i>Coverage</span><span><i class="bi bi-clipboard-check"></i>Visits</span><span><i class="bi bi-camera-video"></i>Video calls</span><span><i class="bi bi-clipboard-check-fill"></i>Inspection</span><span><i class="bi bi-clipboard2-data"></i>Call report</span><span></span>
                 </div>
-                <div class="vsk-crows">
+                <div class="vsk-crows is-r15 is-r16 is-r18">
                     @foreach ($byBlock[$b->id] as $c)
                         @php $crcc = $crccs->get($c->id); $st = $stats->get($c->id); $call = $crcc ? $calls->get($crcc->id) : null; $cOnline = $crcc && isset($online[$crcc->id]); $cTodo = (int) $unverified->get($c->id);
                             $cNear = $crcc ? ($near[$crcc->id] ?? null) : null; $cList = $crcc ? $todayLists->get($crcc->id, collect()) : collect();
-                            $total = (int) ($st->total_count ?? 0); $verified = (int) ($st->verified_count ?? 0); $nCalls = $crcc ? (int) ($callCounts[$crcc->id] ?? 0) : 0; @endphp
-                        <div class="vsk-tile vsk-crow {{ $call?->isLive() ? 'call-live' : ($call?->scheduled_at->isToday() ? 'call-today' : '') }} {{ $cOnline ? 'is-online' : '' }} {{ $cNear ? 'is-near' : '' }} {{ $crcc ? '' : 'is-empty' }} {{ $noVisit->has($c->id) ? 'is-novisit' : '' }}">
-                            <div class="vsk-crow-who">
-                                @if ($crcc)
-                                    <span class="vsk-avatar vsk-ring {{ $cNear ? 'is-near' : ($cOnline ? 'is-online' : 'is-off') }}"><x-user-avatar :user="$crcc" />@if ($cOnline)<span class="online-dot" aria-hidden="true"></span>@endif</span>
-                                @else
-                                    <span class="vsk-crow-noone"><i class="bi bi-person-dash"></i></span>
-                                @endif
+                            $total = (int) ($st->total_count ?? 0); $nCalls = $crcc ? (int) ($callCounts[$crcc->id] ?? 0) : 0;
+                            $ni = $notInspected->get($c->id) ?? ['total' => 0, 'visited' => 0, 'left' => 0];
+                            $cPct = $ni['total'] ? (int) round($ni['visited'] * 100 / $ni['total']) : 0;
+                            $lc = $crcc ? $lastCalls->get($crcc->id) : null; @endphp
+                        <div class="vsk-tile vsk-crow {{ $call?->isLive() ? 'call-live' : ($call?->scheduled_at->isToday() ? 'call-today' : '') }} {{ $cOnline ? 'is-online' : '' }} {{ $cNear ? 'is-near' : '' }} {{ $crcc ? '' : 'is-empty' }}">
+                            {{-- Cluster --}}
+                            <div class="vsk-crow-cl min-w-0" data-label="Cluster">
+                                <span class="vsk-crow-cic" aria-hidden="true"><i class="bi bi-diagram-3-fill"></i></span>
                                 <div class="min-w-0">
-                                    {{-- 11-12-2026 (round 13, user request "Clusters and CRCCs: cluster name with an icon by the title, and the
-                                         Inspection icon"): an icon chip before the name, the Inspections popup icon right after it --}}
-                                    <div class="vsk-crow-cluster"><span class="vsk-crow-cic" aria-hidden="true"><i class="bi bi-diagram-3-fill"></i></span><span class="text-truncate">{{ $c->label }}</span>
-                                        <button type="button" class="vsk-crow-insp" data-vsk-insp-pop="{{ route('vsk.inspections-popup', ['cluster' => $c->id]) }}" data-title="CRCC inspections · {{ $c->label }}" title="Inspections" aria-label="Inspections of {{ $c->label }}"><i class="bi bi-clipboard-check-fill"></i></button>
-                                        @if (($ni = $notInspected->get($c->id)) && $ni['left'])<span class="vsk-crow-flag {{ $noVisit->has($c->id) ? '' : 'is-part' }}" title="Schools with no inspection started this month">{{ $ni['left'] }} of {{ $ni['total'] }} schools not inspected</span>@endif</div>
-                                    @if ($crcc)
-                                        <div class="vsk-crow-crcc text-truncate"><span class="vsk-crow-name">{{ $crcc->name }}</span><span class="vsk-crow-mob">{{ $crcc->mobile }}</span></div>
-                                        <div class="vsk-crow-crcc">
-                                            @if ($cNear)<span class="vsk-pill is-ok" title="Within {{ $cNear['m'] }} m of {{ $cNear['school'] }}"><i class="bi bi-geo-alt-fill"></i>At school · {{ $cNear['m'] }} m</span>
-                                            @elseif ($cOnline)<span class="vsk-pill is-blue" title="Signed in now"><span class="online-dot" aria-hidden="true"></span>Online</span>
-                                            @else<span class="vsk-pill">Offline</span>@endif
-                                        </div>
-                                    @else
-                                        <div class="vsk-crow-crcc text-secondary">No active CRCC</div>
-                                    @endif
+                                    <div class="vsk-crow-clname text-truncate" title="{{ $c->label }}">{{ $c->name }}</div>
+                                    <div class="vsk-crow-meta">{{ $c->code }}</div>
                                 </div>
                             </div>
-                            @php $ni = $notInspected->get($c->id) ?? ['total' => 0, 'visited' => 0, 'left' => 0]; @endphp
-                            <div class="vsk-crow-fig" title="Unique schools visited this month / schools of the cluster"><small>Schools</small><b class="{{ $ni['total'] ? '' : 'is-none' }}">{{ $ni['visited'] }}<span>/{{ $ni['total'] }}</span></b><em>visited this month</em></div>
-                            <div class="vsk-crow-fig"><small>Total visits</small><b>{{ $total }}</b>@if ((int) ($st->month_count ?? 0))<em>{{ (int) $st->month_count }} this month</em>@endif</div>
-                            <div class="vsk-crow-fig"><small>Last visit</small><b class="{{ $st?->last_date ? '' : 'is-none' }}">{{ $st?->last_date ? \Illuminate\Support\Carbon::parse($st->last_date)->format('d M') : '—' }}</b>@if ($st?->last_date)<em>{{ \Illuminate\Support\Carbon::parse($st->last_date)->diffForHumans(['parts' => 1, 'short' => true]) }}</em>@endif</div>
-                            <div class="vsk-crow-fig"><small>Video calls</small><b class="{{ $nCalls ? '' : 'is-none' }}">{{ $nCalls }}</b></div>
-                            {{-- 11-12-2026 (round 13, user request "the last video call report icon on the list"): when, how long, the Call
-                                 Report of that day for this CRCC, and the verification made on it --}}
-                            @php $lc = $crcc ? $lastCalls->get($crcc->id) : null; @endphp
-                            <div class="vsk-crow-fig vsk-crow-last"><small>Last call</small>
-                                @if ($lc)
-                                    <b title="{{ $lc->scheduled_at->format('d-m-Y h:i A') }}">{{ $lc->scheduled_at->format('d M') }}</b>
-                                    <em>{{ $lc->duration_seconds ? \App\Support\CallTime::duration($lc->duration_seconds) : $lc->scheduled_at->format('h:i A') }}</em>
-                                    <span class="vsk-crow-lcic">
-                                        <a href="{{ route('reports.vsk-calls', ['period' => 'custom', 'from' => $lc->scheduled_at->toDateString(), 'to' => $lc->scheduled_at->toDateString(), 'crcc' => $crcc->id]) }}" class="is-report" title="Last video call report" aria-label="Last video call report for {{ $crcc->name }}"><i class="bi bi-clipboard2-data"></i></a>
-                                        @if ($lc->verification_id)<a href="{{ route('verifications.show', \App\Models\InspectionVerification::routeKeyFor($lc->verification_id)) }}" class="is-verify" title="Verification made on this call" aria-label="Verification made on the last call"><i class="bi bi-patch-check-fill"></i></a>@endif
-                                        @if ($cq = \App\Verification\CallChecklist::summary($lc->checklist))<span class="is-cq" title="Call checklist: {{ $cq }}"><i class="bi bi-list-check"></i></span>@endif
-                                    </span>
-                                @else<b class="is-none">—</b>@endif
+                            {{-- CRCC --}}
+                            {{-- 14-12-2026 (round 21, user request "CRCC column: if a CRCC is assigned, name and photo only"): the status is
+                                 the avatar ring (green at school, blue online, grey offline); mobile and designation in the tooltip --}}
+                            <div class="vsk-crow-who is-r20 min-w-0" data-label="CRCC">
+                                @if ($crcc)
+                                    <span class="vsk-avatar vsk-ring {{ $cNear ? 'is-near' : ($cOnline ? 'is-online' : 'is-off') }}" title="{{ $cNear ? 'At '.$cNear['school'].' · '.$cNear['m'].' m' : ($cOnline ? 'Online' : 'Offline') }}"><x-user-avatar :user="$crcc" /></span>
+                                    <div class="min-w-0">
+                                        <div class="vsk-crow-name text-truncate" title="{{ $crcc->name }} · {{ $crcc->mobile }}{{ $crcc->designation_label ? ' · '.$crcc->designation_label : '' }}">{{ $crcc->name }}</div>
+                                    </div>
+                                @else
+                                    <span class="vsk-crow-noone"><i class="bi bi-person-dash"></i></span><div class="vsk-crow-meta">No active CRCC</div>
+                                @endif
                             </div>
-                            <div class="vsk-crow-fig"><small>Verified</small><b>{{ $verified }}<span>/{{ $total }}</span></b></div>
-                            <div class="vsk-crow-fig vsk-crow-sched"><small>Scheduled</small>
-                                @if ($call?->isLive())<a href="{{ route('vsk-calls.join', $call) }}" target="_blank" rel="noopener" class="call-chip is-live text-decoration-none" data-no-loader><span class="call-dot"></span>Live · Join</a>
-                                @elseif ($call)<x-call-time :at="$call->scheduled_at" class="is-chip" />
-                                @else<b class="is-none">—</b>@endif
+                            <div class="vsk-crow-fig vsk-crow-cover {{ $cPct >= 100 ? 'is-full' : ($cPct === 0 ? 'is-zero' : '') }}" title="{{ $ni['visited'] }} of {{ $ni['total'] }} schools visited ({{ $cPct }}%) · {{ $periodLabel }}"><small>Coverage</small>
+                                <b class="{{ $ni['total'] ? '' : 'is-none' }}">{{ $ni['visited'] }}<span>/{{ $ni['total'] }}</span></b>
+                                <div class="vcr-meter"><i style="width: {{ $cPct }}%"></i></div></div>
+                            <div class="vsk-crow-fig"><small>Visits</small><b class="{{ $total ? '' : 'is-none' }}">{{ $total }}</b>
+                                <em>{{ $st?->last_date ? 'last '.\Illuminate\Support\Carbon::parse($st->last_date)->format('d M') : 'no visit yet' }}</em></div>
+                            <div class="vsk-crow-fig"><small>Video calls</small><b class="{{ $nCalls ? '' : 'is-none' }}">{{ $nCalls }}</b>
+                                <em title="{{ $lc?->scheduled_at->format('d-m-Y h:i A') }}">{{ $lc ? 'last '.$lc->scheduled_at->format('d M').($lc->duration_seconds ? ' · '.\App\Support\CallTime::duration($lc->duration_seconds) : '') : 'no call yet' }}</em></div>
+                            {{-- Inspection: the CRCC inspections popup --}}
+                            <div class="vsk-crow-col" data-label="Inspection">
+                                <button type="button" class="vsk-crow-btn is-insp" data-vsk-insp-pop="{{ route('vsk.inspections-popup', ['cluster' => $c->id]) }}" data-title="CRCC inspections · {{ $c->label }}" aria-label="Inspections of {{ $c->label }}"><i class="bi bi-clipboard-check-fill"></i>View</button>
+                            </div>
+                            {{-- Call report: this CRCC's calls of the page's period --}}
+                            <div class="vsk-crow-col" data-label="Call report">
+                                @if ($crcc && $lc)
+                                    <a href="{{ route('reports.vsk-calls', ['period' => 'custom', 'from' => $filters['from'], 'to' => $filters['to'], 'crcc' => $crcc->id]) }}" class="vsk-crow-btn is-report" aria-label="Video call report for {{ $crcc->name }}"><i class="bi bi-clipboard2-data"></i>Report</a>
+                                    @if ($lc->verification_id)<a href="{{ route('verifications.show', \App\Models\InspectionVerification::routeKeyFor($lc->verification_id)) }}" class="vsk-crow-vic" title="Verification made on the last call" aria-label="Verification made on the last call"><i class="bi bi-patch-check-fill"></i></a>@endif
+                                @else<span class="vsk-crow-meta">—</span>@endif
                             </div>
                             <div class="vsk-crow-actions vsk-actions">
                                 @if ($crcc)
-                                    {{-- 10-12-2026 (user request "already scheduled: only reschedule") --}}
+                                    {{-- 10-12-2026 (user request "already scheduled: only reschedule"); 11-12-2026 (round 15): the scheduled call is a chip here --}}
+                                    @if ($call?->isLive())<a href="{{ route('vsk-calls.room', $call) }}" class="call-chip is-live text-decoration-none"><span class="call-dot"></span>Live · Video Call</a>
+                                    @elseif ($call)<x-call-time :at="$call->scheduled_at" class="is-chip" />@endif
                                     @if ($call)
                                         @include('vsk.partials.resched-button', ['call' => $call, 'other' => $crcc, 'icon' => true])
                                     @else
@@ -189,7 +252,7 @@
                                 <details class="vsk-crow-todayd" @if ($cNear) open @endif>
                                     <summary><i class="bi bi-signpost-split"></i>Today's Schools <b>{{ $cList->where('status', 'visited')->count() }}/{{ $cList->count() }}</b> visited
                                         @if ($cNear)<span class="vsk-tdl-here"><i class="bi bi-geo-alt-fill"></i>{{ $cNear['school'] }}</span>@endif</summary>
-                                    @include('vsk.partials.crcc-today-list', ['rows' => $cList, 'near' => $cNear])
+                                    @include('vsk.partials.crcc-today-list', ['rows' => $cList, 'near' => $cNear, 'insp' => $todayInsp, 'online' => $cOnline])
                                 </details>
                             @endif
                         </div>

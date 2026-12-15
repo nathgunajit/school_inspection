@@ -221,3 +221,20 @@ Measured on 44,197 schools (MySQL on XAMPP).
 - Find School state-wide: 1.5 s → 0.27 s.
 
 **5. Heat map points:** the state and district views are grouped on a 0.02° / 0.01° grid. State-wide: 44k points, 933 KB → about 12k points, 186 KB.
+
+## Round 31 (14-12-2026): unused tables, columns and indexes removed
+
+User request: "Optimise the code and database. Not used database remove. Proper indexing, unnecessary indexing remove." Migration `2026_12_14_000007_round31_cleanup`.
+
+**Tables dropped:** `infra_survey_photos` (786,041 Google Drive links, 219 MB data + 226 MB index, read by no screen; the 500-character `url` was in a unique index), `inspection_schedules` and `inspection_schedule_items` (Inspection Schedules module removed, both empty), `coverage_settings` (no page set it since 03-12-2026).
+
+**Columns dropped:** `daily_display_settings.weekly_off` / `skip_window` (duplicates of the Holiday Calendar and Inspection Rules), `notice_reads.acknowledged_at`, `video_call_settings.near_highlight` / `near_radius_m` / `start_audio_only`, `inspection_start_settings.schedules_enabled`.
+
+**Indexes dropped (no query filters on them):**
+- `schools_area_type_index` (`area_type` is only shown and exported).
+- `schools_district_id_foreign`, `schools_block_id_foreign`, `schools_cluster_id_foreign` (MySQL only): the composites `schools_{district,block,cluster}_status_name_idx` start with the same column and serve the foreign keys and every area filter.
+- `infra_surveys_district_index`, `infra_surveys_lac_name_index` (the survey's own names; lookups go by `udise_code` / `school_id`).
+
+**Kept:** every other index (each serves a list, filter, join or foreign key; see the sections above).
+
+**Result on MySQL `schoolinspection_new`:** 525 MB → 71 MB.

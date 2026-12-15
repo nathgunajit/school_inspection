@@ -18,21 +18,24 @@ class MasterExportTest extends TestCase
         $this->actingAs($this->admin());
         $district = District::orderBy('id')->first();
         $date = now()->format('Y-m-d');
-        Excel::fake();
+        // 15-12-2026 (round 42): streamed by App\Support\XlsxStream; the file itself is read back
+        $rows = $this->xlsxRows($this->get(route('admin.locations.export', ['districts', 'excel']))->assertOk()->assertDownload("district_master_$date.xlsx"));
+        $head = array_shift($rows);
+        $this->assertSame('Sl', $head[0]);
+        $this->assertContains('Clusters', $head);
+        $this->assertCount(District::count(), $rows);
+        $this->assertSame((string) School::where('district_id', District::orderBy('name')->orderBy('id')->first()->id)->count(), $rows[0][8]);
 
-        $this->get(route('admin.locations.export', ['districts', 'excel']))->assertOk();
-        Excel::assertDownloaded("district_master_$date.xlsx", fn ($e) => count($e->array()) === District::count()
-            && $e->headings()[0] === 'Sl' && in_array('Clusters', $e->headings(), true)
-            && $e->array()[0][8] === School::where('district_id', District::orderBy('name')->orderBy('id')->first()->id)->count());
-
-        $this->get(route('admin.locations.export', ['blocks', 'excel', 'parent' => $district->id]))->assertOk();
-        Excel::assertDownloaded("block_master_$date.xlsx", fn ($e) => count($e->array()) === Block::where('district_id', $district->id)->count()
-            && collect($e->array())->every(fn ($r) => $r[3] === $district->label));
+        $rows = $this->xlsxRows($this->get(route('admin.locations.export', ['blocks', 'excel', 'parent' => $district->id]))->assertOk()->assertDownload("block_master_$date.xlsx"));
+        array_shift($rows);
+        $this->assertCount(Block::where('district_id', $district->id)->count(), $rows);
+        $this->assertTrue(collect($rows)->every(fn ($r) => $r[3] === $district->label));
 
         $block = Block::orderBy('id')->first();
-        $this->get(route('admin.locations.export', ['clusters', 'excel', 'parent' => $block->id]))->assertOk();
-        Excel::assertDownloaded("cluster_master_$date.xlsx", fn ($e) => count($e->array()) === Cluster::where('block_id', $block->id)->count()
-            && $e->array()[0][3] === $block->label);
+        $rows = $this->xlsxRows($this->get(route('admin.locations.export', ['clusters', 'excel', 'parent' => $block->id]))->assertOk()->assertDownload("cluster_master_$date.xlsx"));
+        array_shift($rows);
+        $this->assertCount(Cluster::where('block_id', $block->id)->count(), $rows);
+        $this->assertSame($block->label, $rows[0][3]);
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'master_exported']);
         $this->get(route('admin.locations.export', ['districts', 'csv']))->assertNotFound();

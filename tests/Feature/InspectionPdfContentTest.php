@@ -110,6 +110,7 @@ class InspectionPdfContentTest extends TestCase
         ] as $text) {
             $this->assertStringContainsString($text, $html, $text);
         }
+        $this->assertStringNotContainsString('SHA-256', $html); // round 38: the photo hash is no longer printed
         // 08-12-2026: Fund Details removed from the form: stored fund years are not printed
         foreach (['TSI_14', 'Total Number of Trained Teachers', 'BAS_PERSON', 'Device location', 'Fund Received', 'Year-wise summary', str_replace('FY-', 'FY ', $fy1)] as $hidden) {
             $this->assertStringNotContainsString($hidden, $html, $hidden);

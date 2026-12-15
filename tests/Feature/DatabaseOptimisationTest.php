@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\UserLevel;
 use App\Models\Cluster;
-use App\Models\CoverageSetting;
 use App\Models\UserJurisdiction;
 use App\Services\JurisdictionService;
 use Illuminate\Support\Facades\DB;
@@ -31,11 +30,8 @@ class DatabaseOptimisationTest extends TestCase
         $first = $j->current($officer);
         $j->current($officer);
         $j->current($officer);
-        CoverageSetting::forDistrict($cluster->block->district_id);
-        CoverageSetting::forDistrict($cluster->block->district_id);
         $reads = collect(DB::getQueryLog())->pluck('query');
         $this->assertSame(1, $reads->filter(fn ($q) => str_contains($q, 'user_jurisdictions'))->count());
-        $this->assertLessThanOrEqual(2, $reads->filter(fn ($q) => str_contains($q, 'coverage_settings'))->count()); // district row, then state default
 
         // a transfer is seen in the same request
         $other = $this->otherCluster($cluster);

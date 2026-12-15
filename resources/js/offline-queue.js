@@ -225,7 +225,12 @@ export function rejectedItem(op, err, labelOf = () => null) {
         const detail = b.teacher_name || (b.financial_year ? String(b.financial_year).replace('FY-', 'FY ') : '');
         what = detail ? `${name} "${detail}"` : name;
     } else if (op?.key === 'suggestions') what = 'Suggestions';
-    else if (b.code) what = `${'remarks' in b ? 'Remarks for ' : ''}${labelOf(b.code) || b.code}`;
+    else if (Array.isArray(b.answers)) { // round 38: the answers of a step, saved together
+        const k = Object.keys(data.errors || {})[0] || '';
+        const c = /^answers\.([^.]+)\./.exec(k)?.[1];
+        what = c ? (labelOf(c) || c) : 'Answers of a step';
+        return { what, message, code: c || null, at: Date.now() };
+    } else if (b.code) what = `${'remarks' in b ? 'Remarks for ' : ''}${labelOf(b.code) || b.code}`;
     return { what, message, code: b.code && !('remarks' in b) ? b.code : null, at: Date.now() };
 }
 export function rejectedList(insp) {

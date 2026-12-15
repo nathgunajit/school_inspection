@@ -30,7 +30,7 @@ class MasterDeleteGuard
                 'officers' => $count('user_jurisdictions', 'block_id'), 'inspections' => $count('inspections', 'block_id')],
             $m instanceof Cluster => ['schools' => $count('schools', 'cluster_id'),
                 'officers' => $count('user_jurisdictions', 'cluster_id'), 'inspections' => $count('inspections', 'cluster_id')],
-            $m instanceof School => ['inspections' => $count('inspections', 'school_id'), 'schedules' => $count('inspection_schedule_items', 'school_id')],
+            $m instanceof School => ['inspections' => $count('inspections', 'school_id')],
             $m instanceof AssemblyConstituency => ['schools' => $count('schools', 'ac_id')],
             $m instanceof ParliamentaryConstituency => ['ACs' => $count('assembly_constituencies', 'pc_id'), 'schools' => $count('schools', 'pc_id')],
             $m instanceof TlmItem => ['classroom observations' => $count('inspection_classroom_tlm', 'tlm_item_id')],

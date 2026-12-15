@@ -7,6 +7,8 @@
     10-12-2026 (later, user request "video call on one side, a query form on the other during the inspection"): that side
     has two tabs, Questions (the call checklist, vsk/partials/call-checklist, autosaved) and Inspection / School. The
     checklist is outside #room-live, so the 30 s refresh never wipes what was typed.
+    11-12-2026 (round 15): no Phone button (video calls only); Finish opens by itself when the call is hung up in Jitsi, and
+    its End / Completed / Cancel call hang Jitsi up first (call-frame.js, [data-call-end], [data-call-finish-open]).
 --}}
 @php
     $me = auth()->user();
@@ -15,6 +17,8 @@
     $statusTone = ['pending' => 'is-pending', 'visited' => 'is-visited', 'skipped' => 'is-skipped'];
 @endphp
 <x-layouts.app title="Call room" :back="route('vsk-calls.index')">
+    {{-- 14-12-2026 (round 22): the outcome / call errors (Finish opens again on a missing outcome) --}}
+    @include('vsk.partials.call-errors')
     {{-- Call bar --}}
     <div class="vf-callbar">
         <span class="call-dot" aria-hidden="true"></span>
@@ -25,13 +29,14 @@
         <div class="d-flex flex-wrap gap-2">
             <x-near-chip :near="$near" />
             <a href="{{ route('vsk-calls.join', $call) }}" target="_blank" rel="noopener" class="btn btn-sm btn-success d-lg-none" data-no-loader><i class="bi bi-camera-video"></i>Open call</a>
-            @if ($crcc?->mobile)<a href="tel:+91{{ $crcc->mobile }}" class="btn btn-sm btn-light" data-no-loader><i class="bi bi-telephone"></i><span class="d-none d-sm-inline">Phone</span></a>@endif
             @include('vsk.partials.call-share', ['call' => $call, 'me' => $me])
-            <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="collapse" data-bs-target="#room-finish" aria-controls="room-finish"><i class="bi bi-telephone-x"></i>Finish call</button>
+            <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="collapse" data-bs-target="#room-finish" aria-controls="room-finish"><i class="bi bi-camera-video-off"></i>Finish call</button>
         </div>
-        <div class="collapse w-100" id="room-finish">
-            <form method="POST" action="{{ route('vsk-calls.update', $call) }}" class="d-flex flex-wrap gap-2 pt-2">
+        <div class="collapse w-100 {{ $errors->has('outcome') ? 'show' : '' }}" id="room-finish" data-call-finish-open>
+            <form method="POST" action="{{ route('vsk-calls.update', $call) }}" class="d-flex flex-wrap gap-2 pt-2" data-call-end>
                 @csrf @method('PATCH')
+                {{-- 14-12-2026 (round 22): End stays here, Completed / Cancel go to Video Calls (VskCallController::afterFinish) --}}
+                <input type="hidden" name="return" value="room">
                 <label class="visually-hidden" for="room-outcome">Outcome</label>
                 <input id="room-outcome" name="outcome" maxlength="2000" class="form-control flex-grow-1" style="min-width: 14rem" placeholder="Outcome: what was discussed and agreed">
                 {{-- 10-12-2026: End call stops the time on the call; the call stays open for the outcome --}}
@@ -91,7 +96,6 @@
                         <ul class="vsk-ts-list p-3 m-0">
                             @foreach ($today as $row)
                                 <li class="{{ $row->school_id === $call->school_id ? 'is-current' : '' }}">
-                                    <span class="ts-dot {{ $statusTone[$row->status] ?? '' }}" aria-hidden="true"></span>
                                     <span class="min-w-0 flex-grow-1 text-truncate">{{ $row->school?->name }}</span>
                                     <span class="ts-status {{ $statusTone[$row->status] ?? '' }}">{{ ucfirst($row->status) }}</span>
                                 </li>
@@ -109,35 +113,13 @@
     @push('scripts')
         <script>
             (() => {
-                const split = document.querySelector('[data-room]');
-                if (!split) return;
-                // the side of the call (shared with the verify form), the call inside on a wide screen
-                let side = 'right';
-                try { side = localStorage.getItem('vf-call-side') === 'left' ? 'left' : 'right'; } catch { /* private mode */ }
-                const place = () => split.classList.toggle('is-call-left', side === 'left');
-                place();
-                split.querySelector('[data-vf-swap]')?.addEventListener('click', () => {
-                    side = side === 'left' ? 'right' : 'left';
-                    try { localStorage.setItem('vf-call-side', side); } catch { /* private mode */ }
-                    place();
-                });
-                const frame = split.querySelector('.vf-call-frame');
-                const panel = split.querySelector('[data-vf-call-panel]');
-                const showBtn = split.querySelector('[data-vf-show]');
-                const wide = window.matchMedia('(min-width: 992px)');
-                const load = () => { if (frame && wide.matches && !frame.getAttribute('src')) frame.src = frame.dataset.src; };
-                load();
-                wide.addEventListener?.('change', load);
-                const setHidden = (h) => { panel.hidden = h; if (showBtn) showBtn.hidden = !h; split.classList.toggle('is-call-hidden', h); };
-                split.querySelector('[data-vf-hide]')?.addEventListener('click', () => setHidden(true));
-                showBtn?.addEventListener('click', () => setHidden(false));
-                split.querySelector('[data-vf-popout]')?.addEventListener('click', () => { frame?.removeAttribute('src'); setHidden(true); });
+                // 11-12-2026 (round 15): the side, the call frame (Jitsi IFrame API), Hide / Pop out / Rejoin and the hang-up
+                // both ways are in resources/js/call-frame.js
                 // the call checklist: saved a moment after each change (the whole list each time)
                 const cl = document.querySelector('[data-call-checklist]');
                 if (cl) {
                     const status = cl.querySelector('[data-cl-status]');
                     const count = cl.querySelector('[data-cl-count]');
-                    const tone = { yes: 'is-ok', no: 'is-bad', na: 'is-na' };
                     let timer = null;
                     const save = async () => {
                         status.textContent = 'Saving…';
@@ -150,16 +132,77 @@
                         } catch { status.textContent = 'Not saved: press Save'; }
                     };
                     const later = (ms) => { clearTimeout(timer); timer = setTimeout(save, ms); };
+                    // 14-12-2026 (round 33, user request "Ask the CRCC form more attractive"): the card takes its answer's
+                    // colour (is-a-yes / is-a-no / is-a-na) and the ring in the head fills
+                    const total = () => Math.max(1, Number(cl.querySelector('[data-cl-total]')?.textContent) || 1);
+                    const progress = () => {
+                        const done = cl.querySelectorAll('input[type="radio"]:checked').length;
+                        count.textContent = done;
+                        // 15-12-2026 (round 34): the "n / m" of each question group
+                        cl.querySelectorAll('[data-cl-group]').forEach((g) => {
+                            const items = cl.querySelectorAll(`[data-cl-in="${g.dataset.clGroup}"]`);
+                            const n = [...items].filter((it) => it.querySelector('input[type="radio"]:checked')).length;
+                            const out = g.querySelector('[data-cl-group-n]');
+                            if (out) { out.firstElementChild.textContent = n; out.classList.toggle('is-full', n === items.length); }
+                        });
+                        const ring = cl.querySelector('[data-cl-ring]');
+                        const val = cl.querySelector('[data-cl-ring-val]');
+                        if (ring && val) {
+                            const c = Number(ring.dataset.circ) || 125.66;
+                            val.setAttribute('stroke-dashoffset', String(c * (1 - done / total())));
+                            ring.setAttribute('aria-label', done + ' of ' + total() + ' answered');
+                            ring.classList.toggle('is-full', done >= total());
+                        }
+                    };
+                    const paint = (item, value) => {
+                        item.classList.add('is-answered');
+                        item.classList.remove('is-a-yes', 'is-a-no', 'is-a-na');
+                        item.classList.add('is-a-' + value);
+                    };
                     cl.addEventListener('change', (e) => {
                         const item = e.target.closest('[data-cl-item]');
                         if (item && e.target.type === 'radio') {
-                            item.classList.remove('is-ok', 'is-bad', 'is-na');
-                            item.classList.add(tone[e.target.value] || '');
-                            count.textContent = cl.querySelectorAll('.btn-check:checked').length;
+                            paint(item, e.target.value);
+                            progress();
                         }
                         later(e.target.type === 'radio' ? 300 : 800);
                     });
+                    const unanswered = () => [...cl.querySelectorAll('[data-cl-item]')].filter((it) => !it.querySelector('input[type="radio"]:checked'));
+                    cl.querySelector('[data-cl-all-yes]')?.addEventListener('click', () => {
+                        const left = unanswered();
+                        if (!left.length) { window.toast?.('Every question is answered.', 'info'); return; }
+                        left.forEach((it) => {
+                            const yes = it.querySelector('input[type="radio"][value="yes"]');
+                            if (yes) { yes.checked = true; paint(it, 'yes'); }
+                        });
+                        progress();
+                        later(300); // one save for all of them
+                    });
+                    cl.querySelector('[data-cl-next]')?.addEventListener('click', () => {
+                        const next = unanswered()[0];
+                        if (!next) { window.toast?.('Every question is answered.', 'info'); return; }
+                        next.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        next.classList.add('is-flash');
+                        setTimeout(() => next.classList.remove('is-flash'), 1200);
+                        next.querySelector('input[type="radio"]')?.focus({ preventScroll: true });
+                    });
                     cl.addEventListener('input', (e) => { if (e.target.matches('.call-cl-remark')) later(1500); });
+                    // 14-12-2026 (round 22): the remark is off until its Remark button is pressed; pressed again, the remark is removed
+                    cl.addEventListener('click', (e) => {
+                        const t = e.target.closest('[data-cl-remark-toggle]');
+                        if (!t) return;
+                        const box = document.getElementById(t.getAttribute('aria-controls'));
+                        const input = box?.querySelector('input');
+                        if (!box || !input) return;
+                        const on = t.getAttribute('aria-expanded') !== 'true';
+                        t.setAttribute('aria-expanded', on ? 'true' : 'false');
+                        t.classList.toggle('is-on', on);
+                        t.title = on ? 'Remove the remark' : 'Add a remark';
+                        box.hidden = !on;
+                        input.disabled = !on;
+                        if (on) { input.focus(); return; }
+                        if (input.value.trim() !== '') { input.value = ''; later(300); }
+                    });
                     cl.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(timer); save(); });
                 }
                 // the inspection being filled: refreshed every 30 s; once submitted the server sends the verify form

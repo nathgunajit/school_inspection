@@ -4,7 +4,7 @@
         @can('export_excel')
             <span id="flt-actions" class="d-contents" data-filter-region>
             {{-- 25-11-2026: no Excel on My Inspections (V14) or Inspections in My Area, only the PDF --}}
-            <a href="{{ route('inspections.export-pdf', [$mode] + request()->except('page')) }}" class="btn btn-soft-danger d-none d-sm-inline-flex" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="pdf" check :href="route('inspections.export-pdf', [$mode] + request()->except('page'))" class="d-none d-sm-inline-flex" />
             </span>
         @endcan
     </x-slot:actions>
@@ -56,20 +56,21 @@
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">{{ $area ? 'Date from' : 'From' }}</label><input type="date" name="from" value="{{ request('from', $area ? ($period[0] ?? '') : '') }}" class="form-control form-control-sm"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">{{ $area ? 'Date to' : 'To' }}</label><input type="date" name="to" value="{{ request('to', $area ? ($period[1] ?? '') : '') }}" class="form-control form-control-sm"></div>
             @if ($districts->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">District</label><select name="district_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>@foreach ($districts as $d)<option value="{{ $d->id }}" @selected(request('district_id') == $d->id)>{{ $d->label }}</option>@endforeach</select></div>
+                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="fi-d">District</label><select id="fi-d" name="district_id" class="form-select form-select-sm" data-cascade-child="#fi-b" data-cascade-url="{{ route('locations', 'blocks') }}"><option value="">All</option>@foreach ($districts as $d)<option value="{{ $d->id }}" @selected(request('district_id') == $d->id)>{{ $d->label }}</option>@endforeach</select></div>
             @endif
-            @if ($blocks->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Block</label><select name="block_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>@foreach ($blocks as $b)<option value="{{ $b->id }}" @selected(request('block_id') == $b->id)>{{ $b->label }}</option>@endforeach</select></div>
+            {{-- 15-12-2026 (round 42): filters apply on Apply only; Block / Cluster refill on the page --}}
+            @if ($blocks->isNotEmpty() || $districts->isNotEmpty())
+                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="fi-b">Block</label><select id="fi-b" name="block_id" class="form-select form-select-sm" data-placeholder="All" data-cascade-child="#fi-c" data-cascade-url="{{ route('locations', 'clusters') }}" @disabled($blocks->isEmpty())><option value="">All</option>@foreach ($blocks as $b)<option value="{{ $b->id }}" @selected(request('block_id') == $b->id)>{{ $b->label }}</option>@endforeach</select></div>
             @endif
-            @if ($clusters->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Cluster</label><select name="cluster_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>@foreach ($clusters as $c)<option value="{{ $c->id }}" @selected(request('cluster_id') == $c->id)>{{ $c->label }}</option>@endforeach</select></div>
+            @if ($clusters->isNotEmpty() || $blocks->isNotEmpty() || $districts->isNotEmpty())
+                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="fi-c">Cluster</label><select id="fi-c" name="cluster_id" class="form-select form-select-sm" data-placeholder="All" @disabled($clusters->isEmpty())><option value="">All</option>@foreach ($clusters as $c)<option value="{{ $c->id }}" @selected(request('cluster_id') == $c->id)>{{ $c->label }}</option>@endforeach</select></div>
             @endif
             @if ($area && $officers->isNotEmpty())
-                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Officer</label><select name="officer_id" class="form-select form-select-sm" data-autosubmit><option value="">All</option>@foreach ($officers as $o)<option value="{{ $o->id }}" @selected(request('officer_id') == $o->id)>{{ $o->name }}</option>@endforeach</select></div>
+                <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Officer</label><select name="officer_id" class="form-select form-select-sm"><option value="">All</option>@foreach ($officers as $o)<option value="{{ $o->id }}" @selected(request('officer_id') == $o->id)>{{ $o->name }}</option>@endforeach</select></div>
             @endif
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">School</label><input name="school" value="{{ request('school') }}" class="form-control form-control-sm" placeholder="UDISE / name" data-school-suggest="{{ route('schools.suggest') }}"></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1">Status</label>
-                <select name="status" class="form-select form-select-sm" data-autosubmit><option value="">All</option>
+                <select name="status" class="form-select form-select-sm"><option value="">All</option>
                     @foreach (($area ? ['submitted' => 'Submitted', 'unlocked' => 'Unlocked'] : ['draft' => 'Draft / Unlocked', 'submitted' => 'Submitted', 'cancelled' => 'Cancelled']) as $k => $l)
                         <option value="{{ $k }}" @selected(request('status') === $k)>{{ $l }}</option>@endforeach</select></div>
             <div class="col-12 col-md-auto"><x-filter-buttons /></div>
@@ -78,7 +79,7 @@
     <div id="flt-results" data-filter-region data-filter-results>
     @can('export_excel')
         <div class="d-flex gap-2 mb-3 d-sm-none">
-            <a href="{{ route('inspections.export-pdf', [$mode] + request()->except('page')) }}" class="btn btn-soft-danger flex-fill" data-no-loader><i class="bi bi-file-earmark-pdf"></i>PDF</a>
+            <x-download-btn kind="pdf" check :href="route('inspections.export-pdf', [$mode] + request()->except('page'))" block />
         </div>
     @endcan
 

@@ -121,7 +121,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Status</label>
-                            <select name="status" class="form-select"><option value="active" @selected(old('status', $school->status) === 'active')>Active</option><option value="closed" @selected(old('status', $school->status) === 'closed')>Closed</option></select>
+                            <select name="status" class="form-select">@foreach (\App\Models\School::STATUSES as $v => $l)<option value="{{ $v }}" @selected(old('status', $school->status) === $v)>{{ $l }}</option>@endforeach</select>{{-- 14-12-2026 (round 28b): + Inactive --}}
                         </div>
                     </div>
                 </div>

@@ -58,7 +58,7 @@ class LoginReportController extends Controller
             (int) $u->sign_ins, $time($u->first_in), $time($u->last_seen), $minutes[$u->id] ?? 0, (int) $u->refused,
         ])->all();
 
-        return Excel::download(new ArrayExport(['Officer', 'Mobile', 'Designation', 'Level', 'Jurisdiction', 'Current status',
+        return ArrayExport::stream(new ArrayExport(['Officer', 'Mobile', 'Designation', 'Level', 'Jurisdiction', 'Current status',
             'Sign-ins that day', 'First sign-in', 'Last activity', 'Minutes online', 'Refused attempts'], $rows), 'daily-login-report-'.$f['date'].'.xlsx');
     }
 
@@ -102,7 +102,7 @@ class LoginReportController extends Controller
             trim($l->browser.' · '.$l->platform.' · '.$l->device, ' ·'),
         ])->all();
 
-        return Excel::download(new ArrayExport(['Sign-in at', 'Officer', 'Mobile', 'Level', 'Jurisdiction', 'Result', 'Reason', 'Session', 'Signed out at',
+        return ArrayExport::stream(new ArrayExport(['Sign-in at', 'Officer', 'Mobile', 'Level', 'Jurisdiction', 'Result', 'Reason', 'Session', 'Signed out at',
             'Last activity', 'Duration (min)', 'IP address', 'Device'], $rows), 'login-report-'.$f['from'].'-to-'.$f['to'].'.xlsx');
     }
 }

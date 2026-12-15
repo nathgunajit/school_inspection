@@ -56,11 +56,11 @@ class VskRoundElevenTest extends TestCase
 
         $all = School::query()->where('status', 'active')->whereIn('cluster_id', Cluster::query()->whereIn('block_id',
             Block::where('district_id', Block::whereKey($this->cluster->block_id)->value('district_id'))->pluck('id'))->pluck('id'))->count();
-        $html = $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->assertSee('vsk-crm-kpis is-6', false)->getContent();
+        $html = $this->actingAs($vsk)->get(route('vsk.clusters'))->assertOk()->assertSee('vsk-clsum-figs is-3', false)->getContent(); // 14-12-2026 (round 25): one summary card
         $this->assertMatchesRegularExpression('/<b>'.$all.'<\/b><span>Schools<\/span>/', $html);
-        $this->assertMatchesRegularExpression('/<b>1<\/b><span>Visited<\/span>/', $html);
-        $this->assertStringContainsString('1<span>/'.$schools->count().'</span></b><em>visited this month</em>', $html);
-        $this->assertMatchesRegularExpression('/Schools<\/span><span>(<i [^>]*><\/i>)?Total visits/', $html); // 11-12-2026: column heads with icons
+        $this->assertMatchesRegularExpression('/Coverage<\/span><b>'.round(100 / $all).'%<\/b>/', $html); // round 15: Visited → Coverage %
+        $this->assertStringContainsString('1<span>/'.$schools->count().'</span></b>', $html);
+        $this->assertMatchesRegularExpression('/Coverage<\/span><span>(<i [^>]*><\/i>)?Visits/', $html); // 11-12-2026 (round 15): column heads
     }
 
     public function test_the_overall_satisfaction_question_stands_out(): void
@@ -70,9 +70,9 @@ class VskRoundElevenTest extends TestCase
         $vsk = $this->officer(UserLevel::Vsk, $this->cluster);
 
         $html = $this->actingAs($vsk)->get(route('verifications.edit', $i))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/class="vf-question\s+is-key" data-vf-extra="VER_14"/', $html);
-        foreach (['t-ok', 't-warn', 't-bad'] as $tone) {
-            $this->assertStringContainsString('class="vf-chip '.$tone.'" for="vx-VER_14-', $html);
+        $this->assertMatchesRegularExpression('/class="vf-question q-block[^"]*is-key" data-vf-extra="VER_14"/', $html);
+        foreach (['tone-good', 'tone-mid', 'tone-bad'] as $tone) { // round 14: wizard choice colours
+            $this->assertStringContainsString('class="'.$tone.'" for="vx-VER_14-', $html);
         }
     }
 }

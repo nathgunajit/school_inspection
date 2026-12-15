@@ -60,7 +60,7 @@ Status labels used in this document: **Implemented**, **Partial**, **Not impleme
 | 3 | `blocks` | Block master with coordinates | `id` | districts, clusters, schools, inspections, user_jurisdictions |
 | 4 | `clusters` | Cluster master with coordinates | `id` | blocks, schools, inspections, user_jurisdictions |
 | 5 | `schools` | School Master: 11-digit UDISE code, location, management, category, lat/lng, status | `id` | states, districts, blocks, clusters, master_values, inspections, inspection_schedule_items |
-| 6 | `master_values` | Generic lookup lists by `type`: designation, management, category, photo_category, fund_category, subject | `id` | users, schools, inspection_evidence, inspection_fund_positions |
+| 6 | `master_values` | Generic lookup lists by `type`: designation, management, category (since 14-12-2026 labelled in the UDISE+ wording with the class range, "1 - Primary (Class 1–5)" … "11 - Higher Secondary only/Jr. College (Class 11–12)", sorted by UDISE number), photo_category, fund_category, subject | `id` | users, schools, inspection_evidence, inspection_fund_positions |
 | 7 | `import_batches` | Each Excel upload of locations or schools, with counts and an error file. Since 26-11-2026 the row exists from the check on: `status` (checking, checked, check_failed, queued, importing, done, failed), `pending_path`, `preview` (check result JSON), `error`, `district_all`, `started_at`, `finished_at` | `id` | users |
 | 7a | `parliamentary_constituencies` | PC master (Lok Sabha), code `PC1801` and name | `id` | assembly_constituencies, schools |
 | 7b | `assembly_constituencies` | AC master, code `AC18002`, name and its PC | `id` | parliamentary_constituencies, schools |

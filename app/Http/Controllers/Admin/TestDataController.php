@@ -11,7 +11,7 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
 
 /**
- * 25-11-2026: State Administrator, clean test data by group (inspections, schedules, login log, audit log),
+ * 25-11-2026: State Administrator, clean test data by group (inspections, video calls, login log, audit log; schedules removed 14-12-2026),
  * each shown as tables + SQL first. Local server only: when TestDataCleaner::enabled() is false the page is a 404.
  */
 class TestDataController extends Controller implements HasMiddleware

@@ -55,43 +55,11 @@
                                 <option value="{{ $h }}" @selected((int) old('max_height', $setting->max_height) === $h)>{{ $l }}</option>
                             @endforeach
                         </select>
-
-                        <x-setting-switch name="start_audio_only" id="audio-only" :checked="old('start_audio_only', $setting->start_audio_only)"
-                                          label="Start with camera off" hint="Anyone can turn the camera on in the call." />
                     </div>
                 </section>
 
-                {{-- 10-12-2026 (user request "online and within 100 m → highlight the call; the metres set in the settings") --}}
-                @php $nearOn = (bool) old('near_highlight', $setting->near_highlight ?? true); @endphp
-                <section class="card cov-card cov-set mb-4" data-near-card>
-                    <div class="cov-card-head"><h3 class="cov-title"><i class="bi bi-geo-alt"></i>Call highlight near the school
-                        <x-state-pill :on="$setting->near_highlight ?? true" :extra="($setting->near_radius_m ?? V::NEAR_DEFAULT).' m'" /></h3><span class="cov-order">VSK screens</span></div>
-                    <div class="cov-set-body">
-                        <x-setting-switch class="mb-2" name="near_highlight" id="near-on" :checked="$nearOn"
-                                          label="Highlight the call when the CRCC is at the school" hint="Online and within the radius of the school." />
-                        <label class="form-label" for="near-m">Radius <span class="opt">metres</span></label>
-                        <div class="input-group" style="max-width: 16rem">
-                            <input type="number" id="near-m" name="near_radius_m" min="{{ V::NEAR_MIN }}" max="{{ V::NEAR_MAX }}" step="10"
-                                   value="{{ old('near_radius_m', $setting->near_radius_m ?? V::NEAR_DEFAULT) }}"
-                                   class="form-control @error('near_radius_m') is-invalid @enderror" @if ($nearOn) required @else disabled @endif>
-                            <span class="input-group-text">m</span>
-                        </div>
-                        @error('near_radius_m')<div class="text-danger text-sm mt-1">{{ $message }}</div>@enderror
-                        <p class="cov-field-help mb-0 mt-1">{{ V::NEAR_MIN }}–{{ V::NEAR_MAX }} m. Default {{ V::NEAR_DEFAULT }} m.</p>
-                    </div>
-                </section>
-                @push('scripts')
-                    <script>
-                        (() => { // the radius only counts while the highlight is On
-                            const card = document.querySelector('[data-near-card]');
-                            const sw = card.querySelector('#near-on');
-                            const m = card.querySelector('#near-m');
-                            const sync = () => { m.disabled = !sw.checked; m.required = sw.checked; };
-                            sw.addEventListener('change', sync);
-                            sync();
-                        })();
-                    </script>
-                @endpush
+                {{-- 14-12-2026 (round 31, user request "duplicated setting remove"): no "Start with camera off" and no radius of its
+                     own: the call highlight near the school uses the Inspection Rules distance (Only near the school) --}}
 
                 <button class="btn btn-primary"><i class="bi bi-check2"></i>Save</button>
                 @if ($setting->updater)<div class="text-xs text-secondary mt-2">Last changed by {{ $setting->updater->name }} on {{ $setting->updated_at->format('d M Y, h:i A') }}</div>@endif

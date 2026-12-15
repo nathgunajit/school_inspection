@@ -237,7 +237,10 @@ class RegistrationAndLoginTest extends TestCase
 
         auth()->logout();
         $this->get(route('session.ping'))->assertRedirect(route('login'));
-        $this->get(route('login', ['expired' => 1]))->assertOk()->assertSee('signed out after 20 minutes without activity');
+        // 11-12-2026 (round 18): ?expired=1 flashes the message and comes back to a clean /login; a refresh does not show it again
+        $this->get(route('login', ['expired' => 1]))->assertRedirect(route('login'));
+        $this->get(route('login'))->assertOk()->assertSee('signed out after 20 minutes without activity');
+        $this->get(route('login'))->assertOk()->assertDontSee('signed out after 20 minutes without activity');
     }
 
     /** 27-11-2026: a temporary password opens the "Change your password?" popup, which may be skipped (was a forced redirect). */

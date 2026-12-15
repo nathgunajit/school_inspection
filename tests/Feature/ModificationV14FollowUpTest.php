@@ -8,7 +8,7 @@ use App\Models\Cluster;
 use App\Models\District;
 use App\Models\School;
 use App\Services\CoverageReportService;
-use App\Services\ScheduleService;
+use App\Services\OfficerSchools;
 use Tests\TestCase;
 
 /**
@@ -84,7 +84,7 @@ class ModificationV14FollowUpTest extends TestCase
         $this->get(route('inspections.mine'))->assertOk()->assertSee('data-school-suggest', false);
     }
 
-    public function test_schedule_start_skips_offices_without_a_location(): void
+    public function test_start_point_skips_offices_without_a_location(): void
     {
         $cluster = Cluster::orderBy('id')->first();
         $officer = $this->officer(UserLevel::Block, $cluster);
@@ -92,7 +92,7 @@ class ModificationV14FollowUpTest extends TestCase
         Block::query()->update(['latitude' => null, 'longitude' => null]);
         District::query()->update(['latitude' => null, 'longitude' => null]);
         School::where('block_id', $cluster->block_id)->update(['latitude' => 26.5, 'longitude' => 91.5]);
-        $svc = app(ScheduleService::class);
+        $svc = app(OfficerSchools::class);
 
         $info = $svc->startInfo($officer);
         $this->assertSame('schools', $info['source']);
@@ -102,7 +102,6 @@ class ModificationV14FollowUpTest extends TestCase
         $cluster->block->update(['latitude' => 26.2, 'longitude' => 91.8]);
         $info = $svc->startInfo($officer);
         $this->assertSame(['block', [26.2, 91.8]], [$info['source'], $info['point']]);
-        $this->assertSame([26.2, 91.8], $svc->startPoint($officer));
         $this->assertStringStartsWith('Block office · ', $info['label']);
     }
 }

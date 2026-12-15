@@ -1,4 +1,4 @@
-// Inspection questionnaire (v2): auto-save after every answer, conditional rules, repeating sections,
+// Inspection questionnaire (v2): answers kept on the page and saved together on Next (round 38), conditional rules, repeating sections,
 // inline validation messages, progress
 import { offlineStore, syncAll, mountBanner, isNetworkError, rejectedItem, addRejected, rejectedList, clearRejected } from './offline-queue';
 
@@ -35,7 +35,7 @@ function indicator(state, text) {
     const el = $('#save-indicator');
     if (!el) return;
     el.className = `save-indicator ${state}`;
-    const icon = { saving: 'arrow-repeat', saved: 'cloud-check', error: 'exclamation-triangle', offline: 'phone' }[state];
+    const icon = { saving: 'arrow-repeat', saved: 'cloud-check', error: 'exclamation-triangle', offline: 'phone', pending: 'pencil' }[state];
     el.innerHTML = `<i class="bi bi-${icon}"></i>${esc(text)}`;
 }
 
@@ -44,6 +44,8 @@ function indicator(state, text) {
  * onInvalid(errors, message) handles 422 responses (inline messages); everything else becomes a toast.
  */
 function queue(fn, onInvalid, op) {
+    // round 38: a row, photo or suggestion save sends the kept answers first, so the server checks it against them
+    if (!op?.batch && hasDirty() && !flushing) flushStep();
     pending++;
     indicator('saving', 'Saving…');
     // While earlier changes are still waiting on this device, new ones join the end of that queue,
@@ -56,7 +58,7 @@ function queue(fn, onInvalid, op) {
         }
         return res;
     }).catch(async (err) => {
-        if (handleAuthError(err)) { indicator('error', 'Not saved'); return; }
+        if (handleAuthError(err)) { op?.onFail?.(); indicator('error', 'Not saved'); return; }
         if (err.response?.status === 422 && onInvalid) {
             indicator('error', 'Not saved');
             onInvalid(err.response.data.errors || {}, err.response.data.message);
@@ -65,6 +67,7 @@ function queue(fn, onInvalid, op) {
         if (isNetworkError(err) && op && offline.ok) {
             try { await keepOnDevice(op); return; } catch { /* storage refused: fall through */ }
         }
+        op?.onFail?.(); // not saved: the same value may be sent again
         indicator('error', 'Not saved');
         const msg = err.response?.data?.message || (err.response ? 'Could not save. Please try again.'
             : (op ? 'No network, and this browser cannot keep data offline. Please try again when you are back online.'
@@ -77,7 +80,7 @@ function queue(fn, onInvalid, op) {
 /* ---------------- Working without network (T2): keep changes on this device, sync later ---------------- */
 const offline = { ok: false, queued: 0, ops: [], warned: false, banner: null };
 async function keepOnDevice(op) {
-    const { onQueued, ...stored } = op;
+    const { onQueued, onFail, ...stored } = op; // eslint-disable-line no-unused-vars
     await offlineStore.addOp(SI.inspectionKey, stored);
     indicator('offline', 'Saved on this device');
     onQueued?.();
@@ -223,6 +226,7 @@ function refreshRules() {
         if (q.show_if && !isVisible(q) && filled(v)) {
             // 26-11-2026: the server clears a hidden (show_if) answer when its parent changes; mirror it on screen
             SI.answers[q.code] = v = null;
+            sent[`a:${q.code}`] = 'null'; // the server clears it too
             block.querySelectorAll('[data-answer]').forEach((el) => { if (el.type === 'radio' || el.type === 'checkbox') el.checked = false; else el.value = ''; });
             clearQuestionError(block);
             delete SI.unsaved[q.code];
@@ -236,6 +240,7 @@ function refreshRules() {
             if (!on && filled(v)) {
                 // parent changed to No: the server clears this answer; mirror it on screen
                 SI.answers[q.code] = v = null;
+                sent[`a:${q.code}`] = 'null'; // the server clears it too
                 block.querySelectorAll('[data-answer]').forEach((el) => { if (el.type === 'radio' || el.type === 'checkbox') el.checked = false; else el.value = ''; });
                 block.classList.remove('is-answered');
                 clearQuestionError(block);
@@ -257,28 +262,119 @@ function refreshRules() {
 
 /* ---------------- Wire up answers ---------------- */
 const timers = {};
+// typed answers / remarks are checked and kept this long after the officer stops typing (and at once on leaving the box); saved on Next (round 38)
+const TYPE_DELAY = 1500;
+// 15-12-2026: the last value sent (or kept on the device) per answer `a:CODE` / remark `r:CODE`; the same value is not sent again
+const sent = {};
+const same = (key, v) => key in sent && sent[key] === JSON.stringify(v ?? null);
+for (const [c, v] of Object.entries(SI.answers || {})) sent[`a:${c}`] = JSON.stringify(v ?? null);
+
+/*
+ * 15-12-2026 (round 38, user request): answers and remarks are NOT saved on every change (fewer database writes).
+ * They are kept in `dirty` (and in localStorage, so a refresh or a closed page keeps them) and sent together,
+ * in one request, when the officer presses Next / Previous / a step tab (flushStep()), or before a row is saved.
+ */
+const DIRTY_KEY = `si-dirty:${SI.inspectionKey}`;
+let dirty = {};
+try { dirty = JSON.parse(localStorage.getItem(DIRTY_KEY) || '{}') || {}; } catch { dirty = {}; }
+const hasDirty = () => Object.keys(dirty).length > 0;
+function persistDirty() {
+    try { if (hasDirty()) localStorage.setItem(DIRTY_KEY, JSON.stringify(dirty)); else localStorage.removeItem(DIRTY_KEY); } catch { /* storage full or blocked */ }
+    if (hasDirty()) indicator('pending', 'Not saved yet: press Next to save');
+}
+/** part = 'value' | 'remarks'. A value equal to the saved one is not kept. */
+function setDirty(code, part, v) {
+    const key = `${part === 'value' ? 'a' : 'r'}:${code}`;
+    const entry = { ...(dirty[code] || {}) };
+    if (same(key, v)) delete entry[part]; else entry[part] = v ?? null;
+    if (Object.keys(entry).length) dirty[code] = entry; else delete dirty[code];
+    persistDirty();
+}
+function dropDirty(code, part) {
+    if (!dirty[code]) return;
+    delete dirty[code][part];
+    if (!Object.keys(dirty[code]).length) delete dirty[code];
+    persistDirty();
+}
+
 function saveAnswer(block, value) {
     const code = block.dataset.code;
     const problem = checkValue(block, value);
-    if (problem) { questionError(block, problem); markUnsaved(block, problem); refreshRules(); return Promise.resolve(); }
+    if (problem) { questionError(block, problem); markUnsaved(block, problem); dropDirty(code, 'value'); refreshRules(); return Promise.resolve(); }
     clearQuestionError(block);
     delete SI.unsaved[code];
     SI.answers[code] = value;
+    setDirty(code, 'value', value);
     refreshRules();
-    return queue(() => axios.post(SI.saveUrl, { code, value }), (errors, message) => {
-        const msg = (errors.value || [])[0] || message || 'Please check this answer.';
-        questionError(block, msg);
-        markUnsaved(block, msg);
+    return Promise.resolve();
+}
+
+/** Sends every kept answer / remark in one request. Resolves when done; `dirty` is empty if all were saved. */
+let flushing = null;
+function flushStep() {
+    if (flushing) return flushing;
+    if (!hasDirty()) return chain;
+    const answers = Object.entries(dirty).map(([code, parts]) => ({ code, ...parts }));
+    const sentNow = JSON.stringify(dirty);
+    const done = () => { // saved, or kept on the device: these values are now the saved ones
+        for (const a of answers) {
+            if ('value' in a) sent[`a:${a.code}`] = JSON.stringify(a.value ?? null);
+            if ('remarks' in a) sent[`r:${a.code}`] = JSON.stringify(a.remarks ?? null);
+            for (const part of ['value', 'remarks']) {
+                if (part in a && dirty[a.code] && JSON.stringify(dirty[a.code][part] ?? null) === JSON.stringify(a[part] ?? null)) dropDirty(a.code, part);
+            }
+        }
+        persistDirty();
+    };
+    let refused = false;
+    flushing = queue(() => axios.post(SI.saveBatchUrl, { answers }), (errors, message) => {
+        refused = true;
+        // nothing of this request was saved: the refused answers stay red (and are left out), the rest are sent again
+        let shown = false;
+        for (const [k, msgs] of Object.entries(errors)) {
+            const m = /^answers\.([^.]+)\.(value|remarks)$/.exec(k);
+            const block = m && document.getElementById(`q-${m[1]}`);
+            if (!m) continue;
+            dropDirty(m[1], m[2]);
+            if (!block) { window.toast(`${SI.questions[m[1]]?.label || m[1]}: ${msgs[0]}`, 'danger'); shown = true; continue; }
+            if (m[2] === 'value') { questionError(block, msgs[0]); markUnsaved(block, msgs[0]); } else remarkError(block, msgs[0]);
+            shown = true;
+        }
+        if (!shown) window.toast(message || 'The answers were not saved. Please check them.', 'danger');
         refreshRules();
-    }, { method: 'post', url: SI.saveUrl, body: { code, value }, key: `a:${code}` }).then((res) => {
-        // V12 item 2: all teachers present -> the server removed the absentee list
-        const n = res?.data?.absent_removed;
-        if (n) {
-            SI.teachers = [];
-            window.toast?.(`All teachers present: the absentee list (${n} row${n === 1 ? '' : 's'}) was removed.`, 'info');
+    }, { method: 'post', url: SI.saveBatchUrl, body: { answers }, batch: true, onQueued: done }).then((res) => {
+        if (res?.data?.ok) {
+            done();
+            const n = res.data.absent_removed; // V12 item 2: all teachers present -> the server removed the absentee list
+            if (n) {
+                SI.teachers = [];
+                window.toast(`All teachers present: the absentee list (${n} row${n === 1 ? '' : 's'}) was removed.`, 'info');
+            }
         }
         return res;
-    });
+    }).finally(() => { flushing = null; });
+    return flushing.then((res) => (refused && hasDirty() && JSON.stringify(dirty) !== sentNow ? flushStep() : res));
+}
+window.siFlushAnswers = flushStep;
+
+/** Puts answers kept on this device (not saved yet) back into the fields after a reload. */
+function restoreDirty() {
+    for (const [code, parts] of Object.entries(dirty)) {
+        const block = document.getElementById(`q-${code}`);
+        if (!block) continue; // another step: sent with the next save
+        if ('value' in parts) {
+            const v = parts.value;
+            const list = [].concat(v ?? []).map(String);
+            block.querySelectorAll('[data-answer]').forEach((el) => {
+                if (el.type === 'radio' || el.type === 'checkbox') el.checked = list.includes(el.value);
+                else el.value = v ?? '';
+            });
+            SI.answers[code] = v;
+        }
+        const rem = block.querySelector('[data-remarks]');
+        if (rem && 'remarks' in parts) rem.value = parts.remarks ?? '';
+    }
+    if (hasDirty()) persistDirty();
 }
 
 $$('.q-block').forEach((block) => {
@@ -292,7 +388,7 @@ $$('.q-block').forEach((block) => {
         } else {
             el.addEventListener('input', () => {
                 clearTimeout(timers[code]);
-                timers[code] = setTimeout(() => { timers[code] = null; saveAnswer(block, readValue(block)); }, 800);
+                timers[code] = setTimeout(() => { timers[code] = null; saveAnswer(block, readValue(block)); }, TYPE_DELAY);
             });
             el.addEventListener('blur', () => {
                 if (timers[code]) { clearTimeout(timers[code]); timers[code] = null; saveAnswer(block, readValue(block)); }
@@ -304,13 +400,14 @@ $$('.q-block').forEach((block) => {
     if (remarks) {
         const k = `${code}__r`;
         const q = SI.questions[code] || {};
+        sent[`r:${code}`] = JSON.stringify(remarks.value || null);
         const send = () => {
-            if (remarks.value.length > 2000) { remarkError(block, 'Too long: at most 2000 characters. Shorten the remarks.'); return; }
+            timers[k] = null;
+            if (remarks.value.length > 2000) { remarkError(block, 'Too long: at most 2000 characters. Shorten the remarks.'); dropDirty(code, 'remarks'); return; }
             remarkError(block, '');
-            return queue(() => axios.post(SI.saveUrl, { code, remarks: remarks.value }), (errors, message) => remarkError(block, (errors.remarks || [])[0] || message),
-                { method: 'post', url: SI.saveUrl, body: { code, remarks: remarks.value }, key: `r:${code}` });
+            setDirty(code, 'remarks', remarks.value || null); // round 38: sent with the step on Next
         };
-        remarks.addEventListener('input', () => { clearTimeout(timers[k]); timers[k] = setTimeout(send, 800); });
+        remarks.addEventListener('input', () => { clearTimeout(timers[k]); timers[k] = setTimeout(send, TYPE_DELAY); });
         remarks.addEventListener('blur', () => {
             if (timers[k]) { clearTimeout(timers[k]); timers[k] = null; send(); }
             // 26-11-2026: a mandatory remark left empty is pointed out at once, under the remarks box
@@ -977,7 +1074,7 @@ if (sugBox) {
 /* ---------------- Leaving the step: show what is still missing ---------------- */
 window.siPendingWork = () => pending + (window.siPendingUploads?.() ?? 0);
 window.addEventListener('beforeunload', (e) => {
-    if (!redirecting && window.siPendingWork() > 0) { e.preventDefault(); e.returnValue = ''; }
+    if (!redirecting && (window.siPendingWork() > 0 || hasDirty())) { e.preventDefault(); e.returnValue = ''; }
 });
 
 function highlightMissing() {
@@ -998,7 +1095,9 @@ $$('[data-next]').forEach((a) => a.addEventListener('click', async (e) => {
     const active = document.activeElement;
     if (active && active.matches('[data-answer], [data-remarks], [data-suggestion]')) active.blur();
     e.preventDefault();
+    await flushStep(); // round 38: the step's answers are saved here, in one request
     await chain;
+    if (hasDirty()) return; // not saved (the message is shown): stay on the step
     // 26-11-2026: answers refused (red boxes) are not saved: they come first in the list, with their message
     const unsaved = Object.entries(SI.unsaved).filter(([c]) => document.getElementById(`q-${c}`))
         .map(([c, m]) => ({ code: c, message: `Not saved: ${SI.questions[c]?.label || c}. ${m}` }));
@@ -1023,7 +1122,7 @@ $('[data-missing-continue]')?.addEventListener('click', () => { if (leaveTo) win
 $$('[data-step-link], .action-bar a:not([data-next])').forEach((a) => a.addEventListener('click', async (e) => {
     const active = document.activeElement;
     if (active && active.matches('[data-answer], [data-remarks], [data-suggestion]')) active.blur();
-    if (pending > 0) { e.preventDefault(); await chain; window.location = a.href; }
+    if (pending > 0 || hasDirty()) { e.preventDefault(); await flushStep(); await chain; if (!hasDirty()) window.location = a.href; }
 }));
 
 // Arriving from the review page with #q-CODE: highlight that question
@@ -1032,6 +1131,7 @@ if (location.hash.startsWith('#q-')) {
     if (b) { highlightMissing(); setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
 }
 
+restoreDirty(); // round 38: answers kept on this device before a reload
 refreshRules();
 
 /* ---------------- Step 2: automatic totals (display only) ---------------- */
@@ -1218,8 +1318,9 @@ function restoreOp(op) {
     }
     if (!b.code) return;
     const block = document.getElementById(`q-${b.code}`);
-    if ('remarks' in b) { const r = block?.querySelector('[data-remarks]'); if (r) r.value = b.remarks ?? ''; return; }
+    if ('remarks' in b) { const r = block?.querySelector('[data-remarks]'); if (r) r.value = b.remarks ?? ''; sent[`r:${b.code}`] = JSON.stringify(b.remarks || null); return; }
     SI.answers[b.code] = b.value;
+    sent[`a:${b.code}`] = JSON.stringify(b.value ?? null); // already waiting on this device
     if (!block) return;
     const type = block.dataset.type;
     if (type === 'radio') $$(`input[name="${b.code}"]`, block).forEach((i) => { i.checked = i.value === String(b.value); });

@@ -31,7 +31,8 @@ class DashboardSchoolCountTest extends TestCase
         $d = $this->stats($this->officer(UserLevel::District, $cluster));
         $this->assertSame($active(School::where('district_id', $cluster->block->district_id)), $d['schools']);
 
-        $a = $this->stats($this->admin());
+        // 14-12-2026 (round 31): the State Admin's graph dashboard has no officer figures; its Schools tile is the comparison's
+        $a = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()->viewData('compare');
         $this->assertSame($active(School::query()), $a['schools']);
         $this->assertGreaterThan($c['schools'], $a['schools']);
 

@@ -239,11 +239,11 @@ class TodaySchoolsTest extends TestCase
 
         // another district's override does not touch this officer's list
         $otherDistrict = \App\Models\District::where('id', '!=', $this->cluster->block->district_id)->value('id');
-        DailyDisplaySetting::create(['district_id' => $otherDistrict, 'daily_limit' => 5, 'weekly_off' => []] + DailyDisplaySetting::defaults());
+        DailyDisplaySetting::create(['district_id' => $otherDistrict, 'daily_limit' => 5] + DailyDisplaySetting::defaults());
         $this->get(route('today.index'))->assertOk();
         $this->assertCount(2, $this->todayRows($crcc));
         // its own district's override does
-        DailyDisplaySetting::create(['district_id' => $this->cluster->block->district_id, 'daily_limit' => 4, 'weekly_off' => []] + DailyDisplaySetting::defaults());
+        DailyDisplaySetting::create(['district_id' => $this->cluster->block->district_id, 'daily_limit' => 4] + DailyDisplaySetting::defaults());
         $this->get(route('today.index'))->assertOk();
         $this->assertCount(4, $this->todayRows($crcc));
     }

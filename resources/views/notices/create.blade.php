@@ -74,7 +74,7 @@
                             @foreach ($clusters as $c)<option value="{{ $c->id }}" data-block="{{ $c->block_id }}" @selected((int) old('cluster_id') === $c->id)>{{ $c->label }}</option>@endforeach
                         </select>
                     @endif
-                    <p class="text-xs text-secondary mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>Active officers of the ticked levels posted in this area see it in their Notices inbox and on the dashboard, and can acknowledge it. You can follow who has read it.</p>
+                    <p class="text-xs text-secondary mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>Active officers of the ticked levels posted in this area see it in their Notices inbox and on the dashboard; opening it marks it read. You can follow who has read it.</p>
                 </div>
             </div>
             <button class="btn btn-primary w-100 mt-3"><i class="bi bi-send"></i>Send</button>

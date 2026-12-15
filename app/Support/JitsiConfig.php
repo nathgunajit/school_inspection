@@ -50,11 +50,36 @@ class JitsiConfig
                 'config.enableNoAudioDetection' => false,
                 'config.enableNoisyMicDetection' => false,
                 'config.disableSimulcast' => false,
-                'config.startWithVideoMuted' => (bool) $s->start_audio_only,
             ];
         }
 
         return $p;
+    }
+
+    /**
+     * 11-12-2026 (round 15, user request "Jitsi end and web end call cancel call"): the same settings for the Jitsi IFrame
+     * API (resources/js/call-frame.js), so the page hears the hang-up inside Jitsi and can hang Jitsi up from the page.
+     *
+     * @return array{script: string, domain: string, room: string, configOverwrite: array, interfaceConfigOverwrite: array, userInfo: array}
+     */
+    public static function api(?User $viewer, VskCall $call, ?VideoCallSetting $s = null): array
+    {
+        $s ??= VideoCallSetting::current();
+        $base = $s->jitsiBase();
+        $p = parse_url($base);
+        $domain = ($p['host'] ?? '').(isset($p['port']) ? ':'.$p['port'] : '').rtrim($p['path'] ?? '', '/');
+        $out = ['script' => $base.'/external_api.js', 'domain' => $domain, 'room' => (string) $call->room,
+            'configOverwrite' => [], 'interfaceConfigOverwrite' => [], 'userInfo' => []];
+        foreach (self::params($viewer, $s) as $key => $value) {
+            [$root, $path] = explode('.', $key, 2);
+            $bag = match ($root) { 'config' => 'configOverwrite', 'interfaceConfig' => 'interfaceConfigOverwrite', default => 'userInfo' };
+            data_set($out[$bag], $path, $value);
+        }
+        $out['configOverwrite'] = (object) $out['configOverwrite'];
+        $out['interfaceConfigOverwrite'] = (object) $out['interfaceConfigOverwrite'];
+        $out['userInfo'] = (object) $out['userInfo'];
+
+        return $out;
     }
 
     public static function fragment(?User $viewer, ?VideoCallSetting $s = null): string

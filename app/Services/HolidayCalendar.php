@@ -119,39 +119,39 @@ class HolidayCalendar
 
     /**
      * Weekly off days (0 = Sunday … 6 = Saturday). 03-12-2026: one state-wide setting on the Holiday Calendar
-     * (CalendarSetting); $override is no longer used (Today's Schools had its own weekly off days, a duplicate) and is
-     * kept only so the callers' signatures stay.
+     * (CalendarSetting). 14-12-2026 (round 31): the unused $override / $weeklyOff parameters (Today's Schools' own weekly off
+     * days, a duplicate) and the daily_display_settings.weekly_off column were removed.
      */
-    public function weeklyOff(?array $override = null): array
+    public function weeklyOff(): array
     {
         return array_values(array_map('intval', \App\Models\CalendarSetting::current()->weekly_off ?? []));
     }
 
-    public function isWorkingDay(CarbonInterface|string $date, ?int $districtId, ?array $weeklyOff = null): bool
+    public function isWorkingDay(CarbonInterface|string $date, ?int $districtId): bool
     {
         $d = $date instanceof CarbonInterface ? $date : Carbon::parse($date);
 
-        return ! in_array((int) $d->dayOfWeek, $this->weeklyOff($weeklyOff), true) && ! $this->isHoliday($d, $districtId);
+        return ! in_array((int) $d->dayOfWeek, $this->weeklyOff(), true) && ! $this->isHoliday($d, $districtId);
     }
 
     /** Why a date is not a working day ("Sunday", "Holiday: Bihu"), or null when it is one. */
-    public function offReason(CarbonInterface|string $date, ?int $districtId, ?array $weeklyOff = null): ?string
+    public function offReason(CarbonInterface|string $date, ?int $districtId): ?string
     {
         $d = $date instanceof CarbonInterface ? $date : Carbon::parse($date);
         if ($name = $this->holiday($d, $districtId)) {
             return 'Holiday: '.$name;
         }
 
-        return in_array((int) $d->dayOfWeek, $this->weeklyOff($weeklyOff), true) ? 'Weekly off ('.$d->format('l').')' : null;
+        return in_array((int) $d->dayOfWeek, $this->weeklyOff(), true) ? 'Weekly off ('.$d->format('l').')' : null;
     }
 
     /** The last working day before $date (at most 60 days back), or null. */
-    public function previousWorkingDay(CarbonInterface $date, ?int $districtId, ?array $weeklyOff = null): ?Carbon
+    public function previousWorkingDay(CarbonInterface $date, ?int $districtId): ?Carbon
     {
         $d = Carbon::parse($date->toDateString());
         for ($i = 0; $i < 60; $i++) {
             $d->subDay();
-            if ($this->isWorkingDay($d, $districtId, $weeklyOff)) {
+            if ($this->isWorkingDay($d, $districtId)) {
                 return $d;
             }
         }
@@ -159,12 +159,12 @@ class HolidayCalendar
         return null;
     }
 
-    public function nextWorkingDay(CarbonInterface $date, ?int $districtId, ?array $weeklyOff = null): ?Carbon
+    public function nextWorkingDay(CarbonInterface $date, ?int $districtId): ?Carbon
     {
         $d = Carbon::parse($date->toDateString());
         for ($i = 0; $i < 60; $i++) {
             $d->addDay();
-            if ($this->isWorkingDay($d, $districtId, $weeklyOff)) {
+            if ($this->isWorkingDay($d, $districtId)) {
                 return $d;
             }
         }

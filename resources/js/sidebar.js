@@ -79,6 +79,8 @@ if (!window.__siSidebar) {
     document.addEventListener('focusout', (e) => { if (tipTarget(e)) hideTip(); });
     document.addEventListener('scroll', (e) => { if (e.target instanceof Element && e.target.closest('.app-sidebar')) hideTip(); }, { capture: true, passive: true });
     window.addEventListener('resize', hideTip);
+    // 14-12-2026 (round 31): Escape closes the phone menu too (the close button uses data-toggle-sidebar)
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sidebarEl()?.classList.remove('show'); });
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncSidebarState);
     else syncSidebarState();

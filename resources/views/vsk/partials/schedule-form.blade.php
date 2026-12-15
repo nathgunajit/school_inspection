@@ -31,12 +31,31 @@
     $pick = ! isset($inspection) && ! empty($pick); // 10-12-2026: the CRCC + school picker (Desk, Clusters & CRCCs)
     $sn = (empty($with) && isset($choices)) || $pick ? 1 : 0; // the step number before When (1 = Who is asked)
     $todaySchools = $pick && isset($todaySchools) ? collect($todaySchools)->flatten(1)->when(! empty($with), fn ($c) => $c->where('officer_id', $with->id)) : collect();
+    // 11-12-2026 (round 18, user request "when scheduling a video call fails, show the error properly: not possible at this
+    // time as per the settings, and others"): the popup the server refused shows its messages inside, at the top, with the
+    // field at fault marked, and keeps what was chosen (was only a box at the top of the page, behind the popup, and an
+    // empty form)
+    $sent = ! empty($modal) && old('_modal') === $modal;
+    $sentErrors = $sent ? collect(['with', 'when', 'scheduled_at', 'platform', 'meet_url', 'inspection', 'school', 'agenda', 'stage'])->flatMap(fn ($k) => $errors->get($k)) : collect();
+    $bad = fn ($k) => $sent && $errors->has($k) ? 'is-invalid' : '';
+    $SS = \App\Models\SessionSetting::class;
+    $ohOn = $SS::officeHoursOn();
+    $ohSet = $ohOn ? \App\Models\SessionSetting::current() : null;
 @endphp
-<form method="POST" action="{{ route('vsk-calls.store') }}" class="vsk-schedule" @if ($pick) data-vsk-book data-schools-url="{{ route('vsk.crcc-schools', '__ID__') }}" @if (! empty($with)) data-crcc-fixed="{{ $with->getRouteKey() }}" @endif @endif>
+<form method="POST" action="{{ route('vsk-calls.store') }}" class="vsk-schedule" @if ($ohOn) data-office-start="{{ $ohSet->office_start }}" data-office-end="{{ $ohSet->office_end }}" data-office-label="{{ $SS::officeLabel() }}" @endif @if ($pick) data-vsk-book data-schools-url="{{ route('vsk.crcc-schools', '__ID__') }}" @if (! empty($with)) data-crcc-fixed="{{ $with->getRouteKey() }}" @endif @endif>
     @csrf
     @if (! empty($modal))<input type="hidden" name="_modal" value="{{ $modal }}">@endif
     @if (! empty($with))
         <input type="hidden" name="with" value="{{ $with->getRouteKey() }}">
+    @endif
+    @if ($sentErrors->isNotEmpty())
+        <div class="vsk-sched-err" role="alert" data-vsk-sched-err>
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div><b>The video call could not be scheduled</b>
+                @foreach ($sentErrors->unique() as $m)<div>{{ $m }}</div>@endforeach
+                @if ($ohOn)<div class="vsk-sched-err-hint"><i class="bi bi-clock"></i>Office hours: {{ $SS::officeLabel() }}</div>@endif
+            </div>
+        </div>
     @endif
     @isset($inspection)<input type="hidden" name="inspection" value="{{ $inspection->getRouteKey() }}">@endisset
     @if (! empty($modal))
@@ -58,9 +77,9 @@
             {{-- 09-12-2026 (user request "Add schedule" on the Desk): pick the CRCC; $choices = [label, user] online first --}}
             <div class="col-12">
                 <label class="form-label text-sm mb-1" for="{{ $fid }}-with">CRCC</label>
-                <select id="{{ $fid }}-with" name="with" class="form-select" required data-vsk-crcc>
+                <select id="{{ $fid }}-with" name="with" class="form-select {{ $bad('with') }}" required data-vsk-crcc>
                     <option value="">Choose the CRCC</option>
-                    @foreach ($choices as [$cLabel, $cUser])<option value="{{ $cUser->getRouteKey() }}">{{ $cLabel }}</option>@endforeach
+                    @foreach ($choices as [$cLabel, $cUser])<option value="{{ $cUser->getRouteKey() }}"{{ $sent && old('with') === $cUser->getRouteKey() ? ' selected' : '' }}>{{ $cLabel }}</option>@endforeach
                 </select>
             </div>
         @endif
@@ -69,7 +88,7 @@
                  Today's Schools first, then the other schools of the CRCC's cluster (loaded by vsk-calls.js) --}}
             <div class="col-12" data-vsk-school-box>
                 <label class="form-label text-sm mb-1" for="{{ $fid }}-school">School <span class="opt">optional</span></label>
-                <select id="{{ $fid }}-school" name="school" class="form-select" data-vsk-school>
+                <select id="{{ $fid }}-school" name="school" class="form-select {{ $bad('school') }}" data-vsk-school @if ($sent && old('school')) data-vsk-school-old="{{ old('school') }}" @endif>
                     <option value="">No school (general call)</option>
                     <optgroup label="Today's Schools" data-vsk-today-group>
                         @foreach ($todaySchools as $ts)
@@ -100,35 +119,37 @@
             $firstPf = \App\Models\VideoCallSetting::current()->default_platform;
             $pfs = collect(\App\Models\VskCall::PLATFORMS)->sortBy(fn ($l, $k) => $k === $firstPf ? 0 : 1);
             // 10-12-2026: office hours (Session & Office Hours): the suggested time falls inside them
-            $SS = \App\Models\SessionSetting::class;
             $defAt = now()->addHour()->startOfHour();
             if (! $SS::inOfficeHours($defAt)) {
                 [$ohS] = $SS::officeWindow($defAt);
                 $defAt = $defAt->lt($ohS) ? $ohS : $SS::officeWindow($defAt->copy()->addDay())[0];
             }
+            $oldWhen = $sent ? old('when', 'later') : 'later';
         @endphp
         <div class="col-12 vsk-step-h">When</div>
         <div class="col-12">
             <div class="vsk-opts" role="radiogroup" aria-label="When">
-                <input class="btn-check" type="radio" name="when" value="later" id="{{ $fid }}-w-later" checked>
+                <input class="btn-check" type="radio" name="when" value="later" id="{{ $fid }}-w-later" @checked($oldWhen !== 'now')>
                 <label class="vsk-opt" for="{{ $fid }}-w-later"><i class="bi bi-calendar-event"></i><b>Later</b><small>Pick a time</small></label>
-                <input class="btn-check" type="radio" name="when" value="now" id="{{ $fid }}-w-now">
+                <input class="btn-check" type="radio" name="when" value="now" id="{{ $fid }}-w-now" @checked($oldWhen === 'now')>
                 <label class="vsk-opt" for="{{ $fid }}-w-now"><i class="bi bi-lightning-charge"></i><b>Now</b><small>Alert at once</small></label>
             </div>
         </div>
         <div class="col-12" data-vsk-at-box>
             <label class="form-label text-sm mb-1" for="{{ $fid }}-at">Date and time</label>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <input type="datetime-local" id="{{ $fid }}-at" name="scheduled_at" class="form-control vsk-at"
-                       min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ $defAt->format('Y-m-d\TH:i') }}">
-                @if ($SS::officeHoursOn())<span class="vsk-oh-chip"><i class="bi bi-clock"></i>Office hours {{ $SS::officeLabel() }}</span>@endif
+                <input type="datetime-local" id="{{ $fid }}-at" name="scheduled_at" class="form-control vsk-at {{ $bad('scheduled_at') }}"
+                       min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ $sent && old('scheduled_at') ? old('scheduled_at') : $defAt->format('Y-m-d\TH:i') }}" aria-describedby="{{ $fid }}-at-msg">
+                @if ($ohOn)<span class="vsk-oh-chip"><i class="bi bi-clock"></i>Office hours {{ $SS::officeLabel() }}</span>@endif
             </div>
+            {{-- round 18: the server's message, or the check before sending (vsk-calls.js) --}}
+            <div class="vsk-field-msg" id="{{ $fid }}-at-msg" data-vsk-at-msg @if (! ($sent && $errors->has('scheduled_at'))) hidden @endif>{{ $sent ? $errors->first('scheduled_at') : '' }}</div>
         </div>
         <div class="col-12 vsk-step-h">Platform</div>
         <div class="col-12">
             <div class="vsk-opts" role="radiogroup" aria-label="Platform">
                 @foreach ($pfs as $pk => $pl)
-                    <input class="btn-check" type="radio" name="platform" value="{{ $pk }}" id="{{ $fid }}-p-{{ $pk }}" @checked($pk === $firstPf)>
+                    <input class="btn-check" type="radio" name="platform" value="{{ $pk }}" id="{{ $fid }}-p-{{ $pk }}" @checked($sent && old('platform') ? old('platform') === $pk : $pk === $firstPf)>
                     <label class="vsk-opt" for="{{ $fid }}-p-{{ $pk }}"><i class="bi {{ $pk === 'meet' ? 'bi-google' : 'bi-camera-video' }}"></i><b>{{ $pl }}</b>
                         <small>{{ $pk === 'jitsi' ? 'Room made for you' : ($meetAuto ? 'Link made for you' : 'Paste a link') }}@if ($pk === $firstPf) · default @endif</small></label>
                 @endforeach
@@ -137,15 +158,16 @@
         <div class="col-12" data-vsk-meet-box>
             <label class="form-label text-sm mb-1" for="{{ $fid }}-meet">Google Meet link <span class="opt">{{ $meetAuto ? 'made for you' : 'for Google Meet' }}</span></label>
             <div class="input-group">
-                <input id="{{ $fid }}-meet" name="meet_url" type="url" maxlength="200" class="form-control" placeholder="{{ $meetAuto ? 'Made automatically' : 'https://meet.google.com/abc-defg-hij' }}" inputmode="url">
+                <input id="{{ $fid }}-meet" name="meet_url" type="url" maxlength="200" class="form-control {{ $bad('meet_url') }}" value="{{ $sent ? old('meet_url') : '' }}" placeholder="{{ $meetAuto ? 'Made automatically' : 'https://meet.google.com/abc-defg-hij' }}" inputmode="url">
                 <a href="https://meet.google.com/new" target="_blank" rel="noopener" class="btn btn-soft-primary" data-no-loader title="Opens Google Meet in a new tab; copy the link and paste it here"><i class="bi bi-google"></i><span class="d-none d-sm-inline">New Meet link</span></a>
             </div>
+            @if ($sent && $errors->has('meet_url'))<div class="vsk-field-msg">{{ $errors->first('meet_url') }}</div>@endif
         </div>
         <div class="col-12 vsk-step-h">Agenda</div>
         <div class="col-12">
             <label class="visually-hidden" for="{{ $fid }}-agenda">Agenda</label>
             {{-- 09-12-2026 (user request): filled in with "For school inspection review" (and the school when booked from a report); editable --}}
-            <input id="{{ $fid }}-agenda" name="agenda" maxlength="500" class="form-control" value="{{ \App\Models\VskCall::agendaFor($inspection ?? null) }}" data-vsk-agenda placeholder="What the call is about">
+            <input id="{{ $fid }}-agenda" name="agenda" maxlength="500" class="form-control" value="{{ $sent ? old('agenda') : \App\Models\VskCall::agendaFor($inspection ?? null) }}" data-vsk-agenda placeholder="What the call is about">
             <div class="vsk-agenda-picks mt-2">
                 @foreach (['Inspection review', 'Today\'s school visit', 'Follow-up', 'Classroom observation'] as $ap)
                     <button type="button" class="vsk-agenda-pick" data-vsk-agenda-pick="{{ $ap }}">{{ $ap }}</button>
