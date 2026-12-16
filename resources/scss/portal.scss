@@ -1,0 +1,4 @@
+// 16-12-2026 (round 54, user request "use lazy loading"): app.scss for the portal layout only (sign in, register,
+// password and error pages). tools/purge-css.mjs (VARIANTS.portal) keeps the rules those pages, the shared components
+// and partials use. Never add styles here: edit app.scss.
+@import 'app';

@@ -209,7 +209,7 @@
                                 @if ($crcc)
                                     <span class="vsk-avatar vsk-ring {{ $cNear ? 'is-near' : ($cOnline ? 'is-online' : 'is-off') }}" title="{{ $cNear ? 'At '.$cNear['school'].' · '.$cNear['m'].' m' : ($cOnline ? 'Online' : 'Offline') }}"><x-user-avatar :user="$crcc" /></span>
                                     <div class="min-w-0">
-                                        <div class="vsk-crow-name text-truncate" title="{{ $crcc->name }} · {{ $crcc->mobile }}{{ $crcc->designation_label ? ' · '.$crcc->designation_label : '' }}">{{ $crcc->name }}</div>
+                                        <div class="vsk-crow-name text-truncate" title="{{ $crcc->name }} · {{ $crcc->mobile }}{{ $crcc->designation_label ? ' · '.$crcc->designation_label : '' }}">{{ $crcc->name }}@if ($crcc->extra_charge)<small class="text-secondary"> (extra charge)</small>@endif</div>
                                     </div>
                                 @else
                                     <span class="vsk-crow-noone"><i class="bi bi-person-dash"></i></span><div class="vsk-crow-meta">No active CRCC</div>

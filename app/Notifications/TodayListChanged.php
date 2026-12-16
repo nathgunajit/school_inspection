@@ -13,7 +13,8 @@ class TodayListChanged extends InAppAlert
 
     protected function icon(): string { return 'bi-signpost-2'; }
 
-    protected function title(): string { return 'Your school list for '.Carbon::parse($this->day)->format('d M').' was changed'; }
+    // round 58 (test report M3): the year when the day is not this year
+    protected function title(): string { $d = Carbon::parse($this->day); return 'Your school list for '.$d->format($d->isCurrentYear() ? 'd M' : 'd M Y').' was changed'; }
 
     protected function body(): string { return $this->what.' (by '.$this->by.').'; }
 

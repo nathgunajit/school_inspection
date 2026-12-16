@@ -20,10 +20,11 @@
     {{-- 14-12-2026 (round 22): the outcome / call errors (Finish opens again on a missing outcome) --}}
     @include('vsk.partials.call-errors')
     {{-- Call bar --}}
-    <div class="vf-callbar">
+    {{-- 16-12-2026 (round 56): call-frame.js sets the title to "Call ended with" and hides End call after a hang-up --}}
+    <div class="vf-callbar" data-callbar>
         <span class="call-dot" aria-hidden="true"></span>
         <div class="min-w-0 flex-grow-1">
-            <div class="fw-semibold text-truncate">On call with <x-call-party :user="$crcc" :online="$online" /></div>
+            <div class="fw-semibold text-truncate"><span data-callbar-title>On call with</span> <x-call-party :user="$crcc" :online="$online" /></div>
             <div class="text-xs vf-callbar-sub"><i class="bi {{ $call->platformIcon() }}"></i> {{ $call->platformLabel() }} · {{ \App\Support\CallTime::label($call->scheduled_at) }} · {{ $call->subjectLabel() }}</div>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -40,7 +41,7 @@
                 <label class="visually-hidden" for="room-outcome">Outcome</label>
                 <input id="room-outcome" name="outcome" maxlength="2000" class="form-control flex-grow-1" style="min-width: 14rem" placeholder="Outcome: what was discussed and agreed">
                 {{-- 10-12-2026: End call stops the time on the call; the call stays open for the outcome --}}
-                @unless ($call->ended_at)<button name="action" value="end" class="btn btn-outline-light" formnovalidate><i class="bi bi-stopwatch"></i>End call</button>@endunless
+                <button name="action" value="end" class="btn btn-outline-light" formnovalidate data-call-end-btn @if ($call->ended_at) hidden @endif><i class="bi bi-stopwatch"></i>End call</button>
                 <button name="action" value="complete" class="btn btn-light"><i class="bi bi-check2"></i>Completed</button>
                 <button name="action" value="cancel" class="btn btn-outline-light"><i class="bi bi-x-lg"></i>Cancel call</button>
             </form>

@@ -11,7 +11,7 @@
     $VD = \App\Verification\VerificationDefinition::class;
     $school = $c->school ?? $c->inspection?->school;
     $other = $c->otherParty($me) ?? $c->crcc;
-    $stTone = ['completed' => 'is-ok', 'cancelled' => 'is-muted', 'scheduled' => 'is-open'];
+    $stTone = ['completed' => 'is-ok', 'cancelled' => 'is-muted', 'scheduled' => 'is-open', 'missed' => 'is-missed']; // round 56: + missed
     $resTone = ['verified' => 'is-ok', 'verified_with_corrections' => 'is-warn', 'not_verified' => 'is-bad'];
     $resIcon = ['verified' => 'bi-patch-check-fill', 'verified_with_corrections' => 'bi-patch-exclamation-fill', 'not_verified' => 'bi-x-octagon-fill'];
     $satTone = ['satisfactory' => 'badge-soft-success', 'needs_improvement' => 'badge-soft-warning', 'not_satisfactory' => 'badge-soft-danger'];

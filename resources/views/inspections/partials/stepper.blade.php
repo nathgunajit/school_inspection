@@ -24,7 +24,7 @@
     <nav class="stepper-track" aria-label="Inspection steps">
         @foreach ($steps as $n => $s)
             @php $done = $progress['steps'][$n]['complete'] ?? false; [$stText, $stClass] = $status($n); @endphp
-            <a href="{{ route('inspections.step', [$inspection, $n]) }}" data-step-link="{{ $n }}" title="Step {{ $s['no'] }}: {{ $s['title'] }}"
+            <a href="{{ route('inspections.step', [$inspection, $n]) }}" data-step-link="{{ $n }}" data-step-no="{{ $s['no'] }}" title="Step {{ $s['no'] }}: {{ $s['title'] }}"
                class="stepper-item text-decoration-none {{ $current === $n ? 'active' : '' }} {{ $done ? 'complete' : '' }}" @if ($current === $n) aria-current="step" @endif>
                 <span class="dot">@if ($done && $current !== $n)<i class="bi bi-check-lg"></i>@else{{ $s['no'] }}@endif</span>
                 <span class="txt">

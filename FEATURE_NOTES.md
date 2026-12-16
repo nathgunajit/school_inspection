@@ -961,3 +961,137 @@ User request: "inactive and closed school are not display todays school report a
 - **School Master**: the Map location filter (`location`) is gone (`FILTERS`, validation, query, PDF chip); an old `?location=` is ignored.
 - **Inspections in My Area**: no Status filter; `ReportController::filtered()` reads `status` only for My Inspections (`own`), so an old `?status=` on the area list, its cards and its PDF is ignored.
 - **Map "You" pin** (`map-common.js` `mePinIcon()`, `.si-me-*`): 52 × 72 (anchor `[26, 52]`), white edge + blue halo, two pulsing rings, "You are here" tag; drawn **above** the school pins (`zIndexOffset: 1000`) but takes no taps (`interactive: false`, `pointer-events: none`). The locate button is filled blue while on.
+- **Login page New officer? card** (round 44, 15-12-2026, `auth/login.blade.php` `.login-points`): registration tips (own active mobile = sign-in ID, passport-size photo with the `employee_photo.max_kb` limit, correct date of birth for Forgot password, level and area as per current posting, approval by a higher officer, sign in once approved). The posting-order / ID card line was removed.
+
+## Round 45: dashboard comparison cards, registered users, State Admin on the login demo list (15-12-2026)
+- **Login demo list**: `LoginController::demoUsers()` puts one **State Admin** card first (the first Active `state_admin`, group "State Admin", label "State Administrator", cached under `DEMO_CACHE_KEY.':admin'`, key now `v3`; `User::booted` forgets both keys). Its button has `data-demo-admin`: a tap fills **only the mobile number**, clears the password box and focuses it; the admin password is never printed or filled. The panel line reads "Password for officers: Demo@1234". Hidden in production and with `DEMO_LOGINS=false`, like the rest.
+- **Users after Clusters**: `DashboardComparison` returns `users` (`users()`, `JurisdictionService::users()`): per level the viewer looks after (State: State, District, Block, Cluster, VSK; District Programmer: District, Block, Cluster; Block MIS: Block, Cluster) **Active** (Active + Locked), **Pending** and **Total** (every status); never the State Admin. The `data-area-totals` strip gets a fourth item `li.is-u` "Users" (active; title = active · pending; links to `admin.users.index` for user managers), and the **Registered users** card (`dashboard/partials/users`) lists the levels with a stacked bar and a total row.
+- **Comparison cards** (all this period vs the previous week / month / year, same scope and 60 s cache; the cache key also carries a `users` stamp, count + max `updated_at`):
+  - **Coverage** ring (`partials/coverage-ring`, `<x-chart.pie :total>`): inspected vs not yet of the active schools, change in points (`coverage.prevPct`).
+  - **Inspections by officer level** (`byLevel()`, `partials/by-level`, `<x-chart.meter-list>`): distinct schools inspected by `inspections.officer_level`, the viewer's level and the levels below (`InspectionVisibility::levelsBelow()`).
+  - **Rating bands** (`ratingBands()`, `partials/rating-bands`): rated submitted / unlocked inspections per `inspection_ratings.color`, in `DefaultScheme::BANDS` order, two bars (now / last) and the change.
+  - **District / Block / Cluster-wise comparison** (`areaTable()`, `partials/area-table`): one row per area one level down: active schools, inspected, coverage %, change in points, completed video calls (CRCC's current posting); highest coverage first, 40 rows shown.
+- Layout: under the main chart, Coverage · By level · Rating bands, then the area table (8 cols) and Registered users (4), then the CRCC visits / Top 10 row. Styles next to `.dash-cmp-*` (`.dash-chg`, `.dash-ring-*`, `.dbl-*`, `.dat-*`, `.dus-*`). Tests: `RoundFortyFiveTest`; `RoundTwentySevenTest` no longer expects "Rating bands" to be absent.
+
+## Round 46: dashboard design fixes, CRCC school visits card (15-12-2026)
+- Coverage card class is `dash-cov` (`dash-ring` is the officer dashboard's small ring; never reuse it for a card).
+- Inspections by officer level: `.dash-bylevel` narrows the meter name / figure columns so the bars show in a third-width card.
+- **CRCC school visits in a day** (`dashboard/partials/crcc-visits`, `data-dash-visits`): sentence (CRCCs who visited ≥ 1 school of all clusters, schools visited in all, clusters with no visit), ring "CRCCs out" (`<x-chart.pie :total>`, arcs `dv-one/two/more`), column chart `.dv-hist` with one `.dv-col is-none|is-one|is-two|is-more` per bucket (count, share, coloured axis badge 0 / 1 / 2 / 3+). `crccVisits()` returns `visited` and `schools` besides `counts` / `total` / `day`. Day picker unchanged (Apply only).
+
+## Round 47: dashboard trimmed, area table full width, sidebar Sign out (15-12-2026)
+- **Graph dashboard** (State Admin, District Programmer, Block MIS, area view), by user request: Rating bands, the main bar chart (Last 12 weeks / months / By year, "video calls per 100"), Inspections by officer level, Top 10 areas and the Coverage ring are **removed** (partials and `DashboardComparison` keys `top10`, `coverage`, `byLevel`, `bands`, `per100` gone; `buckets` stays for the tiles). Order now: title bar + area totals (Districts, Blocks, Clusters, Users) → 4 tiles → area-wise comparison (full width) → CRCC school visits in a day | Registered users.
+- **Area-wise comparison** (`dashboard/partials/area-table`): every row, no inner scroll, no row cap; on phones each row is a two-line card with `data-label` captions (Schools, Inspected, Change, Calls).
+- **Sidebar Sign out** (`components/layouts/app`): `form.sidebar-signout[data-si-signout]` after the menu, above the Government of Assam footer; icon only in the rail (name popup). The account menu and the profile page keep their Sign out.
+
+## Round 48: area comparison table sortable, A→Z, fixed height (15-12-2026)
+- Dashboard order: area totals, 4 tiles, CRCC school visits in a day + Registered users, then the {District / Block / Cluster}-wise comparison.
+- `DashboardComparison::areaTable()` rows come name A→Z. Every heading sorts on the page (`resources/js/table-sort.js`, lazy via `[data-sort-table]`; cells `data-k` / `data-v`, empty = always last; text starts A→Z, numbers high→low, press again to flip).
+- Look: coloured number badge per row (`.dat-c0`–`.dat-c5`, literal classes for purge-css), coverage bar by band (`is-low/mid/good/top`: < 25 / < 50 / < 75 / ≥ 75 %), zebra rows; fixed height `.dat-scroll` (30rem, sticky heading; 70vh on phones, where the headings are sort chips).
+
+## Round 49: area popups, inspections & video calls donuts, users total, CRCC heading (15-12-2026)
+- **Area popups:** names in the area-wise table and the Districts / Blocks / Clusters totals open `#dashAreaModal` (`resources/js/area-modal.js`, lazy via `[data-area-open]`; links need `data-no-partial` inside `#dashMain`). Routes `dashboard.area` (`kind`, `id`) and `dashboard.areas` (`level`, `q`, `page`) in `DashboardAreaController`, viewer as on the dashboard (State Admin area view `view_district` / `view_block` / `view_cluster` kept in the links), 403 without the graph dashboard, 404 for an area outside the viewer's (no active school they can see). `DashboardComparison::areaDetail()` (figures = one `areaRows()` row, `callStatus()`, children one level down or a cluster's schools with the last inspection of the period and completed calls by `vsk_calls.school_id`, report links) and `areaList()` (50 a page, search by name / code), cached 60 s with the dashboard stamps (`cacheKey()`).
+- **Donuts** (`dashboard/partials/donuts`, used on the dashboard and in the popup): schools inspected of the active schools; video calls of the period by status (`callStatus`: completed / scheduled / cancelled).
+- **Registered users:** total strip with Active / Pending approval / Inactive & other pills and a stacked bar by level.
+- **CRCC visits** title: "Schools visited by CRCCs in a day" (CRCC spelt out in the subtitle).
+
+## Round 50: dashboard in the logo colours (15-12-2026)
+- Dashboard charts, tiles, badges and strips use only the SSA logo hues: blue `#1565c0`, green `#1e9b4b`, orange `#f39223`, with shades navy `#0d47a1`, light blue `#64a8f0`, deep green `#136c37`, deep orange `#e07f12` / `#c2650a`, and slate greys for "none / not inspected / cancelled".
+- Level colours on the dashboard users card: State `#1565c0`, District `#64a8f0`, Block `#1e9b4b`, Cluster `#f39223`, VSK `#136c37` (`.dus-s-*`, `.dash-users-table .lvl-*` overrides; the app-wide `$level-tones` keep their colours elsewhere).
+- `$logo-strip` (SCSS): a 4px light blue | green | orange strip along the bottom of the popup header and the users total strip.
+- Tiles: `.dash-cmp-tile.is-static` (Schools, navy), `.is-insp` (blue), `.is-crcc` (CRCCs on a call, orange).
+- A new dashboard colour should come from this set.
+
+## Round 51: login page look (15-12-2026)
+- `auth/login.blade.php`: hero `.login-hero` with `.login-chips` and the `.login-flow` "How it works" panel; sign-in card `.login-card-main` (logo strip, `.login-card-icon`, `.login-field` input groups, `.btn-login`, `.login-secure`); New officer tips are an `<ol class="login-points">` (CSS counters); `.btn-register`.
+- Demo groups carry `data-tone` (admin / state / district / block / cluster / vsk, matched from the group label) and use the `$level-tones` colours through `--demo-c` / `--demo-bg`; each card has an initials avatar `.demo-av`.
+- Portal banner (login, register, password pages): `.reg-hero-pattern` icons float (`reg-float`, off with reduced motion), plus a soft orange glow (`.reg-hero::before`).
+
+## Round 52: responsive main pages, card-fill standard (16-12-2026)
+- **`.card-fill` + `.card-grow`** (`app.scss`): side-by-side cards in a row take the row height and the child that may stretch uses the spare height. Used by the dashboard CRCC visits card (its `.dv-hist` grows, min 15rem) and the Registered users card. Don't give a card body a fixed height that leaves an empty band.
+- Phones / tablets: VSK Desk tab chips centred (no stretch) and Today's Schools rows in 2 columns; Coverage phone cards `grid-auto-flow: dense`; Coverage table and dashboard area table drop their bars at 768-991 px; `.stats-line` is a 2-column grid on phones and 3 columns on tablets (swipe strip removed); dashboard donuts side by side from 768 px (ring above legend at md); top-bar `.btn-dl` shows the chip only at md.
+
+## Round 53: CRCC visits day in place, clearer District Ranking (16-12-2026)
+- **CRCC visits card** (`dashboard/partials/crcc-visits`): the day picker (Apply), previous / next day arrows (within today .. a year back) and Today load only the card from `dashboard.visits` (`DashboardAreaController::visits()`: same viewer rules as the area popups, the State Admin area view `view_*` and `view` kept through `data-visits-url`; `day` `date_format:Y-m-d`, then `DashboardComparison::day()`; throttle 120/min). `resources/js/dash-visits.js` swaps `section[data-dash-visits]`, dims it while loading, keeps focus on the pressed control, updates `a[data-keep-day]` (period tabs) and never changes the URL. The card's links carry `data-no-partial data-no-loader`; the form is not `data-filter` any more.
+- **District Ranking** (`reports/ranking/index`): Coverage rank only for a district with at least one school inspected in the period (`DistrictRankingService::coverageRanking()`, `rank_on`); the others are listed after a "Not started … not ranked" row, band "Not started" (also in Excel / PDF). Top card "Districts at a glance" (`data-chart="ranking"`): state figures, Top districts (3), Needs attention (3 lowest ranked + the Not started count, linking `#rk-not-started`). Full-width Coverage table (Rank, District, Active schools, Inspected, Not inspected, Coverage) with the band scale (`CoverageReportService::bandsText()`) in its header; Rating table below it, unrated after a "Not rated" row. Styles `.rk-*` in `app.scss`.
+
+## Round 54: lazy loading (16-12-2026)
+- **Dashboard cards on scroll:** `DashboardComparison::core()` (tiles, area totals, users, links, `areaKind`; cached) is all the page computes. `part($viewer, $view, 'donuts'|'visits'|'areas', $day)` adds `callStatus` / `visits` / `areaTable` (each cached on its own); `for()` = core + every part. `compare.blade.php` prints `lazy-skeleton` (`data-lazy-part`, `data-lazy-url` = `dashboard.part` with the area view and period, the CRCC day for visits) or, with `?full=1`, `lazy-part` inline. `lazy-parts.js` (lazy module) fetches a part within 400 px, swaps it in, runs `lazyModules()` / date picker on it, re-watches after `si:content`, and offers Try again on failure. A new lower dashboard card: add it to `PARTS`, `part()` and `lazy-part.blade.php`.
+- **JS only where used:** `lazy-modules.js` loads `vsk-calls` (body `data-vsk-calls-url` or its call controls), `position-share` (`meta[name=share-position]`), `location-prompt`, `school-suggest`, `multi-select`; `image-shrink` is imported when a profile photo is picked.
+- **Stylesheets:** `App\Support\PageCss` picks `app.scss` (video-call users, or a page that rendered a `VSK_VIEWS` view) or `app-lite.scss` for the app layout; the portal layout loads `portal.scss`. All three are `app.scss`, purged against their own sources (`tools/purge-css.mjs` `VARIANTS`); never put styles in app-lite / portal. A new VSK view must match `PageCss::VSK_VIEWS` and `VARIANTS.lite.exclude`; a new portal page must be under the `VARIANTS.portal.only` paths.
+
+## Round 56: video call fixes from the test report (16-12-2026)
+
+Source: `Product Details/VIDEO_CALL_TEST_REPORT.md` (round 55 test, "Fixed in round 56" section).
+
+- **Call clock.**
+  - `vsk_calls.heartbeat_at`. `call-frame.js` posts `beat` every 60 s while the call is on. It is not `X-Background`, so a call keeps idle sign-out away.
+  - `pagehide` sends `left` with `sendBeacon`.
+  - `VskCall::markJoined()` resumes a stopped clock on an open call (`resume()`), so a reload continues. `stopClock()` ends at `heartbeat_at + 60 s` when the heartbeat is more than 2 min old.
+  - `room()` no longer marks the VSK joined: the frame's `joined` or `vsk-calls.join` does.
+- **Missed.**
+  - `VskCall::MISSED`. `closeMissed()` closes scheduled calls more than `OVERDUE_MINUTES` past (audited `vsk_call_missed`). It runs from `vsk-calls:remind`, and from `maybeCloseMissed()` (Desk / Video Calls, every 5 min, cache lock).
+  - `canJoinNow()` ends at `OVERDUE_MINUTES`; `isPastWindow()`.
+  - Video Calls: Upcoming lists calls from 60 min ago on, and Past has a Missed tab.
+  - Missed is counted in the Call Report (KPI line), the dashboard donut (`vc-missed`) and the chips.
+- **Booking:** under `lockForUpdate` on the CRCC's user row, the open call is checked again. The Schedule / reschedule / call-now forms (`data-call-once`) are sent once.
+- **Desk Call and every Jitsi "Video call now"** open the Call room (`open=room`) when the server allows embedding.
+- **Cache.**
+  - `VskCallsDue` keeps a version per user (`version($id)`), bumped only for the two people of a call, on create or non-quiet updates (`VskCall::QUIET_COLUMNS`).
+  - The stamp includes the time.
+  - `recentAlert()` is cached 30 s (`VskCallsDue::ALERT_KEY`) and forgotten by `alertsChanged()` when a call alert is sent. It also shows "completed".
+- **Texts.**
+  - Alert times use 12-hour `VskCallController::WHEN`; no link in the alert text.
+  - `subjectLabel()` gives "School visit".
+  - The default agenda of a school call is "School visit: SCHOOL".
+  - `live` JSON gets `school`, shown in the pop-up and the system notification.
+- **UI.**
+  - The `.call-alert` message sits at the top right.
+  - `.call-alert-ask` is hidden while a modal is open and on call pages, and stacks above `.loc-banner`.
+  - After a hang-up the call bar reads "Call ended with" and End call is hidden (`[data-callbar-title]`, `[data-call-end-btn]`).
+  - `.call-card-school-name` wraps to 2 lines.
+  - `loadScript()` forgets a failed load.
+- **Dashboard:** `DashboardComparison::for()` reads the video-call / user stamps once (`readStamps()`).
+- **Tests:** `RoundFiftySixTest` (8).
+
+## Round 57: Today's Schools + inspection form test (16-12-2026)
+- Report only, no feature change: `Product Details/TODAY_INSPECTION_TEST_REPORT.md` (screenshots `Product Details/today-inspection-test/`). 3 High (PDFs need GD in Apache; phone location banner covers Next; Next while offline leaves the form), 8 Medium, 12 Low, each with the action needed.
+
+## Round 58: fixes from the Today's Schools + inspection test (16-12-2026)
+Full list: `Product Details/TODAY_INSPECTION_TEST_REPORT.md` → "Round 58: what was fixed".
+- **Assigned schools are extra** (user decision): like carried schools, they no longer use the daily limit; `DailySchoolListService` generate / refresh / fillEmpty / dropInactive count only `auto` rows. A refresh that removes schools sends `TodayListChanged` "by Today's Schools settings" (`tell()` takes a null actor).
+- **Assign window:** today up to `DailySchoolListService::ASSIGN_AHEAD_DAYS` (7) days ahead (service, controller rule, date box `max`). `?date=` is read with `TodaySchoolsController::dateParam()` (bad text = today).
+- **Generate count:** `GenerateTodayLists::officers()` only the levels the state default / district setting give a list to.
+- **Menu:** Today's Schools is hidden for a Cluster officer the settings give no list; officers who assign see "You have no Today's Schools list of your own" + Assign schools. `DailyDisplaySetting::rows()` (all settings rows once per request) feeds `moduleOn()` / `forDistrict()`.
+- **Wizard offline:** `wizard.js` `go()` keeps the officer on the step without network; `restoreOp()` restores queued batch answers. Step chips keep `data-step-no`. A full absent list hides its add form.
+- **Location banner** (`position-share.js`): at the top on phones; Hide kept for the session (`sessionStorage si-loc-banner-hidden`).
+- **GD:** `QrCode::dataUri()` null without GD; a GD error on a PDF link is a warning (`bootstrap/app.php`); `cache:status` fails and `deploy.ps1` stops without GD.
+- **Smaller:** skip reason ≥ 3 characters with the row kept open on an error; 44 px Today's buttons on phones; plain field names in the settings errors; real `completion_pct`; `EvidenceController::readablePdf()`; "Continue as State Administrator"; "Survey" tag on small phones.
+- Tests: `tests/Feature/RoundFiftyEightTest.php`; `TodaySchoolsTest` updated for the new limit rule and the Assign empty state.
+
+## Round 59: CRCC extra clusters, ring text, sign-in alignment (16-12-2026)
+- **Dashboard ring** (`dashboard/partials/crcc-visits.blade.php`): the caption under the % reads **"CRCC visited"** (was "CRCCs out").
+- **CRCC extra clusters** (user request "If need a CRCC also assign other cluster, by the State Admin and District Programmer"):
+  - A CRCC may hold **vacant** clusters (no Active / Locked CRCC of their own) of **their own district** as an extra charge.
+  - Table `crcc_extra_clusters`: user, cluster, assigned_by, start_date, end_date, ended_by. Rows are ended, never deleted.
+  - Model `CrccExtraCluster`; its `map()` is one cached map (`MAP_KEY`), forgotten on save.
+  - Rules live in `App\Services\CrccExtraClusters`: `canManage()`, `candidates()`, `add()`, `end()`, `syncAfterUserChange()`.
+  - **Scope:** `User::clusterIds()` returns the home cluster plus the extra clusters. It runs no query (cached map plus the memoised posting). `JurisdictionService` scope / scopeKey / users / contains use it for Cluster level, so Find School, the start guard, Today's Schools candidates, the map, reports, the dashboard and inspection visibility all follow. **A new cluster scope must use `clusterIds()`, never `currentJurisdiction->cluster_id` alone.** The Today's Schools start point stays the home cluster.
+  - **Who:** the State Admin, or the District Programmer of the CRCC's district. A Block MIS cannot.
+  - **Screen:** the CRCC's user page has an "Extra clusters" card. It lists the clusters with Remove, has an Add select of the vacant clusters grouped by block, and shows the earlier ones. Routes: `admin.users.extra-clusters.store` / `.destroy`, throttled 20/min.
+  - **Ends by itself** (User / UserJurisdiction model events):
+    - when a CRCC becomes Active / Locked in that cluster (approval, activation, Add user, transfer in);
+    - when the extra-charge CRCC is transferred, deactivated, changes level or is deleted.
+  - An extra charge never holds a cluster for `AreaOfficerGuard`, so a new CRCC can still register and be approved there.
+  - Every add or end is audited (`crcc_extra_cluster_added` / `_ended`, with the reason: removed, cluster_filled, transferred, not_active) in the same transaction. The CRCC gets a bell alert (`ExtraClusterChanged`).
+  - **Shown on:**
+    - the Users list ("+N extra");
+    - the user page Jurisdiction line;
+    - My Profile ("Extra clusters");
+    - the dashboard area line ("+N extra clusters");
+    - the list PDFs' officer card (`OfficerCard`);
+    - the VSK Clusters page: a cluster with no CRCC shows the CRCC holding it, marked "(extra charge)" (`VskCrccs::withExtra()`). People lists and counts keep one entry per CRCC.
+- **Sign-in alignment** (`auth/login.blade.php`, `partials/math-captcha.blade.php`, `.login-field` in `app.scss`, `_button-busy.scss`):
+  - The icon column has one width (4.75rem), so Mobile, Password and the answer start their text on one line.
+  - The sum image fills its own row with refresh at the right. The answer is a `.login-field` (calculator icon) as tall and as wide as the other fields.
+  - The eye button is 3rem wide.
+- **CSS purge fix** (`tools/purge-css.mjs`): classes inside `:not(...)` are no longer required. Before this, Bootstrap's input-group rules (`:not(.has-validation)`) were dropped, so every input group in the app showed separately rounded boxes.

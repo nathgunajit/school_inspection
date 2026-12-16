@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  *   2. pending schools from earlier days (carry forward),
  *   3. automatic picks up to the daily limit, from the eligible schools, by priority (never inspected, low rating,
  *      open issues, not visited for long) or at random. Since 26-11-2026 the carried schools are extra: they no longer
- *      use up the limit (2 pending + limit 2 = 4 schools), only the assigned ones do.
+ *      use up the limit (2 pending + limit 2 = 4 schools); since 16-12-2026 (round 58) the assigned ones are extra too.
  * Nothing is shown on a holiday or a weekly off day, or when the list is off for the officer's level / district.
  *
  * Modification V15 (26-11-2026):
@@ -37,6 +37,9 @@ use Illuminate\Validation\ValidationException;
 class DailySchoolListService
 {
     public const CARRY_DAYS = 30; // pending schools older than this are not carried forward any more
+
+    /** 16-12-2026 (round 58, test report M3): schools are assigned for today up to this many days ahead (the officer's list window). */
+    public const ASSIGN_AHEAD_DAYS = 7;
 
     /** 10-12-2026: size of daily_school_list_days.setting_stamp; a stamp (incl. ':pre') must fit, or INSERT IGNORE cuts it on MySQL. */
     public const STAMP_MAX = 64;
@@ -123,9 +126,9 @@ class DailySchoolListService
             $taken = $rows->pluck('school_id')->map(fn ($id) => (int) $id)->all();
             $position = (int) $rows->max('position');
             // 15-12-2026 (round 37): carried rows are refilled too (a list of carried closed schools was left empty),
-            // never past the daily limit
+            // never past the daily limit; round 58 (M6): assigned schools are extra, only the automatic ones use the limit
             $room = min($off->where('source', '!=', 'manual')->count(),
-                max(0, $setting->daily_limit - $rows->whereIn('source', ['manual', 'auto'])->count()));
+                max(0, $setting->daily_limit - $rows->where('source', 'auto')->count()));
             $added = $this->addAuto($officer, $date, $setting, $taken, $position, $room);
             AuditLogger::log('daily_list_inactive_removed', null, ['officer_id' => $officer->id, 'date' => $day,
                 'school_ids' => $off->pluck('school_id')->all(), 'added' => $added], $officer);
@@ -172,14 +175,15 @@ class DailySchoolListService
             $rows = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)->get(['school_id', 'source']); // manual rows
             $taken = $rows->pluck('school_id')->all();
             $position = count($taken);
-            // 26-11-2026: only the assigned rows use the daily limit; carried schools are extra
-            $manual = $rows->where('source', 'manual')->count();
+            // 16-12-2026 (round 58, user decision on test report M6): assigned schools are extra, like carried ones; the
+            // daily limit is the number of automatic schools (was: assigned rows used the limit, and a refresh later
+            // dropped automatic schools because of them)
 
             if ($setting->carry_forward) {
                 $this->carry($officer, $date, $taken, $position, ! $ahead); // ahead: copy only, today's rows can still be acted on
             }
 
-            $room = max(0, $setting->daily_limit - $manual); // carried ones are still excluded from the pick ($taken)
+            $room = max(0, (int) $setting->daily_limit); // carried and assigned ones are still excluded from the pick ($taken)
             $this->addAuto($officer, $date, $setting, $taken, $position, $room);
             AuditLogger::log('daily_list_generated', null, ['officer_id' => $officer->id, 'date' => $day, 'schools' => $position] + ($ahead ? ['ahead' => true] : []), $officer);
 
@@ -232,7 +236,7 @@ class DailySchoolListService
         }
         $counts = DailySchoolList::where('officer_id', $officer->id)->where('list_date', $day)
             ->selectRaw("sum(case when source = 'auto' then 1 else 0 end) as a, sum(case when source = 'manual' then 1 else 0 end) as m")->first();
-        if ((int) ($counts->a ?? 0) > 0 || $setting->daily_limit - (int) ($counts->m ?? 0) < 1
+        if ((int) ($counts->a ?? 0) > 0 || $setting->daily_limit < 1 // round 58 (M6): assigned schools are extra
             || ! DB::table('daily_school_list_days')->where('officer_id', $officer->id)->where('list_date', $day)->exists()) {
             return 0;
         }
@@ -244,7 +248,7 @@ class DailySchoolListService
             }
             $taken = $rows->pluck('school_id')->map(fn ($id) => (int) $id)->all();
             $position = (int) $rows->max('position');
-            $added = $this->addAuto($officer, $date, $setting, $taken, $position, $setting->daily_limit - $rows->where('source', 'manual')->count());
+            $added = $this->addAuto($officer, $date, $setting, $taken, $position, (int) $setting->daily_limit);
             if ($added) {
                 AuditLogger::log('daily_list_filled', null, ['officer_id' => $officer->id, 'date' => $day, 'schools' => $added], $officer);
             }
@@ -318,7 +322,7 @@ class DailySchoolListService
             $added += $this->carry($officer, $date, $taken, $position);
         }
 
-        $kept = $rows->where('source', 'manual')->count() + $rows->where('source', 'auto')->count() - $freeAuto->count();
+        $kept = $rows->where('source', 'auto')->count() - $freeAuto->count(); // round 58 (M6): assigned schools are extra
         $room = max(0, $setting->daily_limit - $kept);
         $exclude = array_values(array_diff($taken, $freeAuto->pluck('school_id')->all()));
         $picks = $room > 0 ? $this->pick($officer, $date, $setting, $exclude, $room, $freeAuto->pluck('school_id')->all()) : [];
@@ -338,6 +342,9 @@ class DailySchoolListService
         }
         if ($added || $removed) {
             AuditLogger::log('daily_list_refreshed', null, ['officer_id' => $officer->id, 'date' => $day, 'added' => $added, 'removed' => $removed], $officer);
+        }
+        if ($removed) { // round 58 (test report M6): the officer is told when schools leave the list
+            $this->tell($officer, $day, $removed.' school'.($removed === 1 ? '' : 's').' removed and '.$added.' added after a change in the Today\'s Schools settings', null);
         }
 
         return $added > 0 || $removed > 0;
@@ -577,8 +584,8 @@ class DailySchoolListService
         if (! $this->officers->isSuperior($actor, $officer)) {
             throw ValidationException::withMessages(['officer_id' => 'You can assign schools only to officers below you in your area.']);
         }
-        if ($date->lt(today())) {
-            throw ValidationException::withMessages(['date' => 'Pick today or a later date.']);
+        if ($date->lt(today()) || $date->gt(today()->addDays(self::ASSIGN_AHEAD_DAYS))) { // round 58 (M3)
+            throw ValidationException::withMessages(['date' => 'Pick a date from today up to '.self::ASSIGN_AHEAD_DAYS.' days ahead.']);
         }
         $setting = $this->settingFor($officer);
         if ($off = $this->calendar->offReason($date, $this->calendar->districtOf($officer))) {
@@ -713,10 +720,10 @@ class DailySchoolListService
     }
 
     /** An in-app alert to the officer about a change made by someone else. */
-    private function tell(User $officer, string $day, string $what, User $by): void
+    private function tell(User $officer, string $day, string $what, ?User $by): void
     {
-        if ($officer->id !== $by->id) {
-            $officer->notify(new \App\Notifications\TodayListChanged($day, $what, $by->name));
+        if ($officer->id !== $by?->id) { // round 58: null = a settings refresh, no person
+            $officer->notify(new \App\Notifications\TodayListChanged($day, $what, $by?->name ?? "Today's Schools settings"));
         }
     }
 

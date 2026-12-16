@@ -5,7 +5,7 @@
     $CT = \App\Support\CallTime::class;
     $VD = \App\Verification\VerificationDefinition::class;
     $school = $c->school ?? $c->inspection?->school;
-    $stTone = ['completed' => 'badge-soft-success', 'cancelled' => 'badge-soft-secondary', 'scheduled' => 'badge-soft-primary'];
+    $stTone = ['completed' => 'badge-soft-success', 'cancelled' => 'badge-soft-secondary', 'scheduled' => 'badge-soft-primary', 'missed' => 'badge-soft-warning'];
     $resTone = ['verified' => 'badge-soft-success', 'verified_with_corrections' => 'badge-soft-warning', 'not_verified' => 'badge-soft-danger'];
 @endphp
 <div class="vcr-line">

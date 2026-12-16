@@ -86,6 +86,9 @@
                     <div class="pf-field"><i class="bi bi-gender-ambiguous"></i><dt>Gender</dt><dd class="{{ $user->gender ? '' : 'is-empty' }}">{{ \App\Models\User::GENDERS[$user->gender] ?? 'Not added' }}</dd></div>
                     <div class="pf-field"><i class="bi bi-calendar-event"></i><dt>Date of birth</dt><dd class="{{ $user->date_of_birth ? '' : 'is-empty' }}">{{ $user->date_of_birth?->format('d M Y') ?? 'Not added' }}</dd></div>
                     <div class="pf-field wide"><i class="bi bi-geo-alt"></i><dt>Jurisdiction</dt><dd>{{ $jur?->areaLabel() ?: 'State' }}</dd></div>
+                    @if (count($extraIds = array_slice(auth()->user()->clusterIds(), 1))){{-- 16-12-2026 (round 59) --}}
+                        <div class="pf-field wide"><i class="bi bi-diagram-3"></i><dt>Extra clusters</dt><dd>{{ \App\Models\Cluster::whereIn('id', $extraIds)->orderBy('name')->get(['id', 'name', 'code'])->map->label->implode(', ') }}</dd></div>
+                    @endif
                     @if ($user->directPermissions->isNotEmpty())
                         <div class="pf-field wide"><i class="bi bi-shield-plus"></i><dt>Extra rights</dt><dd class="text-capitalize">{{ $user->directPermissions->pluck('name')->map(fn ($p) => str_replace('_', ' ', $p))->implode(', ') }}</dd></div>
                     @endif

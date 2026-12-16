@@ -74,7 +74,7 @@ function notify(live) {
     try {
         note?.close();
         note = new Notification(`${live.with} (${live.role || 'call'}) is calling`, {
-            body: `${live.platform} · ${live.time}${live.agenda ? ` · ${live.agenda}` : ''}\nTap to join`,
+            body: `${live.school ? `${live.school}\n` : ''}${live.platform} · ${live.time}${live.agenda ? ` · ${live.agenda}` : ''}\nTap to join`,
             tag: `vsk-call-${live.key}`,
             renotify: true,
             requireInteraction: true,
@@ -93,6 +93,8 @@ function notify(live) {
 
 function askBar() {
     if (!('Notification' in window) || Notification.permission !== 'default') return;
+    // 16-12-2026 (round 56): not over a call (Call room / verify form): it covered the checklist answers
+    if (document.querySelector('[data-vf-split]')) return;
     try { if (localStorage.getItem(ASK_KEY)) return; } catch { return; }
     const bar = document.createElement('div');
     bar.className = 'call-alert-ask shadow';
@@ -128,6 +130,9 @@ function popup(live) {
     el.querySelector('[data-call-platform]').textContent = live.platform;
     el.querySelector('[data-call-time]').textContent = live.time;
     el.querySelector('[data-call-agenda]').textContent = live.agenda || '';
+    // 16-12-2026 (round 56): the school the call is about
+    const school = el.querySelector('[data-call-school]');
+    if (school) { school.textContent = live.school || ''; school.hidden = !live.school; }
     const tip = el.querySelector('[data-call-tip]');
     if (tip) tip.hidden = !live.meet;
     const join = el.querySelector('[data-call-join]');
@@ -143,7 +148,7 @@ function alertToast(a) {
     try { done = JSON.parse(localStorage.getItem(ALERT_KEY) || '[]'); } catch { /* private mode */ }
     if (!a || done.includes(a.id) || document.querySelector('.call-alert')) return;
     try { localStorage.setItem(ALERT_KEY, JSON.stringify([...done, a.id].slice(-30))); } catch { /* private mode */ }
-    const icon = { video_call_cancelled: 'bi-x-circle', video_call_rescheduled: 'bi-calendar-event' }[a.kind] || 'bi-camera-video';
+    const icon = { video_call_cancelled: 'bi-x-circle', video_call_rescheduled: 'bi-calendar-event', video_call_completed: 'bi-check2-circle' }[a.kind] || 'bi-camera-video';
     const box = document.createElement('div');
     box.className = `call-alert is-${a.kind.replace('video_call_', '')}`;
     box.setAttribute('role', 'status');
@@ -234,16 +239,20 @@ let lastInput = Date.now();
 async function poll() {
     if (stopped) return;
     try {
-        const res = await fetch(url, { headers: { Accept: 'application/json', 'X-Background': '1' }, cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
+        // 16-12-2026 (round 56): X-Requested-With, so Laravel never keeps this poll as the "previous page" (back() after a
+        // refused form landed on its JSON)
+        const res = await fetch(url, { headers: { Accept: 'application/json', 'X-Background': '1', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
         // signed out (or the session expired): stop until the next page load
         if (res.status === 401 || res.status === 419 || res.type === 'opaqueredirect' || res.redirected) { stopped = true; clearTimeout(timer); return; }
         if (!res.ok) return;
         const data = await res.json();
         fast = !!data.fast;
         badge(data.today, !!data.live);
+        const freshCall = !!(data.live?.incoming && !seen().includes(data.live.key)); // before popup() marks it seen
         if (data.live?.incoming && !location.pathname.endsWith('/video-calls')) popup(data.live);
         else if (data.live?.incoming && data.live.ring && !seen().includes(data.live.key)) { markSeen(data.live.key); ring(); notify(data.live); }
-        if (data.alert && !data.live?.incoming) alertToast(data.alert);
+        // 16-12-2026 (round 56): an alert (e.g. "completed") shows unless a new incoming call is popping up right now
+        if (data.alert && !freshCall) alertToast(data.alert);
         if (stamp !== null && data.stamp !== stamp) refreshRegions();
         stamp = data.stamp;
     } catch { /* offline: the next poll tries again */ }
@@ -267,6 +276,22 @@ function onInput() {
     lastInput = Date.now();
     if (wasIdle) { poll(); schedule(); }
 }
+
+// 16-12-2026 (round 56, test report: two quick taps booked two calls): a schedule / reschedule / call-now form is sent
+// once; its buttons come back after a few seconds (a form opening a new tab leaves the page where it is) or on Back
+document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || !f.matches('form.vsk-schedule, form[data-vsk-resched-form], form[data-call-once]')) return;
+    setTimeout(() => {
+        if (e.defaultPrevented) return;
+        const btns = [...f.querySelectorAll('button[type="submit"], button:not([type])')].filter((b) => !b.disabled);
+        btns.forEach((b) => { b.disabled = true; });
+        setTimeout(() => btns.forEach((b) => { b.disabled = false; }), 5000);
+    }, 0);
+});
+window.addEventListener('pageshow', (e) => {
+    if (e.persisted) document.querySelectorAll('form.vsk-schedule button[disabled], form[data-vsk-resched-form] button[disabled], form[data-call-once] button[disabled]').forEach((b) => { b.disabled = false; });
+});
 
 if (url) {
     poll();

@@ -57,6 +57,12 @@ class CacheStatus extends Command
             ...$this->queueRows(),
         ]);
         $this->line('Gzip and browser caching depend on Apache mod_deflate / mod_headers / mod_expires (public/.htaccess); check a response header in the browser.');
+        // 16-12-2026 (round 58, test report H1): without GD every PDF, the CAPTCHA and the QR codes fail, so say it loudly
+        if (! extension_loaded('gd')) {
+            $this->error('GD extension not loaded: PDFs, the login CAPTCHA and QR codes fail. Enable extension=gd in php.ini and restart Apache (this checks the CLI PHP; Apache may use another php.ini).');
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }

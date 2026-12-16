@@ -45,7 +45,7 @@
 
     <div id="vcr-stats" data-filter-region data-filter-results>
         <div class="vcr-tiles vcr-tiles-4 mb-3">
-            <div class="vcr-tile t-blue"><i class="bi bi-camera-video"></i><b>{{ number_format($kpi['calls']) }}</b><span>Calls</span><em>{{ number_format($kpi['open']) }} open · {{ number_format($kpi['cancelled']) }} cancelled</em></div>
+            <div class="vcr-tile t-blue"><i class="bi bi-camera-video"></i><b>{{ number_format($kpi['calls']) }}</b><span>Calls</span><em>{{ number_format($kpi['open']) }} open · {{ number_format($kpi['cancelled']) }} cancelled{{ ($kpi['missed'] ?? 0) ? ' · '.number_format($kpi['missed']).' missed' : '' }}</em></div>
             <div class="vcr-tile t-green"><i class="bi bi-check2-circle"></i><b>{{ $donePct }}<small>%</small></b><span>Completed</span><em>{{ number_format($kpi['completed']) }} of {{ number_format($kpi['calls']) }}</em></div>
             <div class="vcr-tile t-orange"><i class="bi bi-stopwatch"></i><b>{{ $kpi['talk'] ? $CT::duration($kpi['talk']) : '—' }}</b><span>Talk time</span><em>{{ number_format($kpi['timed']) }} {{ $kpi['timed'] === 1 ? 'call' : 'calls' }} timed</em></div>
             <div class="vcr-tile t-teal"><i class="bi bi-patch-check"></i><b>{{ number_format($kpi['verified']) }}</b><span>Verified</span><em>With corrections {{ number_format($vFix) }} · not {{ number_format($vBad) }}</em></div>

@@ -44,12 +44,19 @@ class DistrictRankingService
     /** Districts ranked by Coverage %. */
     public function coverageRanking(User $user, array $f): Collection
     {
+        // 16-12-2026 (round 53, user request "District Ranking report more clear"): a district with no school inspected in
+        // the period is not ranked (34 districts at 0 % all showed rank 2); it is listed last as "Not started"
         $rows = $this->coverage->areas($user, $f, 'district')->map(fn ($r) => [
             'id' => $r['id'], 'name' => $r['name'], 'schools' => $r['schools'], 'inspected' => $r['inspected'], 'pct' => $r['pct'],
             'tone' => $r['band']['tone'] ?? 'secondary', 'band' => $r['band']['label'] ?? '',
+            'rank_on' => $r['inspected'] > 0 ? $r['pct'] : null,
         ]);
 
-        return self::rank($rows, 'pct', 'inspected');
+        return self::rank($rows, 'rank_on', 'inspected')->map(function ($r) {
+            unset($r['rank_on']);
+
+            return $r;
+        });
     }
 
     /** Districts ranked by the average rating %; every active district is listed (unrated last). */
@@ -103,7 +110,7 @@ class DistrictRankingService
     /** Rows for Excel / PDF, in the *_HEADS order. */
     public function coverageRows(User $user, array $f): array
     {
-        return $this->coverageRanking($user, $f)->map(fn ($r) => [$r['rank'] ?? '—', $r['name'], $r['schools'], $r['inspected'], self::pct($r['pct']), $r['schools'] ? $r['band'] : ''])->all();
+        return $this->coverageRanking($user, $f)->map(fn ($r) => [$r['rank'] ?? '—', $r['name'], $r['schools'], $r['inspected'], self::pct($r['pct']), ! $r['schools'] ? '' : ($r['inspected'] ? $r['band'] : 'Not started')])->all();
     }
 
     public function ratingRows(User $user, array $f): array

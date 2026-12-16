@@ -21,7 +21,9 @@
     if (! empty($near) && ! $oneTap) {
         [$nowPf, $oneTap] = ['jitsi', true];
     }
-    $inRoom = ! empty($near) && $nowPf === 'jitsi' && \App\Models\VideoCallSetting::current()->embeddable();
+    // 16-12-2026 (round 56, test report: two ways into a call): every Jitsi "Video call now" opens the Call room when the
+    // server allows embedding (was only the near-school Instant call), so the checklist and the call clock are always there
+    $inRoom = $nowPf === 'jitsi' && \App\Models\VideoCallSetting::current()->embeddable();
     $nearTip = ! empty($near) ? 'At '.$near['school'].' · '.$near['m'].' m: ' : '';
     $nowLabel = ! empty($near) ? 'Instant call · '.$near['m'].' m' : 'Video call now';
     $nowIcon = ! empty($near) ? 'bi-lightning-charge-fill' : null;
@@ -31,7 +33,7 @@
 @elseif (! \App\Models\SessionSetting::inOfficeHours())
     <span class="btn btn-sm btn-light disabled" aria-disabled="true" title="Video calls are made in office hours"><i class="bi bi-clock"></i>Office hours {{ \App\Models\SessionSetting::officeLabel() }}</span>
 @elseif ($oneTap)
-    <form method="POST" action="{{ route('vsk-calls.store') }}" @unless ($inRoom) target="_blank" @endunless class="d-inline" data-no-loader>
+    <form method="POST" action="{{ route('vsk-calls.store') }}" @unless ($inRoom) target="_blank" @endunless class="d-inline" data-no-loader data-call-once>
         @csrf
         @if ($inRoom)<input type="hidden" name="open" value="room">@endif
         <input type="hidden" name="with" value="{{ $with->getRouteKey() }}">

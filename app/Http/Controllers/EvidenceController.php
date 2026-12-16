@@ -59,6 +59,10 @@ class EvidenceController extends Controller
         if (! empty($data['question_code']) && ! $question) {
             throw ValidationException::withMessages(['question_code' => 'This photo belongs to a question that is not in the form. Reload the page and take it again.']);
         }
+        // 16-12-2026 (round 58, test report L9): a PDF must be a whole, readable file (a 13-byte "%PDF" file was accepted)
+        if ($data['kind'] === 'document' && $request->file('file')?->getMimeType() === 'application/pdf' && ! self::readablePdf($request->file('file'))) {
+            throw ValidationException::withMessages(['file' => 'This file is not a readable PDF. Save or scan it again as PDF, then attach it.']);
+        }
         // 28-11-2026: a document attached to a question (NET_02 signed declaration) must be one the question asks for
         if ($question && $data['kind'] === 'document') {
             $rule = $question['document'] ?? null;
@@ -175,5 +179,20 @@ class EvidenceController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, max-age=86400',
         ]);
+    }
+
+    /** Round 58 (test report L9): starts with %PDF- and has the end marker %%EOF near the end (a cut or fake file has not). */
+    public static function readablePdf(\Illuminate\Http\UploadedFile $file): bool
+    {
+        $size = (int) $file->getSize();
+        if ($size < 32 || ! ($h = @fopen($file->getRealPath(), 'rb'))) {
+            return false;
+        }
+        $head = fread($h, 5);
+        fseek($h, max(0, $size - 2048));
+        $tail = stream_get_contents($h);
+        fclose($h);
+
+        return $head === '%PDF-' && str_contains((string) $tail, '%%EOF');
     }
 }

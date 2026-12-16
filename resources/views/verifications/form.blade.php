@@ -29,7 +29,7 @@
         <div class="vf-callbar" data-vf-callbar>
             <span class="call-dot" aria-hidden="true"></span>
             <div class="min-w-0 flex-grow-1">
-                <div class="fw-semibold text-truncate">On call with <x-call-party :user="$inspection->officer" :online="$online" /></div>
+                <div class="fw-semibold text-truncate"><span data-callbar-title>On call with</span> <x-call-party :user="$inspection->officer" :online="$online" /></div>
                 <div class="text-xs vf-callbar-sub"><i class="bi {{ $activeCall->platformIcon() }}"></i> {{ $activeCall->platformLabel() }} · {{ \App\Support\CallTime::label($activeCall->scheduled_at) }}
                     </div>
             </div>

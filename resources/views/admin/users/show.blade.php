@@ -16,7 +16,7 @@
                         <dt>Date of birth</dt><dd>@if ($user->date_of_birth){{ $user->date_of_birth->format('d M Y') }}@else<span class="text-secondary fst-italic">Not provided</span>@endif</dd>
                         <dt>Mobile</dt><dd>{{ $user->mobile }}</dd>
                         <dt>Email</dt><dd>{{ $user->email ?: '—' }}</dd>
-                        <dt>Jurisdiction</dt><dd>{{ $cur?->label() }}</dd>
+                        <dt>Jurisdiction</dt><dd>{{ $cur?->label() }}@if ($extraClusters->isNotEmpty())<div class="text-xs text-secondary">Extra: {{ $extraClusters->map(fn ($x) => $x->cluster?->label)->implode(', ') }}</div>@endif</dd>
                         <dt>Inspections</dt><dd>{{ $inspectionCount }}</dd>
                         <dt>Last login</dt><dd>{{ $user->last_login_at?->diffForHumans() ?? 'Never' }}</dd>
                     </dl>
@@ -44,6 +44,53 @@
         </div>
 
         <div class="col-lg-8">
+            @if ($user->level->value === 'cluster' && ($canExtra || $extraClusters->isNotEmpty()))
+                {{-- 16-12-2026 (round 59): vacant clusters of the CRCC's district held as an extra charge --}}
+                <div class="card mb-4" id="extra-clusters">
+                    <div class="card-header"><i class="bi bi-diagram-3 me-2 text-primary"></i>Extra clusters</div>
+                    <div class="card-body">
+                        <p class="text-sm text-secondary mb-3">Clusters without a CRCC of their own. {{ $user->name }} can inspect their schools too. It ends by itself when a CRCC is posted there.</p>
+                        @forelse ($extraClusters as $x)
+                            <div class="extra-cluster-row">
+                                <i class="bi bi-geo-alt text-primary"></i>
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="fw-semibold">{{ $x->cluster?->label }}</div>
+                                    <div class="text-xs text-secondary">{{ $x->cluster?->block?->label }} · from {{ $x->start_date->format('d M Y') }}@if ($x->assigner) · added by {{ $x->assigner->name }}@endif</div>
+                                </div>
+                                @if ($canExtra)
+                                    <form method="POST" action="{{ route('admin.users.extra-clusters.destroy', [$user, $x]) }}" data-confirm="Remove {{ $x->cluster?->label }} from {{ $user->name }}?">
+                                        @csrf @method('DELETE')
+                                        <button class="btn btn-soft-danger"><i class="bi bi-x-lg"></i>Remove</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @empty
+                            <p class="text-sm mb-3">No extra cluster.</p>
+                        @endforelse
+                        @if ($canExtra)
+                            <form method="POST" action="{{ route('admin.users.extra-clusters.store', $user) }}" class="extra-cluster-add">
+                                @csrf
+                                <label class="form-label" for="extra_cluster">Add a cluster</label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <select name="cluster_id" id="extra_cluster" class="form-select flex-grow-1 @error('cluster_id') is-invalid @enderror" required @disabled($extraCandidates->isEmpty())>
+                                        <option value="">{{ $extraCandidates->isEmpty() ? 'No cluster without a CRCC in this district' : 'Select a cluster' }}</option>
+                                        @foreach ($extraCandidates->groupBy('block_name') as $block => $list)
+                                            <optgroup label="{{ $block }} ({{ $list->first()->block_code }})">
+                                                @foreach ($list as $c)<option value="{{ $c->id }}" @selected(old('cluster_id') == $c->id)>{{ $c->label }}</option>@endforeach
+                                            </optgroup>
+                                        @endforeach
+                                    </select>
+                                    <button class="btn btn-primary" @disabled($extraCandidates->isEmpty())><i class="bi bi-plus-lg"></i>Add</button>
+                                </div>
+                                @error('cluster_id')<div class="text-danger text-sm mt-1">{{ $message }}</div>@enderror
+                            </form>
+                        @endif
+                        @if ($extraHistory->isNotEmpty())
+                            <div class="text-xs text-secondary mt-3">Earlier: {{ $extraHistory->map(fn ($h) => $h->cluster?->label.' ('.$h->start_date->format('d M').'–'.$h->end_date->format('d M Y').')')->implode(', ') }}</div>
+                        @endif
+                    </div>
+                </div>
+            @endif
             @if ($admin)
                 <div class="card mb-4">
                     <div class="card-header"><i class="bi bi-pencil me-2 text-primary"></i>Edit details</div>

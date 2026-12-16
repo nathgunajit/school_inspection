@@ -178,9 +178,15 @@ class RoundThirtyThreeTest extends TestCase
         $this->assertStringNotContainsString('target="_blank"', $near);
         $this->assertStringContainsString('Instant call · 80 m', $near);
 
+        // 16-12-2026 (round 56): every embeddable Jitsi call now opens the Call room, near the school or not
         $far = view('vsk.partials.call-now', ['with' => $crcc, 'target' => '#x', 'online' => true])->render();
-        $this->assertStringNotContainsString('name="open"', $far);
-        $this->assertStringContainsString('target="_blank"', $far);
+        $this->assertStringContainsString('name="open" value="room"', $far);
+        $this->assertStringNotContainsString('target="_blank"', $far);
+        // a server that refuses framing: the call opens in its own tab
+        VideoCallSetting::current()->fill(['jitsi_embeddable' => false])->save();
+        $tab = view('vsk.partials.call-now', ['with' => $crcc, 'target' => '#x', 'online' => true])->render();
+        $this->assertStringNotContainsString('name="open"', $tab);
+        $this->assertStringContainsString('target="_blank"', $tab);
     }
 
     /* ---------------- 4. Ask the CRCC ---------------- */

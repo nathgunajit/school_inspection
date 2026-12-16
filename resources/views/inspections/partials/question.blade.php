@@ -23,7 +23,7 @@
     $compact = $inline && count($opts) === 2 && collect($opts)->every(fn ($l) => mb_strlen($l) <= 4);
     // 14-12-2026 (V17 item 6): an answer taken from the school's Infrastructure Survey (InfraSurveyPrefill) is marked
     $infraTag = isset($inspection) && in_array($code, (array) $inspection->infra_filled, true)
-        ? '<span class="q-infra" title="Filled from the school\'s Infrastructure Survey: check it and change it if it is different today"><i class="bi bi-clipboard-data"></i>From Infrastructure Survey</span>'
+        ? '<span class="q-infra" title="Filled from the school\'s Infrastructure Survey: check it and change it if it is different today"><i class="bi bi-clipboard-data"></i><span class="d-none d-sm-inline">From Infrastructure Survey</span><span class="d-sm-none">Survey</span></span>'
         : '';
 @endphp
 <div class="q-block {{ $inline ? 'q-inline' : '' }} {{ $compact ? 'q-inline-2' : '' }} {{ $q['type'] === 'number' ? 'q-num' : '' }} {{ V::isFilled($val) ? 'is-answered' : '' }} {{ $visible ? '' : 'd-none' }} {{ $enabled ? '' : 'is-disabled' }}"

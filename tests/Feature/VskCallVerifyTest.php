@@ -143,7 +143,8 @@ class VskCallVerifyTest extends TestCase
         // sent: SMS and the bell alert carry the link
         $this->assertSame($crcc->mobile, $this->sms[0][0]);
         $this->assertStringContainsString('https://meet.google.com/abc-defg-hij', $this->sms[0][1]);
-        $this->assertStringContainsString('meet.google.com/abc-defg-hij', (string) $crcc->notifications()->first()->data['body']);
+        // 16-12-2026 (round 56): the bell / pop-up text no longer prints the link (the SMS above has it)
+        $this->assertStringNotContainsString('meet.google.com', (string) $crcc->notifications()->first()->data['body']);
         // the secrets are stored encrypted
         $row = DB::table('video_call_settings')->first();
         $this->assertNotSame('refresh-1', $row->google_refresh_token);
@@ -337,7 +338,7 @@ class VskCallVerifyTest extends TestCase
         $this->assertSame([$to->format('Y-m-d H:i'), null], [$call->scheduled_at->format('Y-m-d H:i'), $call->reminded_at]);
         $log = AuditLog::where('action', 'vsk_call_rescheduled')->latest('id')->firstOrFail();
         $this->assertSame('Assembly', $log->meta['reason'] ?? null);
-        \Illuminate\Support\Facades\Notification::assertSentTo($crcc, \App\Notifications\VideoCallUpdated::class, fn ($n) => $n->action === 'rescheduled' && $n->to === $to->format('d M, H:i'));
+        \Illuminate\Support\Facades\Notification::assertSentTo($crcc, \App\Notifications\VideoCallUpdated::class, fn ($n) => $n->action === 'rescheduled' && $n->to === $to->format(\App\Http\Controllers\VskCallController::WHEN)); // round 56: 12-hour
         $this->assertSame($crcc->mobile, end($this->sms)[0]);
 
         // the CRCC moves it too; the VSK is alerted

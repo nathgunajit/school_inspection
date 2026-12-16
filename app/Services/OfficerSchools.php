@@ -89,17 +89,19 @@ class OfficerSchools
     {
         $jur = $this->j->current($officer);
         $names = ['cluster' => 'Cluster', 'block' => 'Block office', 'district' => 'District office'];
+        // round 58 (test report L5): 'short' names where a distance is measured from ("20.1 km from the District office")
+        $short = ['cluster' => 'the cluster', 'block' => 'the Block office', 'district' => 'the District office'];
         foreach (['cluster' => [Cluster::class, $jur?->cluster_id], 'block' => [Block::class, $jur?->block_id], 'district' => [District::class, $jur?->district_id]] as $source => [$model, $id]) {
             if ($id && ($a = $model::find($id)) && $a->latitude !== null && $a->longitude !== null) {
-                return ['point' => [(float) $a->latitude, (float) $a->longitude], 'source' => $source, 'label' => $names[$source].' · '.$a->label];
+                return ['point' => [(float) $a->latitude, (float) $a->longitude], 'source' => $source, 'label' => $names[$source].' · '.$a->label, 'short' => $short[$source]];
             }
         }
         $avg = $this->j->schools($officer)->whereNotNull('latitude')->whereNotNull('longitude')
             ->selectRaw('avg(latitude) as lat, avg(longitude) as lng')->toBase()->first();
 
         return $avg && $avg->lat !== null
-            ? ['point' => [(float) $avg->lat, (float) $avg->lng], 'source' => 'schools', 'label' => 'centre of the schools (office location not set)']
-            : ['point' => null, 'source' => null, 'label' => null];
+            ? ['point' => [(float) $avg->lat, (float) $avg->lng], 'source' => 'schools', 'label' => 'centre of the schools (office location not set)', 'short' => 'the centre of the schools']
+            : ['point' => null, 'source' => null, 'label' => null, 'short' => null];
     }
 
     /**

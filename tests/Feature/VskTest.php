@@ -236,7 +236,7 @@ class VskTest extends TestCase
         // live state: the CRCC gets it as incoming (the pop-up), the VSK user as their own call, another CRCC nothing
         $this->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('today', 1)->assertJsonPath('live.incoming', false);
         $live = $this->actingAs($crcc)->getJson(route('vsk-calls.live'))->assertOk()
-            ->assertJsonPath('live.incoming', true)->assertJsonPath('live.with', $vsk->name)->assertJsonPath('live.agenda', VskCall::DEFAULT_AGENDA);
+            ->assertJsonPath('live.incoming', true)->assertJsonPath('live.with', $vsk->name)->assertJsonPath('live.agenda', ''); // round 56: a default agenda is not repeated
         $stamp = $live->json('stamp');
         $this->actingAs($otherCrcc)->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('live', null)->assertJsonPath('today', 0);
 
@@ -316,9 +316,9 @@ class VskTest extends TestCase
 
         // the CRCC's state is cached: nothing yet, then a booking bumps the version and the call shows at once
         $this->actingAs($crcc)->getJson(route('vsk-calls.live'))->assertOk()->assertJsonPath('today', 0);
-        $version = (int) \Illuminate\Support\Facades\Cache::get(\App\Support\VskCallsDue::VERSION_KEY, 0);
+        $version = \App\Support\VskCallsDue::version($crcc->id);
         $this->actingAs($vsk)->post(route('vsk-calls.store'), ['with' => $crcc->getRouteKey(), 'when' => 'now', 'platform' => 'jitsi'])->assertRedirect();
-        $this->assertGreaterThan($version, (int) \Illuminate\Support\Facades\Cache::get(\App\Support\VskCallsDue::VERSION_KEY, 0));
+        $this->assertGreaterThan($version, \App\Support\VskCallsDue::version($crcc->id));
         $jitsi = VskCall::latest('id')->firstOrFail();
 
         // a Jitsi join fills in the name and type and skips the name screen; Meet has no fragment

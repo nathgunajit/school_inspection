@@ -7,6 +7,8 @@
                 <h2 class="h6 mb-2" id="vskCallPopupTitle">Incoming video call</h2>
                 <div class="mb-1"><span class="lvl-badge" data-call-role><i class="bi" aria-hidden="true"></i><span></span></span></div>
                 <div class="fw-semibold"><span data-call-with></span> <span class="fw-normal text-secondary">is calling</span></div>
+                {{-- 16-12-2026 (round 56): the school the call is about --}}
+                <div class="fw-semibold text-sm mb-1" data-call-school hidden></div>
                 <div class="text-sm text-secondary mb-2"><span data-call-platform></span> · <span data-call-time></span></div>
                 <div class="text-sm mb-2" data-call-agenda></div>
                 {{-- 09-12-2026: weak network tip (Google Meet cannot be set by a link) --}}

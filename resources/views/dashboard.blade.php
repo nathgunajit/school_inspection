@@ -61,7 +61,7 @@
                 <div class="min-w-0">
                     <div class="dash-date"><i class="bi bi-calendar3 me-1"></i>{{ now()->format('l, d F Y') }}</div>
                     <h2 class="dash-title">{{ $greet }}, {{ $first }}</h2>
-                    <div class="dash-sub"><i class="bi bi-geo-alt me-1"></i>{{ $jurisdiction?->areaLabel() ?: $user->level->label() }}</div>
+                    <div class="dash-sub"><i class="bi bi-geo-alt me-1"></i>{{ $jurisdiction?->areaLabel() ?: $user->level->label() }}@if ($xc = max(0, count($user->clusterIds()) - 1)) · +{{ $xc }} extra {{ \Illuminate\Support\Str::plural('cluster', $xc) }}@endif</div>
                     <nav class="dash-hero-actions" aria-label="Quick links">
                         @foreach ($quick as [$qLabel, $qHref, $qIcon, $qBadge])
                             <a href="{{ $qHref }}" class="dash-hero-pill"><i class="bi {{ $qIcon }}"></i>{{ $qLabel }}@if ($qBadge === 'notices')<span class="badge rounded-pill text-bg-warning" data-notice-count @if (! $noticeUnread) hidden @endif>{{ $noticeUnread }}</span>@elseif ($qBadge)<span class="badge rounded-pill text-bg-warning">{{ $qBadge }}</span>@endif</a>

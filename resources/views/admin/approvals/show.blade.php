@@ -67,9 +67,9 @@
                     @if (! $u->id_proof_path)
                         <div class="text-center text-secondary p-4"><i class="bi bi-file-earmark-x fs-1 d-block mb-2"></i>No identity proof was uploaded with this registration (optional).<div class="text-xs mt-1">Verify the officer by other means before approving.</div></div>
                     @elseif ($isPdf)
-                        <iframe src="{{ route('admin.users.id-proof', $u) }}" title="Identity proof" class="w-100 rounded" style="height:70vh;border:0"></iframe>
+                        <iframe src="{{ route('admin.users.id-proof', $u) }}" title="Identity proof" loading="lazy" class="w-100 rounded" style="height:70vh;border:0"></iframe>
                     @else
-                        <img src="{{ route('admin.users.id-proof', $u) }}" alt="Identity proof of {{ $u->name }}" class="img-fluid rounded" style="max-height:70vh">
+                        <img src="{{ route('admin.users.id-proof', $u) }}" alt="Identity proof of {{ $u->name }}" loading="lazy" decoding="async" class="img-fluid rounded" style="max-height:70vh">
                     @endif
                 </div>
             </div>

@@ -44,12 +44,30 @@ class GenerateTodayLists implements ShouldQueue
         return Cache::get(self::cacheKey($districtId));
     }
 
-    /** The officers of the scope who may get a list (Active, inspecting levels, in the district). */
+    /**
+     * The officers of the scope who get a list (Active, in the district). 16-12-2026 (round 58, test report M5): only the
+     * levels the settings give a list to (the state default, or the district's own setting), so "Lists today X of Y"
+     * can reach Y; it counted every inspecting level before.
+     */
     public static function officers(?int $districtId): Builder
     {
-        return User::where('status', UserStatus::Active)
-            ->whereIn('level', array_map(fn ($l) => $l->value, UserLevel::officerLevels()))
-            ->when($districtId, fn ($q) => $q->whereIn('id', UserJurisdiction::whereNull('end_date')->where('district_id', $districtId)->select('user_id')));
+        $officerLevels = array_map(fn ($l) => $l->value, UserLevel::officerLevels());
+        $levels = fn (DailyDisplaySetting $s) => $s->enabled ? array_values(array_intersect($s->levels ?? [], $officerLevels)) : [];
+        $inDistricts = fn (array $ids) => UserJurisdiction::whereNull('end_date')->whereIn('district_id', $ids)->select('user_id');
+        $q = User::where('status', UserStatus::Active);
+        if ($districtId) {
+            return $q->whereIn('level', $levels(DailyDisplaySetting::forDistrict($districtId)) ?: ['-'])
+                ->whereIn('id', $inDistricts([$districtId]));
+        }
+        $own = DailyDisplaySetting::whereNotNull('district_id')->pluck('district_id')->map(fn ($id) => (int) $id)->all();
+
+        return $q->where(function ($w) use ($own, $levels, $inDistricts) {
+            $w->where(fn ($s) => $s->whereIn('level', $levels(DailyDisplaySetting::state()) ?: ['-'])
+                ->when($own, fn ($s) => $s->whereNotIn('id', $inDistricts($own))));
+            foreach ($own as $d) {
+                $w->orWhere(fn ($s) => $s->whereIn('level', $levels(DailyDisplaySetting::forDistrict($d)) ?: ['-'])->whereIn('id', $inDistricts([$d])));
+            }
+        });
     }
 
     public function handle(DailySchoolListService $lists): void

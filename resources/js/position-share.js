@@ -16,6 +16,10 @@ const EVERY_MS = 60000;
 let last = 0;
 let watchId = null;
 let banner = null;
+// 16-12-2026 (round 58, test report H2): Hide is kept for the browser session, so tick() no longer brings the banner back
+// every minute; on phones it sits at the top (app.scss .loc-banner), away from the wizard's Next bar and the bottom menu
+const HIDE_KEY = 'si-loc-banner-hidden';
+const hiddenByUser = () => { try { return sessionStorage.getItem(HIDE_KEY) === '1'; } catch { return false; } };
 
 const hm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const inOffice = () => !START || !END || (hm() >= START && hm() < END);
@@ -40,7 +44,7 @@ function failed(err) {
 function hideBanner() { banner?.remove(); banner = null; }
 
 function showBanner() {
-    if (banner || !inOffice()) return;
+    if (banner || !inOffice() || hiddenByUser()) return;
     banner = document.createElement('div');
     banner.className = 'loc-banner';
     banner.setAttribute('role', 'status');
@@ -49,7 +53,10 @@ function showBanner() {
         <button type="button" class="btn btn-sm btn-light" data-loc-on>Turn on</button>
         <button type="button" class="btn-close btn-close-white" aria-label="Hide"></button>`;
     document.body.appendChild(banner);
-    banner.querySelector('.btn-close').addEventListener('click', hideBanner);
+    banner.querySelector('.btn-close').addEventListener('click', () => {
+        try { sessionStorage.setItem(HIDE_KEY, '1'); } catch { /* private mode: hidden on this page only */ }
+        hideBanner();
+    });
     banner.querySelector('[data-loc-on]').addEventListener('click', () => {
         navigator.geolocation.getCurrentPosition((p) => send(p, true), () => {
             const t = banner?.querySelector('.loc-banner-text span');

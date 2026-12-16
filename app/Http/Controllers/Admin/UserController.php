@@ -73,6 +73,11 @@ class UserController extends Controller
             // 09-12-2026: a VSK user's districts (edited on this page instead of Transfer)
             'allDistricts' => $user->level === UserLevel::Vsk ? District::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']) : collect(),
             'vskDistrictIds' => $user->vskDistrictIds(),
+            // 16-12-2026 (round 59): a CRCC's extra clusters (vacant clusters of the district), added by the State Admin / DP
+            'extraClusters' => $user->level === UserLevel::Cluster ? $user->extraClusters()->with('cluster:id,name,code,block_id', 'cluster.block:id,name,code', 'assigner:id,name')->get() : collect(),
+            'canExtra' => $canExtra = app(\App\Services\CrccExtraClusters::class)->canManage($request->user(), $user),
+            'extraCandidates' => $canExtra ? app(\App\Services\CrccExtraClusters::class)->candidates($user) : collect(),
+            'extraHistory' => $user->level === UserLevel::Cluster ? \App\Models\CrccExtraCluster::query()->where('user_id', $user->id)->whereNotNull('end_date')->with('cluster:id,name,code')->latest('end_date')->limit(10)->get() : collect(),
         ]);
     }
 

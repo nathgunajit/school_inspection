@@ -345,8 +345,11 @@
                                     @if ($sCall->canJoinNow())
                                         <x-call-btn size="sm" label="Call" class="vsk-ts-call" :href="route('vsk-calls.room', $sCall)" :near="(bool) $rNear" :data-call-side="$sCall->canEmbed() ? null : route('vsk-calls.join', $sCall)" />
                                     @else
-                                        <form method="POST" action="{{ route('vsk-calls.store') }}" target="_blank" class="d-inline" data-no-loader>
+                                        {{-- 16-12-2026 (round 56, test report: this Call skipped the Call room): a call that can be shown in
+                                             the page opens the Call room here (open=room), like the Instant call; else Jitsi in a new tab --}}
+                                        <form method="POST" action="{{ route('vsk-calls.store') }}" @unless ($sCall->canEmbed()) target="_blank" @endunless class="d-inline" data-no-loader data-call-once>
                                             @csrf
+                                            @if ($sCall->canEmbed())<input type="hidden" name="open" value="room">@endif
                                             <input type="hidden" name="with" value="{{ $rc?->getRouteKey() }}">
                                             <input type="hidden" name="school" value="{{ $row->school->getRouteKey() }}">
                                             <input type="hidden" name="when" value="now">

@@ -7,7 +7,7 @@
                     @foreach ($officers as $o)<option value="{{ $o->id }}" @selected($officer?->id === $o->id)>{{ $o->name }} · {{ $o->level->label() }} · {{ $o->currentJurisdiction?->cluster?->label ?? $o->currentJurisdiction?->block?->label ?? $o->currentJurisdiction?->district?->label }}</option>@endforeach
                 </select></div>
             <div class="col-6 col-md-2"><label class="form-label text-xs mb-1" for="a-date">Date</label>
-                <input id="a-date" type="date" name="date" value="{{ $date->toDateString() }}" min="{{ today()->toDateString() }}" class="form-control"></div>
+                <input id="a-date" type="date" name="date" value="{{ $date->toDateString() }}" min="{{ today()->toDateString() }}" max="{{ today()->addDays(\App\Services\DailySchoolListService::ASSIGN_AHEAD_DAYS)->toDateString() }}" class="form-control"></div>
             <div class="col-6 col-md"><label class="form-label text-xs mb-1" for="a-q">School</label>
                 <input id="a-q" name="q" value="{{ request('q') }}" class="form-control" placeholder="Name or UDISE"></div>
             <div class="col-12 col-md-auto"><x-filter-buttons :reset="route('today.assign')" /></div>
@@ -24,7 +24,7 @@
         @foreach (['locked', 'school_id', 'unlock_reason'] as $k)@error($k)<div class="alert alert-danger py-2 text-sm">{{ $message }}</div>@enderror @endforeach
         @if ($locked)
             <div class="alert alert-warning text-sm today-lock"><i class="bi bi-lock-fill"></i><div class="flex-grow-1">
-                <b>{{ $officer->name }}'s list is locked</b> since {{ \Carbon\Carbon::parse($marker->locked_at)->format('h:i A') }}: an inspection has started. Schools cannot be added, removed or replaced@if (! auth()->user()->isStateAdmin()) unless the State Administrator allows changes@endif.
+                <b>{{ $officer->name }}'s list is locked</b> since {{ \Carbon\Carbon::parse($marker->locked_at)->format('h:i A') }}: an inspection has started. Schools cannot be added, removed or replaced{{ auth()->user()->isStateAdmin() ? '' : ' unless the State Administrator allows changes' }}.
                 @if (auth()->user()->isStateAdmin())
                     <form method="POST" action="{{ route('today.unlock') }}" class="d-flex flex-wrap gap-2 mt-2">@csrf
                         <input type="hidden" name="officer_id" value="{{ $officer->id }}"><input type="hidden" name="date" value="{{ $date->toDateString() }}">

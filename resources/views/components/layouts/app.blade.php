@@ -25,7 +25,9 @@
     @endunless
     {{-- 25-11-2026, faster loading: the icon font starts downloading with the page --}}
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ \Illuminate\Support\Facades\Vite::asset('node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2') }}">
-    @vite(['resources/scss/app.scss', 'resources/js/app.js'])
+    {{-- 16-12-2026 (round 54, user request "use lazy loading"): the full stylesheet only with video calls or a VSK part on
+         the page, else the lighter app-lite (App\Support\PageCss) --}}
+    @vite([app(\App\Support\PageCss::class)->forApp(auth()->user()), 'resources/js/app.js'])
     @stack('head')
 </head>
 {{-- 14-12-2026 (round 31): the unread notice counters follow the bell check (alert-badge.js, alerts.count) --}}
@@ -41,7 +43,9 @@
         ['VSK Desk', 'vsk.desk', 'bi-headset', 'vsk.desk', $can('vsk')], // 09-12-2026
         ['Clusters & CRCCs', 'vsk.clusters', 'bi-diagram-3', 'vsk.clusters', $can('vsk')], // 09-12-2026 (later): the directory, off the Desk
         ['Near Map', 'vsk.map', 'bi-pin-map', 'vsk.map', $can('vsk')], // 10-12-2026 (round 6): schools + CRCCs within the radius
-        \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'], $can('own_lists')] : null, // V14 item 5; 01-12-2026: hidden when the module is off; 04-12-2026: not for the State Admin (no list of their own)
+        // 16-12-2026 (round 58, test report L1): not for a Cluster officer the settings give no list (higher officers keep it: they assign)
+        \App\Models\DailyDisplaySetting::moduleOn() ? ['Today\'s Schools', 'today.index', 'bi-signpost-2', ['today.index', 'today.assign*'],
+            fn ($u) => $u->can('own_lists') && ($u->level !== \App\Enums\UserLevel::Cluster || app(\App\Services\DailySchoolListService::class)->appliesTo($u))] : null, // V14 item 5; 01-12-2026: hidden when the module is off; 04-12-2026: not for the State Admin (no list of their own)
         ['Schools', 'schools.index', 'bi-buildings', ['schools.index', 'schools.show', 'schools.blank-form', 'schools.mine*'], $can('conduct_inspections')], // Find School | My Schools
         // 04-12-2026 (user request): Map View is no longer in the sidebar; it opens from the dashboard "Map view" button
         ['Inspections', $u->can('own_lists') ? 'inspections.mine' : 'inspections.area', 'bi-clipboard-check', ['inspections.mine', 'inspections.area'], fn ($u) => ! $u->level->isVsk() && ($u->can('conduct_inspections') || $u->can('view_reports'))], // Mine | In My Area (the VSK's is lower, round 21)
@@ -142,6 +146,9 @@
             </div>
         @endforeach
     </nav>
+    {{-- 15-12-2026 (round 47, user request "Logout button sidebar bottom"): outside the scrolling nav, always at the bottom --}}
+    <form method="POST" action="{{ route('logout') }}" class="sidebar-signout" data-si-signout>@csrf
+        <button type="submit" class="nav-link is-signout" title="Sign out" data-mini-tip><i class="bi bi-box-arrow-right"></i><span>Sign out</span></button></form>
     <div class="sidebar-note"><img src="{{ asset('logo/ASSAM GOVT LOGO.png') }}" alt="" decoding="async" loading="lazy"><span>Government of Assam</span></div>
 </aside>
 

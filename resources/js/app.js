@@ -2,7 +2,8 @@
 import { Alert, Button, Collapse, Dropdown, Modal, Offcanvas, Tab, Toast, Tooltip } from './bootstrap-lite';
 import axios from 'axios';
 import { escapeHtml } from './util';
-import { shrinkPhotoFile, replaceInputFile, checkPhotoFile } from './image-shrink'; // 27-11-2026: profile photo size standard
+// 16-12-2026 (round 54, lazy loading): image-shrink (profile photo size standard), vsk-calls, position-share,
+// location-prompt, school-suggest and multi-select load through lazy-modules.js only where they are used
 import './sidebar'; // 26-11-2026: phone menu + desktop icon rail, set up first and only once
 import './button-busy';
 import './download-busy'; // 26-11-2026: PDF / Excel links busy until the file arrives
@@ -12,15 +13,10 @@ import './mobile-input';
 import './required-star'; // 28-11-2026: red * on the label of every required field
 import './network-status';
 import './filter-partial';
-import './multi-select'; // 15-12-2026 (round 39): report multi-select filters
-import './school-suggest'; // V14: school name / UDISE suggestions
 import './notice-badge'; // 25-11-2026: live Notices & Orders unread counters
 import './alert-badge'; // V15 (26-11-2026): the alerts bell
-import './vsk-calls'; // 09-12-2026: incoming video call pop-up, live call lists
 import './setting-switch'; // 10-12-2026: settings switch state pills
-import './position-share'; // 10-12-2026: a CRCC's last position, for the VSK "near the school" call highlight
 // 14-12-2026 (round 27): './dashboard-top' (the dashboard Top 10 cards) removed with the dashboard graphs
-import './location-prompt'; // 04-12-2026: ask for the location once after sign-in
 import { lazyModules } from './lazy-modules'; // 15-12-2026 (round 40): page-specific modules load only where used
 import './session-guard'; // 25-11-2026: one user per browser // 25-11-2026: calendar day popup (see / add / remove holidays)
 
@@ -198,6 +194,7 @@ document.querySelectorAll('[data-photo-form]').forEach((form) => {
     input.addEventListener('change', async () => {
         let f = input.files[0];
         if (!f) return reset();
+        const { shrinkPhotoFile, replaceInputFile, checkPhotoFile } = await import('./image-shrink'); // round 54: loaded on first pick
         const problem = checkPhotoFile(f, maxKb);
         if (problem) {
             window.toast?.(problem, 'warning');

@@ -88,6 +88,7 @@ class VskCallReportController extends Controller
             'calls' => (clone $calls)->count(),
             'completed' => (clone $calls)->where('vsk_calls.status', VskCall::COMPLETED)->count(),
             'cancelled' => (clone $calls)->where('vsk_calls.status', VskCall::CANCELLED)->count(),
+            'missed' => (clone $calls)->where('vsk_calls.status', VskCall::MISSED)->count(), // 16-12-2026 (round 56)
             'open' => (clone $calls)->where('vsk_calls.status', VskCall::SCHEDULED)->count(),
         ];
         // 10-12-2026: time on the calls (only calls with a measured time)

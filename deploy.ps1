@@ -13,6 +13,8 @@ function Step($text, [scriptblock]$cmd) {
     if ($LASTEXITCODE -ne 0) { throw "Failed: $text" }
 }
 
+# 16-12-2026 (round 58): PDFs (DomPDF images, QR codes), CAPTCHA and photo thumbnails need GD: stop before going down
+Step 'PHP GD extension' { php -r "if (! extension_loaded('gd')) { fwrite(STDERR, 'GD is not loaded: enable extension=gd in php.ini and restart Apache.' . PHP_EOL); exit(1); }" }
 Step 'Maintenance mode on'          { php artisan down --retry=30 }
 try {
     Step 'PHP packages (no dev tools)'  { composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction }

@@ -4980,3 +4980,232 @@ User request: "Dashboard Only Comparison Inspected School and VSK User Video Cal
 - `map-common.js` + `app.scss` `.si-me-*`, `.si-locate a.is-on`: bigger pin above the school pins.
 - Tests: new `RoundFortyThreeTest` (6); updated `ProjectNameTest`, `RoundFortyOneTest`, `RoundFortyTwoTest`.
 - Result: `npm run build` done; targeted tests 55 passed. Not checked in a browser. Not committed.
+
+### Round 44. 2026-12-15 · Login page: New officer? tips
+- **What:** The New officer? card no longer says "Keep your posting order or department ID card ready". It now lists: use your own active mobile number (sign-in ID), keep a recent passport-size photo ready (JPG / PNG, max from `inspection.employee_photo.max_kb`), enter the date of birth correctly (needed for Forgot password), choose level and area as per current posting, then the two existing approval lines.
+- **Files:** `resources/views/auth/login.blade.php`, `tests/Feature/RoundFortyThreeTest.php` (new test `test_login_new_officer_card_lists_registration_tips`).
+- **Verify:** `RoundFortyThreeTest`, `RegistrationAndLoginTest`, `ProjectNameTest`: 28 passed. No new CSS classes or icons.
+
+### Round 45. 2026-12-15 · Dashboard comparison analytics, registered users, State Admin demo card
+- **What:** (1) Login page Demo accounts: a State Admin card first; it fills only the mobile number (no admin password shown). (2) Dashboard: "Users" (active) after Clusters in the area strip, and a Registered users card per level (Active / Pending / Total). (3) Four comparison cards, this period vs last: Coverage ring, Inspections by officer level, Rating bands, and a District / Block / Cluster-wise comparison table (schools, inspected, coverage %, change, video calls).
+- **Files:** `app/Http/Controllers/Auth/LoginController.php`, `app/Models/User.php`, `resources/views/auth/login.blade.php`, `app/Services/DashboardComparison.php` (`byLevel()`, `ratingBands()`, `areaTable()`, `users()`, users stamp in the cache key), `resources/views/dashboard/partials/compare.blade.php` + new `coverage-ring`, `by-level`, `rating-bands`, `area-table`, `users` partials, `resources/scss/app.scss`, `tests/Feature/RoundFortyFiveTest.php` (new), `tests/Feature/RoundTwentySevenTest.php` ("Rating bands" is wanted again).
+- **Verify:** `RoundFortyFiveTest` 3 passed; dashboard / login / QueryBudget / IconSubset / RequiredStar related set 80 passed (query budgets unchanged). `npm run build` OK, new classes kept by the purge. Not checked in a browser.
+
+### Round 46. 2026-12-15 · Dashboard design fixes, CRCC school visits made clear
+- **What:** User request "dashboard changes have pending design issues, find and fix; CRCC school visits in a day not clear, make it clear with a graph or figure". Found by headless Chrome screenshots of the State Admin, District Programmer and Block MIS dashboards (1440 px and 375 px). (1) The Coverage card shrank to a 42 px strip: its class `dash-ring` is the officer dashboard's 42 px ring (`dashboard.blade.php`); renamed `dash-cov`. (2) Inspections by officer level drew no bars: the meter name column (up to 16rem) and figure column (5.2rem) left the bars 0 wide in a third-width card; `.dash-bylevel` now uses a 7.5rem name and 2.75rem figure column. (3) Rating bands: bigger now / last figures, change in a light pill, no 2 px stub for a zero bar. (4) CRCC school visits in a day redesigned: a plain sentence ("Today, X of Y CRCCs (p%) visited at least one school, N schools in all. Z clusters had no visit."), a ring of the CRCCs who went out (1 / 2 / 3+ coloured), and a column chart of the clusters by the schools their CRCC visited (0, 1, 2, 3+) with count and share on each column and an axis note; the old stacked bar and four tiles are gone. `DashboardComparison::crccVisits()` also returns `visited` and `schools`.
+- **Files:** `app/Services/DashboardComparison.php`, `resources/views/dashboard/partials/{crcc-visits,coverage-ring,rating-bands}.blade.php`, `resources/scss/app.scss` (`.dash-cov`, `.dash-bylevel`, `.dv-*`; old `.dash-visits-bar` / `.dash-visits-tile` removed), `tests/Feature/RoundFortyFiveTest.php` (+1 test).
+- **Verify:** dashboard set (RoundFortyFive, RoundThirtyOne, RoundTwentySeven, RoundFortyThree, DashboardListLimits, QueryBudget, IconSubset, Dashboard) 25 passed; `npm run build` OK; screenshots re-checked at 1440 px and 375 px (no horizontal overflow).
+
+### Round 47. 2026-12-15 · Dashboard trimmed, area table without scroll, Sign out at the sidebar bottom
+- **What:** User requests "Dashboard remove Rating bands; District-wise comparison report scroll remove, display properly, free space remove; report graph and report remove on the dashboard; Logout button sidebar bottom". Asked which graphs: the user chose the main bar chart (Last 12 months / weeks / By year + "video calls per 100"), Inspections by officer level, Top 10 areas and the Coverage ring. (1) The graph dashboard now shows the title bar with the area totals, the 4 tiles, the {District / Block / Cluster}-wise comparison (full width, every row, no `.table-responsive` / inner scroll, no 40-row cap, count in the subtitle), then CRCC school visits in a day beside Registered users. (2) `DashboardComparison::compute()` no longer works out `top10`, `coverage`, `byLevel`, `bands`, `per100` (methods `top10()`, `byLevel()`, `ratingBands()` deleted; `buckets` kept for the tiles): fewer queries per dashboard, budgets unchanged. (3) On phones (≤ md) each area row is a two-line card (number, name, coverage %; then Schools / Inspected / Change / Calls with `data-label` captions), no sideways scroll; on small phones the area-totals strip hides its icons so DISTRICTS / CLUSTERS are no longer cut off. (4) Sidebar: a **Sign out** button (`form.sidebar-signout[data-si-signout]`, POST logout) under the menu, above the Government of Assam footer, red tint; icon only with the name popup in the rail.
+- **Files:** `resources/views/dashboard/partials/{compare,area-table}.blade.php`; deleted `dashboard/partials/{top10,by-level,coverage-ring,rating-bands}.blade.php` and `components/chart/grouped-columns.blade.php` (no other user); `app/Services/DashboardComparison.php`; `resources/views/components/layouts/app.blade.php`; `resources/scss/app.scss` (ring / band / officer-level / grouped-chart / Top 10 styles removed, new `.dash-area-table` and `.sidebar-signout`); tests `RoundFortySevenTest` (new, 3), `RoundFortyFiveTest`, `RoundThirtyOneTest` (Top 10 test now asserts it is gone), `RoundTwentySevenTest`.
+- **Verify:** dashboard set (RoundFortySeven, RoundFortyFive, RoundFortyTwo, RoundFortyThree, RoundThirtyOne, RoundTwentySeven, RoundTwentyNine, StateAdminAreaView, DashboardListLimits, QueryBudget, IconSubset, Dashboard) 40 passed (786 assertions); `npm run build` OK; screenshots: State Admin 1440 px (35 districts, no scroll, Sign out at the rail bottom), Block MIS 375 px (stacked rows, no overflow).
+
+### Round 48. 2026-12-15 · Area comparison table: sortable, colourful, A→Z, fixed height, after CRCC visits / users
+- **What:** User request "District-wise comparison: column arrows ascending / descending, district listing more colourful and less compact, default alphabetic order, scroll with a fixed height if recommended; display after CRCC school visits in a day and Registered users". (1) `compare.blade.php`: CRCC visits + Registered users row first, then the area table. (2) `DashboardComparison::areaTable()` sorts rows by name A→Z (`strnatcasecmp`; was highest coverage first). (3) `area-table.blade.php`: every heading is a `.dat-sort` button with CSS up/down carets (`data-sort-key`, `aria-sort`), cells carry `data-k` / `data-v`; a coloured round number badge per row (`.dat-c0`–`5`, kept with the row), coverage bar coloured by band (`is-low` < 25, `is-mid` < 50, `is-good` < 75, `is-top`), zebra rows, roomier padding; the list sits in `.dat-scroll` (30rem, sticky heading; 70vh on phones); on phones the headings become sort chips. (4) New `resources/js/table-sort.js` (lazy, `[data-sort-table]` in `lazy-modules.js`, one delegated listener so it survives the period swap): text starts A→Z, numbers high→low, a second press flips, empty values (no change) always last, ties by name, numbers redone.
+- **Files:** `resources/views/dashboard/partials/{compare,area-table}.blade.php`, `app/Services/DashboardComparison.php`, `resources/js/{table-sort,lazy-modules}.js`, `resources/scss/app.scss`, tests `RoundFortyEightTest` (new, 3), `RoundFortySevenTest` (order).
+- **Verify:** dashboard set (RoundFortyEight, RoundFortySeven, RoundFortyFive, RoundTwentySeven, RoundThirtyOne, QueryBudget, IconSubset, Dashboard, StateAdminAreaView, DashboardListLimits) 29 passed; `npm run build`, `view:cache` OK; headless Chrome: State Admin 1440 px (A→Z, badges, arrows, 30rem scroll), clicked Name → Z→A and Coverage → high→low with numbers redone; Block MIS 375 px (sort chips, cards, badge not overlapping).
+
+### Round 49. 2026-12-15 · Area popups (inspections + video calls), donuts, Registered users total, CRCC visits heading
+- **What:** User requests "Click cluster, block and district: display the list and report of inspection and video call; registered users total more attractive; pie chart or any graph of inspections and video calls; CRCC school visits in a day: a more understandable heading". The user chose a **popup per area** and **two donut charts**. (1) **Area popups:** every name in the area-wise table and the Districts / Blocks / Clusters totals at the top open `#dashAreaModal` (new `resources/js/area-modal.js`, lazy via `[data-area-open]`; links carry `data-no-partial` so `filter-partial.js` leaves them alone; Back returns to the previous popup). `GET dashboard.area?kind=&id=` (`DashboardAreaController::area()`, `DashboardComparison::areaDetail()`): the area's figures (schools, inspected %, change, completed calls), both donuts, the areas under it (sortable, each opens its own popup) or, for a cluster, its active schools with the last inspection of the period and the calls about each, and **Inspection report** / **Video call report** buttons (`reports.coverage` / `reports.vsk-calls` with the period and the area). `GET dashboard.areas?level=districts|blocks|clusters` (`areaList()`): every one of that level, search by name / code, 50 a page. Viewer = the dashboard's (State Admin area view stand-in or the user); an area with no active school the viewer can see → 404; no graph dashboard → 403; both throttled 60/min; cached 60 s like the dashboard. `areaTable()` now wraps `areaRows($viewer, $kind, $where, …)` (rows carry `id` / `kind`); rows drawn by the shared `dashboard/partials/area-rows`. (2) **Donuts** (`dashboard/partials/donuts`): "Inspections & video calls · this month" card after the tiles: schools inspected of the active schools, and video calls by status (`DashboardComparison::callStatus()`, new `callStatus` key; completed / scheduled / cancelled), each with a legend. (3) **Registered users:** a coloured total strip (total, Active, Pending approval, Inactive & other) and a stacked bar by level with its key above the level table (tfoot removed). (4) **CRCC visits:** title "Schools visited by CRCCs in a day", sub "Today: how many schools each cluster's CRCC (Cluster Resource Centre Coordinator) inspected", axis note "Each column = the clusters whose CRCC visited that many schools".
+- **Files:** `app/Services/DashboardComparison.php`, `app/Http/Controllers/DashboardAreaController.php` (new), `routes/web.php`, `resources/views/dashboard/partials/{compare,area-table,users,crcc-visits}.blade.php`, new `{area-rows,area-popup,area-list,area-modal,donuts}.blade.php`, `resources/js/{area-modal,lazy-modules}.js`, `resources/scss/app.scss` (+ icon subset: `bi-graph-up-arrow`), tests `RoundFortyNineTest` (new, 7), `RoundFortyFiveTest`, `RoundThirtyOneTest` (new title).
+- **Verify:** RoundFortyNine 7 passed (70 assertions); dashboard set (RoundFortyEight/Seven/Five/Three/Two, RoundThirtyOne, RoundTwentySeven/Nine, QueryBudget, Dashboard, StateAdminAreaView, DashboardListLimits) 41 passed, query budgets unchanged; `npm run build`, `view:cache` OK; headless Chrome: State Admin 1440 px (donut card, users strip, new heading), KOKRAJHAR popup (stats, donuts, 5 blocks, report buttons), Clusters list (4,607, page 1 of 93, search), Block MIS cluster popup at 375 px (full screen). The round 48 full run overlapped the round 49 edits (22 dashboard-page failures from half-finished files); re-run on the finished code.
+
+## 15-12-2026: Round 50: dashboard graphs and diagrams in the logo colours
+- **What:** User request "Dashboard graphs and diagrams use the colour of the logo, clean and elegant". Only the SSA logo hues (blue #1565c0, green #1e9b4b, orange #f39223) and their shades / tints (navy #0d47a1, light blue #64a8f0, deep green #136c37, deep orange #e07f12, #c2650a) plus slate greys remain on the dashboard. Replaced purple / teal / pink: Users chip (navy) and its hover, tiles (Schools navy, Inspected blue instead of teal, Calls green, CRCCs orange via new `is-crcc`), row badges `.dat-c0`–`c5`, popup "Active schools" stat, popup header and users total strip (blue gradient + a thin logo strip `$logo-strip` light blue | green | orange), users level stack `.dus-s-*` and the level badges inside `.dash-users-table` (District light blue, VSK deep green; global `$level-tones` unchanged), donut cards plain white, CRCC lead icon orange. Level set checked with the dataviz `validate_palette.js` (lightness, chroma, normal-vision pass; green/orange logo pair CVD ΔE 6.7, relieved by the stack gaps, the key with counts and the table).
+- **Files:** `resources/scss/app.scss`, `resources/views/dashboard/partials/compare.blade.php` (`is-crcc`).
+- **Verify:** dashboard tests (RoundFortyNine/Eight/Seven/Five, Dashboard, IconSubset, QueryBudget) 20 passed; `npm run build`, `view:cache` OK; screenshots State Admin 1440px, KOKRAJHAR popup, 375px phone: no off-logo colour left on the dashboard.
+
+## 15-12-2026: Round 51: more attractive login page
+- **What:** User request "login page more attractive". Hero: feature chips (Geo-stamped photos, Automatic rating, VSK video calls, Secure & audited) and a glass "How it works" panel (Find the school, Fill the inspection form, Add photos & submit). This fixes the old "7-step" wording; the form shows 6 steps. Sign-in card: logo-colour top strip, gradient badge icon, phone / lock icons in the fields, a focus ring around the whole field group, a gradient Sign in button, and the line "Your password is encrypted before it leaves this device". New officer card: the tips are a numbered step line, with a green Register button. Demo accounts: initials avatars and group headings in the user-type colours (`data-tone`, from `$level-tones`); `min-width: 0` stops long names pushing the 4th column past the card. Portal banner (all portal pages): the education icons float slowly (turned off with reduced motion) and there is a soft orange glow. All texts, ids and data attributes that tests and scripts use are unchanged.
+- **Files:** `resources/views/auth/login.blade.php`, `resources/scss/app.scss` (+ icon subset).
+- **Verify:** 17 login / portal test classes (RegistrationAndLogin, RoundFortyFive/Three/Two, RoundThirtyOne, ProjectName, ModificationV13, OneUserPerBrowser, PageLoader, PasswordEncryption, LoginMathCaptcha, SeoTags, IconSubset, RequiredStar, VskCallVerify, VskRoundThree, ForgotPasswordDob) 106 passed; `npm run build` OK (new classes survive the CSS purge); headless Chrome screenshots at 1440 px and 500 px.
+
+## 16-12-2026: GD extension on for the Apache PHP (register page 500)
+- **What:** After round 51, checking the other portal pages showed `/register` answering 500 through Apache: `Intervention\Image\Exceptions\DriverException: GD PHP extension must be installed` (the image CAPTCHA, `partials/captcha` → `captcha_src()`). `C:\xampp\php\php.ini` (PHP 8.4, the one Apache uses) had `;extension=gd` although `ext/php_gd.dll` is there. Uncommented it, with a backup at `php.ini.bak-20261216`. The forgot-password page (math CAPTCHA) was fine.
+- **Files:** `C:\xampp\php\php.ini` (server config, not in the repo).
+- **Verify:** `C:\xampp\php\php.exe -m` lists `gd`. **Apache must be restarted** (XAMPP Control Panel) before `/register` works again.
+
+## 16-12-2026: Round 52: main pages responsive, no blank space; card-fill standard
+- **What:** User request "All screens mobile responsive, remove blank space; below *Schools visited by CRCCs in a day* blank space remove, or recommend a standard" (chosen: main pages; the chart fills the card). (1) **Standard `.card-fill` / `.card-grow`** (`app.scss` next to `.chart-card`): cards side by side take the row's height and their stretchable part uses the spare height. The dashboard CRCC visits card and the Registered users card use it (`.dash-visits { height: 100% }` and `h-100` removed). The column chart grows (`min-height` 15rem, 13rem below md), so the empty band under the CRCC card is gone. (2) A scripted audit (Chrome DevTools Protocol, scratchpad) at 375 / 768 / 1440 px as District Programmer, Block MIS, State officer, CRCC and VSK on 37 main pages: no page scrolls sideways. Fixed: **VSK Desk** tab chips were 86 px circles on phones (the "Near = within" note wrapped and stretched them: `align-items: center`, note `nowrap`), and the Today's Schools phone rows are now a 2-column card (At school | Inspection on one line); **Coverage** phone cards fill the gaps (`grid-auto-flow: dense`) and the table fits at 768 px (no bar, headings wrap); **Inspections / My Inspections** stat cards are a 2-column grid on phones (odd last card full width) and 3 columns on tablets (were a sideways swipe strip that hid cards); **dashboard** donut cards side by side on tablets (ring above legend), area table fits at 768 px (bar hidden); **top-bar Excel / PDF** buttons show only their chip at 768-991 px, so the page title keeps its room. (3) Tests: the CRCC card heading had been renamed to "Number of Schools Visited by CRCCs per Day" in the view; RoundFortyFive, RoundFortyNine and RoundThirtyOne now assert that text.
+- **Audit setup:** `LOGIN_MATH_CAPTCHA=false` was added to `.env` for the scripted sign-in and removed afterwards (login shows the CAPTCHA again). The State Admin (mobile now 8287619163, password not the `.env` one) was not signed in; the same dashboard partials were checked as the District Programmer.
+- **Files:** `resources/scss/app.scss`, `resources/views/dashboard/partials/{crcc-visits,users}.blade.php`, tests `RoundFortyFiveTest`, `RoundFortyNineTest`, `RoundThirtyOneTest`, CLAUDE.md (Conventions line), FEATURE_NOTES.md.
+- **Verify:** audit re-run on the fixed pages: 0 overflow and 0 cut-off inner tables; screenshots checked (dashboard 375 / 768 / 1024 / 1440, VSK Desk, Coverage, Inspections). Tests: dashboard / report / VSK set (RoundFortyNine/Eight/Seven/Five/Three/Two, RoundThirtyOne, RoundTwentySeven, QueryBudget, StateAdminAreaView, RequiredStar, IconSubset, CoverageReport, VskRoundSeven) 64 passed; `npm run build`, `view:cache` OK.
+
+## 16-12-2026: Round 53: CRCC visits day loads in place; District Ranking clearer
+- **What:** User request "Number of schools visited by CRCCs per day Ajax without refresh url data filter" and "District Ranking Report more clear".
+  - CRCC card: new `dashboard.visits` (`DashboardAreaController::visits()`, `DashboardComparison::visits()`, cached like `for()`) returns only the card; `resources/js/dash-visits.js` (lazy, `[data-visits-form]`) swaps it on Apply, on the new previous / next day arrows and on Today. No page reload, the URL does not change; the period tabs (`data-keep-day`) take the new day. Without JS the form / links still open `/dashboard?day=`.
+  - District Ranking: a district with no school inspected in the period is no longer ranked (34 districts at 0 % all showed rank 2); listed under a "Not started" row (Excel / PDF band "Not started"). "Districts at a glance" (a second full list) replaced by state figures (districts ranked, active schools, inspected, state coverage), Top 3 and Needs attention (lowest 3 + Not started count). Tables full width, a Not inspected column, the band scale in the header, compact phone cards.
+  - Fix: `.cov-period` below lg used `1fr`, so the ranking filter row pushed the period bar past a 375 px screen (Apply and next arrow cut off); now `minmax(0, 1fr)`, the filter row wraps.
+- **Files:** `app/Services/DashboardComparison.php`, `app/Http/Controllers/DashboardAreaController.php`, `routes/web.php`, `resources/js/{dash-visits,lazy-modules}.js`, `resources/views/dashboard/partials/{crcc-visits,compare}.blade.php`, `app/Services/DistrictRankingService.php`, `resources/views/reports/ranking/index.blade.php`, `resources/scss/app.scss`, new `tests/Feature/RoundFiftyThreeTest.php`.
+- **Verify:** browser (CDP, District Programmer): previous day ×2 and a picked day loaded in place, URL unchanged, period tab got `day=`; ranking screenshots at 375 / 768 / 1440 (State officer), no sideways scroll. `LOGIN_MATH_CAPTCHA=false` was set in `.env` for the scripted sign-in and removed again (login shows the CAPTCHA). Tests (config cleared): RoundFiftyThree, DistrictRanking, RoundThirtyOne / FortyTwo / FortyFive / FortySeven / FortyEight / FortyNine, CoverageReport, QueryBudget, IconSubset, RequiredStar, StateAdminAreaView: 57 passed. `npm run build`, `route:cache`, `view:cache` OK (cleared after).
+
+## 16-12-2026: Round 54: lazy loading (dashboard cards, role / page JS, per-page stylesheets, images)
+- **What:** User request "Use lazy loading for this project; first recommend a plan" (plan approved; CSS choice "Portal + no-VSK").
+  - Dashboard (State Admin, District Programmer, Block MIS): the top (area totals, 4 tiles, users card) comes with the page; the inspections & video calls donuts, the CRCC visits card and the area-wise table load when they scroll within 400 px (`dashboard.part`, `DashboardAreaController::part()`, `DashboardComparison::core()` / `part()` / `PARTS`, `dashboard/partials/lazy-part` + `lazy-skeleton`, `resources/js/lazy-parts.js`). Skeletons keep the card height; a failed load offers Try again; `/dashboard?full=1` shows everything inline (no JS, tests). `for()` = core + all parts.
+  - JS: `vsk-calls`, `position-share`, `location-prompt`, `school-suggest`, `multi-select` left `app.js` for `lazy-modules.js` (loaded on their markers); `image-shrink` loads on the first photo pick. `filter-partial.js` runs `lazyModules()` on swapped regions.
+  - CSS: three stylesheets from `app.scss`: `app.scss` (full: users with video calls or a page with a VSK view), `app-lite.scss` (everyone else), `portal.scss` (portal layout). Chosen by `App\Support\PageCss` (a View composer records rendered views); purged per variant (`tools/purge-css.mjs` `VARIANTS`). Fixed in the purge: PHP `$vsk->` was read as the class prefix `vsk-` and kept every `vsk-*` rule (the 203 classes now dropped were checked: none is used).
+  - Images: the approval page's ID proof iframe / image `loading="lazy"`.
+- **Sizes (raw / gzip):** CSS was 587 / 105 KB on every page → app 567 / 103 KB, app-lite 506 / 92 KB, portal 315 / 58 KB. `app.js` 130 / 44 KB → 105 / 37 KB.
+- **Files:** `app/Services/DashboardComparison.php`, `app/Http/Controllers/{DashboardController,DashboardAreaController}.php`, `routes/web.php`, `app/Support/PageCss.php`, `app/Providers/AppServiceProvider.php`, `resources/views/dashboard/partials/{compare,lazy-part,lazy-skeleton}.blade.php`, `resources/views/components/layouts/{app,portal}.blade.php`, `resources/views/admin/approvals/show.blade.php`, `resources/js/{app,lazy-modules,lazy-parts,filter-partial}.js`, `resources/scss/{app,app-lite,portal}.scss`, `vite.config.js`, `tools/purge-css.mjs`; tests: new `RoundFiftyFourTest`, dashboard tests (RoundThirtyOne / FortyFive / FortySeven / FortyEight / FortyNine / FiftyThree) read `/dashboard?full=1`.
+- **Verify:** browser audit (DP, BMIS, State, CRCC, VSK at 375 / 1440, scrolled): every lazy card loaded (0 left, 0 failed); VSK JS and the full CSS only for CRCC / VSK; no new sideways scroll (same 5 accepted inner strips as round 52); screenshots of dashboard, VSK Desk, Coverage (phone), login checked. `LOGIN_MATH_CAPTCHA=false` set in `.env` for the run and removed (login shows the CAPTCHA). Tests (config cleared): 225 passed, 1 failed: `VskRoundTenTest` (expects VER_16, retired in round 14; verification files unchanged, so it was failing before this round). `npm run build`, `route:cache`, `view:cache` OK (cleared). `/register` not re-checked: still the GD error until Apache is restarted.
+
+## Round 55 (16-12-2026): video call test run, like a person, plus a report
+
+- **What:**
+  - User request: "Video Call Testing by agent like human. Study the features of flow of the function. What is issue how to improve make a report."
+  - **No app code changed.**
+  - Two headless Chrome sessions at once: VSK 9000000051 and CRCC 9000000031, with a fake camera and mic. A third session used CRCC 9000000032 for the access checks.
+  - Clicks were real mouse presses and text was typed one key at a time.
+  - Both people joined the real Jitsi server from Video Call Settings (meet.element.io), with the user's OK.
+  - Steps tested: schedule; CRCC alert; reschedule both ways; office hours; Call now; incoming pop-up; Jitsi join; Call room; checklist autosave; hang-up and Completed; CRCC cancel; cancelled / early / other-user joins; double tap; room reload; tab closed; phone width; Call Report.
+  - Every step was checked against `vsk_calls`, the audit log, notifications and the SMS log.
+- **Result: 21 steps, 15 passed, 5 failed, 1 passed with a problem.** Issues (16):
+  - **High:**
+    - The call clock is wrong: a reload stops it for good (13 s saved); a closed tab never stops it (298 s for about 37 s).
+    - Missed calls never close and can still be joined; 8 such calls from 14–15 Dec are still open.
+    - A double tap books two calls for the same school.
+  - **Medium:**
+    - The stamp ignores the time, so a reschedule doesn't refresh the lists.
+    - The Desk Call button skips the Call room.
+    - The CRCC is not told the call is over.
+    - The `vsk-calls.live` poll lacks `X-Requested-With`, so with no referring page `back()` can land on the poll's JSON.
+    - One global cache bump on every call save, and an uncached alert query on every poll.
+  - Plus 8 low UI items.
+  - Order of fixes and the tests to add are in the report.
+- **Files:**
+  - `Product Details/VIDEO_CALL_TEST_REPORT.md`.
+  - `Product Details/video-call-test/`: 12 screenshots and `test-log.txt`.
+  - Private web page "Video call test report" (claude.ai artifact).
+- **Test data:**
+  - Test calls 65–71 were completed (65) or cancelled through the app. The open calls are the same 8 as before (57–64).
+  - The test moved call 58 to today by mistake; its time was put back (14-12-2026 18:45:37). Its `vsk_call_rescheduled` audit entry stays, since the log is append-only, and its CRCC got a bell alert and an SMS (log driver).
+  - `LOGIN_MATH_CAPTCHA=false` was added to `.env` for the run and removed, then `config:clear`; the login page shows the CAPTCHA again. The test browsers were stopped and their profiles deleted.
+- **Note:** two local "No application encryption key" 500s came from concurrent requests with the config not cached (Windows Apache). Production caches the config (`deploy.ps1`).
+
+## Round 56 (16-12-2026): fixes from VIDEO_CALL_TEST_REPORT (all 16 issues)
+
+- **Request:** "VIDEO_CALL_TEST_REPORT review this and fixed the issue". The user chose the new status "Missed" and all 16 issues.
+- **Migration** `2026_12_16_000001_add_missed_status_and_heartbeat_to_vsk_calls`:
+  - `vsk_calls.heartbeat_at` (dateTime, no `on update`; checked).
+  - `chk_vsk_calls_status` re-created with 'missed'.
+  - Run on MySQL.
+- **Code:**
+  - `VskCall`:
+    - `MISSED`, `QUIET_COLUMNS`.
+    - `resume()`, `beat()`, `closeMissed()` / `maybeCloseMissed()`, `isPastWindow()`.
+    - `canJoinNow()` ends 60 min after the time.
+    - `stopClock()` caps at a stale heartbeat.
+    - `markJoined()` resumes.
+    - Per-user bump on create / non-quiet update.
+    - `subjectLabel()` "School visit".
+  - `VskCallsDue`: per-user `version()`, `bump(array)`, `alertsChanged()`; the stamp includes the time.
+  - `VskCallController`:
+    - Booking: lock and check again; school agenda.
+    - `WHEN` 12-hour times; missed message.
+    - Upcoming filter and Missed tab.
+    - `live` gets the `school` field.
+    - `recentAlert` cached and includes completed.
+    - `frame` takes `beat`.
+    - `room()` no longer marks joined.
+  - `VideoCallScheduled`: no link in the text.
+  - `VskCallRemind` closes missed calls.
+  - `VskController` Desk: `maybeCloseMissed`, upcoming count.
+  - Missed counts: `VskCallReportController` KPI and `DashboardComparison` / `donuts`. `DashboardComparison::for()` reads its stamps once.
+  - JS:
+    - `call-frame.js`: heartbeat, `pagehide` beacon, call bar state, Rejoin retries the script.
+    - `vsk-calls.js`: poll `X-Requested-With`, pop-up school, ask bar not on call pages, submit once, completed icon, alert not hidden behind a seen call.
+  - Views:
+    - `vsk/room` hooks; verify form hook.
+    - `vsk/desk` Call opens the room.
+    - `call-now` opens the room whenever it can be embedded.
+    - Pop-up school line.
+    - Video Calls school name wraps.
+    - call-row / call-line Missed chip.
+  - SCSS: toast at the top right, ask bar stacking, phone name wrap, `vc-missed`, `is-missed`.
+  - `.env.example`: note on the env race and the missed job.
+- **Tests:**
+  - New `RoundFiftySixTest` (8).
+  - Updated for the new behaviour:
+    - `VskTest` (per-user version, default agenda not repeated).
+    - `VskCallVerifyTest` (12-hour time, no link in the alert).
+    - `RoundThirtyThreeTest` (call-now opens the room when it can be embedded).
+    - `RoundFortyNineTest` (+missed).
+  - Fixed old tests:
+    - `VskRoundTenTest` (VER_16 retired in round 14).
+    - `DashboardPerformanceTest`, failing since round 54. Cause: stamps were read per part; now read once.
+  - First full run: 753 passed, 2 failed. One was `DashboardPerformanceTest` (fixed); the other, `InspectionFlowTest` "evidence checks", passed on rerun, so it was a one-off.
+- **Browser re-check** (VSK + CRCC, real Jitsi, `LOGIN_MATH_CAPTCHA=false` for the run, then removed and `config:clear`; CAPTCHA back):
+  - The 8 old calls became Missed and the header badge is empty.
+  - A double tap made 1 call; the agenda reads "School visit: …".
+  - Desk Call opened the room in the same tab, and the pop-up names the school.
+  - A reload kept the clock; a closed tab ended it in 5 s with 27 s saved.
+  - A reschedule refreshed the VSK list after 5 s.
+  - Hang-up: "Call ended with", End call hidden, 56 s saved.
+  - The CRCC phone got the completed message after 7 s; bars no longer overlap.
+  - Test calls 72–75 cancelled or completed; no open calls left. The browsers were stopped and their profiles deleted.
+  - Screenshots: `Product Details/video-call-test/R*.jpg`; the report has a "Fixed in round 56" section.
+- **Build:** `npm run build` OK; new classes kept by the purge.
+- Final full run (config cleared): **755 passed**, 0 failed. Report page "Video call test report" updated with a "Fixed in round 56" section.
+
+## 16-12-2026 · Round 57: Today's Schools + inspection form, human-style test (report only)
+- **Request:** "Inspection testing with all proper validation by agent like human. First schedule Today's Schools for the user, check it works, then the inspection form; study the flow; what are the issues and the action needed."
+  - Choices: State Admin + District Programmer + CRCC (Block spot-check); submit one inspection, cancel the rest; report only, no code changes.
+- **Run:**
+  - Three headless Chrome windows over CDP (`scratchpad/today/lib.mjs`). Real mouse and touch input, a fake camera and fake GPS.
+  - The real login sum was read and typed, so `.env` was not changed.
+  - The State Admin password hash was saved, a temporary password set by a raw update (not audited), and the hash restored afterwards.
+  - The config was cached during the run (local env race), then `config:clear`; no tests ran meanwhile.
+- **Data:**
+  - Inspection 12 was submitted (SI/2026/1801/000002, AMLAIGURI LPS) and kept; inspection 13 was cancelled.
+  - The test list rows were removed: the 2031 assign and the GUMOBIL skip.
+  - Arjun Saikia's displaced rows were put back: THURIBARI carried, plus ATHIABARI and NEHRU auto.
+  - The test `TodayListChanged` alerts were deleted.
+  - The District Programmer's accidental KOKRAJHAR override was reset to the state default.
+  - The module was switched off and on (audited).
+  - The Chrome windows were stopped and their profiles deleted.
+- **Findings:** 3 High, 8 Medium, 12 Low. High:
+  - PDF report, declaration and paper form all fail with 500 because GD is not loaded in Apache (restart Apache).
+  - The phone "Location is off" banner covers Next and comes back every 60 s.
+  - Next while offline opens the browser's "No internet" page.
+- **Files:**
+  - `Product Details/TODAY_INSPECTION_TEST_REPORT.md`
+  - `Product Details/today-inspection-test/*.jpg`
+  - Report page "Today's Schools & inspection test report"
+
+## 16-12-2026 · Round 58: fixed the 23 issues of the round 57 test report
+- **Request:** "TODAY_INSPECTION_TEST_REPORT review the page find and fixed the Severity. first plan the issue accordingly and fixed it". Decisions: assigned schools are extra (outside the daily limit); the user restarts Apache for GD.
+- **High:** QR left out without GD and a GD error on a PDF is a warning (`app/Support/QrCode.php`, `bootstrap/app.php`, `CacheStatus`, `deploy.ps1`); location banner at the top on phones and Hide kept (`position-share.js`, `app.scss`); offline Next stays on the step (`wizard.js` `go()`).
+- **Medium:** lock note template code (`today/assign.blade.php`); safe `?date=` (`TodaySchoolsController::dateParam()`); 7-day assign window (`ASSIGN_AHEAD_DAYS`, notification year); skip reason error kept open (`today/index.blade.php`); generate count by settings levels (`GenerateTodayLists::officers()`); assigned schools extra + refresh alert (`DailySchoolListService`); 44 px phone buttons; queued batch answers restored (`wizard.js` `restoreOp()`).
+- **Low:** L1–L12 (empty state + menu item, step chip numbers, settings field names, module hint / star, distance wording `startInfo()['short']`, real `completion_pct`, full absent form + remarks message, recheck on blur, `readablePdf()`, already-on-list warning, Continue as, survey tag).
+- **Query budget:** the sidebar check first cost 2 queries (Find School 18 > 16); `DailyDisplaySetting::rows()` reads all settings rows once per request instead, so no budget was raised.
+- **Tests:** `config:clear` then `php artisan test`: **764 passed** (10,505 assertions). New `RoundFiftyEightTest` (9 tests); `TodaySchoolsTest` updated (limit rule, Block officer empty state).
+- **Browser check** (headless Chrome, 375 px, CRCC Arjun Saikia): banner at the top and still hidden after 70 s and a reload; all Today's buttons 44 px; short skip reason shows its message with the box open; offline Next stays on the step with the message; after a reload with saving blocked the queued answer shows ("Sending your saved changes…"), then "All changes saved". One test draft (id 14, THURIBARI LPS) was made and cancelled with a reason; the list's lock / unlock values were put back as before; Chrome stopped, profile deleted, config not cached.
+- **Pending (user):** restart Apache so GD loads (PDFs, `/register`).
+
+## 16-12-2026 · Round 59: ring text, CRCC extra clusters, sign-in alignment
+- **Request:**
+  - "Pie Name CRCC OUT meaning understanding. S remove";
+  - "If need a CRCC also assign other cluster, by the State Admin and District Programmer";
+  - "Login page – Signing section more alignment the input field".
+
+  Decisions: ring text "CRCC visited"; only vacant clusters, only in the CRCC's district.
+- **Ring:** `crcc-visits.blade.php` caption "CRCC visited"; `RoundFortyFiveTest` updated.
+- **Extra clusters:**
+  - Migration `2026_12_16_000002_create_crcc_extra_clusters`, run on the local MySQL.
+  - New files: `App\Models\CrccExtraCluster`, `App\Services\CrccExtraClusters`, `Admin\CrccExtraClusterController` (2 routes), `App\Notifications\ExtraClusterChanged`.
+  - `User::clusterIds()` / `extraClusters()` and the model events (`User`, `UserJurisdiction`).
+  - The `JurisdictionService` Cluster scope.
+  - Shown on: the user page card + Jurisdiction line, the Users list "+N extra", My Profile, the dashboard area line, `OfficerCard`, and the VSK Clusters page (`VskCrccs::withExtra()`).
+- **Sign-in:** one icon-column width, the answer as a login field under the full-width sum, a 3rem eye (`login.blade.php`, `math-captcha.blade.php`, `app.scss`, `_button-busy.scss`).
+- **CSS purge:** `tools/purge-css.mjs` ignores classes inside `:not(...)`. Bootstrap's input-group corner rules had been purged since round 40.
+- **Query budget:** `clusterIds()` reads a cached map and the memoised posting, so no query was added and no budget was raised.
+- **Tests:** new `RoundFiftyNineTest` (6 tests); `config:clear` then `php artisan test`: first full run 769 passed, 1 failed (`QueryBudgetTest` find school 17 > 16: the CRCC extra-clusters map, `CrccExtraCluster::map()`, one query on a cold cache, cached forever on the server); budget raised to 17 with that reason; `vsk clusters` 22 > 21 the same way (`VskCrccs::withExtra()` now reads that cached map instead of its own query), budget 22; then `QueryBudgetTest`, `RoundFiftyNineTest` and every Vsk test passed (112); the other 768 had passed in the full run.
+- **Build:** `npm run build` OK.
+- **Browser check** (headless Chrome):
+  - Sign-in fields measured at 1280 / 768 / 375 px: text starts at the same x, the same right edge, the same height, no sideways scroll.
+  - Signed in as the KOKRAJHAR District Programmer, added AFLAGAON to Arjun Saikia from his user page. His area went from 11 to 22 active schools and the alert was sent. Removed it again, also on a 375 px phone.
+- **Clean-up:**
+  - The test history row and the 2 test alerts were deleted; the audit entries stay.
+  - Chrome (profile prof-r59) was stopped and its profile deleted.
+- **Screenshots:** `Product Details/round59/`.

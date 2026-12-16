@@ -28,7 +28,7 @@ class LoginController extends Controller
     public const DEMO_PER_ROLE = 1;
 
     /** 09-12-2026: the demo list is cached (forgotten whenever a user is saved or deleted). */
-    public const DEMO_CACHE_KEY = 'login:demo-users:v2'; // v2 (round 31): role groups
+    public const DEMO_CACHE_KEY = 'login:demo-users:v3'; // v2 (round 31): role groups; v3 (round 45): + the State Admin card (DEMO_CACHE_KEY.':admin')
 
     public const DEMO_CACHE_SECONDS = 300;
 
@@ -95,6 +95,14 @@ class LoginController extends Controller
                 // VSK users have no designation: show the type ("VSK") instead
                 ->map(fn ($u) => ['name' => $u->name, 'mobile' => $u->mobile, 'designation_label' => $u->designation_label ?? $u->level->shortLabel()])->values()->all())
             ->all());
+        // 15-12-2026 (round 45, user request "State Admin user also display on the login page"): one State Admin card,
+        // first; it fills the mobile number only (the admin password is never printed or filled)
+        $admin = \Illuminate\Support\Facades\Cache::remember(self::DEMO_CACHE_KEY.':admin', self::DEMO_CACHE_SECONDS, fn () => User::query()
+            ->where('level', UserLevel::StateAdmin)->where('status', UserStatus::Active)->orderBy('id')->limit(1)->get(['id', 'name', 'mobile'])
+            ->map(fn ($u) => ['name' => $u->name, 'mobile' => $u->mobile, 'designation_label' => 'State Administrator', 'admin' => true])->all());
+        if ($admin) {
+            $rows = ['State Admin' => $admin] + $rows;
+        }
 
         return collect($rows)->map(fn ($users) => collect($users)->map(fn ($u) => (object) $u));
     }

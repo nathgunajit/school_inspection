@@ -219,6 +219,7 @@ class InspectionController extends Controller
         'tlm_items.*.integer' => 'A ticked TLM item could not be read. Untick it and tick it again.',
         'uuid' => 'This record could not be saved. Reload the page and add it again.',
         'teacher_name.regex' => "Use letters for the teacher's name (spaces and . ' - are allowed).",
+        'remarks.max' => 'The remarks are too long: at most :max characters. Shorten them.', // round 58 (test report L7): "remarks is"
     ];
 
     /** A person's name: letters (any script), spaces, dot, apostrophe, hyphen (26-11-2026). */
@@ -855,7 +856,7 @@ class InspectionController extends Controller
     {
         $inspection->unsetRelations();
         $progress = (new InspectionValidator($inspection))->progress();
-        $inspection->completion_pct = min(99, $progress['pct']);
+        $inspection->completion_pct = max(0, min(100, (int) $progress['pct'])); // round 58 (test report L6): the real figure (was capped at 99, Review showed 100)
         if ($inspection->isDirty()) {
             $inspection->save(); // also moves updated_at (draft activity)
         } elseif (! $inspection->updated_at || $inspection->updated_at->lt(now()->subMinute())) {

@@ -51,13 +51,19 @@ class DashboardController extends Controller
         ];
 
         if ($areaView || DashboardCharts::allowed($user)) {
+            // 16-12-2026 (round 54, user request "use lazy loading"): the page shows core() at once; the donuts, CRCC visits
+            // and area table load on scroll (dashboard.part, lazy-parts.js). ?full=1 shows everything inline (no JS, checks).
+            $cmp = app(DashboardComparison::class);
+            $full = $request->boolean('full');
+            $viewer = $areaView[0] ?? $user;
+            $view = DashboardComparison::view($request->query('view'));
+            $compare = $full ? $cmp->for($viewer, $view, DashboardComparison::day($request->query('day')))
+                : $cmp->core($viewer, $view) + ['visits' => ['day' => DashboardComparison::day($request->query('day'))->toDateString()]];
+
             return view('dashboard', $area + [
                 'user' => $user,
-                'compare' => app(DashboardComparison::class)->for(
-                    $areaView[0] ?? $user,
-                    DashboardComparison::view($request->query('view')),
-                    DashboardComparison::day($request->query('day')),
-                ),
+                'compare' => $compare,
+                'lazyParts' => ! $full,
                 'viewQuery' => $areaView[1] ?? [],
             ]);
         }

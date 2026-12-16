@@ -80,4 +80,15 @@ class RoundFortyThreeTest extends TestCase
         $html = $this->get(route('login'))->assertOk()->getContent();
         $this->assertLessThan(strpos($html, 'class="reg-logo-govt'), strpos($html, 'class="reg-logo-ss'));
     }
+
+    /** Round 44: the New officer? card no longer asks for the posting order; it lists the registration tips. */
+    public function test_login_new_officer_card_lists_registration_tips(): void
+    {
+        $this->get(route('login'))->assertOk()
+            ->assertDontSee('posting order')
+            ->assertSee('Use your own active mobile number')
+            ->assertSee('passport-size photo')
+            ->assertSee('date of birth correctly')
+            ->assertSee('as per your current posting');
+    }
 }

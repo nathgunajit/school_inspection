@@ -35,6 +35,7 @@ class VskController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        VskCall::maybeCloseMissed(); // 16-12-2026 (round 56): calls whose time passed are closed as Missed
         $districtIds = $this->districtIds($user);
         $districts = \App\Models\District::query()->select(['id', 'name', 'code'])->whereIn('id', $districtIds)->orderBy('name')->get();
         // every cluster of the districts (one query) and their CRCCs (11-12-2026, round 15: App\Support\VskCrccs)
@@ -172,7 +173,9 @@ class VskController extends Controller
             'totals' => [
                 'online' => count(array_intersect_key($online, $crccs->pluck('id')->flip()->all())),
                 'verified_month' => (int) ($recent->first()?->month_verified ?? 0),
-                'upcoming' => VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::SCHEDULED)->count(),
+                // 16-12-2026 (round 56): only calls still joinable or to come (was every open call, even of days before)
+                'upcoming' => VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::SCHEDULED)
+                    ->where('scheduled_at', '>=', now()->subMinutes(VskCall::OVERDUE_MINUTES))->count(),
                 'near' => count($near),
                 // 11-12-2026 (round 15, call-centre counters)
                 'nearnow' => count(array_intersect_key($near, $online)),
@@ -231,7 +234,8 @@ class VskController extends Controller
             ->whereIn('clusters.block_id', $blocks->pluck('id'))
             ->when($f['block'], fn ($q, $b) => $q->where('clusters.block_id', $b))
             ->orderBy('clusters.name')->get();
-        $crccs = $this->crccs($clusters->pluck('id'));
+        // 16-12-2026 (round 59): a cluster with no CRCC shows the CRCC holding it as an extra charge
+        $crccs = \App\Support\VskCrccs::withExtra($this->crccs($clusters->pluck('id')), $clusters->pluck('id'));
 
         if ($f['q'] !== '') {
             $needle = mb_strtolower($f['q']);
@@ -257,12 +261,12 @@ class VskController extends Controller
         // The VSK user's next open call with each CRCC (from an hour ago, so a live one is still shown)
         $calls = VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::SCHEDULED)
             ->where('scheduled_at', '>=', now()->subMinutes(VskCall::OVERDUE_MINUTES))
-            ->whereIn('crcc_user_id', $crccs->pluck('id'))->orderBy('scheduled_at')->get()
+            ->whereIn('crcc_user_id', $crccs->pluck('id')->unique()->values())->orderBy('scheduled_at')->get()
             ->unique('crcc_user_id')->keyBy('crcc_user_id');
         // 10-12-2026 (user request "Clusters and CRCCs: Video call"): this VSK user's completed video calls with each CRCC
         // 11-12-2026 (round 13, user request "Clusters & CRCCs: the last video call report icon on the list"): + the last one's id
         $callAgg = $crccs->isEmpty() ? collect() : VskCall::query()->where('vsk_user_id', $user->id)->where('status', VskCall::COMPLETED)
-            ->whereIn('crcc_user_id', $crccs->pluck('id'))->groupBy('crcc_user_id')
+            ->whereIn('crcc_user_id', $crccs->pluck('id')->unique()->values())->groupBy('crcc_user_id')
             // 11-12-2026 (round 15): calls of the period; the last call ever
             ->selectRaw('crcc_user_id, sum(case when scheduled_at >= ? and scheduled_at < ? then 1 else 0 end) as n, max(id) as last_id',
                 [$p['from'].' 00:00:00', \Illuminate\Support\Carbon::parse($p['to'])->addDay()->toDateString().' 00:00:00'])
@@ -275,10 +279,10 @@ class VskController extends Controller
                 ->where('lv.status', InspectionVerification::SUBMITTED)->select('lv.id')->limit(1), 'verification_id')
             ->get()->keyBy('crcc_user_id');
 
-        $online = UserPresence::onlineIds($crccs->pluck('id'));
+        $online = UserPresence::onlineIds($crccs->pluck('id')->unique()->values());
         // 10-12-2026: each CRCC's Today's Schools (read only) and who is at a school now
-        $todayLists = \App\Support\CrccTodaySchools::for($crccs->pluck('id'));
-        $near = \App\Support\CallNearness::for($crccs->pluck('id'), [], $todayLists);
+        $todayLists = \App\Support\CrccTodaySchools::for($crccs->pluck('id')->unique()->values());
+        $near = \App\Support\CallNearness::for($crccs->pluck('id')->unique()->values(), [], $todayLists);
         $unverified = $stats->map(fn ($s) => (int) $s->to_verify)->filter();
         // 10-12-2026 (round 8, user request "Clusters & CRCCs more attractive, clean and aligned"): status chips All / Online /
         // At school / Not inspected (?show=); the tiles and chip counts are over every cluster of the search
@@ -349,7 +353,7 @@ class VskController extends Controller
             'near' => $near,
             'todayLists' => $todayLists,
             // 11-12-2026 (round 19): today's CRCC inspections for the school-list colours (Inspecting / Submitted)
-            'todayInsp' => $crccs->isEmpty() ? collect() : \App\Support\VskMonitor::inspections($crccs->pluck('id'))['by_school'],
+            'todayInsp' => $crccs->isEmpty() ? collect() : \App\Support\VskMonitor::inspections($crccs->pluck('id')->unique()->values())['by_school'],
             'unverified' => $unverified,
             'filters' => $f,
             'showCounts' => $showCounts,

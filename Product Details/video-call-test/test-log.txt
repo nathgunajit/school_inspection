@@ -1,0 +1,153 @@
+[11:43:30] === Setup
+[11:43:30] chrome pids 21528,22832
+[11:44:07] VSK signed in → /SCHOOLINSPECTION/public/login
+[11:44:43] CRCC signed in → /SCHOOLINSPECTION/public/login
+[11:44:44]   shot 00-vsk-desk.jpg
+[11:44:44]   shot 00-crcc-dashboard.jpg
+[11:45:25] CRCC signed in → /SCHOOLINSPECTION/public/dashboard
+[11:45:31]   shot A1-vsk-desk.jpg
+[11:45:47] === A. Schedule a call for later (VSK, Desk → Today's Schools → Schedule)
+[11:45:53]   popup: who=Arjun Saikia school=NO.778 KUJRABGURI LPS when=16 Dec, 12:00 pm platform=Jitsi Meet
+[11:45:53]   school select value: NO.778 KUJRABGURI LPS (18010123501) · To visit
+[11:45:56]   shot A2-vsk-schedule-popup.jpg
+[11:45:58]   after submit: /SCHOOLINSPECTION/public/vsk · Video call scheduled for Today · 1:00 PM. Arjun Saikia has been alerted.
+[11:45:58]   shot A3-vsk-after-schedule.jpg
+[11:46:01]   new call id 65 row {"status":"scheduled","scheduled_at":"2026-12-16T07:30:00.000000Z","school_id":44511,"platform":"jitsi","agenda":"For school inspection review","reminded_at":null}
+[11:46:01]   CRCC alert toast after 6 s: Video call booked for 16 Dec, 13:00 With Bhaskar Medhi on Jitsi Meet. Open Video Calls to join at that time. Link: http://localhost/SCHOOLINSPECTION/public/video-calls/AwZQ-IPZDenGtiCX4LSawSZtF25MWz12egj_LwNE5wA/join View
+[11:46:01]   CRCC sidebar badge: 1 · bell: ?
+[11:46:01]   shot A4-crcc-alert-toast.jpg
+[11:46:07]   shot A5-crcc-video-calls.jpg
+[11:46:07]   CRCC Video Calls card: Upcoming 1 All 1 Today 1 This week 1 Live 0 TODAY 1:00 PM in 1 h 13 min NO.778 KUJRABGURI LPS 18010123501 VSK Bhaskar Medhi Online School visit Jitsi Meet Opens 12:50 PM Reschedule
+[11:46:09]   shot A6-vsk-video-calls.jpg
+[11:46:32] === B. Reschedule (CRCC, then VSK), office hours, duplicate
+[11:46:33]   CRCC dashboard Today's video calls after reload: undefined
+[11:46:40]   shot B1-crcc-reschedule-modal.jpg
+[11:46:42]   CRCC after reschedule: /SCHOOLINSPECTION/public/video-calls · Call moved to 16-12-2026 13:30. Bhaskar Medhi has been alerted.
+[11:46:43]   row: {"id":65,"status":"scheduled","scheduled_at":"2026-12-16T08:00:00.000000Z","school_id":44511,"vsk_joined_at":null,"crcc_joined_at":null,"started_at":null,"ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":null,"platform":"jitsi","room":"ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6"}
+[11:47:28]   VSK Video Calls updated by itself: NO within 45 s; toast: Video call moved to 16 Dec, 13:30 Moved from 16 Dec, 13:00 by Arjun Saikia: School assembly at 1 PM View
+[11:47:28]   shot B2-vsk-sees-reschedule.jpg
+[11:47:36]   VSK 21:00 (outside office hours): url /SCHOOLINSPECTION/public/video-calls · msg: Video calls are made in office hours, 10:00 AM – 8:00 PM. Choose a time in them. · row time 2026-12-16T08:00:00.000000Z
+[11:47:36]   shot B3-vsk-resched-outside-hours.jpg
+[11:47:41]   VSK moves back to 13:00:  · row 2026-12-16T08:00:00.000000Z
+[11:47:49]   duplicate same school: /SCHOOLINSPECTION/public/vsk · Video call scheduled for Today · 3:00 PM. Arjun Saikia has been alerted. · modal open: false
+[11:47:49]   shot B4-vsk-duplicate-refused.jpg
+[11:47:49]   VSK errors @B: HTTP 500 /video-calls
+[11:48:40] === C. Call now and join (Desk "Call" on the scheduled school)
+[11:48:51]   VSK new tab(s): https://meet.element.io/ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6
+[11:48:52]   row after Call: {"id":65,"status":"scheduled","scheduled_at":"2026-12-16T06:18:45.000000Z","school_id":44511,"vsk_joined_at":"2026-12-16T06:18:45.000000Z","crcc_joined_at":null,"started_at":null,"ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:18:45.000000Z","platform":"jitsi","room":"ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6"}
+[11:48:52]   CRCC pop-up after 9 s: Incoming video call VSK Bhaskar Medhi is calling Jitsi Meet · 11:48 For school inspection review Join now Later
+[11:48:53]   shot C1-crcc-incoming-popup.jpg
+[11:48:57]   VSK Jitsi tab: joined · title Ssa Ftgtffpcs 4 Vuq 342 Bwikhb 1 Rcj 13 Fih 6 | Element - Jitsi Meet · url host meet.element.io
+[11:48:57]   shot C2-vsk-jitsi-tab.jpg
+[11:49:04]   CRCC new tab: https://meet.element.io/ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6
+[11:49:15]   CRCC Jitsi: joined · participants 2
+[11:49:15]   CRCC display name: Arjun Saikia (CRCC)
+[11:49:15]   shot C3-crcc-jitsi-tab.jpg
+[11:49:16]   row after both joined: {"id":65,"status":"scheduled","scheduled_at":"2026-12-16T06:18:45.000000Z","school_id":44511,"vsk_joined_at":"2026-12-16T06:18:45.000000Z","crcc_joined_at":"2026-12-16T06:18:58.000000Z","started_at":"2026-12-16T06:18:58.000000Z","ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:18:45.000000Z","platform":"jitsi","room":"ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6"}
+[11:49:36] === D. Call room (VSK), checklist, hang up in Jitsi, finish
+[11:49:38]   VSK Video Calls card: TODAY 11:48 AM started 1 min ago NO.778 KUJRABGURI LPS 18010123501 AS CRCC Arjun Saikia Online · GOSSAINICHINA (1801010003) Live now School visit Jitsi Meet On call since 11:48 AM Video Call Reschedule
+[11:49:38]   position of today's live call in the list: 1 of 10
+[11:49:38]   shot D1-vsk-video-calls-live.jpg
+[11:49:41]   VSK opened: /SCHOOLINSPECTION/public/video-calls/AwZQ-IPZDenGtiCX4LSawSZtF25MWz12egj_LwNE5wA/room
+[11:49:41]   room frame: frame on
+[11:49:53]   CRCC sees participants: 2 · names: Bhaskar Medhi (VSK)
+[11:49:53]   shot D2-vsk-call-room.jpg
+[11:49:53]   checklist radios: 78
+[11:50:01]   checklist saved state:  Saved 11:49 AM · db checklist_at 2026-12-16T06:19:56.000000Z
+[11:50:02]   shot D3-vsk-checklist.jpg
+[11:50:02]   frame target: found
+[11:50:02]   frame box {"x":0,"y":0,"w":0,"h":0}
+[11:50:27]   VSK targets: page:http://localhost/SCHOOLINSPECTION/public/video-calls/AwZQ-IPZDenGtiCX4 | iframe:https://meet.element.io/ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6 | page:http://localhost/SCHOOLINSPECTION/public/vsk | browser_ui:chrome://omnibox-popup.top-chrome/ | worker:
+[11:50:27]   CRCC remote participants: 1 → Bhaskar Medhi (VSK)
+[11:50:27]   after the VSK closed the first Jitsi tab, CRCC remote: 1
+[11:50:28]   row: {"id":65,"status":"scheduled","scheduled_at":"2026-12-16T06:18:45.000000Z","school_id":44511,"vsk_joined_at":"2026-12-16T06:18:45.000000Z","crcc_joined_at":"2026-12-16T06:18:58.000000Z","started_at":"2026-12-16T06:18:58.000000Z","ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":"2026-12-16T06:19:56.000000Z","reminded_at":"2026-12-16T06:18:45.000000Z","platform":"jitsi","room":"ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6"}
+[11:50:28]   hang-up in frame: "clicked Leave the meeting"
+[11:50:30]   after hang-up: finish open in 2 s · ended text: Call ended · 2 min Write the outcome and finish, or join again. Rejoin call
+[11:50:31]   row: {"id":65,"status":"scheduled","scheduled_at":"2026-12-16T06:18:45.000000Z","school_id":44511,"vsk_joined_at":"2026-12-16T06:18:45.000000Z","crcc_joined_at":"2026-12-16T06:18:58.000000Z","started_at":"2026-12-16T06:18:58.000000Z","ended_at":"2026-12-16T06:20:28.000000Z","duration_seconds":90,"outcome":null,"checklist_at":"2026-12-16T06:19:56.000000Z","reminded_at":"2026-12-16T06:18:45.000000Z","platform":"jitsi","room":"ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6"}
+[11:50:31]   CRCC still in Jitsi, remote: 0 (the CRCC is not told the call ended)
+[11:50:31]   shot D4-vsk-after-hangup.jpg
+[11:50:40]   after Completed: /SCHOOLINSPECTION/public/video-calls · Call marked as completed.
+[11:50:41]   row: {"id":65,"status":"completed","scheduled_at":"2026-12-16T06:18:45.000000Z","school_id":44511,"vsk_joined_at":"2026-12-16T06:18:45.000000Z","crcc_joined_at":"2026-12-16T06:18:58.000000Z","started_at":"2026-12-16T06:18:58.000000Z","ended_at":"2026-12-16T06:20:28.000000Z","duration_seconds":90,"outcome":"Head teacher present; classes running. CRCC to send the MDM register photo.","checklist_at":"2026-12-16T06:19:56.000000Z","reminded_at":"2026-12-16T06:18:45.000000Z","platform":"jitsi","room":"ssa-ftgtffpcs4vuq342bwikhb1rcj13fih6"}
+[11:50:42]   shot D5-vsk-after-complete.jpg
+[11:51:22]   CRCC told: no toast in 40 s (the CRCC is on the Jitsi tab)
+[11:51:23]   audit: 
+[11:52:00] === E. CRCC cancels a call (call 66)
+[11:52:18]   shot E1-crcc-cancel-form.jpg
+[11:52:26]   CRCC after cancel: /SCHOOLINSPECTION/public/video-calls · Call cancelled. · row cancelled
+[11:53:11]   VSK alert: none in 45 s
+[11:53:11]   VSK Desk Today's calls region: Today's calls New Video Call No calls today.
+[11:53:11]   shot E2-vsk-told-cancel.jpg
+[11:53:11] === F. Edge cases
+[11:53:14]   F1 CRCC opens join of the cancelled call → /SCHOOLINSPECTION/public/video-calls · This call is cancelled.
+[11:53:17]   F2 book general call 17:00: 0
+[11:53:20]   F2 CRCC joins call 67 5 h early → /SCHOOLINSPECTION/public/video-calls · The call opens 10 minutes before 16-12-2026 17:00.
+[11:53:29] OTHER-CRCC signed in → /SCHOOLINSPECTION/public/dashboard
+[11:53:31]   F3 another CRCC opens the join link → /SCHOOLINSPECTION/public/video-calls/3Y9fDeHUP0URiX7_CnzdkbO8H7Icn3tRGNyMwvNAD18/join · title Not allowed · Assam School Monitoring Application, SSA, Govt of Assam · HTTP 403 /video-calls/3Y9fDeHUP0URiX7_CnzdkbO8H7Icn3tRGNyMwvNAD18/join
+[11:53:32]   F3 another CRCC opens the room link → Not allowed · Assam School Monitoring Application, SSA, Govt of Assam HTTP 403 /video-calls/3Y9fDeHUP0URiX7_CnzdkbO8H7Icn3tRGNyMwvNAD18/room
+[11:53:36]   F4 double tap same school: statuses 0,0 · open calls for the school 0 → 2
+[11:53:36]   F5 submit button disabled after the first click? no data-once attribute
+[11:53:36]   OTHER-CRCC errors @F: HTTP 403 /video-calls/3Y9fDeHUP0URiX7_CnzdkbO8H7Icn3tRGNyMwvNAD18/room
+[11:54:08] === F6. Room reload and closing the room tab without hanging up
+[11:54:12]   now call 70
+[11:54:20]   room frame: true
+[11:54:22]   CRCC phone pop-up: popup after 1 s (sessionStorage remembers seen calls)
+[11:54:23]   shot F6-crcc-phone-popup.jpg
+[11:54:25]   shot F6-crcc-phone-video-calls.jpg
+[11:54:38]   row both in: {"id":70,"status":"scheduled","scheduled_at":"2026-12-16T06:24:09.000000Z","school_id":null,"vsk_joined_at":"2026-12-16T06:24:12.000000Z","crcc_joined_at":"2026-12-16T06:24:25.000000Z","started_at":"2026-12-16T06:24:25.000000Z","ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:24:09.000000Z","platform":"jitsi","room":"ssa-2bhykypmsec8xn8jcdzgeuztgojg6efi"}
+[11:54:51]   after room reload: frame 1 · row {"id":70,"status":"scheduled","scheduled_at":"2026-12-16T06:24:09.000000Z","school_id":null,"vsk_joined_at":"2026-12-16T06:24:12.000000Z","crcc_joined_at":"2026-12-16T06:24:25.000000Z","started_at":"2026-12-16T06:24:25.000000Z","ended_at":"2026-12-16T06:24:38.000000Z","duration_seconds":13,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:24:09.000000Z","platform":"jitsi","room":"ssa-2bhykypmsec8xn8jcdzgeuztgojg6efi"}
+[11:54:51]   room tab closed without hang-up; waiting 30 s
+[11:55:22]   row 30 s later: {"id":70,"status":"scheduled","scheduled_at":"2026-12-16T06:24:09.000000Z","school_id":null,"vsk_joined_at":"2026-12-16T06:24:12.000000Z","crcc_joined_at":"2026-12-16T06:24:25.000000Z","started_at":"2026-12-16T06:24:25.000000Z","ended_at":"2026-12-16T06:24:38.000000Z","duration_seconds":13,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:24:09.000000Z","platform":"jitsi","room":"ssa-2bhykypmsec8xn8jcdzgeuztgojg6efi"}  ← ended_at stays empty: the clock runs on
+[11:55:24]   VSK Video Calls card: TODAY 11:54 AM started 2 min ago General call AS CRCC Arjun Saikia Online · GOSSAINICHINA (1801010003) Live now Jitsi Meet Talked 13 s Edge test Video Call Reschedule
+[11:55:35] === F7. Close the room tab without hanging up (no reload first)
+[11:56:00]   both in: {"id":71,"status":"scheduled","scheduled_at":"2026-12-16T06:25:36.000000Z","school_id":null,"vsk_joined_at":"2026-12-16T06:25:39.000000Z","crcc_joined_at":"2026-12-16T06:25:39.000000Z","started_at":"2026-12-16T06:25:39.000000Z","ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:25:36.000000Z","platform":"jitsi","room":"ssa-bdvnrimcjcnkajswyppczw4swc1tqluo"}
+[11:56:16]   15 s after closing the room tab: {"id":71,"status":"scheduled","scheduled_at":"2026-12-16T06:25:36.000000Z","school_id":null,"vsk_joined_at":"2026-12-16T06:25:39.000000Z","crcc_joined_at":"2026-12-16T06:25:39.000000Z","started_at":"2026-12-16T06:25:39.000000Z","ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:25:36.000000Z","platform":"jitsi","room":"ssa-bdvnrimcjcnkajswyppczw4swc1tqluo"}
+[11:56:22]   after the CRCC closed Jitsi: {"id":71,"status":"scheduled","scheduled_at":"2026-12-16T06:25:36.000000Z","school_id":null,"vsk_joined_at":"2026-12-16T06:25:39.000000Z","crcc_joined_at":"2026-12-16T06:25:39.000000Z","started_at":"2026-12-16T06:25:39.000000Z","ended_at":null,"duration_seconds":null,"outcome":null,"checklist_at":null,"reminded_at":"2026-12-16T06:25:36.000000Z","platform":"jitsi","room":"ssa-bdvnrimcjcnkajswyppczw4swc1tqluo"}
+[11:56:29] === G. Call report (State officer) and Call report (VSK)
+[11:56:36] STATE signed in → /SCHOOLINSPECTION/public/dashboard
+[11:56:37]   State report today: Wednesday, 16 December 2026 Good morning, Ananya State Level Today's schools Notices 2 Holidays Start inspection 43925 Schools 1 inspected this month 0 Today schools inspected 0 This week schools inspected 0 This month schools inspected 0 Drafts Recent submissions View all No submitted inspections yet. Continue where you left off View all No drafts pending. You're all caught up. December 2026 Holiday Calendar MON TUE WED THU FRI SAT SUN 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 Holiday Restricted Half day Notices & orders 2 View all Assam School Monitoring handbook for officers, 2026 Publication · No. SSA/PUB/2026/011 · State Administrator 05 Dec New
+[11:56:38]   shot G1-state-call-report.jpg
+[11:56:39]   VSK report: 
+[11:56:40]   shot G2-vsk-call-report.jpg
+[11:57:14] === H. Reschedule after the page has been open a while (poll ran)
+[11:57:55]   after reschedule the VSK is on: /SCHOOLINSPECTION/public/video-calls · body starts: Assam School Monitoring
+
+Samagra Shiksha Axom
+
+Video Calls
+New Video Call
+Now or
+[11:57:55]   shot H1-vsk-after-reschedule-json.jpg
+[11:57:56]   row 67: 2026-12-16T12:00:00.000000Z
+[11:58:01] === H2. Refused reschedule after the page has been open a while (poll ran)
+[11:58:04] === H2. Refused reschedule after the page has been open a while (poll ran)
+[11:59:04]   after reschedule the VSK is on: /SCHOOLINSPECTION/public/video-calls · body starts: Video Calls
+New Video Call
+Now or later
+Call Report
+VSK Desk
+2
+Good morning,
+Bha
+[11:59:04]   shot H2-vsk-refused-reschedule.jpg
+[11:59:06]   row 67: 2026-12-16T12:00:00.000000Z
+[11:59:13] === H3. Refused reschedule 3 s after the page opened
+[11:59:51]   after reschedule the VSK is on: /SCHOOLINSPECTION/public/video-calls · body starts: Video Calls
+New Video Call
+Now or later
+Call Report
+VSK Desk
+2
+Good morning,
+Bha
+[11:59:51]   shot H3-vsk-refused-reschedule.jpg
+[11:59:52]   row 67: 2026-12-16T12:00:00.000000Z
+[12:00:01] === H4. A refused form after the background poll
+[12:00:08]   a schedule form refused by the server (missing time) lands on: /SCHOOLINSPECTION/public/vsk · VSK Desk Clusters & CRCCs Video calls 13 2 Good afternoon, B
+[12:00:08]   shot H4-vsk-lands-on-json.jpg
+[12:00:36]   cancelled test call 70: 0
+[12:00:37]   cancelled test call 71: 0
+[12:00:38]   cancelled test call 68: 0
+[12:00:39]   cancelled test call 69: 0
+[12:00:41]   cancelled test call 67: 0
+[12:00:42]   open calls now: 58,59,60,61,57,63,62,64
+[12:00:43]   test calls: [{"id":65,"status":"completed","duration_seconds":90},{"id":66,"status":"cancelled","duration_seconds":null},{"id":67,"status":"cancelled","duration_seconds":null},{"id":68,"status":"cancelled","duration_seconds":null},{"id":69,"status":"cancelled","duration_seconds":null},{"id":70,"status":"cancelled","duration_seconds":13},{"id":71,"status":"cancelled","duration_seconds":298}]

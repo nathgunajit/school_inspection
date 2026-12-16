@@ -36,6 +36,40 @@ final class VskCrccs
             ->get()->keyBy('cluster_id');
     }
 
+    /**
+     * 16-12-2026 (round 59): $crccs (keyed by home cluster) plus, for each of $clusterIds with no CRCC of its own, the CRCC
+     * who holds it as an extra charge (a copy with that cluster_id and extra_charge = true). For per-cluster pages only
+     * (the Clusters page); people lists and counts keep crccs(), one entry per CRCC.
+     */
+    public static function withExtra(Collection $crccs, $clusterIds): Collection
+    {
+        $ids = collect($clusterIds)->map(fn ($v) => (int) $v)->reject(fn ($id) => $crccs->has($id))->values();
+        if ($ids->isEmpty()) {
+            return $crccs;
+        }
+        // the cached map (user => clusters), not a query: no query at all once warm and when nobody has extra clusters
+        $want = $ids->flip();
+        $rows = collect(\App\Models\CrccExtraCluster::map())
+            ->flatMap(fn ($cids, $uid) => collect($cids)->filter(fn ($c) => $want->has($c))->map(fn ($c) => (object) ['user_id' => (int) $uid, 'cluster_id' => (int) $c]))
+            ->values();
+        if ($rows->isEmpty()) {
+            return $crccs;
+        }
+        $users = User::query()->whereIn('id', $rows->pluck('user_id')->unique())->where('level', UserLevel::Cluster->value)
+            ->whereIn('status', [UserStatus::Active->value, UserStatus::Locked->value])->with('designation')->get()->keyBy('id');
+        $out = $crccs->all();
+        foreach ($rows as $r) {
+            if ($u = $users->get($r->user_id)) {
+                $copy = clone $u;
+                $copy->setAttribute('cluster_id', (int) $r->cluster_id);
+                $copy->setAttribute('extra_charge', true);
+                $out[(int) $r->cluster_id] = $copy;
+            }
+        }
+
+        return collect($out);
+    }
+
     /** @return Collection<int, array{0: string, 1: User}> */
     public static function choices(Collection $crccs, Collection $clusterById, array $online): Collection
     {

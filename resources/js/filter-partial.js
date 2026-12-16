@@ -7,7 +7,7 @@
 // swaps every [data-filter-region][id] with the one in the response and shows a spinner over the
 // [data-filter-results] boxes only. The URL is updated, Back / Forward work. Anything unexpected
 // (error, redirect such as an expired session, a missing region) falls back to a normal page load.
-import { enhanceDatesIn } from './lazy-modules'; // 15-12-2026 (round 40): the date picker loads on demand
+import { enhanceDatesIn, lazyModules } from './lazy-modules'; // 15-12-2026 (round 40): the date picker loads on demand
 import { setBusy, clearBusy } from './button-busy';
 
 const regions = () => [...document.querySelectorAll('[data-filter-region][id]')];
@@ -93,6 +93,7 @@ async function load(url, { push = true, text } = {}) {
 
 function init(root) {
     enhanceDatesIn(root);
+    lazyModules(root); // 16-12-2026 (round 54): a swapped region may bring a lazy part or another page module
     root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => window.bootstrap?.Tooltip.getOrCreateInstance(el));
 }
 

@@ -210,6 +210,12 @@ h2, .h2 { letter-spacing: -.015em; }
     .nav-group { margin: 0 .6rem 0 1.35rem; padding-left: .2rem; border-left: 1px solid rgba(255, 255, 255, .12);
         .nav-link { min-height: 36px; margin-right: 0; font-size: .8rem; i { width: 26px; height: 26px; font-size: .88rem; } } }
 
+    // 15-12-2026 (round 47, user request "Logout button sidebar bottom"): Sign out, pinned under the menu
+    .sidebar-signout { position: relative; z-index: 1; margin: 0; padding: .35rem 0 .45rem; border-top: 1px solid rgba(255, 255, 255, .08);
+        .nav-link.is-signout { width: calc(100% - 1.2rem); border: 0; background: transparent; text-align: left; cursor: pointer; color: #fecaca;
+            i { color: #fca5a5; background: rgba(239, 68, 68, .16); }
+            &:hover, &:focus-visible { color: #fff; background: rgba(239, 68, 68, .22); i { color: #fff; background: #dc2626; } } } }
+
     // footer
     .sidebar-note { position: relative; z-index: 1; margin-top: auto; display: flex; align-items: center; gap: .5rem; padding: .65rem 1rem;
         white-space: nowrap; font-size: .64rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8fb0e6;
@@ -250,6 +256,7 @@ html, body { overflow-x: clip; }
             .nav-group { display: block !important; height: auto !important; margin: .35rem .55rem 0; padding: .3rem 0 0; border-left: 0;
                 border-top: 1px solid rgba(255, 255, 255, .12); .nav-link { margin-inline: 0; } }
             .sidebar-note { justify-content: center; padding-inline: 0; }
+            .sidebar-signout .nav-link.is-signout { width: calc(100% - 1.1rem); }
         }
         .app-main { margin-left: var(--si-sidebar-mini); }
     }
@@ -388,9 +395,79 @@ a.lvl-badge:hover { filter: brightness(.95); }
 .login-card.forgot-card { max-width: 640px; } // 27-11-2026: Mobile | DOB and the two passwords side by side
 .login-side { display: flex; flex-direction: column;
     @include media-breakpoint-up(md) { background: linear-gradient(160deg, #fff 55%, rgba(30,155,75,.06)); } }
-.login-points { list-style: none; padding: 0; margin: 0 0 1.25rem; font-size: .82rem;
-    li { display: flex; gap: .5rem; align-items: flex-start; padding: .35rem 0; }
-    i { color: $success; margin-top: .1rem; } }
+// round 51 (15-12-2026): numbered steps joined by a dashed line
+.login-points { list-style: none; padding: 0; margin: 0 0 1.25rem; font-size: .82rem; counter-reset: lp;
+    li { position: relative; counter-increment: lp; padding: .3rem 0 .55rem 2.4rem; min-height: 2rem; color: #334155; line-height: 1.45;
+        &::before { content: counter(lp); position: absolute; left: 0; top: .15rem; width: 1.65rem; height: 1.65rem; border-radius: 50%;
+            display: grid; place-items: center; font-size: .72rem; font-weight: 700; color: $success; background: #fff;
+            border: 2px solid rgba($success, .45); box-shadow: 0 2px 6px -2px rgba($success, .4); z-index: 1; }
+        &:not(:last-child)::after { content: ''; position: absolute; left: calc(.825rem - 1px); top: 1.9rem; bottom: -.15rem;
+            border-left: 2px dashed rgba($success, .3); }
+        &:last-child::before { background: $success; color: #fff; border-color: $success; } } }
+
+// ---------- Login page polish (round 51, 15-12-2026, user request "login page more attractive") ----------
+.login-hero { padding-block: .25rem; }
+.login-chips { display: flex; flex-wrap: wrap; gap: .45rem;
+    span { display: inline-flex; align-items: center; gap: .4rem; padding: .32rem .75rem; border-radius: 999px; font-size: .76rem; font-weight: 500;
+        color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(4px); }
+    i { color: #ffd08a; } }
+.login-flow { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); border-radius: 1rem; padding: 1rem 1.1rem;
+    backdrop-filter: blur(6px); box-shadow: 0 18px 40px -24px rgba(0,0,0,.45);
+    .login-flow-title { font-size: .7rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 600; color: rgba(255,255,255,.75); margin-bottom: .55rem; }
+    ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+    li { display: flex; align-items: center; gap: .75rem; padding: .5rem .6rem; border-radius: .7rem; background: rgba(255,255,255,.08);
+        transition: background .2s ease, transform .2s ease;
+        &:hover { background: rgba(255,255,255,.16); transform: translateX(3px); } }
+    b { display: block; font-size: .84rem; font-weight: 600; color: #fff; }
+    small { display: block; font-size: .72rem; color: rgba(255,255,255,.75); }
+    .login-flow-ic { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; font-size: 1rem;
+        background: #fff; color: $primary; box-shadow: 0 6px 14px -6px rgba(0,0,0,.4); }
+    li:nth-child(2) .login-flow-ic { color: $success; }
+    li:nth-child(3) .login-flow-ic { color: #f39223; } }
+
+.login-card-main { position: relative; overflow: hidden;
+    &::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #1565c0, #1e9b4b 50%, #f39223); } }
+.login-card-head { display: flex; align-items: center; gap: .85rem; margin-bottom: 1.35rem;
+    h2 { font-size: 1.2rem; font-weight: 700; color: #0f172a; margin: 0 0 .1rem; }
+    p { font-size: .78rem; color: #64748b; margin: 0; } }
+.login-card-icon { width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0; display: grid; place-items: center; font-size: 1.45rem; color: #fff;
+    background: var(--si-grad); box-shadow: 0 12px 24px -10px rgba($primary, .7); }
+.login-field {
+    .input-group-text { background: #f8fafc; color: #64748b; gap: .35rem; font-weight: 500; i { color: $primary; } }
+    // 16-12-2026 (round 59, user request "sign-in section: align the input fields"): one icon column width, so Mobile,
+    // Password and the answer start their text on the same line; the eye button is as wide as a field is tall
+    > .input-group-text { width: 4.75rem; flex: 0 0 4.75rem; justify-content: center; }
+    .pw-toggle { width: 3rem; flex: 0 0 3rem; display: grid; place-items: center; padding: 0; }
+    .form-control:focus { box-shadow: none; }
+    &:focus-within { border-radius: $input-border-radius; box-shadow: 0 0 0 .2rem rgba($primary, .15);
+        .input-group-text, .form-control, .pw-toggle { border-color: rgba($primary, .55); }
+        .input-group-text { background: rgba($primary, .06); } } }
+// 16-12-2026 (round 59): the labels of the sign-in fields sit at one spacing; Forgot password? on the label's line
+.login-card-main .form-label { margin-bottom: .4rem; line-height: 1.3; }
+.login-card-main .math-captcha .form-label { display: block; }
+// round 59: a CRCC's extra clusters on the user page
+.extra-cluster-row { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px dashed $border-color;
+    &:first-of-type { padding-top: 0; } > i { font-size: 1.1rem; } }
+.extra-cluster-add { margin-top: 1rem; }
+.login-forgot { font-weight: 500; text-decoration: none; &:hover { text-decoration: underline; } }
+.btn-login { min-height: 46px; font-weight: 600; letter-spacing: .01em; border: 0; margin-top: .25rem;
+    background: linear-gradient(120deg, #0d47a1, #1565c0 55%, #1e88e5); box-shadow: 0 12px 24px -12px rgba($primary, .8);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+    &:hover, &:focus-visible { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 16px 28px -12px rgba($primary, .85); }
+    &:active { transform: none; } }
+.login-secure { display: flex; align-items: center; justify-content: center; gap: .4rem; margin-top: .9rem; font-size: .72rem; color: #64748b;
+    i { color: $success; } }
+.btn-register { background: rgba($success, .1); color: darken($success, 4%); border: 1px solid rgba($success, .3); font-weight: 600;
+    &:hover, &:focus { background: $success; color: #fff; border-color: $success; } }
+.login-side { border-top: 4px solid rgba($success, .55); }
+
+// floating education icons in the portal banner (all portal pages)
+@keyframes reg-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+.reg-hero-pattern i { animation: reg-float 7s ease-in-out infinite; }
+.reg-hero-pattern i:nth-child(even) { animation-duration: 9s; animation-delay: -3s; }
+.reg-hero::before { content: ''; position: absolute; right: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(243,146,35,.22), transparent 65%); }
+@media (prefers-reduced-motion: reduce) { .reg-hero-pattern i { animation: none; } .login-flow li, .btn-login { transition: none; } }
 .login-help { margin-top: auto; padding-top: 1rem; font-size: .74rem; color: #64748b; display: flex; gap: .45rem; align-items: flex-start;
     border-top: 1px dashed $border-color; i { color: $primary; } }
 .login-card .login-help { margin-top: 1rem; }
@@ -922,6 +999,18 @@ $ticker-red: #e53935;
     .m { font-size: .74rem; color: $primary; font-variant-numeric: tabular-nums; flex-shrink: 0; }
     &:hover { background: rgba($primary, .05); }
     &.is-picked { background: rgba($primary, .08); border-color: rgba($primary, .3); } }
+// round 51: initials avatar and a coloured heading per user type (data-tone, colours from $level-tones)
+.demo-av { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-size: .7rem; font-weight: 700;
+    color: var(--demo-c, #{$primary}); background: var(--demo-bg, #{rgba($primary, .1)}); }
+.demo-group { --demo-c: #{$primary}; --demo-bg: #{rgba($primary, .1)}; min-width: 0; } // min-width: long names must not push the grid past the card
+@each $name, $c in $level-tones {
+    .demo-group[data-tone="#{$name}"] { --demo-c: #{darken($c, 4%)}; --demo-bg: #{rgba($c, .12)}; }
+}
+.demo-group .demo-level { display: flex; align-items: center; gap: .4rem; color: var(--demo-c); font-weight: 600; border-bottom-color: var(--demo-bg);
+    &::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--demo-c); } }
+.demo-group .demo-user {
+    &:hover { background: var(--demo-bg); }
+    &.is-picked { background: var(--demo-bg); border-color: var(--demo-c); } }
 
 // ---------- Inspection wizard: card, forms, photos ----------
 .wizard-card { border-radius: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }  // no overflow:hidden: dropdown panels must escape
@@ -2665,7 +2754,7 @@ $cov-tones: (success: $success, primary: $primary, warning: $warning, danger: $d
 .cov-period { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1.25rem; align-items: center; margin-bottom: 1rem; padding: 1rem 1.15rem;
     border-radius: 1.1rem; color: #fff; box-shadow: 0 16px 32px -22px rgba(13, 71, 161, .9);
     background: radial-gradient(rgba(255, 255, 255, .08) 1px, transparent 1.2px) 0 0 / 14px 14px, linear-gradient(135deg, #0b3d91, #1565c0 60%, #1e88e5);
-    @include media-breakpoint-down(lg) { grid-template-columns: 1fr; } }
+    @include media-breakpoint-down(lg) { grid-template-columns: minmax(0, 1fr); } } // round 53: was 1fr, a wide filter row pushed the bar past a phone screen
 .cov-period-main { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .cov-nav { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .14);
     border: 1px solid rgba(255, 255, 255, .25); text-decoration: none; &:hover { background: #fff; color: $primary; } }
@@ -2707,6 +2796,9 @@ $cov-tones: (success: $success, primary: $primary, warning: $warning, danger: $d
 // 27-11-2026: wide tables scroll (".rv-table-wrap { overflow: hidden }" used to clip the right-hand columns), figures centred,
 // Sl. + name stay in view while scrolling
 .rv-table-wrap.cov-table-wrap { border: 0; border-radius: 0 0 1rem 1rem; box-shadow: none; margin: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+// round 52: tablets (768-991 px): no bar, headings may wrap, so every column fits the card (Last inspection was cut off)
+@include media-breakpoint-only(md) {
+    .rv-table.cov-table { thead th { white-space: normal; min-width: 0 !important; } .cov-bar { display: none; } td, th { padding-left: .5rem; padding-right: .5rem; } } }
 .cov-table { th.c, td.c { text-align: center; } th.r, td.r { text-align: right; } td { vertical-align: middle; }
     th.c .cov-th { justify-content: center; }
     td.c .cov-bar { margin-inline: auto; max-width: 160px; }
@@ -2751,7 +2843,8 @@ $cov-tones: (success: $success, primary: $primary, warning: $warning, danger: $d
 @include media-breakpoint-down(md) {
     .rv-table-wrap.cov-table-wrap { padding: .6rem; overflow: visible; }
     // 27-11-2026: figures centred in the phone cards too, each in a light tile (the name row stays left)
-    .cov-table { td.c { padding: .45rem .5rem; border-radius: .6rem; background: #f8fafc; }
+    .cov-table { tbody tr { grid-auto-flow: row dense; } // round 52: Last inspection fills the gap next to Not inspected
+        td.c { padding: .45rem .5rem; border-radius: .6rem; background: #f8fafc; }
         tbody tr:hover td.c { background: #f8fafc; }
         tr.cov-missed td.c { background: #fff; }
         td.c[data-label]::before { text-align: center; }
@@ -3135,6 +3228,8 @@ $half-holiday: #0284c7;
     &:hover, &:focus-visible { color: #fff; background: linear-gradient(135deg, $primary, #1e88e5); border-color: $primary; .bi-calendar-check { color: #fff; } } }
 @include media-breakpoint-down(md) { .today-daybar { width: 100%; } .today-daynav { width: 100%; input[type="date"] { width: auto; } } .btn-today-next { width: 100%; } }
 @include media-breakpoint-down(md) { .today-row { flex-wrap: wrap; } .today-actions { width: 100%; justify-content: flex-start; padding-left: 2.2rem; } .today-skip { padding-left: 1rem; } }
+// 16-12-2026 (round 58, test report M7): 44 px touch targets on phones (the buttons are btn-sm, 36 px)
+@include media-breakpoint-down(md) { .today-actions .btn, .today-skip .form-control, .today-skip .btn { min-height: 44px; } .today-actions .btn { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; } }
 
 // 25-11-2026: page tabs (the folding sidebar groups moved to the Sidebar section, 14-12-2026)
 .page-tabs { margin-top: -.25rem; }
@@ -3212,6 +3307,48 @@ $half-holiday: #0284c7;
 }
 .rank-band { display: inline-block; margin-left: .35rem; padding: .05rem .45rem; border-radius: 2rem; font-size: .7rem; font-weight: 600;
     color: var(--rb); background: color-mix(in srgb, var(--rb) 12%, #fff); border: 1px solid color-mix(in srgb, var(--rb) 35%, #fff); }
+
+// 16-12-2026 (round 53, user request "District Ranking Report more clear"): the summary card (state figures, top 3,
+// lowest 3), the band scale in the table header, the Not started / Not rated separator and greyed unranked rows
+.rk-glance { padding: 1rem 1.1rem 1.1rem; .chart-head { padding: 0; margin-bottom: .9rem; } }
+.rk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+.rk-stat { padding: .65rem .8rem; border-radius: 10px; background: #f6f8fb; border: 1px solid #e6ebf2; min-width: 0;
+    span { display: block; font-size: .72rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .03em; }
+    b { font-size: 1.35rem; font-weight: 800; color: #0f172a; small { font-size: .75rem; font-weight: 600; color: #64748b; } }
+    &.is-main { background: rgba($primary, .07); border-color: rgba($primary, .25); b { color: $primary; } } }
+.rk-lists { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.rk-list { padding: .75rem .85rem; border-radius: 10px; border: 1px solid #e6ebf2; min-width: 0;
+    h4 { display: flex; gap: .4rem; align-items: center; margin: 0 0 .5rem; font-size: .82rem; font-weight: 700; }
+    &.is-top { background: rgba($success, .05); h4 { color: $success; } }
+    &.is-low { background: rgba($warning, .07); h4 { color: darken($warning, 18%); } }
+    ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+    li { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+    .rk-name { flex: 1 1 auto; min-width: 0; font-weight: 600; color: #1e293b; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        &:hover { color: $primary; text-decoration: underline; } }
+    .rk-fig { flex: 0 0 auto; text-align: right; line-height: 1.15; b { display: block; font-size: .9rem; } small { font-size: .68rem; color: #64748b; } } }
+.rk-none { margin: .5rem 0 0; font-size: .76rem; color: #475569; }
+.rk-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-weight: 600; }
+.rk-scale { margin-left: auto; font-size: .72rem; font-weight: 500; color: #64748b; }
+.rank-table .rk-sep td { background: #f8fafc; color: #64748b; font-size: .76rem; font-weight: 600; padding-top: .55rem; padding-bottom: .55rem;
+    i { margin-right: .35rem; } }
+.rank-table .rk-unranked td { color: #64748b; .cov-area { color: #475569; } }
+.rank-table .rk-cov { white-space: nowrap; .cov-bar { display: inline-block; vertical-align: middle; width: 110px; margin-right: .45rem; } }
+@include media-breakpoint-down(lg) { .rk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@include media-breakpoint-down(md) {
+    .rk-lists { grid-template-columns: 1fr; }
+    .rk-scale { margin-left: 0; width: 100%; }
+    .rank-table .rk-sep { display: block; td { display: block; } }
+    // phone card: rank badge in the corner, the name, the three figures on one line, then the coverage bar
+    .rv-table.cov-table.rank-table {
+        tbody tr:not(.rk-sep) { position: relative; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+        tbody td[data-label="Rank"] { position: absolute; top: .55rem; right: .6rem; padding: 0; background: none; width: auto;
+            &::before { display: none; } }
+        tbody td.rv-wide { grid-column: 1 / -1; padding-right: 3rem; }
+        tbody td.rk-cov { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding: .2rem 0 0;
+            &::before { display: none; } .cov-bar { flex: 1 1 6rem; width: auto; margin: 0; } }
+        tbody td.c { font-size: .85rem; } }
+    .rank-table .rk-sep td { border-radius: .6rem; } }
+@include media-breakpoint-down(md) { .rk-filter { .msel { flex: 1 1 10rem; min-width: 0; } } .cov-period .cov-types { max-width: 100%; } }
 
 // 27-11-2026: "How this report is counted" line under the coverage / ranking period bar (every report user)
 .cov-how { display: flex; gap: .5rem; align-items: flex-start; margin: -.35rem 0 1rem; padding: .6rem .85rem; border-radius: .6rem;
@@ -3381,6 +3518,11 @@ $half-holiday: #0284c7;
 $chart-series: (s-blue: #1565c0, s-green: #1e9b4b, s-gray: #94a3b8);
 .chart-card { border: 1px solid #e6ebf1; border-radius: 12px; box-shadow: none; padding: 1.1rem 1.15rem 1rem; transition: box-shadow .2s ease;
     &:hover { box-shadow: 0 8px 24px rgba(15, 23, 42, .06); } }
+// 16-12-2026 (round 52, standard): cards side by side in a row take the row's height (.card-fill) and the part that may
+// stretch (.card-grow) uses the spare height, so the shorter card never ends in an empty band. Stacked (phones), natural height.
+.card-fill { display: flex; flex-direction: column; height: 100%; }
+.card-fill > .card-grow { flex: 1 1 auto; min-height: 0; }
+.card-fill > .dash-empty.card-grow { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .chart-head { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: .9rem; flex-wrap: wrap; }
 .chart-head-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0;
     background: rgba($primary, .08); color: $primary; font-size: 1rem; }
@@ -3471,6 +3613,16 @@ $recent-tones: (primary: #1565c0, accent: #f39223, success: #1e9b4b, indigo: #4f
     .stats-line { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .6rem; padding-bottom: .15rem;
         scrollbar-width: none; &::-webkit-scrollbar { display: none; }
         > .recent-card { flex: 0 0 auto; min-width: 9.5rem; scroll-snap-align: start; } }
+}
+// round 52: tablets: 3 columns (6 cards = 2 full rows; the 5th of five spans the rest), nothing hidden off-screen
+@include media-breakpoint-between(md, xl) {
+    .stats-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; scroll-snap-type: none;
+        > .recent-card { min-width: 0; } > .recent-card:nth-child(5):last-child { grid-column: span 2; } }
+}
+// round 52: on phones every card shows (2 columns, nothing hidden off-screen); an odd last card takes the full row
+@include media-breakpoint-down(md) {
+    .stats-line { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; scroll-snap-type: none;
+        > .recent-card { min-width: 0; } > .recent-card:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 }
 // 03-12-2026: State Admin dashboard graphs. Columns (inspections per day), level colours for the pie (validated with
 // the dataviz script in this order: State blue, District orange, Block purple, Cluster green; orange is below 3:1 on
@@ -3707,6 +3859,11 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     > i { color: $primary; font-size: 1.1rem; }
     > span { flex: 1 1 12rem; min-width: 0; }
     @include media-breakpoint-up(lg) { bottom: 1rem; }
+    // 16-12-2026 (round 56, test report): not over an open popup (it covered the incoming call), and above the location
+    // banner instead of on it
+    body.modal-open & { display: none; }
+    // round 58: on phones the location banner is at the top now, so only the desktop one (bottom) needs the room
+    body:has(.loc-banner:not([hidden])) & { @include media-breakpoint-up(lg) { bottom: 6rem; } }
 }
 
 // 09-12-2026 (user request "clean and elegant", "verify during the call"): VSK inspection verification form (verifications/form)
@@ -3976,7 +4133,10 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
 // 10-12-2026 (user request "Video Call: no 'For school inspection review' / 'School visit' line; the school above, more attractive")
 .call-card-school { display: flex; align-items: center; gap: .55rem; min-width: 0; font-size: .98rem; font-weight: 700; color: #0f172a; line-height: 1.25;
     small { flex-shrink: 0; font-size: .7rem; font-weight: 600; color: #64748b; background: #f1f5f9; border-radius: 999px; padding: .05rem .45rem; }
-    &.is-general { color: #475569; } }
+    &.is-general { color: #475569; }
+    // 16-12-2026 (round 56, test report: "THURIB…" on phones): the name wraps to two lines instead of cutting short
+    .call-card-school-name { flex: 1 1 8rem; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+    @include media-breakpoint-down(md) { flex-wrap: wrap; } }
 .call-card-school-ic { flex-shrink: 0; width: 30px; height: 30px; border-radius: .6rem; display: grid; place-items: center; font-size: .9rem;
     background: linear-gradient(135deg, rgba($primary, .14), rgba($primary, .06)); color: $primary;
     .is-general & { background: #f1f5f9; color: #64748b; } }
@@ -3992,7 +4152,8 @@ $chart-levels: (state: #1565c0, district: #f39223, block: #7c3aed, cluster: #1e9
     .is-ok { background: $success; } .is-warn { background: $warning; } .is-bad { background: $danger; } }
 .vcr-list { border: 1px solid #e8edf3; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .03); overflow: hidden; }
 .vcr-chip { font-size: .68rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px; background: #eef2f7; color: #475569;
-    &.is-ok { background: rgba($success, .12); color: #146c34; } &.is-open { background: rgba($primary, .1); color: $primary; } &.is-muted { background: #f1f5f9; color: #94a3b8; } }
+    &.is-ok { background: rgba($success, .12); color: #146c34; } &.is-open { background: rgba($primary, .1); color: $primary; } &.is-muted { background: #f1f5f9; color: #94a3b8; }
+    &.is-missed { background: #fff4e6; color: #b45309; } }
 .vcr-result { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 700; color: #475569;
     &.is-ok { color: #146c34; } &.is-warn { color: darken($warning, 22%); } &.is-bad { color: $danger; }
     &.is-none { font-weight: 500; font-size: .76rem; color: #94a3b8; } }
@@ -4068,6 +4229,7 @@ $crow-cols: minmax(14rem, 2.4fr) repeat(4, minmax(4.6rem, .8fr)) minmax(7.5rem, 
 .chart-pie-arc.vc-done { stroke: #1e9b4b; } .chart-key.vc-done { background: #1e9b4b; }
 .chart-pie-arc.vc-open { stroke: #1565c0; } .chart-key.vc-open { background: #1565c0; }
 .chart-pie-arc.vc-cancel { stroke: #cbd5e1; } .chart-key.vc-cancel { background: #cbd5e1; }
+.chart-pie-arc.vc-missed { stroke: #f39223; } .chart-key.vc-missed { background: #f39223; } // 16-12-2026 (round 56)
 .vcr-leads { display: grid; }
 .vcr-lead { display: grid; grid-template-columns: 2rem minmax(12rem, 1.4fr) minmax(10rem, 1.2fr) 5.5rem 4.5rem 6.5rem minmax(7rem, .8fr); gap: .9rem; align-items: center;
     padding: .65rem 1.1rem; border-top: 1px solid #eef2f7; font-size: .8125rem; transition: background .15s;
@@ -4105,17 +4267,20 @@ $crow-cols: minmax(14rem, 2.4fr) repeat(4, minmax(4.6rem, .8fr)) minmax(7.5rem, 
     width: min(560px, calc(100vw - 1.5rem)); padding: .7rem .9rem; border-radius: 1rem; background: #b45309; color: #fff; box-shadow: 0 16px 32px -18px rgba(0, 0, 0, .6);
     > .bi { font-size: 1.3rem; }
     .loc-banner-text { flex: 1; min-width: 0; display: grid; font-size: .8rem; strong { font-size: .875rem; } }
-    @include media-breakpoint-down(md) { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+    // 16-12-2026 (round 58, test report H2): on phones at the top, under the top bar, never over Next / the bottom menu
+    @include media-breakpoint-down(md) { bottom: auto; top: calc(4.25rem + env(safe-area-inset-top)); } }
 // 10-12-2026 (user request "CRCC: notify when a video call is scheduled / rescheduled"): the pop-up from the live poll
-.call-alert { position: fixed; right: 1rem; bottom: 1rem; z-index: 1066; display: flex; align-items: center; gap: .7rem; width: min(420px, calc(100vw - 1.5rem));
+// 16-12-2026 (round 56, test report: it sat on the "Allow call alerts" and location bars): top right, under the top bar
+.call-alert { position: fixed; right: 1rem; top: 4.75rem; z-index: 1066; display: flex; align-items: center; gap: .7rem; width: min(420px, calc(100vw - 1.5rem));
     padding: .75rem .85rem; border-radius: 1rem; background: #fff; border: 1px solid #dbe5f2; box-shadow: 0 18px 36px -18px rgba(15, 23, 42, .45);
     animation: call-alert-in .35s cubic-bezier(.2, .7, .2, 1) both;
     .call-alert-text { flex: 1; min-width: 0; display: grid; font-size: .78rem; color: #64748b; strong { font-size: .875rem; color: #0f172a; } }
     &.is-cancelled .call-alert-ic { background: #fee2e2; color: #b91c1c; }
     &.is-rescheduled .call-alert-ic { background: #fff4e6; color: #c2410c; }
-    @include media-breakpoint-down(md) { left: .75rem; right: .75rem; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); } }
+    &.is-completed .call-alert-ic { background: #e6f6ec; color: #1e9b4b; }
+    @include media-breakpoint-down(md) { left: .75rem; right: .75rem; width: auto; top: calc(4.25rem + env(safe-area-inset-top)); } }
 .call-alert-ic { flex-shrink: 0; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 1.1rem; background: #e3f0ff; color: #1565c0; }
-@keyframes call-alert-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes call-alert-in { from { opacity: 0; transform: translateY(-12px); } }
 @media (prefers-reduced-motion: reduce) { .call-alert { animation: none; } }
 // 10-12-2026 (user request "VSK: the CRCC's school visits today, Active, inspection started, location in real time")
 .crcc-where { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; margin-top: .15rem; color: #475569; min-width: 0;
@@ -4143,7 +4308,8 @@ $crow-cols: minmax(14rem, 2.4fr) repeat(4, minmax(4.6rem, .8fr)) minmax(7.5rem, 
 .vsk-live-dot { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: $success; box-shadow: 0 0 0 0 rgba($success, .5); animation: call-near-pulse 1.8s ease-out infinite; }
 .vsk-live { padding: .95rem 1.05rem 1.05rem; border-radius: 1rem; border: 1px solid #cdebd8; background: linear-gradient(180deg, #f2fbf5, #fff 70%);
     &.is-quiet { border-color: #e8edf3; background: #fff; .vsk-live-dot { background: #cbd5e1; animation: none; } } }
-.vsk-ts-tabs { display: flex; gap: .35rem; overflow-x: auto; padding: 0 1.1rem .75rem; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+.vsk-ts-tabs { display: flex; align-items: center; gap: .35rem; overflow-x: auto; padding: 0 1.1rem .75rem; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    > span { white-space: nowrap; flex-shrink: 0; } } // round 52: the note wrapped on phones and stretched the chips into 86 px circles
 .vsk-ts-tab { flex-shrink: 0; display: inline-flex; align-items: center; gap: .35rem; min-height: 34px; padding: .25rem .7rem; border-radius: 999px;
     border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: .76rem; font-weight: 600;
     b { font-weight: 700; font-size: .7rem; min-width: 1.3rem; padding: 0 .3rem; border-radius: 999px; background: #f1f5f9; color: #334155; }
@@ -4429,7 +4595,11 @@ $crow-cols8: minmax(0, 2.4fr) repeat(5, minmax(0, .72fr)) minmax(0, 1.1fr) 9.5re
         td { border: 0; padding: .2rem 0 !important; display: flex; align-items: center; gap: .6rem; text-align: left;
             &::before { content: attr(data-label); flex: 0 0 5.6rem; font-size: .62rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; } }
         td.vsk-tsl-school { display: block; padding-left: .8rem !important; &::before { display: none; } }
-        .vsk-tsl-acts { justify-content: flex-start; } }
+        .vsk-tsl-acts { justify-content: flex-start; }
+        // round 52: no half-empty label rows; At school and Inspection share one line, labels above their values
+        tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .35rem .75rem; }
+        td.vsk-tsl-school, td.vsk-tsl-crcc, td.vsk-tsl-call { grid-column: 1 / -1; }
+        td.vsk-tsl-near, td.vsk-tsl-insp { flex-direction: column; align-items: flex-start; gap: .15rem; &::before { flex: 0 0 auto; } } }
     .vsk-tsl-row.is-active, .vsk-tsl-row.is-live { box-shadow: inset 3px 0 0 $success; td:first-child { box-shadow: none; } } }
 .vsk-tile.vsk-crow { @include media-breakpoint-down(lg) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
@@ -5175,6 +5345,11 @@ $tsl-states23: (live: (#d3f5df, #15803d), near: (#dbeafe, #1565c0), insp: (#ffed
     &.flex-fill { justify-content: center; }
     @include media-breakpoint-down(md) { min-height: 44px; }
     @media (prefers-reduced-motion: reduce) { transition: none; &:hover { transform: none; } } }
+// round 52: tablets (768-991 px): the top-bar download buttons show only their file chip, so the page title keeps its room
+// (the label stays for screen readers)
+@include media-breakpoint-only(md) {
+    .app-topbar .btn.btn-dl { padding: .3rem; gap: 0;
+        .btn-dl-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } } }
 // ---- Clean reports: white cards, one accent, no gradients; status colours stay where they mean something ----
 .report-clean {
     .cov-period { background: #fff; color: #0f172a; border: 1px solid #e6ebf2; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
@@ -5198,7 +5373,9 @@ $tsl-states23: (live: (#d3f5df, #15803d), near: (#dbeafe, #1565c0), insp: (#ffed
 // ---- Inspection form: answers taken from the Infrastructure Survey ----
 .q-infra { display: inline-flex; align-items: center; gap: .25rem; margin-left: .35rem; padding: .05rem .45rem; border-radius: 999px; vertical-align: .1em;
     font-size: .66rem; font-weight: 600; color: #0f766e; background: rgba(#0d9488, .1); border: 1px solid rgba(#0d9488, .25); white-space: nowrap;
-    i { font-size: .72rem; } }
+    i { font-size: .72rem; }
+    // round 58 (test report L12): never cut off on phones (the short "Survey" text below sm, and it may wrap)
+    @include media-breakpoint-down(sm) { white-space: normal; max-width: 100%; } }
 .prefill-note.is-infra { border-color: rgba(#0d9488, .3); background: rgba(#0d9488, .05);
     > i { color: #0f766e; } strong { color: #0f766e; } }
 // ---------------------------------------------------------------------------------------------------------------------
@@ -5275,13 +5452,16 @@ $tsl-states23: (live: (#d3f5df, #15803d), near: (#dbeafe, #1565c0), insp: (#ffed
     border-radius: .85rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); overflow: hidden;
     li { --a: #{$primary}; display: flex; align-items: center; gap: .55rem; padding: .4rem .9rem .4rem .5rem; min-width: 0;
         & + li { border-left: 1px solid #edf1f6; }
-        &.is-b { --a: #1e9b4b; } &.is-c { --a: #f39223; } }
+        &.is-b { --a: #1e9b4b; } &.is-c { --a: #f39223; } &.is-u { --a: #0d47a1; } } // is-u: round 45, Users after Clusters (round 50: logo navy)
+    .dash-cmp-area-link { display: flex; align-items: center; gap: .55rem; color: inherit; text-decoration: none; &:hover b { color: var(--a); } }
     .dash-cmp-area-ic { flex: 0 0 auto; width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: .6rem; font-size: .95rem;
         color: var(--a); background: color-mix(in srgb, var(--a) 12%, #fff); }
     .dash-cmp-area-tx { display: flex; flex-direction: column; line-height: 1.1;
         b { font-size: 1.05rem; font-weight: 800; color: #0f2a52; font-variant-numeric: tabular-nums; }
         small { font-size: .68rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .05em; } }
-    @include media-breakpoint-down(md) { width: 100%; margin-left: 0; li { flex: 1 1 0; justify-content: center; padding-right: .5rem; } } }
+    @include media-breakpoint-down(md) { width: 100%; margin-left: 0; li { flex: 1 1 0; justify-content: center; padding-right: .5rem; } }
+    // 15-12-2026 (round 47): on small phones the labels (DISTRICTS, CLUSTERS) were cut off; the icons give way
+    @include media-breakpoint-down(sm) { li { padding-inline: .25rem; } .dash-cmp-area-ic { display: none; } } }
 .dash-cmp-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: #eef2f7; gap: 2px;
     a, button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 1rem; border: 0; background: transparent; border-radius: 999px; font-size: .82rem; font-weight: 600;
         color: #475569; text-decoration: none; transition: background-color .15s ease, color .15s ease;
@@ -5289,61 +5469,220 @@ $tsl-states23: (live: (#d3f5df, #15803d), near: (#dbeafe, #1565c0), insp: (#ffed
         &.active { background: #fff; color: $primary; box-shadow: 0 1px 3px rgba(#0f172a, .12); } }
     @include media-breakpoint-down(md) { width: 100%; a, button { flex: 1 1 0; justify-content: center; min-height: 40px; } } }
 .dash-cmp-tile .kpi-body { min-width: 0; }
+// 15-12-2026 (round 45): comparison cards (area table, registered users); round 47 (same day, user request "report graphs
+// removed", "District-wise comparison: no scroll, no free space"): the ring, band, officer-level, chart and Top 10 styles
+// went with their cards; the area table runs full width with every row (no inner scroll) and stacks into cards on phones
+.dash-chg { display: inline-flex; align-items: center; gap: .2rem; font-size: .72rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
+    padding: .1rem .45rem; border-radius: 999px; background: #f1f5f9;
+    &.is-up { color: #15803d; background: #ecfdf3; } &.is-down { color: #b91c1c; background: #fef2f2; } &.is-same { color: #64748b; } }
+// 15-12-2026 (round 48, user request "column arrows, more colourful, less compact, fixed height with scroll"): sortable
+// headings (CSS carets, table-sort.js), coloured row badges (.dat-c0–5), coverage bar by band, zebra rows, fixed height
+.dash-area-table { margin-top: 1rem;
+    .table { font-size: .84rem; margin-bottom: 0;
+        th { font-size: .7rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+        td, th { padding: .7rem .75rem; border-color: #eef2f7; }
+        tbody tr:nth-child(even) td { background: #f8fafc; }
+        tbody tr:hover td { background: rgba($primary, .06); }
+        tbody tr:last-child td { border-bottom: 0; } }
+    .dat-no { width: 3rem; }
+    .dat-name { font-weight: 600; color: #0f2a52; font-size: .875rem; }
+    .dat-num { font-variant-numeric: tabular-nums; font-weight: 600; color: #1e293b; }
+    .dat-covcol { width: 30%; min-width: 12rem; }
+    // round 52: on tablets the bar made the table wider than the card (Video calls column cut off); the % stays
+    @include media-breakpoint-only(md) { .dat-covcol { width: auto; min-width: 0; } .dat-bar { display: none; } .dat-cov { justify-content: flex-end; } } }
+.dat-no b { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9rem; height: 1.9rem; padding: 0 .3rem; border-radius: 999px;
+    font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: $primary; box-shadow: 0 2px 6px rgba(15, 42, 82, .15); }
+// round 50: logo hues only (blue, green, orange and their deep shades)
+.dat-c0 { background: #1565c0 !important; } .dat-c1 { background: #1e9b4b !important; } .dat-c2 { background: #e07f12 !important; }
+.dat-c3 { background: #0d47a1 !important; } .dat-c4 { background: #136c37 !important; } .dat-c5 { background: #c2650a !important; }
+.dat-scroll { max-height: 30rem; overflow-y: auto; overscroll-behavior: contain; border-radius: .5rem;
+    &:focus-visible { outline: 2px solid rgba($primary, .4); outline-offset: 2px; }
+    thead th { position: sticky; top: 0; z-index: 2; background: #f1f5f9; box-shadow: inset 0 -1px 0 #e2e8f0; } }
+.dat-sort { display: inline-flex; align-items: center; gap: .35rem; padding: 0; border: 0; background: none; font: inherit; color: inherit;
+    text-transform: inherit; letter-spacing: inherit; white-space: nowrap; cursor: pointer;
+    &:hover, &:focus-visible { color: $primary; }
+    &.is-asc, &.is-desc { color: $primary; } }
+.dat-arrows { display: inline-flex; flex-direction: column; gap: 2px;
+    &::before, &::after { content: ""; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; }
+    &::before { border-bottom: 5px solid #cbd5e1; }
+    &::after { border-top: 5px solid #cbd5e1; } }
+.dat-sort.is-asc .dat-arrows::before { border-bottom-color: $primary; }
+.dat-sort.is-desc .dat-arrows::after { border-top-color: $primary; }
+.dat-cov { display: flex; align-items: center; gap: .6rem;
+    b { font-size: .8rem; font-variant-numeric: tabular-nums; min-width: 2.9rem; text-align: right; color: #0f2a52; }
+    &.is-low { --dat-bar: #dc2626; } &.is-mid { --dat-bar: #f39223; } &.is-good { --dat-bar: #1565c0; } &.is-top { --dat-bar: #1e9b4b; } }
+.dat-bar { flex: 1 1 auto; height: 10px; border-radius: 999px; background: #e9eef5; overflow: hidden;
+    i { display: block; height: 100%; border-radius: 999px; background: var(--dat-bar, #{$primary}); animation: chart-grow .6s ease both; } }
+@include media-breakpoint-down(md) {
+    .dat-scroll { max-height: 70vh; }
+    .dash-area-table {
+        .table, .table tbody, .table thead { display: block; }
+        .table thead tr { display: flex; flex-wrap: wrap; gap: .35rem; padding: .25rem .1rem .6rem; background: #fff; }
+        .table thead th { padding: 0; border: 0; background: none; box-shadow: none; position: static; }
+        .dat-scroll thead { position: sticky; top: 0; z-index: 2; background: #fff; box-shadow: 0 1px 0 #e2e8f0; }
+        .dat-h-no { display: none; }
+        .dat-sort { min-height: 32px; padding: .2rem .6rem; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; font-size: .68rem;
+            &.is-asc, &.is-desc { background: rgba($primary, .08); border-color: rgba($primary, .35); } }
+        .table tbody tr { display: grid; grid-template-columns: 2.4rem repeat(4, minmax(0, 1fr)); align-items: center; gap: .4rem .6rem;
+            padding: .75rem .35rem; border-bottom: 1px solid #eef2f7; &:last-child { border-bottom: 0; }
+            &:nth-child(even) { background: #f8fafc; } }
+        .table td { display: block; padding: 0; border: 0; background: none !important; text-align: left !important; }
+        .dat-no { width: auto; min-width: 0; grid-row: 1 / 3; align-self: start; white-space: nowrap; b { min-width: 1.75rem; height: 1.75rem; font-size: .68rem; } }
+        .dat-name { grid-row: 1; grid-column: 2 / 5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dat-covcol { grid-row: 1; grid-column: 5 / 6; width: auto; min-width: 0; .dat-bar { display: none; } .dat-cov { justify-content: flex-end; } }
+        .dat-fig { grid-row: 2; display: flex !important; flex-direction: column; line-height: 1.15; font-size: .78rem; font-weight: 600; color: #1e293b;
+            &::before { content: attr(data-label); white-space: nowrap; font-size: .62rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .03em; }
+            .dash-chg { align-self: flex-start; } }
+    }
+}
+// ---------------------------------------------------------------------------------------------------------------------
+// 15-12-2026 (round 49, user requests): clickable area totals / names (area popups), the inspections & video calls donuts,
+// the Registered users total strip
+// ---------------------------------------------------------------------------------------------------------------------
+// round 50 (user request "graphs and diagrams in the logo colours, clean and elegant"): the SSA logo's blue | green |
+// orange as a thin strip along the bottom of the popup header and the users total strip (blue as its light tint, so it
+// shows on the blue background)
+$logo-strip: linear-gradient(90deg, #64a8f0 0 33.34%, #1e9b4b 0 66.67%, #f39223 0) bottom / 100% 4px no-repeat;
+.dash-cmp-areas .dash-cmp-area-link { border-radius: .5rem; transition: background .15s;
+    &:hover, &:focus-visible { background: color-mix(in srgb, var(--a) 7%, #fff); b { color: var(--a); } } }
+.dat-link { display: inline-flex; align-items: center; gap: .3rem; color: inherit; text-decoration: none; max-width: 100%;
+    > i { font-size: .7rem; color: #94a3b8; transition: transform .15s, color .15s; }
+    &:hover, &:focus-visible { color: $primary; text-decoration: underline; text-underline-offset: 3px; > i { color: $primary; transform: translateX(2px); } } }
+@include media-breakpoint-down(md) { .dash-area-table .dat-name .dat-link { display: block; overflow: hidden; text-overflow: ellipsis; > i { display: none; } } }
+// donuts (dashboard card and popup)
+.dash-donuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;
+    // round 52: side by side down to tablets (stacked full width at 768 px left half of each card empty); smaller ring there
+    @include media-breakpoint-only(md) { gap: .75rem;
+        .dd-item .chart-pie-row { grid-template-columns: 1fr; justify-items: center; gap: .85rem; .chart-legend-list { width: 100%; } } }
+    @include media-breakpoint-down(md) { grid-template-columns: 1fr; } }
+.dd-item { padding: .9rem 1rem; border: 1px solid #e8edf3; border-radius: .9rem; background: #fff; min-width: 0;
+    .chart-pie-row .chart-pie { width: 9rem; }
+    .chart-legend-list li { grid-template-columns: auto 1fr auto 3.2rem; }
+    .dd-total { padding-top: .4rem; margin-top: .15rem; border-top: 1px dashed #e2e8f0; span { font-weight: 600; } > i { width: 10px; } } }
+.dd-title { display: flex; align-items: center; gap: .45rem; margin: 0 0 .75rem; font-size: .9rem; font-weight: 700; color: #0f2a52;
+    > i { color: $primary; } small { margin-left: auto; font-size: .7rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: .04em; } }
+.dd-item[data-donut="calls"] .dd-title > i { color: #1e9b4b; }
+.chart-pie-arc.di-done { stroke: #1565c0; } .chart-key.di-done { background: #1565c0; } .chart-key.di-not { background: #e2e8f0; }
+// popup
+.dash-area-modal { .modal-header { gap: .6rem; } .modal-title { font-size: 1.05rem; font-weight: 700; color: #0f2a52; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .modal-body { background: #f6f8fb; } }
+.dam-back { display: inline-flex; align-items: center; gap: .3rem; }
+.dam-loading { display: flex; align-items: center; justify-content: center; gap: .6rem; padding: 3rem 1rem; color: #64748b; }
+.dap { display: grid; gap: 1rem; }
+.dap-head { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; border-radius: .9rem; color: #fff;
+    background: $logo-strip, linear-gradient(120deg, #0d47a1, $primary); box-shadow: 0 10px 24px -16px rgba(13, 71, 161, .9); }
+.dap-kind { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .65rem; border-radius: 999px; font-size: .7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em; background: rgba(255, 255, 255, .18); white-space: nowrap; }
+.dap-head .dap-name { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.2; color: #fff; }
+.dap-sub { margin: .1rem 0 0; font-size: .75rem; opacity: .9; }
+.dap > .dap-sub { color: #64748b; opacity: 1; }
+.dap-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem;
+    @include media-breakpoint-down(md) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dap-stat { --t: #{$primary}; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .6rem; align-items: center;
+    padding: .7rem .85rem; border-radius: .85rem; background: #fff; border: 1px solid #e8edf3; box-shadow: inset 0 -3px 0 var(--t); min-width: 0;
+    > i { grid-row: 1 / 3; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: var(--t); background: color-mix(in srgb, var(--t) 12%, #fff); }
+    b { font-size: 1.25rem; font-weight: 800; color: #0f172a; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    span { font-size: .72rem; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    &.is-insp { --t: #1565c0; } &.is-schools { --t: #0d47a1; } &.is-chg { --t: #f39223; } &.is-calls { --t: #1e9b4b; } }
+.dap .dash-donuts { background: #fff; padding: .75rem; border-radius: .9rem; border: 1px solid #e8edf3; }
+.dap-section { display: flex; align-items: baseline; gap: .45rem; margin: .25rem 0 0; font-size: .92rem; font-weight: 700; color: #0f2a52;
+    > i { color: $primary; } small { margin-left: auto; font-size: .7rem; font-weight: 600; color: #94a3b8; } }
+.dash-area-table.is-popup { margin-top: 0; background: #fff; border: 1px solid #e8edf3; max-height: 26rem; }
+.dap-done { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; color: #15803d; white-space: nowrap; }
+.dap-todo { font-size: .78rem; color: #94a3b8; }
+.dap-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; padding-top: .25rem;
+    .btn { display: inline-flex; align-items: center; gap: .4rem; }
+    @include media-breakpoint-down(md) { .btn { flex: 1 1 0; justify-content: center; } } }
+.dap-search { display: flex; gap: .5rem; .btn { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; } }
+.dap-pages { display: flex; align-items: center; justify-content: center; gap: .75rem;
+    .btn { display: inline-flex; align-items: center; gap: .3rem; } }
+.dap-page-no { font-size: .8rem; font-weight: 600; color: #64748b; font-variant-numeric: tabular-nums; }
+@include media-breakpoint-down(md) {
+    .dash-area-table.is-popup { max-height: none; }
+    .dap-schools tbody tr { grid-template-columns: 2.4rem minmax(0, 1fr) auto !important; }
+    .dap-schools .dat-name { grid-column: 2 / 4 !important; white-space: normal !important; }
+    .dap-schools td[data-k="date"] { grid-row: 2; grid-column: 2 / 3; }
+    .dap-schools td[data-k="calls"] { grid-row: 2; grid-column: 3 / 4; &::before { content: "Calls "; color: #94a3b8; font-size: .62rem; font-weight: 600; text-transform: uppercase; } }
+}
+// Registered users: the total strip, pills and the stack by level
+.dus-hero { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin: 0 0 .9rem; padding: .85rem 1rem; border-radius: .9rem;
+    background: $logo-strip, linear-gradient(120deg, #0d47a1, $primary); color: #fff; box-shadow: 0 10px 22px -16px rgba(13, 71, 161, .9); }
+.dus-total { display: flex; align-items: baseline; gap: .45rem; margin-right: auto;
+    b { font-size: 2.1rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    span { font-size: .8rem; font-weight: 600; opacity: .9; } }
+.dus-pills { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.dus-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .6rem; border-radius: 999px; background: rgba(255, 255, 255, .95);
+    font-size: .72rem; font-weight: 600; color: #334155;
+    > i { font-size: .8rem; } b { font-size: .85rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    &.is-active { > i, b { color: #15803d; } } &.is-pending { > i, b { color: #c2410c; } } &.is-other { > i, b { color: #64748b; } } }
+.dus-stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #f1f5f9; gap: 2px;
+    i { display: block; height: 100%; min-width: 4px; } }
+.dus-stack-key { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: .5rem 0 .75rem; padding: 0; list-style: none; font-size: .72rem; color: #475569;
+    li { display: inline-flex; align-items: center; gap: .3rem; } li.is-empty { opacity: .5; }
+    i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } b { color: #0f172a; font-variant-numeric: tabular-nums; } }
+// round 50: level set in logo hues (validated with the dataviz palette script: lightness, chroma, normal-vision pass;
+// green/orange is the logo pair, CVD ΔE 6.7, so the stack keeps its 2px gaps and the key with counts)
+.dus-s-state { background: #1565c0; } .dus-s-district { background: #64a8f0; } .dus-s-block { background: #1e9b4b; }
+.dus-s-cluster { background: #f39223; } .dus-s-vsk { background: #136c37; }
+.dash-users-table { .lvl-district { background: rgba(#64a8f0, .14); color: #1f5fa8; border-color: rgba(#64a8f0, .35); }
+    .lvl-vsk { background: rgba(#136c37, .1); color: #136c37; border-color: rgba(#136c37, .25); } }
+// round 50: dashboard tiles in logo hues (Schools navy, Inspected blue, Calls green, CRCCs orange)
+.dash-cmp-tile.is-static { --kpi: #0d47a1; --kpi-soft: rgba(13, 71, 161, .09); }
+.dash-cmp-tile.is-insp { --kpi: #1565c0; --kpi-soft: rgba(21, 101, 192, .1); }
+.dash-cmp-tile.is-crcc { --kpi: #e07f12; --kpi-soft: rgba(243, 146, 35, .12); }
+.dash-users-table { font-size: .8rem;
+    th { font-size: .7rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .03em; }
+    tfoot th { color: #0f172a; font-size: .8rem; text-transform: none; letter-spacing: 0; border-bottom: 0; } }
+.dus-bar { display: flex; height: 5px; margin-top: .35rem; border-radius: 999px; background: #f1f5f9; overflow: hidden; max-width: 11rem;
+    i { display: block; height: 100%; } }
+.dus-a, .chart-key.dus-active { background: #1e9b4b; }
+.dus-p, .chart-key.dus-pending { background: #f39223; }
 .dash-cmp-delta { display: inline-flex; align-items: center; gap: .2rem; margin-top: .25rem; font-size: .7rem; font-weight: 600; white-space: nowrap;
     &.is-up { color: #15803d; } &.is-down { color: #b91c1c; } &.is-same { color: #64748b; } }
-.dash-cmp-legend { margin-left: auto; display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .75rem; color: #475569;
-    span { display: inline-flex; align-items: center; gap: .35rem; }
-    i { width: 10px; height: 10px; border-radius: 3px; }
-    .is-insp i { background: $primary; } .is-call i { background: #1e9b4b; } }
-.dash-cmp-card .chart-cols-plot { height: 14rem; margin-top: 1.2rem; }
-.chart-gcol { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; outline: none; cursor: default; border-radius: 6px;
-    i { position: relative; display: block; width: min(34%, 16px); min-height: 2px; border-radius: 4px 4px 0 0; transform-origin: bottom;
-        animation: chart-rise .6s cubic-bezier(.2, .7, .2, 1) both;
-        &.is-insp { background: $primary; } &.is-call { background: #1e9b4b; }
-        &.is-zero { background: #e2e8f0; }
-        em { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); font-style: normal; font-size: .62rem; font-weight: 600;
-            color: #475569; white-space: nowrap; font-variant-numeric: tabular-nums; } }
-    &.is-current { background: rgba($primary, .05); }
-    &:hover, &:focus-visible { background: rgba($primary, .08); }
-    @include media-breakpoint-down(sm) { gap: 1px; i em { display: none; } } }
-.chart-cols-axis span.is-current { color: $primary; font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { .chart-gcol i { animation: none !important; } }
-.dash-cmp-note { margin: .8rem 0 0; font-size: .8rem; color: #475569; display: flex; align-items: center; gap: .35rem;
-    i { color: $primary; } b { color: #0f2a52; } }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 14-12-2026 (round 31, user request): CRCC school visits in a day (dashboard/partials/crcc-visits) and the Top 10 areas
-// by inspections (dashboard/partials/top10), under the comparison chart
+// by inspections (top10, removed 15-12-2026 round 47)
 // ---------------------------------------------------------------------------------------------------------------------
 $visit-tones: (none: #94a3b8, one: #f39223, two: #1565c0, more: #1e9b4b);
-.dash-visits, .dash-top10 { height: 100%; }
+// round 52: the card is .card-fill; its chart grows into the spare height beside the Users card (no empty band)
+.dash-visits .dv-body { align-items: stretch; }
+.dash-visits .dv-ring { align-self: center; }
+.dash-visits .dv-chart { display: flex; flex-direction: column; }
+.dash-visits .dv-hist { height: auto; flex: 1 1 auto; min-height: 15rem; }
 .dash-visits-day { margin-left: auto; .form-control { width: 10.5rem; } }
-.dash-visits-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: #eef2f7; margin-bottom: 1rem;
-    span { display: block; height: 100%; transition: width .4s ease; }
-    @each $k, $c in $visit-tones { .is-#{$k} { background: $c; } } }
-.dash-visits-tile { display: flex; align-items: center; gap: .7rem; height: 100%; padding: .75rem .85rem; border-radius: 12px;
-    border: 1px solid #e8edf4; background: #fff;
-    .dvt-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; font-size: 1.1rem; }
-    .dvt-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-    .dvt-n { font-size: 1.35rem; font-weight: 700; color: #0f2a52; font-variant-numeric: tabular-nums; }
-    .dvt-l { font-size: .78rem; font-weight: 600; color: #334155; }
-    .dvt-p { font-size: .7rem; color: #8a94a3; }
-    @each $k, $c in $visit-tones { &.is-#{$k} .dvt-ic { background: rgba($c, .12); color: $c; } } }
-.dash-top10 .tab-content { margin-top: -.2rem; }
-.dash-top10-list { list-style: none; margin: 0; padding: 0;
-    li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) minmax(3rem, 30%) 2.5rem; align-items: center; gap: .6rem;
-        padding: .42rem 0; border-bottom: 1px dashed #e8edf4; font-size: .8125rem;
-        &:last-child { border-bottom: 0; } }
-    .dtl-rank { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700;
-        background: #eef2f7; color: #475569;
-        &.is-top { background: linear-gradient(135deg, #f39223, #f6b25c); color: #fff; } }
-    .dtl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0f172a; font-weight: 500; }
-    .dtl-bar { height: 8px; border-radius: 999px; background: #eef2f7; overflow: hidden;
-        i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, $primary, #42a5f5); } }
-    .dtl-n { text-align: right; font-weight: 700; color: #0f2a52; font-variant-numeric: tabular-nums; } }
+// 15-12-2026 (round 46, user request "CRCC school visits not clear, graph or figure"): a plain sentence, a ring of the
+// CRCCs who went out and a column chart of the clusters by the schools their CRCC visited (0 / 1 / 2 / 3+)
+.dv-lead { display: flex; gap: .5rem; align-items: flex-start; margin: 0 0 1rem; padding: .65rem .8rem; border-radius: 10px;
+    background: #f5f8fc; border: 1px solid #e6edf6; font-size: .8125rem; color: #334155; line-height: 1.45;
+    > i { color: #e07f12; margin-top: .1rem; } b { color: #0f2a52; font-variant-numeric: tabular-nums; } }
+.dv-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.5rem; align-items: center; }
+.dv-ring { display: flex; flex-direction: column; align-items: center; gap: .35rem;
+    .chart-pie { width: 9rem; } .chart-pie-center b { font-size: 1.45rem; }
+    > small { font-size: .72rem; color: #64748b; font-variant-numeric: tabular-nums; } }
+@each $k, $c in $visit-tones { .chart-pie-arc.dv-#{$k} { stroke: $c; } }
+.dv-hist { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; height: 15rem; padding: 0 .25rem;
+    &::after { content: ''; position: absolute; left: 0; right: 0; bottom: 3.2rem; border-top: 1px solid #cbd5e1; } }
+.dv-col { display: grid; grid-template-rows: auto minmax(0, 1fr) 3.2rem; justify-items: center; gap: .3rem; min-width: 0; cursor: default;
+    .dv-val { display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+        b { font-size: 1.05rem; font-weight: 800; color: #0f2a52; font-variant-numeric: tabular-nums; }
+        small { font-size: .68rem; color: #64748b; font-variant-numeric: tabular-nums; } }
+    .dv-bar { position: relative; width: min(100%, 4.5rem); height: 100%; margin-bottom: -.3rem; border-radius: 8px 8px 0 0; background: #f5f7fa;
+        i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 8px 8px 0 0; background: var(--c); transform-origin: bottom;
+            animation: chart-rise .6s cubic-bezier(.2, .7, .2, 1) both; } }
+    .dv-x { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: .55rem; line-height: 1.15;
+        b { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 .35rem; border-radius: 999px; font-size: .8rem;
+            font-weight: 800; color: #fff; background: var(--c); }
+        small { margin-top: .2rem; font-size: .7rem; font-weight: 600; color: #475569; white-space: nowrap; } }
+    @each $k, $c in $visit-tones { &.is-#{$k} { --c: #{$c}; } } }
+.dv-chart { min-width: 0; }
+.dv-axis { margin: .5rem 0 0; font-size: .7rem; color: #94a3b8; text-align: center; i { font-size: .65rem; } }
 @include media-breakpoint-down(md) {
-    .dash-visits-day { width: 100%; margin-left: 0; .form-control { width: 100%; } }
-    .dash-top10-tabs { margin-top: .25rem; }
+    .dv-body { grid-template-columns: 1fr; justify-items: center; gap: 1rem; } .dv-chart { width: 100%; }
+    .dv-hist { gap: .4rem; height: 13rem; } .dash-visits .dv-hist { min-height: 13rem; } .dv-col .dv-x small { font-size: .64rem; white-space: normal; } }
+@include media-breakpoint-down(md) {
+    .dash-visits-day { width: 100%; margin-left: 0; flex-wrap: wrap; .form-control { width: auto; flex: 1 1 8rem; min-width: 0; } }
+    .dv-step { width: 2.75rem; height: 2.75rem; } // round 53: 44 px touch targets
 }
 
 /* 15-12-2026 (round 39): report multi-select filter (<x-multi-select>, School category) */
@@ -5358,5 +5697,31 @@ $visit-tones: (none: #94a3b8, one: #f39223, two: #1565c0, more: #1e9b4b);
 // visits day picker apply on their own Apply button (no change-to-load)
 .dash-areaview-apply { flex: 0 0 auto; gap: .3rem; padding-left: .75rem; padding-right: .8rem; white-space: nowrap; }
 .dash-visits-day { display: flex; align-items: center; gap: .4rem; }
+// 16-12-2026 (round 54, user request "use lazy loading"): a dashboard card waiting to load (lazy-skeleton, lazy-parts.js):
+// the card's own height so nothing jumps, grey lines shimmering
+.lazy-part { padding-bottom: 1rem;
+    &.is-donuts { min-height: 17rem; } &.is-visits { min-height: 30rem; } &.is-areas { min-height: 24rem; margin-top: 1rem; }
+    .lazy-line { width: 60%; height: .7rem; border-radius: 1rem; background: #eef2f7; }
+    .lazy-body { display: grid; gap: .7rem; padding: .5rem 0;
+        span { display: block; height: 3.2rem; border-radius: .75rem; background: linear-gradient(90deg, #f1f5f9 25%, #e5ebf3 50%, #f1f5f9 75%) 0 0 / 200% 100%;
+            animation: lazy-shine 1.3s linear infinite; }
+        span:nth-child(2) { width: 85%; } span:nth-child(3) { width: 70%; } }
+    .lazy-fail { margin: .5rem 0 0; font-size: .82rem; color: #b45309; i { margin-right: .35rem; } }
+    &[data-lazy-state='failed'] .lazy-body span { animation: none; } }
+@keyframes lazy-shine { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .lazy-part .lazy-body span { animation: none; } }
+// 16-12-2026 (round 53): previous / next day arrows and Today; the card dims while a day loads in place (dash-visits.js)
+.dv-step { display: inline-grid; place-items: center; flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border-radius: 10px;
+    border: 1px solid $border-color; background: #fff; color: $primary; text-decoration: none;
+    &:hover { background: rgba($primary, .08); border-color: rgba($primary, .35); }
+    &.is-off { color: $gray-400; background: $gray-100; } }
+.dv-today { flex: 0 0 auto; padding: .35rem .7rem; border-radius: 2rem; font-size: .78rem; font-weight: 600; text-decoration: none;
+    color: $primary; background: rgba($primary, .08); &:hover { background: rgba($primary, .15); } }
+.dash-visits { position: relative;
+    &.is-loading { pointer-events: none;
+        > :not(.chart-head) { opacity: .45; transition: opacity .15s; }
+        &::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2rem; height: 2rem; margin: -1rem 0 0 -1rem;
+            border: 3px solid rgba($primary, .2); border-top-color: $primary; border-radius: 50%; animation: dv-spin .7s linear infinite; } } }
+@keyframes dv-spin { to { transform: rotate(360deg); } }
 .dash-visits-apply { flex: 0 0 auto; width: 40px; padding: 0; }
 @include media-breakpoint-down(sm) { .dash-areaview-apply span { display: none; } .dash-areaview-apply { width: 44px; padding: 0; } } // round 43: the text shows on its own row above phones

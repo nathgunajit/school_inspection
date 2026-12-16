@@ -68,6 +68,13 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('password.fresh')->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
+        // 15-12-2026 (round 49): the dashboard's area popups (one district / block / cluster; every one of a level)
+        Route::get('/dashboard/area', [\App\Http\Controllers\DashboardAreaController::class, 'area'])->middleware('throttle:60,1')->name('dashboard.area');
+        Route::get('/dashboard/areas', [\App\Http\Controllers\DashboardAreaController::class, 'areas'])->middleware('throttle:60,1')->name('dashboard.areas');
+        // 16-12-2026 (round 53): the CRCC visits card of one day, loaded in place (dash-visits.js)
+        Route::get('/dashboard/visits', [\App\Http\Controllers\DashboardAreaController::class, 'visits'])->middleware('throttle:120,1')->name('dashboard.visits');
+        // 16-12-2026 (round 54): the dashboard's lower cards, loaded on scroll (lazy-parts.js)
+        Route::get('/dashboard/part', [\App\Http\Controllers\DashboardAreaController::class, 'part'])->middleware('throttle:120,1')->name('dashboard.part');
         // 14-12-2026 (round 27): the dashboard Top 10 endpoints (dashboard.top, dashboard.top.export) removed with the graphs
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
         Route::post('/profile/mobile', [ProfileController::class, 'requestMobileChange'])->name('profile.mobile');
@@ -290,6 +297,9 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::post('/users/{user}/transfer', [Admin\UserController::class, 'transfer'])->name('users.transfer');
                 Route::post('/users/{user}/reset-password', [Admin\UserController::class, 'resetPassword'])->name('users.reset-password');
                 Route::put('/users/{user}/permissions', [Admin\UserController::class, 'permissions'])->name('users.permissions');
+                // 16-12-2026 (round 59): vacant clusters of the district as a CRCC's extra charge (State Admin, District Programmer)
+                Route::post('/users/{user}/extra-clusters', [Admin\CrccExtraClusterController::class, 'store'])->middleware('throttle:20,1')->name('users.extra-clusters.store');
+                Route::delete('/users/{user}/extra-clusters/{extra}', [Admin\CrccExtraClusterController::class, 'destroy'])->middleware('throttle:20,1')->name('users.extra-clusters.destroy');
                 // 03-12-2026: the District Programmer / Block MIS decide the mobile changes of the officers they manage
                 Route::get('/mobile-requests', [Admin\MobileRequestController::class, 'index'])->name('mobile-requests.index');
                 Route::post('/mobile-requests/{mobileRequest}', [Admin\MobileRequestController::class, 'decide'])->name('mobile-requests.decide');

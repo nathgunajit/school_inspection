@@ -25,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(PermissionService::class);
+        $this->app->scoped(\App\Support\PageCss::class); // round 54: the page's stylesheet (views rendered so far)
         $this->app->scoped(JurisdictionService::class);
         $this->app->singleton(\App\Services\PasswordCrypto::class);
         $this->app->bind(OtpSender::class, LogOtpSender::class);
@@ -33,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        // 16-12-2026 (round 54, user request "use lazy loading"): note every rendered view, so the app layout loads the
+        // full stylesheet only for a page with a VSK part (App\Support\PageCss)
+        \Illuminate\Support\Facades\View::composer('*', fn ($view) => $this->app->make(\App\Support\PageCss::class)->seen($view->name()));
 
         // 27-11-2026: a running queue worker leaves a heartbeat, so Today's Schools knows whether to queue (QueueWorker::workerAlive())
         Event::listen([\Illuminate\Queue\Events\Looping::class, \Illuminate\Queue\Events\JobProcessed::class], fn () => \App\Support\QueueWorker::beat());

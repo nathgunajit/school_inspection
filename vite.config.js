@@ -8,7 +8,8 @@ export default defineConfig(({ command }) => ({
     base: command === 'build' ? './' : undefined,
     plugins: [
         laravel({
-            input: ['resources/scss/app.scss', 'resources/js/app.js', 'resources/js/wizard.js', 'resources/js/camera.js', 'resources/js/register.js', 'resources/js/review.js', 'resources/js/map.js', 'resources/js/school-map.js', 'resources/js/near-schools.js', 'resources/js/user-create.js', 'resources/js/verification.js', 'resources/js/vsk-map.js'],
+            // round 54: app-lite.scss / portal.scss = app.scss purged for fewer pages (tools/purge-css.mjs VARIANTS, App/Support/PageCss)
+            input: ['resources/scss/app.scss', 'resources/scss/app-lite.scss', 'resources/scss/portal.scss', 'resources/js/app.js', 'resources/js/wizard.js', 'resources/js/camera.js', 'resources/js/register.js', 'resources/js/review.js', 'resources/js/map.js', 'resources/js/school-map.js', 'resources/js/near-schools.js', 'resources/js/user-create.js', 'resources/js/verification.js', 'resources/js/vsk-map.js'],
             refresh: true,
         }),
     ],

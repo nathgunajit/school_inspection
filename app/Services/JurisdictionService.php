@@ -46,7 +46,8 @@ class JurisdictionService
             // (DashboardCharts::areaViewer(); a real user never has the areaViewCluster relation)
             UserLevel::Block => $query->where("$table.block_id", $j->block_id)
                 ->when($user->relationLoaded('areaViewCluster'), fn ($q) => $q->where("$table.cluster_id", $j->cluster_id)),
-            UserLevel::Cluster => $query->where("$table.cluster_id", $j->cluster_id),
+            // 16-12-2026 (round 59): the home cluster and any vacant cluster held as an extra charge (User::clusterIds())
+            UserLevel::Cluster => $query->whereIn("$table.cluster_id", $user->clusterIds()),
             default => $query->whereRaw('1 = 0'),
         };
     }
@@ -67,7 +68,7 @@ class JurisdictionService
             $user->level === UserLevel::District => 'd:'.$j->district_id,
             $user->level === UserLevel::Vsk => 'vd:'.implode(',', collect($user->vskDistrictIds())->sort()->all()),
             $user->level === UserLevel::Block => $user->relationLoaded('areaViewCluster') ? 'bc:'.$j->block_id.':'.$j->cluster_id : 'b:'.$j->block_id,
-            $user->level === UserLevel::Cluster => 'c:'.$j->cluster_id,
+            $user->level === UserLevel::Cluster => 'c:'.implode(',', collect($user->clusterIds())->sort()->all()), // round 59: extra clusters split caches
             default => 'none',
         };
     }
@@ -121,7 +122,7 @@ class JurisdictionService
             UserLevel::District => ['district_id', $j->district_id],
             UserLevel::Vsk => ['district_id', $user->vskDistrictIds()], // several districts (whereIn below)
             UserLevel::Block => ['block_id', $j->block_id],
-            UserLevel::Cluster => ['cluster_id', $j->cluster_id],
+            UserLevel::Cluster => ['cluster_id', $user->clusterIds()], // round 59: whereIn below
             default => null,
         };
 
@@ -148,7 +149,7 @@ class JurisdictionService
             UserLevel::District => $inner->district_id === $o->district_id,
             UserLevel::Vsk => in_array((int) $inner->district_id, $outer->vskDistrictIds(), true),
             UserLevel::Block => $inner->block_id === $o->block_id,
-            UserLevel::Cluster => $inner->cluster_id === $o->cluster_id,
+            UserLevel::Cluster => in_array((int) $inner->cluster_id, $outer->clusterIds(), true), // round 59: extra clusters too
             default => false,
         };
     }

@@ -1,0 +1,4 @@
+// 16-12-2026 (round 54, user request "use lazy loading"): app.scss without the VSK / video-call styles. Built from the
+// same source; tools/purge-css.mjs (VARIANTS.lite) drops the rules only the VSK views and JS use. App\Support\PageCss
+// loads it for users without video calls on pages that show no VSK part. Never add styles here: edit app.scss.
+@import 'app';

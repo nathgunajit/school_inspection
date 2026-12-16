@@ -32,7 +32,7 @@ class TodaySchoolsController extends Controller
             return redirect()->route($user->can('manage_holidays') ? 'today.settings' : 'dashboard')
                 ->with('info', "Today's Schools lists are for inspecting officers.");
         }
-        $date = $request->date('date') ?? today();
+        $date = $this->dateParam($request) ?? today(); // round 58 (M2): bad text falls back to today
         // V15: up to a week ahead, so a list made for the next working day (next-day notice) can be opened
         $date = $date->gt(today()->addDays(7)) || $date->lt(today()->subDays(30)) ? today() : $date->startOfDay();
         $list = $this->lists->forOfficer($user, $date);
@@ -56,7 +56,9 @@ class TodaySchoolsController extends Controller
 
     public function skip(Request $request, DailySchoolList $row)
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']], ['reason.required' => 'Write why the school was not visited.']);
+        // round 58 (M4): the refused row's box stays open with the message (old('row'))
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']], ['reason.required' => 'Write why the school was not visited.',
+            'reason.min' => 'Write at least 3 characters: why can the school not be visited?', 'reason.max' => 'At most 200 characters.']);
         $this->lists->skip($request->user(), $row, $data['reason']);
 
         return back()->with('success', 'Marked as not visited.');
@@ -69,8 +71,9 @@ class TodaySchoolsController extends Controller
         $officers = $this->subordinates($user);
         abort_if($officers->isEmpty(), 403);
         $officer = $officers->firstWhere('id', $request->integer('officer')) ?? null;
-        $date = $request->date('date') ?? today();
-        $date = $date->lt(today()) ? today() : $date->startOfDay();
+        $date = $this->dateParam($request) ?? today();
+        // round 58 (M3): today up to ASSIGN_AHEAD_DAYS ahead
+        $date = $date->lt(today()) || $date->gt(today()->addDays(DailySchoolListService::ASSIGN_AHEAD_DAYS)) ? today() : $date->startOfDay();
 
         $candidates = $officer ? collect($this->officers->candidateSchools($officer, $date, $request->query('q'))) : collect();
         $rows = $officer ? \App\Services\DailySchoolListService::activeOnly(DailySchoolList::where('officer_id', $officer->id)->where('list_date', $date->toDateString())) // round 36
@@ -115,13 +118,19 @@ class TodaySchoolsController extends Controller
     {
         $data = $request->validate([
             'officer_id' => ['required', 'integer'],
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.today()->addDays(DailySchoolListService::ASSIGN_AHEAD_DAYS)->toDateString()],
             'school_ids' => ['required', 'array', 'min:1', 'max:20'],
             'school_ids.*' => ['integer'],
-        ], ['school_ids.required' => 'Tick at least one school.']);
+        ], ['school_ids.required' => 'Tick at least one school.', // round 58 (M3)
+            'date.after_or_equal' => 'Pick a date from today up to '.DailySchoolListService::ASSIGN_AHEAD_DAYS.' days ahead.',
+            'date.before_or_equal' => 'Pick a date from today up to '.DailySchoolListService::ASSIGN_AHEAD_DAYS.' days ahead.']);
         $officer = $this->subordinates($request->user())->firstWhere('id', (int) $data['officer_id']);
         abort_unless($officer, 403);
         $added = $this->lists->assign($request->user(), $officer, Carbon::parse($data['date']), $data['school_ids']);
+        if ($added === 0) { // round 58 (L10): nothing new, not a success
+            return redirect()->route('today.assign', ['officer' => $officer->id, 'date' => $data['date']])
+                ->with('warning', "These schools are already on {$officer->name}'s list for that day.");
+        }
 
         return redirect()->route('today.assign', ['officer' => $officer->id, 'date' => $data['date']])
             ->with('success', "Assigned $added school(s) to {$officer->name} for ".Carbon::parse($data['date'])->format('d M Y').'.');
@@ -207,7 +216,7 @@ class TodaySchoolsController extends Controller
             'recent_days' => ['required', 'integer', 'min:0', 'max:365'],
             'max_distance_km' => ['nullable', 'integer', 'min:1', 'max:500'],
             'after_done' => ['nullable', Rule::in(array_keys(DailyDisplaySetting::AFTER_DONE))], // 14-12-2026 (round 23)
-        ], ['daily_limit.max' => 'At most 10 schools a day.']);
+        ], ['daily_limit.max' => 'At most 10 schools a day.'], self::SETTING_NAMES); // round 58 (L3): plain field names
         // 03-12-2026: the skip period is the Inspection Rules one, and weekly off days are on the Holiday Calendar
         // (both were duplicates here); posted skip_window / weekly_off are ignored
         foreach (['enabled', 'prefer_not_inspected', 'prefer_low_rating', 'prefer_issues', 'prefer_less_visited', 'carry_forward', 'skip_blocked'] as $flag) {
@@ -224,7 +233,7 @@ class TodaySchoolsController extends Controller
             $data += $request->validate([
                 'notify_time' => ['required', 'date_format:H:i'],
                 'reminder_time' => ['required', 'date_format:H:i'],
-            ], ['notify_time.date_format' => 'Enter the notice time as HH:MM, for example 18:00.', 'reminder_time.date_format' => 'Enter the reminder time as HH:MM, for example 14:00.']);
+            ], ['notify_time.date_format' => 'Enter the notice time as HH:MM, for example 18:00.', 'reminder_time.date_format' => 'Enter the reminder time as HH:MM, for example 14:00.'], self::SETTING_NAMES);
             foreach (['allow_skip', 'notify_enabled', 'reminder_enabled'] as $flag) {
                 $data[$flag] = $request->boolean($flag);
             }
@@ -285,6 +294,29 @@ class TodaySchoolsController extends Controller
         }
         \App\Support\QueueWorker::allowLongRequest();
         \App\Jobs\RefreshDailyLists::dispatchAfterResponse($districtId);
+    }
+
+    /** Round 58 (L3): the settings fields in the messages. */
+    private const SETTING_NAMES = [
+        'daily_limit' => 'daily limit', 'selection' => 'way of choosing schools', 'low_rating_below' => 'low rating mark',
+        'recent_days' => 'recently inspected days', 'max_distance_km' => 'maximum distance (km)', 'after_done' => 'after every school is done',
+        'notify_time' => 'next-day notice time', 'reminder_time' => 'reminder time',
+    ];
+
+    /** Round 58 (test report M2): ?date= as Y-m-d, or null (bad text no longer gives a server error). */
+    private function dateParam(Request $request): ?Carbon
+    {
+        $v = (string) $request->query('date', '');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+            return null;
+        }
+        try {
+            $d = Carbon::createFromFormat('!Y-m-d', $v);
+
+            return $d && $d->format('Y-m-d') === $v ? $d : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** Active officers below the user in their area (not the user). */

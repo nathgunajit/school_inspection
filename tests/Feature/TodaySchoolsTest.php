@@ -73,7 +73,8 @@ class TodaySchoolsTest extends TestCase
 
         // a Block officer does not get a list by default
         $block = $this->officer(UserLevel::Block, $this->cluster);
-        $this->actingAs($block)->get(route('today.index'))->assertOk()->assertSee('not switched on');
+        // round 58 (L1): an officer who can assign is pointed to Assign schools instead
+        $this->actingAs($block)->get(route('today.index'))->assertOk()->assertSee("You have no Today's Schools list of your own")->assertSee(route('today.assign'));
         $this->assertSame(0, DailySchoolList::where('officer_id', $block->id)->count());
     }
 
@@ -273,9 +274,10 @@ class TodaySchoolsTest extends TestCase
         $this->assertSame(3, DailySchoolList::where('officer_id', $crcc->id)->where('source', 'manual')->where('assigned_by', $block->id)->count());
         $this->assertTrue(AuditLog::where('action', 'daily_list_assigned')->exists());
 
-        // manual rows fill the limit, so no automatic schools are added
+        // round 58 (user decision): assigned schools are extra, the automatic ones still fill the daily limit
         $this->actingAs($crcc)->get(route('today.index'))->assertOk()->assertSee('Assigned')->assertSee($block->name);
-        $this->assertSame(3, DailySchoolList::where('officer_id', $crcc->id)->count());
+        $this->assertSame(3, DailySchoolList::where('officer_id', $crcc->id)->where('source', 'manual')->count());
+        $this->assertLessThanOrEqual(DailyDisplaySetting::state()->daily_limit, DailySchoolList::where('officer_id', $crcc->id)->where('source', 'auto')->count());
 
         // a CRCC cannot assign, and nobody can assign outside their area
         $this->actingAs($crcc)->get(route('today.assign'))->assertForbidden();

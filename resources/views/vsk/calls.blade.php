@@ -84,7 +84,7 @@
                          more attractive"): the school is the card's title; a typed agenda is the only extra line --}}
                     <div class="call-card-school {{ $school ? '' : 'is-general' }}">
                         <span class="call-card-school-ic"><i class="bi {{ $school ? 'bi-building' : 'bi-chat-dots' }}"></i></span>
-                        <span class="text-truncate">{{ $school?->name ?? 'General call' }}</span>
+                        <span class="call-card-school-name" title="{{ $school?->name ?? 'General call' }}">{{ $school?->name ?? 'General call' }}</span>
                         @if ($school?->udise_code)<small>{{ $school->udise_code }}</small>@endif
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">

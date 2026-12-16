@@ -79,48 +79,33 @@ class RoundThirtyOneTest extends TestCase
         $this->inspection(School::where('cluster_id', $c2->id)->orderByDesc('id')->first(), $block, '2026-11-20');
 
         $total = School::where('status', 'active')->whereNotNull('cluster_id')->distinct()->count('cluster_id');
-        $cp = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
-            ->assertSee('CRCC school visits in a day')->assertSee('More than 2')->viewData('compare');
+        $cp = $this->actingAs($this->admin())->get(route('dashboard', ['full' => 1]))->assertOk()
+            ->assertSee('Number of Schools Visited by CRCCs per Day')->assertSee('More than 2')->viewData('compare');
         $this->assertSame(['0' => $total - 2, '1' => 1, '2' => 0, 'more' => 1], $cp['visits']['counts']);
         $this->assertSame($total, $cp['visits']['total']);
 
         // another day (?day=), never after today
-        $y = $this->get(route('dashboard', ['day' => '2026-11-19']))->assertOk()->viewData('compare')['visits'];
+        $y = $this->get(route('dashboard', ['full' => 1, 'day' => '2026-11-19']))->assertOk()->viewData('compare')['visits'];
         $this->assertSame(['2026-11-19', 1], [$y['day'], $y['counts']['1']]);
-        $this->assertSame('2026-11-20', $this->get(route('dashboard', ['day' => '2030-01-01']))->viewData('compare')['visits']['day']);
+        $this->assertSame('2026-11-20', $this->get(route('dashboard', ['full' => 1, 'day' => '2030-01-01']))->viewData('compare')['visits']['day']);
         $this->assertSame('2026-11-20', DashboardComparison::day('not a date')->toDateString());
 
         // a Block MIS sees only the clusters of their block
         $mis = $this->blockMis($c1);
-        $mine = $this->actingAs($mis)->get(route('dashboard'))->assertOk()->viewData('compare')['visits'];
+        $mine = $this->actingAs($mis)->get(route('dashboard', ['full' => 1]))->assertOk()->viewData('compare')['visits'];
         $this->assertSame(School::where('block_id', $c1->block_id)->where('status', 'active')->distinct()->count('cluster_id'), $mine['total']);
         $this->assertSame($c1->block_id === $c2->block_id ? 1 : 0, $mine['counts']['1']);
         $this->assertSame(1, $mine['counts']['more']);
     }
 
-    public function test_top_10_lists_areas_by_schools_inspected_in_the_period(): void
+    /** 15-12-2026 (round 47, user request "report graphs removed on the dashboard"): the Top 10 card is gone again. */
+    public function test_top_10_is_no_longer_on_the_dashboard(): void
     {
         $cluster = Cluster::orderBy('id')->first();
-        $officer = $this->officer(UserLevel::Cluster, $cluster);
-        foreach (School::where('cluster_id', $cluster->id)->orderBy('id')->take(2)->get() as $s) {
-            $this->inspection($s, $officer, '2026-11-18');
-        }
-        $other = $this->otherCluster($cluster);
-        $this->inspection($this->schoolIn($other), $this->officer(UserLevel::Cluster, $other), '2026-11-10');
-        $this->inspection($this->schoolIn($other), $officer, '2026-10-10'); // last month: not counted
-
-        $top = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()->assertSee('Top 10 by inspections')
-            ->assertSee('data-bs-target="#top10-district"', false)->viewData('compare')['top10'];
-        $this->assertSame(['district', 'block', 'cluster'], array_keys($top));
-        $this->assertSame([$cluster->label, $other->label], array_column($top['cluster'], 'name'));
-        $this->assertSame([2, 1], array_column($top['cluster'], 'n'));
-        $this->assertSame($cluster->block->district->label, $top['district'][0]['name']);
-
-        // the District Programmer: blocks and clusters of their district only
-        $dp = $this->actingAs($this->districtProgrammer($cluster))->get(route('dashboard'))->assertOk()
-            ->assertDontSee('data-bs-target="#top10-district"', false)->viewData('compare')['top10'];
-        $this->assertSame(['block', 'cluster'], array_keys($dp));
-        $this->assertSame([$cluster->label], array_column($dp['cluster'], 'name'));
+        $res = $this->actingAs($this->admin())->get(route('dashboard', ['full' => 1]))->assertOk()
+            ->assertDontSee('Top 10 by inspections')->assertDontSee('data-bs-target="#top10-district"', false);
+        $this->assertArrayNotHasKey('top10', $res->viewData('compare'));
+        $this->actingAs($this->districtProgrammer($cluster))->get(route('dashboard', ['full' => 1]))->assertOk()->assertDontSee('Top 10 by inspections');
     }
 
     public function test_notices_are_read_only(): void
@@ -146,7 +131,7 @@ class RoundThirtyOneTest extends TestCase
         $admin = $this->admin();
         $this->actingAs($admin)->get('/admin/settings')->assertNotFound();
         $this->get('/schedules')->assertNotFound();
-        $this->get(route('dashboard'))->assertOk()->assertDontSee('Settings Overview')->assertDontSee('Inspection Schedules')
+        $this->get(route('dashboard', ['full' => 1]))->assertOk()->assertDontSee('Settings Overview')->assertDontSee('Inspection Schedules')
             ->assertSee('sidebar-close', false)->assertSee('Government of Assam');
 
         foreach (['inspection_schedules', 'inspection_schedule_items', 'infra_survey_photos', 'coverage_settings'] as $table) {

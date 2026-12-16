@@ -25,6 +25,7 @@
         return '<span class="dash-cmp-delta '.$cls.'" title="'.e($prev[$k].' '.$prevWhen).'"><i class="bi '.$ic.'"></i>'.number_format(abs($d)).' vs '.$prevWhen.'</span>';
     };
     $pct = $cp['pct'] === null ? '—' : rtrim(rtrim(number_format($cp['pct'], 1), '0'), '.').'%';
+    $areaVq = $vq + ($cp['view'] !== 'month' ? ['view' => $cp['view']] : []); // round 49: kept in the area popup links
 @endphp
 @unless ($areaPick)
     <form method="GET" action="{{ route('dashboard') }}" data-filter data-loader-text="Loading the dashboard…" hidden aria-hidden="true"></form>
@@ -43,15 +44,25 @@
             <h2 class="dash-cmp-title">Inspected schools &amp; video calls</h2>
             <nav class="dash-cmp-switch" aria-label="Period">
                 @foreach (\App\Services\DashboardComparison::VIEWS as $vk => $vl)
-                    <a href="{{ route('dashboard', ($vk === 'month' ? [] : ['view' => $vk]) + $vq + $dq) }}" class="{{ $cp['view'] === $vk ? 'active' : '' }}" @if ($cp['view'] === $vk) aria-current="page" @endif>{{ $vl }}</a>
+                    <a href="{{ route('dashboard', ($vk === 'month' ? [] : ['view' => $vk]) + $vq + $dq) }}" data-keep-day class="{{ $cp['view'] === $vk ? 'active' : '' }}" @if ($cp['view'] === $vk) aria-current="page" @endif>{{ $vl }}</a>
                 @endforeach
             </nav>
         </div>
         @isset($cp['areas'])
             <ul class="dash-cmp-areas" aria-label="Areas in view" data-area-totals>
+                {{-- 15-12-2026 (round 49, user request "click cluster, block and district: display the list"): each total opens the list popup --}}
                 @foreach ([['districts', 'Districts', 'bi-bank2', 'is-d'], ['blocks', 'Blocks', 'bi-diagram-3', 'is-b'], ['clusters', 'Clusters', 'bi-grid-3x3-gap', 'is-c']] as [$ak, $al, $ai, $ac])
-                    <li class="{{ $ac }}"><span class="dash-cmp-area-ic"><i class="bi {{ $ai }}"></i></span><span class="dash-cmp-area-tx"><b>{{ number_format($cp['areas'][$ak]) }}</b><small>{{ $al }}</small></span></li>
+                    <li class="{{ $ac }}"><a href="{{ route('dashboard.areas', ['level' => $ak] + $areaVq) }}" class="dash-cmp-area-link" data-area-open data-no-partial title="Show every {{ \Illuminate\Support\Str::singular(strtolower($al)) }} with its inspections and video calls"><span class="dash-cmp-area-ic"><i class="bi {{ $ai }}"></i></span><span class="dash-cmp-area-tx"><b>{{ number_format($cp['areas'][$ak]) }}</b><small>{{ $al }}</small></span></a></li>
                 @endforeach
+                {{-- 15-12-2026 (round 45, user request "Total users display after the clusters"): the area's active users --}}
+                @isset($cp['users'])
+                    @php $uLink = auth()->user()?->isUserManager() && \Illuminate\Support\Facades\Route::has('admin.users.index') ? route('admin.users.index') : null; @endphp
+                    <li class="is-u" title="{{ number_format($cp['users']['active']) }} active · {{ number_format($cp['users']['pending']) }} pending approval" data-users-total>
+                        @if ($uLink)<a href="{{ $uLink }}" class="dash-cmp-area-link">@endif
+                        <span class="dash-cmp-area-ic"><i class="bi bi-people-fill"></i></span><span class="dash-cmp-area-tx"><b>{{ number_format($cp['users']['active']) }}</b><small>Users</small></span>
+                        @if ($uLink)</a>@endif
+                    </li>
+                @endisset
             </ul>
         @endisset
     </div>
@@ -76,27 +87,48 @@
             </a>
         </div>
         <div class="col-6 col-lg-3">
-            <a href="{{ $cp['links']['calls'] }}" class="kpi-card kpi-success dash-cmp-tile is-call">
+            <a href="{{ $cp['links']['calls'] }}" class="kpi-card kpi-success dash-cmp-tile is-call is-crcc">
                 <span class="kpi-icon"><i class="bi bi-people"></i></span>
                 <span class="kpi-body"><span class="kpi-value">{{ number_format($cur['crccs']) }}</span><span class="kpi-label">CRCCs on a call</span><span class="kpi-hint">{{ $when }}</span>{!! $delta('crccs') !!}</span>
             </a>
         </div>
     </div>
 
-    <section class="card chart-card dash-cmp-card" data-chart="dash-compare">
-        <header class="chart-head">
-            <span class="chart-head-icon"><i class="bi bi-bar-chart-line"></i></span>
-            <div class="min-w-0"><h3 class="chart-title">{{ ['week' => 'Last 12 weeks', 'month' => 'Last 12 months', 'year' => 'By year'][$cp['view']] }}</h3></div>
-            <div class="dash-cmp-legend" aria-hidden="true"><span class="is-insp"><i></i>Schools inspected</span><span class="is-call"><i></i>Video calls</span></div>
-        </header>
-        <x-chart.grouped-columns :buckets="$cp['buckets']" />
-        @if ($cp['per100'] !== null)
-            <p class="dash-cmp-note"><i class="bi bi-info-circle"></i><b>{{ $cp['per100'] }}</b> video calls per 100 schools inspected {{ $when }}</p>
-        @endif
-    </section>
+    {{-- 15-12-2026 (round 47, user request "remove Rating bands; report graphs removed; District-wise comparison without
+         scroll and free space"): the main chart, coverage ring, officer levels, rating bands and Top 10 are gone; the area
+         table runs full width with the CRCC visits of a day and the registered users.
+         15-12-2026 (round 48, user request "this list display after CRCC school visits in a day and Registered users"):
+         CRCC visits + users first, then the sortable area table --}}
+    {{-- 16-12-2026 (round 54, user request "use lazy loading"): the donuts, the CRCC visits and the area table load when
+         they scroll near (lazy-skeleton + lazy-parts.js, dashboard.part); ?full=1 (and the part endpoint) render them
+         through lazy-part.blade.php. The users card comes with the page (its figures are in core()). --}}
+    @php
+        $lazy = $lazyParts ?? false;
+        $partUrl = fn ($p) => route('dashboard.part', ['part' => $p] + $areaVq + ($p === 'visits' ? $dq : []));
+        $fullUrl = route('dashboard', ['full' => 1] + $areaVq + $dq);
+    @endphp
+    @if ($lazy)
+        @include('dashboard.partials.lazy-skeleton', ['part' => 'donuts', 'title' => 'Inspections & video calls · '.$when, 'icon' => 'bi-pie-chart', 'url' => $partUrl('donuts'), 'full' => $fullUrl, 'h' => 'mb-3 is-donuts'])
+    @else
+        @include('dashboard.partials.lazy-part', ['part' => 'donuts'])
+    @endif
 
-    <div class="row g-3 mt-0">
-        <div class="col-xl-7">@include('dashboard.partials.crcc-visits')</div>
-        <div class="col-xl-5">@include('dashboard.partials.top10')</div>
+    <div class="row g-3">
+        <div class="col-xl-7">
+            @if ($lazy)
+                @include('dashboard.partials.lazy-skeleton', ['part' => 'visits', 'title' => 'Number of Schools Visited by CRCCs per Day', 'icon' => 'bi-person-walking', 'url' => $partUrl('visits'), 'full' => $fullUrl, 'h' => 'card-fill is-visits'])
+            @else
+                @include('dashboard.partials.lazy-part', ['part' => 'visits'])
+            @endif
+        </div>
+        <div class="col-xl-5">@include('dashboard.partials.users')</div>
     </div>
+
+    @if ($lazy)
+        @include('dashboard.partials.lazy-skeleton', ['part' => 'areas', 'title' => ['district' => 'District', 'block' => 'Block', 'cluster' => 'Cluster'][$cp['areaKind'] ?? 'district'].'-wise comparison', 'icon' => 'bi-table', 'url' => $partUrl('areas'), 'full' => $fullUrl, 'h' => 'is-areas'])
+    @else
+        @include('dashboard.partials.lazy-part', ['part' => 'areas'])
+    @endif
+
+    @include('dashboard.partials.area-modal')
 </div>

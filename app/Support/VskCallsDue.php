@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\Cache;
  * Load (09-12-2026): the calls are cached per user for CACHE_SECONDS under a version that every VskCall save / delete
  * bumps, so pages and polls make no query until a call changes. Live / overdue state is worked out on each read from
  * the cached calls, so it follows the clock.
+ * 16-12-2026 (round 56, test report): the version is per user (VERSION_KEY.{id}) and only the two people of a changed
+ * call are bumped (VskCall::booted(), not for checklist / heartbeat saves); the stamp includes the call's time, so a
+ * reschedule refreshes the other person's open lists; the newest call alert (VskCallController::recentAlert()) is
+ * cached ALERT_SECONDS per user and forgotten whenever a call alert is sent (alertsChanged()).
  */
 class VskCallsDue
 {
@@ -21,11 +25,21 @@ class VskCallsDue
 
     public const CACHE_SECONDS = 120;
 
+    public const ALERT_KEY = 'vsk-calls.alert.';
+
+    public const ALERT_SECONDS = 30;
+
+    /** The cache version of one user's calls (bumped by bump()). */
+    public static function version(int $userId): int
+    {
+        return (int) Cache::get(self::VERSION_KEY.'.'.$userId, 0);
+    }
+
     /** @return array{today: int, live: ?VskCall, incoming: ?VskCall, calls: Collection} */
     public static function for(User $user): array
     {
         return RequestMemo::remember('vsk-calls-due.'.$user->id, function () use ($user) {
-            $version = (int) Cache::get(self::VERSION_KEY, 0);
+            $version = self::version($user->id);
             // a few minutes extra, so a call that leaves the window while cached is dropped by the filter below
             // 10-12-2026: key "s2" (the call's own school is loaded too: a call without an inspection)
             $cached = Cache::remember('vsk-calls-due.'.$user->id.'.s2.v'.$version, self::CACHE_SECONDS, fn () => VskCall::query()
@@ -47,17 +61,28 @@ class VskCallsDue
         });
     }
 
-    /** Every user's cached calls become stale (a call was booked, changed or removed). */
-    public static function bump(): void
+    /** These users' cached calls become stale (one of their calls was booked, changed or removed). */
+    public static function bump(array $userIds): void
     {
-        Cache::add(self::VERSION_KEY, 0, now()->addDays(30));
-        Cache::increment(self::VERSION_KEY);
+        foreach (array_unique(array_filter($userIds)) as $id) {
+            $key = self::VERSION_KEY.'.'.$id;
+            Cache::add($key, 0, now()->addDays(30));
+            Cache::increment($key);
+        }
         RequestMemo::forget('vsk-calls-due.');
+    }
+
+    /** A video call alert was sent to this user: their cached newest alert is read again. */
+    public static function alertsChanged(?int $userId): void
+    {
+        if ($userId) {
+            Cache::forget(self::ALERT_KEY.$userId);
+        }
     }
 
     /** Changes whenever today's open calls change (booked, cancelled, completed, or one opens): the lists refresh. */
     public static function stamp(array $due): string
     {
-        return substr(md5($due['calls']->map(fn (VskCall $c) => $c->id.':'.$c->status.':'.($c->isLive() ? 'l' : '-'))->implode('|')), 0, 12);
+        return substr(md5($due['calls']->map(fn (VskCall $c) => $c->id.':'.$c->status.':'.$c->scheduled_at->timestamp.':'.($c->isLive() ? 'l' : '-'))->implode('|')), 0, 12);
     }
 }

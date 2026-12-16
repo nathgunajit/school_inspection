@@ -13,9 +13,17 @@ class UserJurisdiction extends Model
     /** 25-11-2026: JurisdictionService::current() remembers postings for the request; a change forgets them. */
     protected static function booted(): void
     {
-        $forget = fn () => \App\Support\RequestMemo::forget('posting.');
+        $forget = function () { \App\Support\RequestMemo::forget('posting.'); \App\Support\RequestMemo::forget('crcc-clusters.'); };
         static::saved($forget);
         static::deleted($forget);
+        // 16-12-2026 (round 59): a new posting of a CRCC (registration, Add user, transfer) settles extra charges
+        static::created(function (UserJurisdiction $j) {
+            $user = $j->user;
+            if ($user && $user->level === \App\Enums\UserLevel::Cluster) {
+                $moved = static::query()->where('user_id', $user->id)->whereKeyNot($j->id)->exists();
+                app(\App\Services\CrccExtraClusters::class)->syncAfterUserChange($user, $moved);
+            }
+        });
     }
 
     public function user() { return $this->belongsTo(User::class); }

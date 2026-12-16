@@ -30,6 +30,8 @@ class OfficerCard
             'District' => $jur->district_id ? District::find($jur->district_id, ['id', 'name', 'code'])?->label : null,
             'Block' => $jur->block_id ? Block::find($jur->block_id, ['id', 'name', 'code'])?->label : null,
             'Cluster' => $jur->cluster_id ? Cluster::find($jur->cluster_id, ['id', 'name', 'code'])?->label : null,
+            // 16-12-2026 (round 59): a CRCC's extra-charge clusters
+            'Extra clusters' => count($extra = array_slice($user->clusterIds(), 1)) ? Cluster::whereIn('id', $extra)->orderBy('name')->get(['id', 'name', 'code'])->map->label->implode(', ') : null,
         ]);
     }
 }

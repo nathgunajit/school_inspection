@@ -26,9 +26,25 @@ class User extends Authenticatable
     /** 09-12-2026: a saved / deleted user refreshes the cached demo list on the login page. */
     protected static function booted(): void
     {
-        $forget = fn () => \Illuminate\Support\Facades\Cache::forget(\App\Http\Controllers\Auth\LoginController::DEMO_CACHE_KEY);
+        $forget = function () {
+            \Illuminate\Support\Facades\Cache::forget(\App\Http\Controllers\Auth\LoginController::DEMO_CACHE_KEY);
+            \Illuminate\Support\Facades\Cache::forget(\App\Http\Controllers\Auth\LoginController::DEMO_CACHE_KEY.':admin'); // round 45
+        };
         static::saved($forget);
         static::deleted($forget);
+
+        // 16-12-2026 (round 59): a CRCC who becomes Active / Locked ends another CRCC's extra charge of their cluster; one who
+        // leaves Active / Locked or Cluster level loses their own extra clusters (App\Services\CrccExtraClusters)
+        static::updated(function (User $u) {
+            if ($u->wasChanged(['status', 'level']) && ($u->level === UserLevel::Cluster || $u->getOriginal('level') === UserLevel::Cluster)) {
+                app(\App\Services\CrccExtraClusters::class)->syncAfterUserChange($u);
+            }
+        });
+        static::deleted(function (User $u) {
+            if ($u->level === UserLevel::Cluster) {
+                app(\App\Services\CrccExtraClusters::class)->syncAfterUserChange($u);
+            }
+        });
     }
 
     protected function casts(): array
@@ -184,6 +200,32 @@ class User extends Authenticatable
      *
      * @return list<int>
      */
+    /**
+     * 16-12-2026 (round 59): a CRCC's clusters: the home cluster (current jurisdiction) first, then the vacant clusters
+     * they hold as an extra charge (CrccExtraCluster, read from one cached map: no query). [] for other levels.
+     *
+     * @return list<int>
+     */
+    public function clusterIds(): array
+    {
+        if ($this->level !== UserLevel::Cluster) {
+            return [];
+        }
+
+        return \App\Support\RequestMemo::remember('crcc-clusters.'.$this->getKey(), function () {
+            $home = app(\App\Services\JurisdictionService::class)->current($this)?->cluster_id;
+            $ids = $home ? [(int) $home] : [];
+
+            return array_values(array_unique([...$ids, ...(CrccExtraCluster::map()[$this->getKey()] ?? [])]));
+        });
+    }
+
+    /** 16-12-2026 (round 59): the current extra-charge clusters of a CRCC (rows, newest first). */
+    public function extraClusters()
+    {
+        return $this->hasMany(CrccExtraCluster::class)->whereNull('end_date')->latest('start_date');
+    }
+
     public function vskDistrictIds(): array
     {
         if ($this->level !== UserLevel::Vsk) {

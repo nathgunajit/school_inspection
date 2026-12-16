@@ -43,7 +43,7 @@
                 @endforeach
                 <button type="button" class="{{ $period->type === 'custom' ? 'active' : '' }}" data-bs-toggle="collapse" data-bs-target="#rk-custom" aria-expanded="{{ $period->type === 'custom' ? 'true' : 'false' }}">Custom</button>
             </div>
-            <form method="GET" class="d-flex gap-2 align-items-center" data-filter data-loader-text="Ranking districts…">
+            <form method="GET" class="d-flex flex-wrap gap-2 align-items-center rk-filter" data-filter data-loader-text="Ranking districts…">
                 <x-hidden-inputs :values="collect($keep)->only(['type', 'ref', 'from', 'to'])->all()" />
                 {{-- 15-12-2026 (round 39): School category is a multi-select, applied by Apply --}}
                 <label class="form-label text-xs mb-0 text-nowrap" for="rk-cat">School category</label>
@@ -64,89 +64,151 @@
     @include('reports.coverage.partials.how-counted', ['how' => $how])
     </div>
 
-    <div id="rk-results" class="row g-3" data-filter-region data-filter-results data-loader-text="Ranking districts…">
-        {{-- ============ 03-12-2026: districts at a glance, in rank order (components/chart/meter-list) ============ --}}
-        @if ($coverage->isNotEmpty())
-            <div class="col-12">
-                <x-chart.meter-list title="Districts at a glance" subtitle="in rank order · tap a name to open its coverage" icon="bi-trophy" data-chart="ranking"
-                    :series="[['key' => 'insp', 'label' => 'Coverage', 'class' => 's-green']]"
-                    :rows="$coverage->map(fn ($r) => [
-                        'name' => $r['name'],
-                        'badge' => ['text' => $r['rank'] ?: '—', 'class' => 'rank-badge '.$medal($r['rank'])],
-                        'href' => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_ids']]),
-                        'values' => ['insp' => $r['pct']],
-                        'text' => ['insp' => R::pct($r['pct'])],
-                        'tips' => ['insp' => $r['name'].' · Coverage '.R::pct($r['pct']).' · '.number_format($r['inspected']).' of '.number_format($r['schools']).' schools'],
-                    ])->all()" :limit="40" />
-            </div>
-        @endif
-        {{-- ============ Coverage ranking ============ --}}
-        <div class="{{ $showRating ? 'col-lg-6' : 'col-12' }}">
-            <section class="card h-100">
-                <div class="card-header d-flex align-items-center gap-2"><i class="bi bi-patch-check text-primary"></i><span>Coverage ranking</span>
-                    <span class="ms-auto text-xs text-secondary">by Coverage %</span></div>
-                <div class="rv-table-wrap cov-table-wrap">
-                    <table class="rv-table cov-table rank-table">
-                        <thead><tr><th class="c">Rank</th><th>District</th><th class="c">Schools</th><th class="c">Inspected</th><th class="c">Coverage</th></tr></thead>
-                        <tbody>
-                        @forelse ($coverage as $r)
-                            <tr>
-                                <td class="c" data-label="Rank">@if ($r['rank'])<span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>@else<span class="text-secondary">—</span>@endif</td>
-                                <td class="rv-wide"><a href="{{ route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_ids']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
-                                <td class="c" data-label="Schools">{{ number_format($r['schools']) }}</td>
-                                <td class="c" data-label="Inspected"><b>{{ number_format($r['inspected']) }}</b></td>
-                                <td class="c" data-label="Coverage">
-                                    <div class="cov-bar tone-{{ $r['tone'] }}"><i style="width: {{ min(100, $r['pct'] ?? 0) }}%"></i></div>
-                                    <span class="cov-pct">{{ R::pct($r['pct']) }}</span>@if ($r['schools']) <span class="cov-band tone-{{ $r['tone'] }}">{{ $r['band'] }}</span>@endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5"><x-empty-state icon="bi-trophy" title="No districts" text="Load the Location Master and School Master first." /></td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
+    {{--
+        16-12-2026 (round 53, user request "District Ranking Report more clear"): one summary (state figures, the top 3 and
+        the 3 lowest ranked districts) instead of a second full list; full-width tables with a Not inspected column; a
+        district with no inspection in the period has no rank and is listed under "Not started" (the Rating ranking:
+        "Not rated"); the band scale is printed above the table.
+    --}}
+    @php
+        $ranked = $coverage->whereNotNull('rank')->values();
+        $notStarted = $coverage->whereNull('rank')->where('schools', '>', 0)->values();
+        $stSchools = (int) $coverage->sum('schools');
+        $stInspected = (int) $coverage->sum('inspected');
+        $stPct = $stSchools ? round($stInspected * 100 / $stSchools, 1) : null;
+        $topRows = $ranked->take(3);
+        $lowRows = $ranked->count() > 3 ? $ranked->slice(max(3, $ranked->count() - 3))->reverse()->values() : collect();
+        $covHref = fn ($r) => route('reports.coverage', $periodArgs + ['district_id' => $r['id'], 'category_id' => $filters['category_ids']]);
+        $ratedRows = $rating->whereNotNull('rank')->values();
+        $unrated = $rating->whereNull('rank')->values();
+        $ratHref = fn ($r) => route('reports.ratings', ['from' => $period->fromDate(), 'to' => $period->toDate(), 'district_id' => $r['id'], 'category_id' => $filters['category_ids']]);
+    @endphp
+    <div id="rk-results" data-filter-region data-filter-results data-loader-text="Ranking districts…">
+        {{-- ============ Districts at a glance: state figures, top 3, lowest 3 ============ --}}
+        <section class="card rk-glance mb-3" data-chart="ranking">
+            <header class="chart-head">
+                <span class="chart-head-icon"><i class="bi bi-trophy"></i></span>
+                <div class="min-w-0 flex-grow-1">
+                    <h3 class="chart-title">Districts at a glance</h3>
+                    <p class="chart-sub">{{ $period->label() }} · Coverage = schools inspected ÷ active schools</p>
                 </div>
-                <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Coverage = schools with a submitted inspection in the period ÷ active schools. Equal percentages share a rank; ties are listed by schools inspected. Districts with no schools have no rank.</div>
-            </section>
-        </div>
+            </header>
+            <div class="rk-stats">
+                <div class="rk-stat"><span>Districts ranked</span><b>{{ number_format($ranked->count()) }}<small> of {{ number_format($coverage->count()) }}</small></b></div>
+                <div class="rk-stat"><span>Active schools</span><b>{{ number_format($stSchools) }}</b></div>
+                <div class="rk-stat"><span>Schools inspected</span><b>{{ number_format($stInspected) }}</b></div>
+                <div class="rk-stat is-main"><span>State coverage</span><b>{{ R::pct($stPct) }}</b></div>
+            </div>
+            @if ($ranked->isEmpty())
+                <div class="dash-empty"><i class="bi bi-hourglass-split"></i>No school has been inspected in this period yet, so no district is ranked.</div>
+            @else
+                <div class="rk-lists">
+                    <div class="rk-list is-top">
+                        <h4><i class="bi bi-award"></i>Top districts</h4>
+                        <ol>
+                            @foreach ($topRows as $r)
+                                <li><span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>
+                                    <a href="{{ $covHref($r) }}" class="rk-name">{{ $r['name'] }}</a>
+                                    <span class="rk-fig"><b>{{ R::pct($r['pct']) }}</b><small>{{ number_format($r['inspected']) }} of {{ number_format($r['schools']) }}</small></span></li>
+                            @endforeach
+                        </ol>
+                    </div>
+                    <div class="rk-list is-low">
+                        <h4><i class="bi bi-exclamation-triangle"></i>Needs attention</h4>
+                        @if ($lowRows->isEmpty() && $notStarted->isEmpty())
+                            <p class="rk-none">Every ranked district is in the top 3.</p>
+                        @else
+                            <ol>
+                                @foreach ($lowRows as $r)
+                                    <li><span class="rank-badge">{{ $r['rank'] }}</span>
+                                        <a href="{{ $covHref($r) }}" class="rk-name">{{ $r['name'] }}</a>
+                                        <span class="rk-fig"><b>{{ R::pct($r['pct']) }}</b><small>{{ number_format($r['inspected']) }} of {{ number_format($r['schools']) }}</small></span></li>
+                                @endforeach
+                            </ol>
+                            @if ($notStarted->isNotEmpty())
+                                <p class="rk-none"><b>{{ $notStarted->count() }}</b> {{ \Illuminate\Support\Str::plural('district', $notStarted->count()) }} with no school inspected yet ({{ number_format($notStarted->sum('schools')) }} schools): see <a href="#rk-not-started">Not started</a>.</p>
+                            @endif
+                        @endif
+                    </div>
+                </div>
+            @endif
+        </section>
+
+        {{-- ============ Coverage ranking ============ --}}
+        <section class="card mb-3">
+            <div class="card-header rk-head"><i class="bi bi-patch-check text-primary"></i><span>Coverage ranking</span>
+                <span class="rk-scale">{{ \App\Services\CoverageReportService::bandsText() }}</span></div>
+            <div class="rv-table-wrap cov-table-wrap">
+                <table class="rv-table cov-table rank-table">
+                    <thead><tr><th class="c">Rank</th><th>District</th><th class="c">Active schools</th><th class="c">Inspected</th><th class="c">Not inspected</th><th>Coverage</th></tr></thead>
+                    <tbody>
+                    @forelse ($coverage as $r)
+                        @if ($loop->index === $ranked->count() && $notStarted->isNotEmpty())
+                            <tr class="rk-sep" id="rk-not-started"><td colspan="6"><i class="bi bi-hourglass-split"></i>Not started: no school inspected in this period ({{ $notStarted->count() }}) · not ranked</td></tr>
+                        @endif
+                        <tr class="{{ $r['rank'] ? '' : 'rk-unranked' }}">
+                            <td class="c" data-label="Rank">@if ($r['rank'])<span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>@else<span class="text-secondary">—</span>@endif</td>
+                            <td class="rv-wide"><a href="{{ $covHref($r) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
+                            <td class="c" data-label="Active schools">{{ number_format($r['schools']) }}</td>
+                            <td class="c" data-label="Inspected"><b>{{ number_format($r['inspected']) }}</b></td>
+                            <td class="c" data-label="Not inspected">{{ number_format(max(0, $r['schools'] - $r['inspected'])) }}</td>
+                            <td data-label="Coverage" class="rk-cov">
+                                @if (! $r['schools'])
+                                    <span class="text-secondary">No schools</span>
+                                @else
+                                    <div class="cov-bar tone-{{ $r['inspected'] ? $r['tone'] : 'secondary' }}"><i style="width: {{ min(100, $r['pct'] ?? 0) }}%"></i></div>
+                                    <span class="cov-pct">{{ R::pct($r['pct']) }}</span>
+                                    @if ($r['inspected'])<span class="cov-band tone-{{ $r['tone'] }}">{{ $r['band'] }}</span>@else<span class="cov-band tone-secondary">Not started</span>@endif
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6"><x-empty-state icon="bi-trophy" title="No districts" text="Load the Location Master and School Master first." /></td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Ranked by Coverage %, highest first. Equal percentages share a rank (1, 2, 2, 4); ties are listed by schools inspected. A district with no school inspected in the period is not ranked.</div>
+        </section>
 
         {{-- ============ Rating ranking (State Admin, like the Rating Report) ============ --}}
         @if ($showRating)
-        <div class="col-lg-6">
-            <section class="card h-100">
-                <div class="card-header d-flex align-items-center gap-2"><i class="bi bi-star-half text-warning"></i><span>Rating ranking</span>
-                    <span class="ms-auto text-xs text-secondary">by average rating %</span></div>
-                <div class="rv-table-wrap cov-table-wrap">
-                    <table class="rv-table cov-table rank-table">
-                        <thead><tr><th class="c">Rank</th><th>District</th><th class="c">Rated inspections</th><th class="c">Schools</th><th class="c">Average rating %</th></tr></thead>
-                        <tbody>
-                        @forelse ($rating as $r)
-                            <tr>
-                                <td class="c" data-label="Rank">@if ($r['rank'])<span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>@else<span class="text-secondary">—</span>@endif</td>
-                                <td class="rv-wide"><a href="{{ route('reports.ratings', ['from' => $period->fromDate(), 'to' => $period->toDate(), 'district_id' => $r['id'], 'category_id' => $filters['category_ids']]) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
-                                <td class="c" data-label="Rated inspections">{{ number_format($r['rated']) }}</td>
-                                <td class="c" data-label="Schools">{{ number_format($r['schools']) }}</td>
-                                <td class="c" data-label="Average rating %">
-                                    @if ($r['pct'] === null)
-                                        <span class="text-secondary">Not rated</span>
-                                    @else
-                                        <div class="cov-bar"><i style="width: {{ min(100, $r['pct']) }}%; background: {{ $r['color'] ?? '#1565c0' }}"></i></div>
-                                        <span class="cov-pct">{{ R::pct($r['pct']) }}</span>
-                                        @if ($r['band'])<span class="rank-band" style="--rb: {{ $r['color'] ?? '#1565c0' }}">{{ $r['band'] }}</span>@endif
-                                    @endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5"><x-empty-state icon="bi-star" title="No districts" text="Load the Location Master first." /></td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Average of the rating % of the submitted, rated inspections dated in the period. Equal averages share a rank; ties are listed by rated inspections. Districts with no rated inspection are listed last as Not rated.</div>
-            </section>
-        </div>
+        <section class="card">
+            <div class="card-header rk-head"><i class="bi bi-star-half text-warning"></i><span>Rating ranking</span>
+                <span class="rk-scale">by the average rating % of submitted, rated inspections</span></div>
+            <div class="rv-table-wrap cov-table-wrap">
+                <table class="rv-table cov-table rank-table">
+                    <thead><tr><th class="c">Rank</th><th>District</th><th class="c">Rated inspections</th><th class="c">Schools rated</th><th>Average rating %</th></tr></thead>
+                    <tbody>
+                    @forelse ($rating as $r)
+                        @if ($loop->index === $ratedRows->count() && $unrated->isNotEmpty())
+                            <tr class="rk-sep"><td colspan="5"><i class="bi bi-hourglass-split"></i>Not rated: no rated inspection in this period ({{ $unrated->count() }}) · not ranked</td></tr>
+                        @endif
+                        <tr class="{{ $r['rank'] ? '' : 'rk-unranked' }}">
+                            <td class="c" data-label="Rank">@if ($r['rank'])<span class="rank-badge {{ $medal($r['rank']) }}">{{ $r['rank'] }}</span>@else<span class="text-secondary">—</span>@endif</td>
+                            <td class="rv-wide"><a href="{{ $ratHref($r) }}" class="cov-area">{{ $r['name'] }}<i class="bi bi-chevron-right"></i></a></td>
+                            <td class="c" data-label="Rated inspections">{{ number_format($r['rated']) }}</td>
+                            <td class="c" data-label="Schools rated">{{ number_format($r['schools']) }}</td>
+                            <td data-label="Average rating %" class="rk-cov">
+                                @if ($r['pct'] === null)
+                                    <span class="text-secondary">Not rated</span>
+                                @else
+                                    <div class="cov-bar"><i style="width: {{ min(100, $r['pct']) }}%; background: {{ $r['color'] ?? '#1565c0' }}"></i></div>
+                                    <span class="cov-pct">{{ R::pct($r['pct']) }}</span>
+                                    @if ($r['band'])<span class="rank-band" style="--rb: {{ $r['color'] ?? '#1565c0' }}">{{ $r['band'] }}</span>@endif
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5"><x-empty-state icon="bi-star" title="No districts" text="Load the Location Master first." /></td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white text-xs text-secondary"><i class="bi bi-info-circle me-1"></i>Ranked by the average rating %, highest first. Equal averages share a rank; ties are listed by rated inspections.</div>
+        </section>
         @else
-        <div class="col-12"><div class="alert alert-light border text-sm mb-0"><i class="bi bi-info-circle me-1"></i>The Rating ranking is shown to the State Administrator only, like the Rating Report.</div></div>
+        <div class="alert alert-light border text-sm mb-0"><i class="bi bi-info-circle me-1"></i>The Rating ranking is shown to the State Administrator only, like the Rating Report.</div>
         @endif
     </div>
 </x-layouts.app>

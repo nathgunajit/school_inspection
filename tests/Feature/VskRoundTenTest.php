@@ -61,8 +61,10 @@ class VskRoundTenTest extends TestCase
             'VER_15' => 'yes', 'VER_16' => ['3', '4', 'bogus'], 'VER_17' => ['maths', 'evs'], 'VER_18' => 'yes', 'VER_19' => 'most',
             'VER_20' => 'yes', 'VER_21' => 'no', 'VER_22' => 'partly', 'VER_23' => 'yes']])->assertSessionHasNoErrors();
         $answers = InspectionVerification::firstOrFail()->extraAnswers();
-        $this->assertSame(['3', '4'], array_map('strval', $answers['VER_16']));
-        $this->assertSame(['maths', 'evs'], $answers['VER_17']);
+        // 16-12-2026 (round 56): VER_16–VER_19 were retired in round 14 (asked per class now), so a posted answer is not kept
+        $this->assertArrayNotHasKey('VER_16', $answers);
+        $this->assertArrayNotHasKey('VER_17', $answers);
+        $this->assertSame('yes', $answers['VER_15']);
         $this->assertSame(InspectionVerification::SUBMITTED, InspectionVerification::firstOrFail()->status);
     }
 

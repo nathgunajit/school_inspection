@@ -52,7 +52,17 @@ class DailyDisplaySetting extends Model
      */
     public static function moduleOn(): bool
     {
-        return (bool) (\App\Support\RequestMemo::remember('daily_display.module', fn () => static::whereNull('district_id')->value('module_enabled')) ?? true);
+        return (bool) (self::rows()->get(0)?->module_enabled ?? true);
+    }
+
+    /**
+     * 16-12-2026 (round 58): every settings row (the state default + the district overrides, at most one per district),
+     * read once per request; moduleOn() and forDistrict() use it, so the sidebar's Today's Schools check (test report L1)
+     * adds no query. Keyed by district id, 0 = the state default.
+     */
+    private static function rows(): \Illuminate\Support\Collection
+    {
+        return \App\Support\RequestMemo::remember('daily_display.rows', fn () => static::query()->get()->keyBy(fn ($r) => (int) $r->district_id));
     }
 
     public static function state(): self
@@ -78,13 +88,14 @@ class DailyDisplaySetting extends Model
 
     private static function resolveForDistrict(?int $districtId): self
     {
-        $row = $districtId ? static::where('district_id', $districtId)->first() : null;
+        $rows = self::rows();
+        $stateRow = $rows->get(0) ? clone $rows->get(0) : static::state();
+        $row = $districtId && $rows->get($districtId) ? clone $rows->get($districtId) : null;
         if (! $row) {
-            return static::state();
+            return $stateRow;
         }
         // 25-11-2026: a district chooses only its Cluster / Block officers; District / State officers always follow the State.
         // Null levels = no own choice yet, so Cluster / Block follow the State too. Filled in memory, never saved.
-        $stateRow = static::state();
         $state = $stateRow->levels ?? [];
         $raw = $row->getRawOriginal('levels');
         $own = array_intersect($raw === null ? $state : ($row->levels ?? []), self::DISTRICT_LEVELS);

@@ -36,8 +36,13 @@
 
     @if ($list['state'] === 'off')
         <div class="today-off"><i class="bi bi-calendar-heart"></i><div><b>{{ $list['reason'] }}</b><span>No schools are listed on this day.</span></div></div>
+    @elseif ($list['state'] === 'disabled' && $rows->isEmpty() && $canAssign)
+        {{-- round 58 (test report L1): officers who assign (District / Block) have no list of their own --}}
+        <x-empty-state icon="bi-person-plus" title="You have no Today's Schools list of your own" text="Put schools on your officers' lists with Assign schools.">
+            <a href="{{ route('today.assign') }}" class="btn btn-primary mt-2"><i class="bi bi-person-plus"></i>Assign schools</a>
+        </x-empty-state>
     @elseif ($list['state'] === 'disabled' && $rows->isEmpty())
-        <x-empty-state icon="bi-signpost-2" title="Today's schools is not switched on for you" text="The administrator decides which officers get a daily list of schools. You can still plan your own visits in Inspection Schedules." />
+        <x-empty-state icon="bi-signpost-2" title="Today's schools is not switched on for you" text="The administrator decides which officers get a daily list of schools. Use Find School to start any inspection." />
     @elseif ($list['state'] === 'future')
         <x-empty-state icon="bi-calendar-event" title="No list for this day yet" text="The list of a later working day is made the evening before (you get an alert), or when you open it that morning." />
     @elseif ($rows->isEmpty() && ! empty($noActiveSchools))
@@ -74,7 +79,7 @@
             <div class="dash-panel-head">
                 {{-- 04-12-2026 (user request): the date of the list is always shown --}}
                 <h3><i class="bi bi-signpost-2"></i>Schools for {{ $date->format('D, d M Y') }}@if ($isToday) (today)@endif · {{ $done }} of {{ $countable }} visited</h3>
-                <span class="text-xs text-secondary">Daily limit {{ $setting->daily_limit }}@if ($rows->contains('source', 'carried')) + pending from earlier @endif</span>
+                <span class="text-xs text-secondary">Daily limit {{ $setting->daily_limit }}@if ($rows->contains('source', 'manual')) + assigned @endif @if ($rows->contains('source', 'carried')) + pending from earlier @endif</span>
             </div>
             @foreach ($rows as $r)
                 @php $s = $r->school; $km = $distance($s); $draft = $r->status === 'pending' ? $drafts->get($r->school_id) : null; @endphp
@@ -82,7 +87,7 @@
                     <span class="plan-no {{ $r->status === 'visited' ? 'is-done' : (in_array($r->status, ['skipped', 'carried'], true) ? 'is-skipped' : '') }}">{{ $loop->iteration }}</span>
                     <div class="flex-grow-1 min-w-0">
                         <a href="{{ route('schools.show', $s) }}" class="fw-semibold text-body d-block text-truncate">{{ $s->name }}</a>
-                        <div class="text-xs text-secondary">UDISE {{ $s->udise_code }}@if ($s->cluster) · {{ $s->cluster->label }}@endif @if ($km !== null) · {{ number_format($km, 1) }} km away @elseif ($s->latitude === null) · no GPS @endif</div>
+                        <div class="text-xs text-secondary">UDISE {{ $s->udise_code }}@if ($s->cluster) · {{ $s->cluster->label }}@endif @if ($km !== null) · {{ number_format($km, 1) }} km {{ ($start['source'] ?? null) === 'cluster' ? 'away' : 'from '.$start['short'] }} @elseif ($s->latitude === null) · no GPS @endif</div>
                         <div class="d-flex flex-wrap gap-1 mt-1 align-items-center">
                             @if ($r->isCarried() && $r->status === 'pending')<span class="today-priority" title="Carried from an earlier day: visit it first">Priority</span>@endif
                             <span class="today-reason is-{{ $r->reason }}">{{ $r->reasonLabel() }}</span>
@@ -123,9 +128,14 @@
                     @endif
                 </div>
                 @if ($r->status === 'pending' && ! $draft && $canSkip)
-                    <form method="POST" action="{{ route('today.skip', $r) }}" class="collapse today-skip" id="skip{{ $r->id }}">@csrf
-                        <div class="input-group input-group-sm"><input name="reason" class="form-control" maxlength="200" placeholder="Why can the school not be visited?" required>
+                    {{-- round 58 (test report M4): at least 3 characters in the browser too; a refused reason keeps this box open with its message --}}
+                    @php $skipErr = (string) old('row') === (string) $r->id && $errors->has('reason'); @endphp
+                    <form method="POST" action="{{ route('today.skip', $r) }}" class="collapse today-skip {{ $skipErr ? 'show' : '' }}" id="skip{{ $r->id }}">@csrf
+                        <input type="hidden" name="row" value="{{ $r->id }}">
+                        <div class="input-group input-group-sm"><input name="reason" class="form-control {{ $skipErr ? 'is-invalid' : '' }}" minlength="3" maxlength="200" placeholder="Why can the school not be visited?" required
+                                aria-label="Why can the school not be visited?" value="{{ $skipErr ? old('reason') : '' }}" @if ($skipErr) aria-invalid="true" aria-describedby="skip-err{{ $r->id }}" autofocus @endif>
                             <button class="btn btn-outline-secondary">Save</button></div>
+                        @if ($skipErr)<div class="field-error" id="skip-err{{ $r->id }}"><i class="bi bi-exclamation-circle"></i>{{ $errors->first('reason') }}</div>@endif
                     </form>
                 @endif
             @endforeach

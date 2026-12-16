@@ -103,7 +103,8 @@ function applyProgress(d) {
         link.classList.toggle('complete', s.complete);
         const dot = link.querySelector('.dot');
         const active = link.classList.contains('active');
-        if (!active) dot.innerHTML = s.complete ? '<i class="bi bi-check-lg"></i>' : n;
+        // round 58 (test report L2): the shown number (step 5 is hidden), not the internal step key
+        if (!active) dot.innerHTML = s.complete ? '<i class="bi bi-check-lg"></i>' : esc(link.dataset.stepNo || n);
         const st = link.querySelector('[data-step-status]');
         if (st && !active) {
             st.textContent = s.complete ? 'Done' : (s.pct > 0 ? `In progress · ${s.pct}%` : 'Not started');
@@ -392,6 +393,9 @@ $$('.q-block').forEach((block) => {
             });
             el.addEventListener('blur', () => {
                 if (timers[code]) { clearTimeout(timers[code]); timers[code] = null; saveAnswer(block, readValue(block)); }
+                // round 58 (test report L8): a box with a message is checked again on leaving it (pasted text), so an
+                // earlier message ("at least 2 characters") never stays beside a value it no longer fits
+                else if (block.classList.contains('has-error')) saveAnswer(block, readValue(block));
             });
         }
     });
@@ -783,6 +787,19 @@ function syncAllPresent() {
     const btn = $('.row-form-btn', form);
     if (btn) btn.disabled = full;
     form.classList.toggle('is-full', full);
+    // round 58 (test report L7): a full list hides the empty add form and says so (Edit on a row opens it again)
+    if (full) form.classList.add('d-none');
+    let note = $('[data-absent-full]');
+    if (full && limit && !note) {
+        note = document.createElement('div');
+        note.className = 'alert alert-success py-2 text-sm mt-2';
+        note.dataset.absentFull = '';
+        form.after(note);
+    }
+    if (note) {
+        note.classList.toggle('d-none', !full || !limit);
+        note.innerHTML = `<i class="bi bi-check2-circle me-1"></i>All ${limit} absent teacher${limit === 1 ? '' : 's'} added. Use Edit on a row to change it.`;
+    }
     const pill = $('[data-absent-progress]');
     if (pill && limit) {
         pill.textContent = `${Math.min(rows, limit)} / ${limit} added`;
@@ -806,6 +823,7 @@ function setEditMode(s, form, row) {
     form.querySelector('.rf-icon i').className = row ? 'bi bi-pencil-square' : (s.key === 'teachers' ? 'bi bi-person-plus' : 'bi bi-journal-plus');
     clearFormErrors(form);
     form.reset();
+    if (s.key === 'teachers') syncAllPresent(); // round 58: Edit opens the hidden (full) form, Cancel hides it again
     form.querySelectorAll('option[data-temp]').forEach((o) => o.remove());
     if (row) {
         for (const [name, value] of Object.entries(row.values || {})) {
@@ -1091,6 +1109,21 @@ function highlightMissing() {
 }
 const missModal = document.getElementById('missingModal');
 let leaveTo = null;
+/**
+ * 16-12-2026 (round 58, test report H3): step pages cannot load without network (no service worker), so leaving the
+ * step offline showed the browser's own "No internet" page. Offline, the officer stays on the step; the answers are
+ * kept on this device and sent when the network is back. Returns true when it navigated.
+ */
+function go(href) {
+    if (!href) return false;
+    if (!navigator.onLine) {
+        window.toast('No network: your answers are kept on this phone. Stay on this step until the network is back, then press Next again.', 'warning');
+        indicator('offline', 'Saved on this device · waiting for network');
+        return false;
+    }
+    window.location = href;
+    return true;
+}
 $$('[data-next]').forEach((a) => a.addEventListener('click', async (e) => {
     const active = document.activeElement;
     if (active && active.matches('[data-answer], [data-remarks], [data-suggestion]')) active.blur();
@@ -1110,7 +1143,7 @@ $$('[data-next]').forEach((a) => a.addEventListener('click', async (e) => {
         bootstrap.Modal.getOrCreateInstance(missModal).show();
         return;
     }
-    window.location = a.href;
+    go(a.href);
 }));
 $('[data-missing-show]')?.addEventListener('click', () => {
     bootstrap.Modal.getOrCreateInstance(missModal).hide();
@@ -1118,11 +1151,14 @@ $('[data-missing-show]')?.addEventListener('click', () => {
     if (first) setTimeout(() => first.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
     else if ($('.row-form, .photo-slot:not(.done)')) setTimeout(() => $('.row-form, .photo-slot:not(.done)').scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
 });
-$('[data-missing-continue]')?.addEventListener('click', () => { if (leaveTo) window.location = leaveTo; });
+$('[data-missing-continue]')?.addEventListener('click', () => {
+    if (leaveTo && !go(leaveTo)) bootstrap.Modal.getOrCreateInstance(missModal).hide();
+});
 $$('[data-step-link], .action-bar a:not([data-next])').forEach((a) => a.addEventListener('click', async (e) => {
     const active = document.activeElement;
     if (active && active.matches('[data-answer], [data-remarks], [data-suggestion]')) active.blur();
-    if (pending > 0 || hasDirty()) { e.preventDefault(); await flushStep(); await chain; if (!hasDirty()) window.location = a.href; }
+    if (!navigator.onLine) { e.preventDefault(); await flushStep(); await chain; go(a.href); return; } // round 58: offline, stay
+    if (pending > 0 || hasDirty()) { e.preventDefault(); await flushStep(); await chain; if (!hasDirty()) go(a.href); }
 }));
 
 // Arriving from the review page with #q-CODE: highlight that question
@@ -1312,6 +1348,15 @@ function newUid() {
 /** Put an answer / remark / suggestions kept on this device back on screen (the page shows server data). */
 function restoreOp(op) {
     const b = op.body || {};
+    // 16-12-2026 (round 58, test report M8): a step's answers are queued as one batch (flushStep): restore each of them,
+    // so the screen shows the change waiting on this device, not the server's old answer
+    if (Array.isArray(b.answers)) {
+        b.answers.forEach((a) => {
+            if ('value' in a) restoreOp({ body: { code: a.code, value: a.value } });
+            if ('remarks' in a) restoreOp({ body: { code: a.code, remarks: a.remarks } });
+        });
+        return;
+    }
     if (op.key === 'suggestions') {
         $$('[data-suggestion]').forEach((el, i) => { el.value = (b.suggestions || [])[i] ?? ''; });
         return;
@@ -1399,7 +1444,8 @@ window.siSyncOffline = trySync;
         refreshRules();
         window.siSyncSelects?.();
         window.siRecalcTotals?.();
-        indicator('offline', `${offline.ops.length} change${offline.ops.length === 1 ? '' : 's'} saved on this device`);
+        indicator('offline', navigator.onLine ? 'Sending your saved changes…'
+            : `${offline.ops.length} change${offline.ops.length === 1 ? '' : 's'} saved on this device`);
     }
     window.addEventListener('online', () => trySync());
     setInterval(trySync, 20000);

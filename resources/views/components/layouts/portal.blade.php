@@ -13,7 +13,7 @@
     <link rel="icon" type="image/png" href="{{ asset('logo/SSA LOGO.png') }}">
     {{-- 25-11-2026, faster loading: the icon font starts downloading with the page --}}
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ \Illuminate\Support\Facades\Vite::asset('node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2') }}">
-    @vite(['resources/scss/app.scss', 'resources/js/app.js'])
+    @vite([\App\Support\PageCss::PORTAL, 'resources/js/app.js']) {{-- round 54: the portal pages' own, smaller stylesheet --}}
 </head>
 <body class="reg-page">
 <x-page-loader />

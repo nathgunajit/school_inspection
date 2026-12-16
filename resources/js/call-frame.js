@@ -9,6 +9,11 @@
  *  - The page's End / Completed / Cancel call (forms [data-call-end]) hang Jitsi up first, then submit.
  *  - Hide / Show, Pop out (a window, vsk-calls.js [data-call-side]), Rejoin.
  * Only on lg and up (the phone opens the call in its own tab).
+ * 16-12-2026 (round 56, video call test report):
+ *  - "beat" every 60 s while the call is on (the server counts a vanished browser only up to its last heartbeat);
+ *  - pagehide (tab closed / reloaded / left) sends "left" by sendBeacon; joining again resumes the clock (server);
+ *  - after a hang-up the call bar says "Call ended" and End call is hidden ([data-callbar-title], [data-call-end-btn]);
+ *  - a failed load of the Jitsi script is forgotten, so Rejoin tries the IFrame API again.
  */
 import { Collapse } from './bootstrap-lite';
 
@@ -23,6 +28,8 @@ function loadScript(src) {
         document.head.appendChild(s);
         setTimeout(() => reject(new Error('timeout')), 12000);
     });
+    // round 56: a failed load is not kept, so Rejoin tries again
+    loaded[src].catch(() => { delete loaded[src]; });
     return loaded[src];
 }
 
@@ -52,7 +59,11 @@ export function setupCallFrame(split) {
         return r.ok ? r.json() : null;
     }).catch(() => null) : Promise.resolve(null));
 
-    const setOn = (v) => { on = v; split.dataset.callOn = v ? '1' : '0'; };
+    // round 56: heartbeat while the call is on (not X-Background: a call in progress counts as activity for idle sign-out)
+    let beatTimer = null;
+    const stopBeat = () => { clearInterval(beatTimer); beatTimer = null; };
+    const startBeat = () => { stopBeat(); beatTimer = setInterval(() => { if (on) post('beat'); }, 60000); };
+    const setOn = (v) => { on = v; split.dataset.callOn = v ? '1' : '0'; if (!v) stopBeat(); };
     const setHidden = (h) => {
         panel.hidden = h;
         if (showBtn) showBtn.hidden = !h;
@@ -71,6 +82,7 @@ export function setupCallFrame(split) {
         dispose();
         if (fromPage) return; // the page's own End / Cancel is submitting
         const d = await post('left');
+        callbar(true);
         if (ended) {
             ended.hidden = false;
             const t = ended.querySelector('[data-vf-ended-time]');
@@ -82,6 +94,24 @@ export function setupCallFrame(split) {
         if (fin) Collapse.getOrCreateInstance(fin).show();
         document.querySelector('[data-vf-finish] button')?.classList.add('is-pulse');
     };
+
+    // round 56: the call bar's title and End call follow the call (ended after a hang-up, back on a rejoin)
+    function callbar(isEnded) {
+        const t = document.querySelector('[data-callbar-title]');
+        if (t) t.textContent = isEnded ? 'Call ended with' : 'On call with';
+        document.querySelectorAll('[data-call-end-btn]').forEach((b) => { b.hidden = isEnded; });
+        document.querySelector('[data-callbar]')?.classList.toggle('is-ended', isEnded);
+    }
+
+    // round 56: the tab is closed, reloaded or left while the call is on: tell the server now (a reload's next page
+    // reports "joined" again and the clock resumes)
+    window.addEventListener('pagehide', () => {
+        if (!on || !panel.dataset.frameUrl || hungUpHere) return;
+        const fd = new FormData();
+        fd.append('event', 'left');
+        fd.append('_token', csrf);
+        try { navigator.sendBeacon(panel.dataset.frameUrl, fd); } catch { /* the heartbeat limit covers it */ }
+    });
 
     const startPlain = () => {
         if (!frame) return;
@@ -105,7 +135,7 @@ export function setupCallFrame(split) {
                 configOverwrite: cfg.configOverwrite, interfaceConfigOverwrite: cfg.interfaceConfigOverwrite, userInfo: cfg.userInfo,
             });
             api.getIFrame()?.classList.add('vf-call-frame', 'is-api');
-            api.addListener('videoConferenceJoined', () => post('joined'));
+            api.addListener('videoConferenceJoined', () => { post('joined'); startBeat(); callbar(false); });
             api.addListener('videoConferenceLeft', onLeft);
             api.addListener('readyToClose', onLeft);
         } catch {

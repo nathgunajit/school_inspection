@@ -29,7 +29,7 @@
                         @csrf @method('PUT')
                         <span class="today-module-ico"><i class="bi bi-signpost-2"></i></span>
                         <x-setting-switch class="flex-grow-1 border-0 p-0" name="module_enabled" id="module_enabled" kind="enable" :checked="$moduleOn"
-                                          label="Today's Schools module" hint="Disabled: hidden for every officer; settings are kept." />
+                                          label="Today's Schools module" hint="Off: hidden for every officer; settings are kept." />
                         <button class="btn btn-primary">Save</button>
                     </form>
                 </section>
@@ -151,11 +151,12 @@
                                 <input type="hidden" name="_alerts" value="1">
                                 <div class="set-list">
                                     <x-setting-switch name="allow_skip" id="as{{ $i }}" :checked="$state->allow_skip" label="Allow Skip" hint="Officers may mark a school not visited, with a reason." />
+                                    {{-- round 58 (test report L4): the time boxes have no star of their own (it sat alone on the next line) --}}
                                     <x-setting-switch name="notify_enabled" id="ne{{ $i }}" :checked="$state->notify_enabled" label="Next-day list alert">
-                                        At <input type="time" name="notify_time" value="{{ old('notify_time', $state->notify_time) }}" class="form-control form-control-sm d-inline-block setting-num" style="width: 7.5rem" required aria-label="Next-day alert time">
+                                        At <input type="time" name="notify_time" value="{{ old('notify_time', $state->notify_time) }}" class="form-control form-control-sm d-inline-block setting-num" style="width: 7.5rem" required aria-label="Next-day alert time" data-no-star>
                                     </x-setting-switch>
                                     <x-setting-switch name="reminder_enabled" id="re{{ $i }}" :checked="$state->reminder_enabled" label="Pending reminder">
-                                        At <input type="time" name="reminder_time" value="{{ old('reminder_time', $state->reminder_time) }}" class="form-control form-control-sm d-inline-block setting-num" style="width: 7.5rem" required aria-label="Pending reminder time">
+                                        At <input type="time" name="reminder_time" value="{{ old('reminder_time', $state->reminder_time) }}" class="form-control form-control-sm d-inline-block setting-num" style="width: 7.5rem" required aria-label="Pending reminder time" data-no-star>
                                     </x-setting-switch>
                                 </div>
                                 @error('notify_time')<div class="text-danger text-sm">{{ $message }}</div>@enderror

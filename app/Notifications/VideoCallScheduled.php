@@ -16,8 +16,9 @@ class VideoCallScheduled extends InAppAlert
     protected function body(): string
     {
         return ($this->now ? $this->by.' is calling you now on '.$this->platform.'. Open Video Calls and press Join.'
-            : 'With '.$this->by.' on '.$this->platform.'. Open Video Calls to join at that time.')
-            .($this->link ? ' Link: '.$this->link : '');
+            : 'With '.$this->by.' on '.$this->platform.'. Open Video Calls to join at that time.');
+        // 16-12-2026 (round 56, test report): the long join link is no longer printed in the bell / pop-up text (the SMS
+        // and Send link keep it; Video Calls has the Join button)
     }
 
     protected function url(): string { return route('vsk-calls.index', [], false); }

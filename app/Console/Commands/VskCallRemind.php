@@ -20,6 +20,10 @@ class VskCallRemind extends Command
 
     public function handle(): int
     {
+        // 16-12-2026 (round 56): calls whose time passed more than an hour ago are closed as Missed
+        if ($missed = VskCall::closeMissed()) {
+            $this->info("{$missed} call(s) closed as missed.");
+        }
         $sent = 0;
         VskCall::query()->where('status', VskCall::SCHEDULED)->whereNull('reminded_at')
             ->where('scheduled_at', '<=', now()->addMinutes(VskCall::REMIND_MINUTES))

@@ -64,10 +64,11 @@ class RoundTwentySevenTest extends TestCase
         $res = $this->actingAs($this->admin())->get(route('dashboard'))->assertOk()
             ->assertSee('Inspected schools &amp; video calls', false)->assertSee('dash-cmp-switch', false)
             ->assertSeeInOrder(['>Weekly<', '>Monthly<', '>Yearly<'], false)
-            ->assertSee('Schools inspected')->assertSee('CRCCs on a call')->assertSee('Last 12 months')
-            ->assertSee('class="chart-cols chart-gcols m-0"', false)->assertSee('video calls per 100 schools inspected');
-        // the removed reporting (14-12-2026, round 31: a new Top 10 card is back, by user request)
-        foreach (['data-admin-charts', 'dash-period', 'District-wise inspection', 'Rating bands', 'Inspections per day', 'No internet at the school', 'dash-cal', 'news-ticker'] as $gone) {
+            ->assertSee('Schools inspected')->assertSee('CRCCs on a call')
+            ->assertDontSee('Last 12 months')->assertDontSee('chart-gcols', false)->assertDontSee('video calls per 100 schools inspected'); // round 47: the chart is gone
+        // the removed reporting (14-12-2026, round 31: a new Top 10 card is back, by user request; 15-12-2026, round 45: a new
+        // Rating bands comparison card is back, by user request; round 47: the chart, Top 10 and rating bands removed again)
+        foreach (['data-admin-charts', 'dash-period', 'District-wise inspection', 'Inspections per day', 'No internet at the school', 'dash-cal', 'news-ticker'] as $gone) {
             $res->assertDontSee($gone, false);
         }
 
@@ -77,7 +78,6 @@ class RoundTwentySevenTest extends TestCase
         $this->assertSame(['Dec', 'Nov'], [$cp['buckets'][0]['label'], $cp['buckets'][11]['label']]);
         $this->assertSame([1, 2, 1], [$cp['current']['inspected'], $cp['current']['calls'], $cp['current']['crccs']]);
         $this->assertSame([1, 0], [$cp['previous']['inspected'], $cp['previous']['calls']], 'October');
-        $this->assertSame(200, $cp['per100']);
         $this->assertStringContainsString('period=custom', $cp['links']['calls']);
 
         // weekly: 12 weeks, Monday 16 Nov is this week (the 18th, two calls); the 3rd is in the week of 2 Nov

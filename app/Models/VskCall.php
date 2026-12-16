@@ -20,7 +20,18 @@ class VskCall extends Model
 
     public const CANCELLED = 'cancelled';
 
-    public const STATUSES = [self::SCHEDULED => 'Scheduled', self::COMPLETED => 'Completed', self::CANCELLED => 'Cancelled'];
+    /** 16-12-2026 (round 56): still open OVERDUE_MINUTES after its time, closed by closeMissed(). */
+    public const MISSED = 'missed';
+
+    public const STATUSES = [self::SCHEDULED => 'Scheduled', self::COMPLETED => 'Completed', self::CANCELLED => 'Cancelled', self::MISSED => 'Missed'];
+
+    /** 16-12-2026 (round 56): columns whose change does not touch anyone's call lists (no VskCallsDue bump). */
+    public const QUIET_COLUMNS = ['checklist', 'checklist_at', 'answers', 'answers_at', 'heartbeat_at', 'reminded_at', 'updated_at'];
+
+    /** 16-12-2026 (round 56): a heartbeat older than this means the browser went away without saying "left". */
+    public const HEARTBEAT_STALE_SECONDS = 120;
+
+    public const HEARTBEAT_SECONDS = 60;
 
     /** The Join button opens this many minutes before the call time. */
     public const JOIN_EARLY_MINUTES = 10;
@@ -97,7 +108,7 @@ class VskCall extends Model
     }
 
     protected $fillable = ['vsk_user_id', 'crcc_user_id', 'inspection_id', 'school_id', 'stage', 'scheduled_at', 'room', 'platform', 'meet_url', 'google_space', 'status', 'agenda', 'outcome',
-        'created_by', 'completed_at', 'cancelled_at', 'reminded_at', 'vsk_joined_at', 'crcc_joined_at', 'started_at', 'ended_at', 'duration_seconds',
+        'created_by', 'completed_at', 'cancelled_at', 'reminded_at', 'vsk_joined_at', 'crcc_joined_at', 'started_at', 'ended_at', 'duration_seconds', 'heartbeat_at',
         'checklist', 'checklist_at', 'answers', 'answers_at'];
 
     /** 10-12-2026: a call longer than this is counted as this (a window left open). */
@@ -106,7 +117,7 @@ class VskCall extends Model
     protected function casts(): array
     {
         return ['scheduled_at' => 'datetime', 'completed_at' => 'datetime', 'cancelled_at' => 'datetime', 'reminded_at' => 'datetime',
-            'vsk_joined_at' => 'datetime', 'crcc_joined_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'duration_seconds' => 'integer',
+            'vsk_joined_at' => 'datetime', 'crcc_joined_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'duration_seconds' => 'integer', 'heartbeat_at' => 'datetime',
             'checklist' => 'array', 'checklist_at' => 'datetime', 'answers' => 'array', 'answers_at' => 'datetime'];
     }
 
@@ -117,7 +128,17 @@ class VskCall extends Model
     public function markJoined(User $user): void
     {
         $col = $user->id === $this->vsk_user_id ? 'vsk_joined_at' : ($user->id === $this->crcc_user_id ? 'crcc_joined_at' : null);
-        if (! $col || $this->ended_at || $this->{$col}) {
+        if (! $col) {
+            return;
+        }
+        // 16-12-2026 (round 56, test report: a reload of the Call room stopped the clock for good): joining an open call
+        // again resumes its clock (the time since the start keeps counting)
+        $resumed = $this->resume();
+        if ($this->{$col}) {
+            if ($resumed) {
+                $this->save();
+            }
+
             return;
         }
         $this->{$col} = now();
@@ -137,8 +158,67 @@ class VskCall extends Model
         if ($this->ended_at || ! $from) {
             return;
         }
-        $this->ended_at = now();
+        // 16-12-2026 (round 56, test report: a closed tab kept the clock running): a stale heartbeat means the Call room went
+        // away; the call is counted up to its last heartbeat (plus one interval), not up to now
+        $end = now();
+        if ($this->heartbeat_at && $this->heartbeat_at->lt(now()->subSeconds(self::HEARTBEAT_STALE_SECONDS))) {
+            $end = $this->heartbeat_at->copy()->addSeconds(self::HEARTBEAT_SECONDS)->max($from);
+        }
+        $this->ended_at = $end;
         $this->duration_seconds = min(self::MAX_DURATION_SECONDS, max(0, (int) $from->diffInSeconds($this->ended_at, true)));
+    }
+
+    /**
+     * 16-12-2026 (round 56): an open call whose clock was stopped (Jitsi "left" on a reload, pagehide) and that someone joins
+     * again: the clock runs on from the start. Does not save. True when something changed.
+     */
+    public function resume(): bool
+    {
+        if (! $this->isOpen() || ! $this->ended_at) {
+            return false;
+        }
+        $this->ended_at = null;
+        $this->duration_seconds = null;
+        $this->heartbeat_at = now();
+
+        return true;
+    }
+
+    /** 16-12-2026 (round 56): the Call room's heartbeat (saved quietly: no cache bump, no audit). */
+    public function beat(): void
+    {
+        $this->heartbeat_at = now();
+        $this->saveQuietly();
+    }
+
+    /**
+     * 16-12-2026 (round 56, test report: calls of 14–15 Dec were still open, top of Upcoming and joinable): every call still
+     * scheduled OVERDUE_MINUTES after its time becomes Missed (clock stopped, audited vsk_call_missed). Run by
+     * vsk-calls:remind (every 5 min) and, without a scheduler, by the Video Calls page / VSK Desk (maybeCloseMissed()).
+     */
+    public static function closeMissed(): int
+    {
+        $n = 0;
+        static::query()->where('status', self::SCHEDULED)->where('scheduled_at', '<', now()->subMinutes(self::OVERDUE_MINUTES))
+            ->orderBy('id')->each(function (VskCall $call) use (&$n) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($call) {
+                    $call->stopClock();
+                    $call->status = self::MISSED;
+                    $call->save();
+                    \App\Services\AuditLogger::log('vsk_call_missed', $call, ['scheduled_at' => $call->scheduled_at->toDateTimeString(), 'duration_seconds' => $call->duration_seconds]);
+                });
+                $n++;
+            });
+
+        return $n;
+    }
+
+    /** closeMissed() at most once every 5 minutes from page views (no scheduler on the server). */
+    public static function maybeCloseMissed(): void
+    {
+        if (\Illuminate\Support\Facades\Cache::add('vsk-calls.close-missed', 1, now()->addMinutes(5))) {
+            static::closeMissed();
+        }
     }
 
     public static function newRoom(): string
@@ -158,17 +238,27 @@ class VskCall extends Model
     /** 10-12-2026: what the call is about, in words: the stage, or "General call" when it has no inspection. */
     public function subjectLabel(): string
     {
-        return $this->stageLabel() ?? 'General call';
+        // 16-12-2026 (round 56): a call about a school (no inspection) is a School visit, not a General call
+        return $this->stageLabel() ?? ($this->school_id ? 'School visit' : 'General call');
     }
 
     public function creator() { return $this->belongsTo(User::class, 'created_by'); }
 
-    /** 09-12-2026: bumped on every change, so the cached VskCallsDue of every user is fresh (VskCallsDue::VERSION_KEY). */
+    /**
+     * 09-12-2026: the cached VskCallsDue lists are made fresh on every change. 16-12-2026 (round 56, test report: every
+     * checklist autosave reset every user's cache): only the two people of the call (old and new ids), and not for
+     * the quiet columns (checklist, heartbeat…).
+     */
     protected static function booted(): void
     {
-        $bump = fn () => \App\Support\VskCallsDue::bump();
-        static::saved($bump);
-        static::deleted($bump);
+        $bump = fn (VskCall $c) => \App\Support\VskCallsDue::bump([$c->vsk_user_id, $c->crcc_user_id, $c->getRawOriginal('vsk_user_id'), $c->getRawOriginal('crcc_user_id')]);
+        static::created($bump);
+        static::updated(function (VskCall $c) use ($bump) {
+            if (array_diff(array_keys($c->getChanges()), self::QUIET_COLUMNS) !== []) {
+                $bump($c);
+            }
+        });
+        static::deleted(fn (VskCall $c) => \App\Support\VskCallsDue::bump([$c->vsk_user_id, $c->crcc_user_id]));
     }
 
     /**
@@ -249,7 +339,7 @@ class VskCall extends Model
     /** Joinable now (open, from JOIN_EARLY_MINUTES before until OVERDUE_MINUTES after the time). */
     public function isLive(): bool
     {
-        return $this->canJoinNow() && now()->lte($this->scheduled_at->copy()->addMinutes(self::OVERDUE_MINUTES));
+        return $this->canJoinNow();
     }
 
     /** Still open more than OVERDUE_MINUTES after its time. */
@@ -275,9 +365,18 @@ class VskCall extends Model
         return $this->status === self::SCHEDULED;
     }
 
-    /** Join is open from JOIN_EARLY_MINUTES before the call until it is completed or cancelled. */
+    /**
+     * Join is open from JOIN_EARLY_MINUTES before the call until OVERDUE_MINUTES after it (16-12-2026, round 56: was no end,
+     * so a call of two days before could still be joined), while it is open.
+     */
     public function canJoinNow(): bool
     {
-        return $this->isOpen() && now()->gte($this->scheduled_at->copy()->subMinutes(self::JOIN_EARLY_MINUTES));
+        return $this->isOpen() && now()->between($this->scheduled_at->copy()->subMinutes(self::JOIN_EARLY_MINUTES), $this->scheduled_at->copy()->addMinutes(self::OVERDUE_MINUTES));
+    }
+
+    /** 16-12-2026 (round 56): still open but its join window has passed (closed as Missed on the next closeMissed()). */
+    public function isPastWindow(): bool
+    {
+        return $this->isOpen() && now()->gt($this->scheduled_at->copy()->addMinutes(self::OVERDUE_MINUTES));
     }
 }

@@ -48,4 +48,18 @@ return Application::configure(basePath: dirname(__DIR__))
             return back()->withInput($request->except(['password', 'password_confirmation', 'current_password', '_token']))
                 ->with('warning', 'The page had expired, so it was not saved. Please check and send it again.');
         });
+        // 16-12-2026 (round 58, test report H1): a PDF made while PHP's GD extension is not loaded (DomPDF images) says so
+        // instead of an error page; the error is still logged
+        $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || extension_loaded('gd') || ! preg_match('/\bGD\b.*(extension|not (be )?installed)|ext-gd/i', $e->getMessage())) {
+                return null;
+            }
+            $back = url()->previous(route($request->user() ? 'dashboard' : 'login'));
+            if ($back === $request->fullUrl() || $back === $request->url()) {
+                return null; // the page itself needs GD (e.g. the CAPTCHA): no redirect loop
+            }
+
+            return redirect()->to($back)
+                ->with('warning', 'The PDF cannot be made right now: the server is missing a PHP extension (GD). Please tell the administrator.');
+        });
     })->create();
